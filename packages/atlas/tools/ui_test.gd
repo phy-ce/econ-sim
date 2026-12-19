@@ -218,10 +218,10 @@ func run():
 	sorted_quotes.scroll = 240
 	panel.restore_navigation(sorted_quotes)
 	for i in 4: await process_frame
-	check(not panel.pending_quotes.is_empty(),"wait for quote data before restoring scroll")
+	check(not panel.pending_scroll.is_empty(),"wait for quote data before restoring scroll")
 	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
 	for i in 4: await process_frame
-	check(panel.scroll.scroll_vertical == 240 and panel.pending_quotes.is_empty(),"restore scroll on late market response")
+	check(panel.scroll.scroll_vertical == 240 and panel.pending_scroll.is_empty(),"restore scroll on late market response")
 	panel.scroll.scroll_vertical = 0
 	chart.select_metric(3)
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
@@ -283,8 +283,15 @@ func run():
 	var household_data = people.data
 	info.items.get_child(0).pressed.emit()
 	check(panel.tab == 1,"household opens market")
+	household_view.scroll = 185
+	for i in 20: family.consumed.append(family.consumed[0].duplicate())
 	panel.restore_navigation(household_view)
+	for i in 4: await process_frame
+	people.update_view({"id":1,"households":[]})
+	check(not panel.pending_scroll.is_empty(),"ignore stale household response")
 	people.update_view(household_data)
+	for i in 4: await process_frame
+	check(panel.scroll.scroll_vertical == 185 and panel.pending_scroll.is_empty(),"restore delayed household scroll")
 	check(panel.tab == 2 and people.expanded == "farmer" and people.showing_goods(),"restore consumption view")
 	people.change_page(1)
 	check(not ring.visible,"no population shares on wages")
@@ -378,6 +385,13 @@ func run():
 	check(crop[1].value == 50,"production gauge")
 	crop[0].pressed.emit()
 	check(panel.tab == 1 and panel.market.get_selected_metadata() == "grain","production opens commodity market")
+	panel.restore_navigation({"tab":3,"facility":7,"page":0,"scroll":200})
+	for i in 4: await process_frame
+	facility.holdings = []
+	for i in 22: facility.holdings.append({"regionId":2,"id":100+i,"name":"농장","kind":"share","share":0.5})
+	panel.industry.update_view(facility,cities)
+	for i in 4: await process_frame
+	check(panel.scroll.scroll_vertical == 200 and panel.pending_scroll.is_empty(),"restore after late holdings")
 	var office := preload("res://management.gd").new()
 	root.add_child(office)
 	office.reset([{"id":"a","name":"연구","cost":100,"requires":[],"unlocks":[]},

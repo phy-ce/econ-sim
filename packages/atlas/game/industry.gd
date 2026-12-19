@@ -4,6 +4,7 @@ signal requested(region_id: int, building_id: int)
 signal changed(cmd: Dictionary)
 signal research(id: String)
 signal visit(region_id: int, building_id: int)
+signal content_ready
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 var picture := Art.picture("",47)
@@ -158,6 +159,7 @@ func update_view(data: Dictionary, cities: Array):
 		list_key = ""
 		method_key = ""
 		current = {}
+		content_ready.emit()
 		return
 	buildings.show()
 	tabs.show()
@@ -232,6 +234,7 @@ func update_view(data: Dictionary, cities: Array):
 	update_ownership(data,cities)
 	update_actions()
 	show_page(page)
+	content_ready.emit()
 
 func display_share():
 	share_detail.hide()

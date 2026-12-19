@@ -5,6 +5,7 @@ const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 signal market_requested(id: String)
 signal reveal(detail: Control)
+signal content_ready
 var region := 0
 var data := {}
 var tabs: Array[Button] = []
@@ -62,6 +63,7 @@ func update_view(values: Dictionary):
 	if values.id != region or not region: return
 	data = values
 	render()
+	content_ready.emit()
 
 func expand(id: String):
 	expanded = "" if expanded == id else id
