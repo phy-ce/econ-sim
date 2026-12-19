@@ -157,6 +157,14 @@ try {
   await wait('startup', () => evaluate(ready))
   await click('#labels button:nth-child(4)')
   await wait('region', () => evaluate('current===model.cities[3].id'))
+  if(process.argv.includes('--trade')){
+    await click('nav [data-mode="2"]')
+    await wait('trade',()=>evaluate('layer===2'))
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:628,y:621})
+    await sleep(800)
+    await capture('pc-route')
+    await click('nav [data-mode="0"]')
+  }
   if(process.argv.includes('--dock')){
     const news='[data-page="news"]'
     const count=()=>evaluate(`document.querySelector('${news}').getAttribute('aria-label')`)

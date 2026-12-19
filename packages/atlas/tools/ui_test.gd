@@ -14,6 +14,19 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	var trade = preload("res://trade_hint.gd")
+	var line := Curve2D.new()
+	line.add_point(Vector2.ZERO)
+	line.add_point(Vector2(100,0))
+	check(trade.nearest([line],Vector2(50,5),10)==0 and trade.nearest([line],Vector2(50,12),10)==-1,"trade proximity")
+	var towns := [{"name":"동"},{"name":"서"}]
+	var road := {"a":1,"b":2}
+	check(trade.describe(road,towns,{})[1].contains("없습니다"),"empty route")
+	var cargo := {"goods":[{"id":"grain","name":"곡물"}],"transit":{
+		"1:2":{"quantity":17,"goods":{"a":1,"b":2,"c":3,"grain":11}},
+		"2:1":{"quantity":0.2,"goods":{"grain":0.2}}}}
+	var tip: String = trade.describe(road,towns,cargo)[1]
+	check(tip.contains("서행  ·  17\n곡물 11") and tip.contains("외 1종") and tip.contains("동행  ·  <1"),"both trade directions and top goods")
 	var controller: Script = load("res://atlas.gd")
 	check(controller != null and controller.can_instantiate(),"map controller compiles")
 	var clock := Clock.new()

@@ -5,6 +5,10 @@ var mask := MASK.get_image()
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://atlas.json"))
 var surface := ShaderMaterial.new()
 var paths: Array[Curve2D] = []
+const Trade = preload("res://trade_hint.gd")
+var route_index := -1
+var route_point := Vector2.INF
+var route_zoom := 0.0
 var center := Vector2(800, 520)
 var origin := Vector2(400, 220)
 var zoom := 1.0
@@ -46,6 +50,7 @@ func _ready():
 		add_child(hud)
 		hud.install_shortcuts(management)
 		help.key = hud.slots.help
+		help.map_hint = trade_hint
 		add_child(help)
 		hud.action.connect(command)
 		hud.install_cities(data.cities)
@@ -76,7 +81,19 @@ func resize_hud():
 		browser.atlasLayout(JSON.stringify(hud.layout(size,float(browser.innerWidth),clock_panel)))
 	refresh()
 
+func trade_hint(screen: Vector2) -> Array:
+	if mode != 2 or dragging: return []
+	var point := to_local(screen)
+	if route_point != point or route_zoom != zoom:
+		route_point = point
+		route_zoom = zoom
+		route_index = Trade.nearest(paths,point,10.0/zoom)
+	if route_index < 0: return []
+	return Trade.describe(data.routes[route_index],data.cities,details.state)
+
 func update_routes():
+	route_point = Vector2.INF
+	route_index = -1
 	paths.clear()
 	var realms := PackedInt32Array()
 	for city in data.cities: realms.append(int(city.realm))
@@ -449,7 +466,10 @@ func _draw():
 			var path := paths[i]
 			var points := path.get_baked_points()
 			draw_polyline(points,Color("422815"),5./zoom,true)
-			draw_polyline(points,Color("ffc560") if active else Color("907653"),2./zoom,true)
+			if help.over_map and help.card.visible and i == route_index:
+				draw_polyline(points,Color("91ffe3"),3./zoom,true)
+			else:
+				draw_polyline(points,Color("ffc560") if active else Color("907653"),2./zoom,true)
 			if active:
 				draw_freight(path,int(route.a),int(route.b),false)
 				draw_freight(path,int(route.b),int(route.a),true)

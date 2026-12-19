@@ -8,6 +8,8 @@ var card := PanelContainer.new()
 var heading := Label.new()
 var copy := Label.new()
 var target: Control
+var map_hint := Callable()
+var over_map := false
 var elapsed := 0.0
 var inspecting := false
 var pinned := false
@@ -47,6 +49,7 @@ func lookup(node: Control) -> Control:
 	return null
 
 func dismiss():
+	over_map = false
 	if is_instance_valid(key): key.set_pressed_no_signal(false)
 	card.hide()
 	target = null
@@ -121,9 +124,15 @@ func _input(event: InputEvent):
 			if pinned or key.get_global_rect().has_point(event.position):
 				dismiss()
 				return
-			var hover := lookup(get_viewport().gui_get_hovered_control())
+			var control := get_viewport().gui_get_hovered_control()
+			var hover := lookup(control)
+			over_map = not control and map_hint.is_valid()
+			var hint: Array = []
 			if hover and hover.get_global_rect().has_point(event.position):
-				var hint: Array = hover.get_meta("hint")
+				hint = hover.get_meta("hint")
+			elif over_map:
+				hint = map_hint.call(event.position)
+			if not hint.is_empty():
 				present(hint[0],hint[1],event.position)
 			else:
 				present("도움말","이 항목에는 추가 설명이 없습니다.",event.position)
@@ -141,15 +150,21 @@ func _process(delta: float):
 	if not keyboard and click_position.is_finite(): return
 	var view := get_viewport()
 	var mouse := view.get_mouse_position()
-	var node := lookup(view.gui_get_focus_owner() if keyboard else view.gui_get_hovered_control())
-	if not node or not is_instance_valid(target) or node != target or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (not keyboard and mouse.distance_to(last_mouse) > 7):
+	var control := view.gui_get_focus_owner() if keyboard else view.gui_get_hovered_control()
+	var node := lookup(control)
+	var on_map := not keyboard and not control and map_hint.is_valid()
+	if on_map != over_map or (not on_map and (not node or not is_instance_valid(target) or node != target)) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (not keyboard and mouse.distance_to(last_mouse) > 7):
 		card.hide()
+		over_map = on_map
 		target = node
 		last_mouse = mouse
 		elapsed = 0
 		return
 	elapsed += delta
 	if elapsed < DELAY: return
-	var hint: Array = target.get_meta("hint")
+	var hint: Array = map_hint.call(mouse) if over_map else target.get_meta("hint")
+	if hint.is_empty():
+		card.hide()
+		return
 	if not card.visible or heading.text != hint[0] or copy.text != hint[1]:
 		present(hint[0],hint[1],target.get_global_rect().get_center() if keyboard else mouse)

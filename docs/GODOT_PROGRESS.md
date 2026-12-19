@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-02 공개 검증 완료 · PC-03 로컬 검증 완료**
+**2026-12-19 · PC-03 공개 검증 완료 · PC-04 로컬 검증 완료**
 
-다음 작업은 PC-04 · 교역로 위에 운송 중인 상품과 수량을 표시하는 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-05 · 지역 운송량에 마우스를 올리면 선택한 상품의 출발지와 목적지별 수량을 보여주는 기능이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -267,6 +267,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | PC-02 | 6ec1c61 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50466757335) 및 공개 Edge --desktop --workspace 통과. game/{atlas,map_controls,window_grip}.gd, tools/{economy,browser_test}.mjs, tools/ui_test.gd, web/index.html. PC 지도 오른쪽에 7개 바로가기와 미확인 소식 배지 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --dock에서 미확인 1건 → 0건, 연구 화면 열기·닫기 및 저장 복원 통과. |
 
 | 2026-12-19 | PC-03 | 4a5283e [배포](https://github.com/phy-ce/econ-sim/actions/runs/50468023625) 및 공개 Edge --desktop --dock 통과. game/trends.gd, tools/{trends,management.test,browser_test}.mjs, tools/ui_test.gd에 건설·주간 재정·자산과 소유·생활비와 생산성, 부호가 있는 비교 막대와 직전 기록 대비 도움말 추가. Node 20건, Godot UI, 웹 빌드와 Edge --desktop --charts 통과. 1366×800에서 두 달 경과 후 세 왕국을 동시에 볼 수 있도록 그래프 높이를 조정했다. |
+
+| 2026-12-19 | PC-04 | 5dde9e4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50494214356) 및 공개 Edge --desktop --pages --charts 통과. game/{atlas,help,trade_hint}.gd, tools/{browser_test.mjs,ui_test.gd}에서 교역선 강조와 양방향 상위 3개 화물 도움말을 추가했다. Godot UI, Node 20건, 웹 빌드, Edge --desktop --trade 통과. 남부 습지행 공구 128 표시를 확인했다. 지역별 상대 교역처는 다음 절에서 보완한다. |
 
 ### 세션을 마칠 때
 
