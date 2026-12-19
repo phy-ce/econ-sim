@@ -163,6 +163,9 @@ try {
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:628,y:621})
     await sleep(800)
     await capture('pc-route')
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:103,y:389})
+    await sleep(800)
+    await capture('pc-freight')
     await click('nav [data-mode="0"]')
   }
   if(process.argv.includes('--dock')){

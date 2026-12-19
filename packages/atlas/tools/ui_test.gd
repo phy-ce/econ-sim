@@ -100,6 +100,7 @@ func run():
 	panel.invest_toggle.button_pressed = true
 	check(panel.law.get_parent().visible,"expand investment")
 	check(panel.freight.text.ends_with("발송 4"),"outbound")
+	check(panel.freight.get_meta("hint")[1] == "발송\n마을행  4","outbound destination")
 	check(panel.law.is_item_disabled(1),"locked law")
 	panel.toggle_job(5)
 	check(sent.is_empty(),"locked construction")
@@ -148,6 +149,10 @@ func run():
 	panel.select_region(2,cities,1,true)
 	check(panel.foreign.visible and not panel.domestic.visible,"foreign")
 	check(panel.freight.text.contains("도착 예정 4"),"inbound")
+	check(panel.freight.get_meta("hint")[1] == "도착 예정\n도시에서  4","inbound origin")
+	panel.state.transit.clear()
+	panel.update_market(0)
+	check(panel.freight.get_meta("hint")[1].contains("없습니다"),"expired freight cleared")
 	panel.toggle_job(5)
 	check(sent.is_empty(),"foreign command guard")
 	panel.set_tab(1)

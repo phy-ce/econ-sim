@@ -4,6 +4,7 @@ signal action(args: Array)
 signal research(id: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
+const Trade = preload("res://trade_hint.gd")
 var portrait := Art.picture("",58)
 var back := Button.new()
 var grip := preload("res://window_grip.gd").new()
@@ -529,11 +530,23 @@ func update_market(index: int):
 	show_quote(g)
 	var incoming := 0.0
 	var outgoing := 0.0
+	var arrivals := PackedStringArray()
+	var departures := PackedStringArray()
 	for route in state.transit.values():
 		var qty: float = route.goods.get(market.get_item_metadata(index),0.0)
-		if route.to == selected: incoming += qty
-		if route.from == selected: outgoing += qty
-	freight.text = "운송 중  ·  도착 예정 %s  /  발송 %s" % [UI.number(incoming),UI.number(outgoing)]
+		if qty <= 0: continue
+		if route.to == selected:
+			incoming += qty
+			arrivals.append("%s에서  %s" % [locations[int(route.from)-1].name,Trade.amount(qty)])
+		if route.from == selected:
+			outgoing += qty
+			departures.append("%s행  %s" % [locations[int(route.to)-1].name,Trade.amount(qty)])
+	freight.text = "운송 중  ·  도착 예정 %s  /  발송 %s" % [Trade.amount(incoming),Trade.amount(outgoing)]
+	var lines := PackedStringArray()
+	if arrivals.size(): lines.append("도착 예정\n"+"\n".join(arrivals))
+	if departures.size(): lines.append("발송\n"+"\n".join(departures))
+	if lines.is_empty(): lines.append("이 지역을 오가는 화물이 없습니다.")
+	Art.hint(freight,market.get_item_text(index)+"  ·  운송 중","\n\n".join(lines))
 
 func adjust_count(delta: int):
 	quantity += delta
