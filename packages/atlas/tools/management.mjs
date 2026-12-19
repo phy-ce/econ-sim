@@ -37,21 +37,28 @@ export function catalogue(w,me){
     for(const r of w.regions){
       if(r.kingdomId!==me.kingdomId)continue
       let max=Math.min(MAX_LEVELS_PER_PROJECT,slots)
+      let binding=slots<=MAX_LEVELS_PER_PROJECT?'동시 공사 한도':'한 번에 발주할 수 있는 수량'
       let reason=slots<=0?'동시 공사 한도 도달':''
       if(!office&&t.id!=='builder'){max=0;reason='건축사무소 필요'}
       if(t.land&&max>0){
-        max=Math.min(max,landFree(w,r.id,t.land))
+        const free=landFree(w,r.id,t.land)
+        if(free<max)binding='남은 건설 부지'
+        max=Math.min(max,free)
         if(max<1)reason='건설 부지 부족'
       }
       if(t.deposit&&max>0){
-        max=Math.min(max,depositFree(w,r.id,t.deposit))
+        const free=depositFree(w,r.id,t.deposit)
+        if(free<max)binding='남은 매장량'
+        max=Math.min(max,free)
         if(max<1)reason='매장량 부족'
       }
       if(escrow&&max>0){
-        max=Math.min(max,Math.floor(me.cash/escrow))
+        const funded=Math.floor(me.cash/escrow)
+        if(funded<max)binding='예치 가능한 국고 잔액'
+        max=Math.min(max,funded)
         if(max<1)reason='무역소 예치금 부족'
       }
-      capacity[r.id]={max:Math.max(0,Math.floor(max)),reason}
+      capacity[r.id]={max:Math.max(0,Math.floor(max)),reason,binding:reason||binding}
     }
     return {id:t.id,name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
   })

@@ -585,6 +585,9 @@ func update_cost(index: int):
 	more.disabled = locked or quantity >= limit.max
 	build.disabled = locked or limit.max < 1
 	Art.hint(build,item.get("name","건설"),cost_reason(item,limit))
+	var capacity := capacity_hint(item,limit)
+	Art.hint(count_label,item.get("name","건설")+"  ·  발주 한도",capacity)
+	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다.\n"+capacity)
 	if cost.has_meta("hint"): cost.remove_meta("hint")
 	forecast.disabled = build.disabled
 	if limit.max < 1: forecast.button_pressed = false
@@ -600,6 +603,26 @@ func update_cost(index: int):
 		if item.escrow > 0: estimate += "\n별도 예치 ƒ"+UI.full_number(item.escrow*quantity)
 		estimate += "\n레벨당 ƒ%s입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다." % UI.full_number(item.cost)
 	Art.hint(cost,"예상 공사비",estimate)
+
+func capacity_hint(item: Dictionary, limit: Dictionary) -> String:
+	if item.get("options",[]): return cost_reason(item,limit)
+	var lines := PackedStringArray()
+	if limit.max > 0:
+		lines.append("선택 %d레벨  ·  최대 %d레벨" % [quantity,limit.max])
+		if limit.get("binding",""): lines.append("제한 요인  ·  "+limit.binding)
+	else:
+		lines.append(limit.reason)
+	if item.get("escrow",0) > 0:
+		lines.append("레벨당 예치금 ƒ"+UI.full_number(item.escrow))
+	var elsewhere := PackedStringArray()
+	for city in locations:
+		if int(city.id) == selected: continue
+		var other = item.get("capacity",{}).get(str(int(city.id)))
+		if other:
+			var note: String = "%d레벨" % other.max if other.max > 0 else other.reason
+			elsewhere.append("%s  ·  %s" % [city.name,note])
+	if elsewhere.size(): lines.append("\n다른 지역에서 발주할 경우\n"+"\n".join(elsewhere))
+	return "\n".join(lines)
 
 func cost_reason(item: Dictionary, limit: Dictionary) -> String:
 	if limit.max < 1:

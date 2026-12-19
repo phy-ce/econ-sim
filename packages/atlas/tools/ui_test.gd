@@ -115,6 +115,7 @@ func run():
 	panel.build_search.results.get_child(0).pressed.emit()
 	check(panel.building.get_selected_metadata() == "paper_mill","find building by prerequisite")
 	check(panel.build.disabled and panel.requirements.visible,"locked construction research")
+	check(panel.count_label.get_meta("hint")[1].contains("인쇄술"),"capacity explains required research")
 	panel.build.pressed.emit()
 	panel.requirements.get_child(0).pressed.emit()
 	check(sent.is_empty() and links.pop_back() == "printing","open tech without building")
@@ -122,6 +123,8 @@ func run():
 	panel.build_search.results.get_child(0).pressed.emit()
 	check(panel.building.get_selected_metadata() == "farm" and sent.is_empty(),"search without construction")
 	panel.more.pressed.emit()
+	var limits = panel.capacity_hint({"capacity":{"2":{"max":0,"reason":"건설 부지 부족"}}},{"max":3,"binding":"남은 매장량"})
+	check(limits.contains("선택 2레벨") and limits.contains("남은 매장량") and limits.contains("마을  ·  건설 부지 부족"),"local limit and other regions")
 	check(panel.cost.text.ends_with("2.5k") and panel.cost.get_meta("hint")[1].contains("2,501"),"two-level cost")
 	panel.forecast.button_pressed = true
 	check(sent.pop_back() == ["forecast_request",1,"farm",2],"forecast selected quantity")

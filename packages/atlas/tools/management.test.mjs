@@ -321,6 +321,7 @@ test('management views do not mutate the world and reflect live commands',()=>{
   assert.deepEqual(management(w,'news',{filter:'unread',read:w.tick,limit:40}).events,[])
   const max=()=>catalogue(w,me).find(t=>t.id==='farm').capacity[4].max
   const available=max()
+  assert.ok(catalogue(w,me).find(t=>t.id==='farm').capacity[4].binding)
   command({type:'cancelConstruction',constructionId:jobs[0].id})
   assert.equal(max(),available+1)
   while(w.tick<31)step(w)

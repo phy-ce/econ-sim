@@ -218,6 +218,11 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--capacity')){
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:71,y:493})
+    await sleep(760)
+    await capture('pc-capacity',{x:0,y:200,width:410,height:600,scale:1})
+  }
   if(process.argv.includes('--industry')){
     await press({x:258,y:217})
     await sleep(750)
