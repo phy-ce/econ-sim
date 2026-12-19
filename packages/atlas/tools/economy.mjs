@@ -3,6 +3,7 @@ import {populationReader} from './population.mjs'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
+import {unreadNewsCount} from '../../client/src/news.ts'
 
 import {policyStatus} from '../../sim/src/policy.ts'
 import {inTransit} from './transit.mjs'
@@ -50,6 +51,15 @@ window.atlasMarket=(id,good,scope)=>{
   queueMicrotask(updateMarket)
 }
 let news
+let previousUnread=-1
+function updateUnread(){
+  if(!latest)return
+  const count=unreadNewsCount(latest,news?.read??-1)
+  if(count===previousUnread)return
+  previousUnread=count
+  hud.quick_news.setAttribute('aria-label','소식 · 미확인 '+count+'건')
+  send('unread',count)
+}
 let newsCompany=null
 window.atlasNewsCompany=id=>{
   newsCompany=id
@@ -71,6 +81,7 @@ window.atlasDangerPause=value=>{
 }
 window.atlasNews=(filter,read,limit,query='',category='all')=>{
   news={filter,read,limit,query,category}
+  queueMicrotask(updateUnread)
   queueMicrotask(updatePage)
 }
 let chartTick=null
@@ -118,9 +129,14 @@ const hud={
   status:$('#status'),notice:$('#notice')
 }
 for(const b of document.querySelectorAll('nav [data-mode]'))hud['mode'+b.dataset.mode]=b
+for(const b of document.querySelectorAll('[data-page]')){
+  hud['quick_'+b.dataset.page]=b
+  b.onclick=()=>{if(!busy&&send)send('shortcut',b.dataset.page)}
+}
 window.atlasLayout=json=>{
   for(const [key,[x,y,w,h]] of Object.entries(JSON.parse(json))){
     const element=key==='controls'?controls:hud[key]
+    if(key.startsWith('quick_'))element.hidden=!w
     element.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px'
   }
 }
@@ -228,6 +244,7 @@ function receive({data:m}){
     history=recentMarkets(history,m)
     state=summary
     send('economy',JSON.stringify(summary))
+    updateUnread()
     updateMarket()
     updatePopulation()
     updateIndustry()

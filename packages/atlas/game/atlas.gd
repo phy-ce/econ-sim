@@ -44,6 +44,7 @@ func _ready():
 		add_child(clock_panel)
 		clock_panel.requested.connect(change_time)
 		add_child(hud)
+		hud.install_shortcuts(management)
 		help.key = hud.slots.help
 		add_child(help)
 		hud.action.connect(command)
@@ -90,6 +91,8 @@ func sync_panels():
 	details.visible = chosen != 0 and not (compact and management.visible)
 	details.resize_panel()
 	hud.slots.manage.set_pressed_no_signal(management.visible)
+	for key in hud.shortcuts:
+		hud.shortcuts[key].set_pressed_no_signal(management.visible and management.page == key)
 	hud.legend.sync(mode,chosen == 0 and not management.visible)
 
 func refresh():
@@ -162,6 +165,14 @@ func navigate(forward: bool):
 
 func command(args:Array):
 	match str(args[0]):
+		"shortcut":
+			if not management.locked:
+				if management.visible and management.page == args[1]: management.close()
+				else: management.open(args[1])
+			return
+		"unread":
+			hud.update_unread(int(args[1]))
+			return
 		"help":
 			help.toggle()
 			return
@@ -375,9 +386,7 @@ func _input(e):
 	if clock_panel.shortcut(key):
 		get_viewport().set_input_as_handled()
 	elif management.HOTKEYS.has(key):
-		var page: String = management.HOTKEYS[key]
-		if management.visible and management.page == page: management.close()
-		else: management.open(page)
+		command(["shortcut",management.HOTKEYS[key]])
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(e):

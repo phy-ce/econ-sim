@@ -13,6 +13,9 @@ var locked: Array[Button] = []
 var density := 1.0
 var legend := preload("res://map_legend.gd").new()
 var destinations := PopupMenu.new()
+var shortcuts := {}
+var unread_badge: Label
+var pending_news := -1
 var saves := PopupMenu.new()
 const SAVE_KEYS := ["manual","monthly","legacy"]
 const REALMS := [Color.WHITE, Color("63d390"), Color("f17856"), Color("5eaff5")]
@@ -118,6 +121,56 @@ func set_locked(value: bool):
 	for b in locked:
 		b.disabled = value
 
+func install_shortcuts(office: Control):
+	for key in office.PAGES:
+		var link := button("quick_"+key,"",["shortcut",key])
+		shortcuts[key] = link
+		locked.append(link)
+		link.toggle_mode = true
+		link.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		link.set_meta("art",office.PAGE_ICONS[key])
+		Art.hint(link,office.PAGES[key]+"  ·  "+OS.get_keycode_string(office.HOTKEYS.find_key(key)),office.PAGE_HELP[key])
+	var news: Button = shortcuts.news
+	unread_badge = Label.new()
+	news.clip_text = false
+	news.add_child(unread_badge)
+	unread_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	unread_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	unread_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	unread_badge.add_theme_font_override("font",UI.FONT)
+	unread_badge.add_theme_color_override("font_color",Color.WHITE)
+	var fill := box(Color("ad442b"),TEXT)
+	fill.set_corner_radius_all(9)
+	unread_badge.add_theme_stylebox_override("normal",fill)
+	unread_badge.hide()
+
+func update_unread(count: int):
+	if count == pending_news: return
+	pending_news = count
+	unread_badge.visible = count > 0
+	unread_badge.text = "99+" if count > 99 else str(count)
+	Art.hint(shortcuts.news,"소식  ·  N","미확인 자국 소식 %d건\n왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다." % count)
+
+func layout_shortcuts(area: Vector2, x: float, bottom: float, result: Dictionary):
+	if shortcuts.is_empty(): return
+	var show_bar := area.x >= 1040 and bottom >= 408
+	var stride := minf(47,(bottom-122)/maxi(1,shortcuts.size()))
+	var i := 0
+	for key in shortcuts:
+		var link: Button = shortcuts[key]
+		link.visible = show_bar
+		var pos := Vector2(x,roundf(116+i*stride))
+		var height := minf(41,stride-5)
+		if show_bar:
+			link.position = (pos*density).round()
+			Art.badge(link,link.get_meta("art"),roundi((height-9)*density))
+			link.size = (Vector2(42,height)*density).round()
+		result["quick_"+key] = [pos.x,pos.y,42,height] if show_bar else [0,0,0,0]
+		i += 1
+	unread_badge.add_theme_font_size_override("font_size",roundi(11*density))
+	unread_badge.position = (Vector2(26,-5)*density).round()
+	unread_badge.size = (Vector2(24,18)*density).round()
+
 func open_saves(data: Dictionary):
 	saves.clear()
 	var titles := ["수동 저장","월별 자동 저장","이전 웹 게임"]
@@ -202,6 +255,7 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 		tab.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if nav_w < 68 else VERTICAL_ALIGNMENT_CENTER
 		tab.set_meta("px",12 if nav_w < 68 else 14)
 	var result := {}
+	layout_shortcuts(area,zoom_x,zoom_y-42,result)
 	for key in rects:
 		var node: Control = slots[key]
 		var rect: Rect2 = rects[key]

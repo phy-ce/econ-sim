@@ -38,6 +38,7 @@ func move_to(point: Vector2):
 	var area := get_viewport_rect().size
 	var padding := Vector2(8,72)*panel.scale
 	var limit := area-panel.size*panel.scale-padding
+	if area.x/panel.scale.x >= 1040: limit.x -= 72*panel.scale.x
 	panel.position = point.clamp(padding,limit.max(padding)).round()
 
 func reset_position():

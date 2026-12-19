@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-01 로컬 검증 완료 · Pages 배포 중**
+**2026-12-19 · PC-01 공개 검증 완료 · PC-02 로컬 검증 완료**
 
-다음 작업은 PC-02 · 왕실 바로가기와 미확인 소식 표시다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-03 · 왕국 통계에 건설·재정·자산 추이를 추가한다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -263,6 +263,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | 배포 722b53e | [Actions 50465742532](https://github.com/phy-ce/econ-sim/actions/runs/50465742532) 성공. 공개 주소에서 Edge --desktop --pages --saves 통과. 새 지도, 수동·월별·이전 저장 복원, 세금과 증축, 탐색을 확인했다. |
 
 | 2026-12-19 | PC-01 | game/{atlas,management,region_panel,map_controls,time_controls,window_grip}.gd, web/{hud.css,index.html,atlas.js}, tools/{ui_test.gd,browser_test.mjs}, README.md. 3배속, Space·숫자키·왕실 단축키와 창 이동·초기화. 검색 Esc가 창까지 닫아 탐색 검사가 실패한 뒤 입력 종료를 별도 처리했다. Node 20건, Godot UI, 웹 빌드, Edge --desktop --workspace 재검사 통과. |
+
+| 2026-12-19 | PC-02 | 6ec1c61 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50466757335) 및 공개 Edge --desktop --workspace 통과. game/{atlas,map_controls,window_grip}.gd, tools/{economy,browser_test}.mjs, tools/ui_test.gd, web/index.html. PC 지도 오른쪽에 7개 바로가기와 미확인 소식 배지 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --dock에서 미확인 1건 → 0건, 연구 화면 열기·닫기 및 저장 복원 통과. |
 
 ### 세션을 마칠 때
 

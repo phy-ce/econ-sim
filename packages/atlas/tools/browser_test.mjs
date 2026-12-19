@@ -157,6 +157,20 @@ try {
   await wait('startup', () => evaluate(ready))
   await click('#labels button:nth-child(4)')
   await wait('region', () => evaluate('current===model.cities[3].id'))
+  if(process.argv.includes('--dock')){
+    const news='[data-page="news"]'
+    const count=()=>evaluate(`document.querySelector('${news}').getAttribute('aria-label')`)
+    assert.match(await count(),/미확인 1건/)
+    await click(news)
+    await capture('pc-news-open')
+    await press({x:1223,y:311})
+    await wait('mark read',async()=>/미확인 0건/.test(await count()),4000)
+    await capture('pc-read')
+    await click('[data-page="research"]')
+    await capture('pc-quick-research')
+    await click('[data-page="research"]')
+    await sleep(350)
+  }
   if(process.argv.includes('--workspace')){
     const speed=rate=>wait('speed '+rate,()=>evaluate(`document.querySelector('[data-rate="${rate}"]').getAttribute('aria-pressed')==='true'`),4000)
     await keyPress('3',51,'Digit3')
