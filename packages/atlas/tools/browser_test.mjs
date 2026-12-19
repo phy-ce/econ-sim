@@ -218,6 +218,16 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--sources')){
+    await press({x:122,y:218})
+    await sleep(450)
+    await press({x:145,y:417})
+    await sleep(600)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:209,y:506})
+    await sleep(800)
+    await capture('pc-sources',{x:0,y:200,width:420,height:600,scale:1})
+    await press({x:54,y:218})
+  }
   if(process.argv.includes('--capacity')){
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:71,y:493})
     await sleep(760)

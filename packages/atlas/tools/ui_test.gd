@@ -208,8 +208,11 @@ func run():
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
 	chart.update_view({"region":2,"good":"grain","points":[],"supply":supply,"demand":{"total":0,"averaged":false,"rows":[]}})
 	check(chart.sources.rows[0][3].text == "75.0%","share chart")
+	check(chart.sources.charts.get_child(0).get_meta("hint")[1].contains("생산  ·  75.0%"),"source composition")
+	check(chart.sources.rows[0][0].get_meta("hint")[1].contains("이동평균"),"source average explanation")
 	chart.sources.charts.get_child(1).pressed.emit()
 	check(not chart.sources.rows[0][0].visible,"empty demand")
+	check(chart.sources.charts.get_child(1).get_meta("hint")[1].contains("없습니다"),"no orders")
 	await process_frame
 	chart.update_view({"region":2,"good":"grain","points":[],"producers":[{"region":2,"id":9,"name":"농장","amount":12.5}],
 		"consumers":[{"region":3,"id":11,"name":"식품 공장","amount":3.5,"capacity":7}]})

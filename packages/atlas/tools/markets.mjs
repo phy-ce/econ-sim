@@ -49,7 +49,10 @@ export function marketView(world, history, region, good, scope) {
       for(const [id,value] of Object.entries(m[recent] ?? m[daily] ?? {}))
         totals[id]=(totals[id]??0)+value
     }
-    return breakdown({[markets.some(m=>m[recent]) ? recent : daily]:totals},side)
+    const averaged=markets.filter(m=>m[recent]!=null).length
+    const result=breakdown({[averaged ? recent : daily]:totals},side)
+    if(averaged && averaged<markets.length)result.mixed=true
+    return result
   }
   return {...marketSeries(history,region,good,ids),scope,producers,consumers,
     quotes:Object.entries(aggregate).map(([id,m])=>({
@@ -80,6 +83,7 @@ export function breakdown(market, side) {
     .map(([key,value]) => ({label:describe(key,side==='demand'),value}))
   if (parts.length>6) rows.push({
     label:'기타 '+(parts.length-5)+'개',
+    items:parts.slice(5).map(([key,value])=>({label:describe(key,side==='demand'),value})),
     value:parts.slice(5).reduce((sum,[,v]) => sum+v, 0)
   })
   return {total,rows,averaged:average != null}

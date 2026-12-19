@@ -1,6 +1,7 @@
 extends VBoxContainer
 
 const UI = preload("res://time_controls.gd")
+const Art = preload("res://visuals.gd")
 const COLORS := [Color("70d8b3"),Color("efbf70"),Color("7bb8f6"),Color("ef927e"),Color("c8a1eb"),Color("9bacb4")]
 var charts := HBoxContainer.new()
 var sides := []
@@ -43,12 +44,26 @@ func update_view(supply: Dictionary, demand: Dictionary):
 	sides = [supply,demand]
 	select(selected)
 
+func amount(value: float) -> String:
+	return UI.full_number(value) if value >= 1 or value == 0 else "%.3f" % value
+
+func basis(side: Dictionary) -> String:
+	if side.get("mixed",false): return "이동평균이 없는 지역은 오늘 수량을 합산합니다."
+	return "최근 수량에 더 큰 비중을 두는 이동평균입니다. 오늘 수급과 다를 수 있습니다." if side.averaged else "이동평균 기록이 없어 오늘 수량을 표시합니다."
+
 func select(index: int):
 	selected = index
 	for i in 2:
 		var button: Button = charts.get_child(i)
 		button.set_pressed_no_signal(i == selected)
 		button.queue_redraw()
+		var info: Dictionary = sides[i]
+		var lines := PackedStringArray([basis(info)])
+		if info.total > 0:
+			for source in info.rows:
+				lines.append("%s  ·  %.1f%%" % [source.label,100.0*source.value/info.total])
+		else: lines.append("집계된 물량이 없습니다.")
+		Art.hint(button,("공급" if i == 0 else "수요")+"  ·  "+amount(info.total),"\n".join(lines))
 	var side: Dictionary = sides[index]
 	for i in rows.size():
 		var row: Array = rows[i]
@@ -58,6 +73,13 @@ func select(index: int):
 			row[1].text = item.label
 			row[2].text = UI.number(item.value) if item.value >= 1 else "%.3f" % item.value
 			row[3].text = "%.1f%%" % (100.0*item.value/side.total)
+			var detail := PackedStringArray([basis(side)])
+			var items: Array = item.get("items",[])
+			for part in items.slice(0,8):
+				detail.append("%s  ·  %s" % [part.label,amount(part.value)])
+			if items.size() > 8: detail.append("외 %d개" % (items.size()-8))
+			Art.hint(row[0],item.label+"  ·  "+amount(item.value),"\n".join(detail))
+			row[0].get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func draw_share(button: Button, index: int):
 	if sides.is_empty(): return
@@ -73,5 +95,5 @@ func draw_share(button: Button, index: int):
 			angle += sweep
 	button.draw_string(UI.FONT,Vector2(0,46),["공급","수요"][index],HORIZONTAL_ALIGNMENT_CENTER,button.size.x,14,UI.TEXT)
 	var total := UI.number(side.total) if side.total == 0 or side.total >= 1 else "%.3f" % side.total
-	var caption := ("평균 " if side.averaged else "오늘 ") + total
+	var caption := ("혼합 " if side.get("mixed",false) else ("평균 " if side.averaged else "오늘 ")) + total
 	button.draw_string(UI.FONT,Vector2(0,93),caption,HORIZONTAL_ALIGNMENT_CENTER,button.size.x,12,UI.INK if index == selected else UI.TEXT)
