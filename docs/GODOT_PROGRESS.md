@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · UI-25~26·MGMT-51~55·SAVE-01·NAV-01 로컬 검증 완료 · Pages 반영 중**
+**2026-12-19 · PC-01 로컬 검증 완료 · Pages 배포 중**
 
-다음 작업은 모바일 지도에서 두 손가락으로 확대·축소하고 이동하는 기능이다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-02 · 왕실 바로가기와 미확인 소식 표시다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -259,6 +259,10 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | SAVE-01 | 미커밋 game/{atlas,map_controls}.gd, web/atlas.js, tools/{economy,browser_test}.mjs, tools/ui_test.gd, README.md. 수동·월별 슬롯과 읽기 전용 이전 웹 저장 목록을 추가하고 시드 0을 구분했다. Node 20건, Godot UI, 웹 빌드, Edge --saves 통과. 임시 프로필에서 수동 복원, 메뉴로 자동 저장 켜기, 30일째 자동 저장, 이전 키에 둔 테스트 저장 복원과 원본 보존, 손상된 저장 거부 확인. 실제 사용자의 이전 저장은 읽지 않았다. |
 
 | 2026-12-19 | NAV-01 | game/{atlas,region_panel,population}.gd, tools/ui_test.gd, tools/browser_test.mjs. 지역별 탭과 산업·가계·시장 선택을 기록하고 지역 가격 목록의 공급·수요를 툴팁으로 옮겼다. Godot UI, 웹 빌드, Node 20건, Edge --panels 통과. 모바일 너비에서 공구 소비 목록 → 벌목장 → 이전 화면 → 앞으로 이동을 검증했다. |
+
+| 2026-12-19 | 배포 722b53e | [Actions 50465742532](https://github.com/phy-ce/econ-sim/actions/runs/50465742532) 성공. 공개 주소에서 Edge --desktop --pages --saves 통과. 새 지도, 수동·월별·이전 저장 복원, 세금과 증축, 탐색을 확인했다. |
+
+| 2026-12-19 | PC-01 | game/{atlas,management,region_panel,map_controls,time_controls,window_grip}.gd, web/{hud.css,index.html,atlas.js}, tools/{ui_test.gd,browser_test.mjs}, README.md. 3배속, Space·숫자키·왕실 단축키와 창 이동·초기화. 검색 Esc가 창까지 닫아 탐색 검사가 실패한 뒤 입력 종료를 별도 처리했다. Node 20건, Godot UI, 웹 빌드, Edge --desktop --workspace 재검사 통과. |
 
 ### 세션을 마칠 때
 

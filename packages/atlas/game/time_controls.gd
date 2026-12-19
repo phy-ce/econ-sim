@@ -2,7 +2,8 @@ extends CanvasLayer
 
 signal requested(rate: int)
 
-const RATES := [0, 1, 2, 4, 10, -1]
+const RATES := [0, 1, 2, 3, 4, 10, -1]
+var last_rate := 1
 const WIDTH := 276.0
 const HEIGHT := 54.0
 const INK := Color("102128")
@@ -74,8 +75,9 @@ func _ready():
 		var button := Button.new()
 		panel.add_child(button)
 		button.mouse_force_pass_scroll_events = false
-		button.position = Vector2(6 + 44*i, 7)
-		button.size = Vector2(44, 40)
+		var stride := (WIDTH-12)/RATES.size()
+		button.position = Vector2(roundf(6 + stride*i), 7)
+		button.size = Vector2(roundf(6+stride*(i+1))-button.position.x,40)
 		button.focus_mode = Control.FOCUS_NONE # Keyboard focus stays in browser tab order.
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.add_theme_font_size_override("font_size", 15)
@@ -93,7 +95,8 @@ func _ready():
 		else:
 			button.draw.connect(draw_symbol.bind(button,rate))
 		button.pressed.connect(choose.bind(rate))
-		Art.hint(button,"시간 조절","하루 진행 후 정지합니다." if rate < 0 else ("시간을 멈춥니다." if rate == 0 else "%d배속으로 진행합니다." % rate))
+		var shortcut := "Space" if rate == 0 else ("." if rate < 0 else str(i))
+		Art.hint(button,"시간 조절  ·  "+shortcut,"하루 진행 후 정지합니다." if rate < 0 else ("시간을 멈춥니다. Space를 다시 누르면 이전 배속으로 돌아갑니다." if rate == 0 else "%d배속으로 진행합니다." % rate))
 		buttons.append(button)
 	set_rate(0)
 	Art.hint(calendar,"왕국 달력","한 달은 30일, 1년은 360일입니다. 예산은 주간 단위로 집계됩니다.")
@@ -101,6 +104,7 @@ func _ready():
 	set_locked(true)
 
 func draw_symbol(button: Button, rate: int):
+	button.draw_set_transform(Vector2((button.size.x-44)/2,0))
 	var color := INK if button.button_pressed or button.is_pressed() else TEXT
 	if locked: color = Color("968e79")
 	if rate == 0:
@@ -119,8 +123,17 @@ func set_locked(value: bool):
 		button.disabled = value
 
 func set_rate(rate: int):
+	if rate > 0: last_rate = rate
 	for i in RATES.size()-1:
 		buttons[i].set_pressed_no_signal(RATES[i] == rate)
+
+func shortcut(key: int) -> bool:
+	if locked: return false
+	if key == KEY_SPACE: choose(last_rate if buttons[0].button_pressed else 0)
+	elif key == KEY_PERIOD: choose(-1)
+	elif key >= KEY_1 and key <= KEY_5: choose(RATES[key-KEY_1+1])
+	else: return false
+	return true
 
 func choose(rate: int):
 	if not locked and rate in RATES:

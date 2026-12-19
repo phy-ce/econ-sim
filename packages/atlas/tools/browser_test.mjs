@@ -75,9 +75,18 @@ async function regionKey(key, windowsVirtualKeyCode) {
   await evaluate("$('#regions').focus()")
   await keyPress(key,windowsVirtualKeyCode)
 }
-async function keyPress(key, windowsVirtualKeyCode) {
+async function keyPress(key, windowsVirtualKeyCode, code=key) {
   for (const type of ['keyDown','keyUp'])
-    await send('Input.dispatchKeyEvent', {type,key,code:key,windowsVirtualKeyCode})
+    await send('Input.dispatchKeyEvent', {type,key,code,windowsVirtualKeyCode})
+}
+async function dragPanel(x,y,dx,dy) {
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1})
+  for(let i=1;i<=8;i++){
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:x+dx*i/8,y:y+dy*i/8,button:'left',buttons:1})
+    await sleep(35)
+  }
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:x+dx,y:y+dy,button:'left',clickCount:1})
 }
 async function navigate(direction) {
   await evaluate(`(() => {
@@ -148,6 +157,38 @@ try {
   await wait('startup', () => evaluate(ready))
   await click('#labels button:nth-child(4)')
   await wait('region', () => evaluate('current===model.cities[3].id'))
+  if(process.argv.includes('--workspace')){
+    const speed=rate=>wait('speed '+rate,()=>evaluate(`document.querySelector('[data-rate="${rate}"]').getAttribute('aria-pressed')==='true'`),4000)
+    await keyPress('3',51,'Digit3')
+    await speed(3)
+    await keyPress(' ',32,'Space')
+    await speed(0)
+    await keyPress(' ',32,'Space')
+    await speed(3)
+    await keyPress(' ',32,'Space')
+    await speed(0)
+    await keyPress('r',82,'KeyR')
+    await capture('pc-research')
+    await dragPanel(1080,167,-225,-54)
+    await dragPanel(155,131,185,24)
+    await capture('pc-moved')
+    await keyPress('Home',36)
+    await press({x:850,y:113})
+    await keyPress('Home',36)
+    await capture('pc-reset')
+    await press({x:1000,y:325})
+    await keyPress('5',53,'Digit5')
+    await keyPress('b',66,'KeyB')
+    await speed(0)
+    await capture('pc-writing')
+    await keyPress('Escape',27)
+    await sleep(250)
+    assert.equal(await evaluate('current===model.cities[3].id'),true,'Escape in search keeps the region')
+    await keyPress('b',66,'KeyB')
+    await capture('pc-budget')
+    await keyPress('b',66,'KeyB')
+    await sleep(300)
+  }
   if(process.argv.includes('--hints')){
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:65,y:261})
     await sleep(650)
@@ -338,11 +379,13 @@ try {
     await evaluate(ready) && JSON.stringify(await evaluate(snapshot)) === JSON.stringify(saved), 100000)
   await wait('restored navigation reset', () => evaluate(emptyHistory))
   assert.deepEqual(await saveAndRead(),record)
-  await viewport(360)
-  await wait('mobile layout', () => evaluate("$('#step').getBoundingClientRect().right<=360 && innerWidth===360"))
+  const desktop=process.argv.includes('--desktop')
+  const width=desktop?1366:360
+  await viewport(width)
+  await wait('clock layout', () => evaluate(`$('#step').getBoundingClientRect().right<=${width} && innerWidth===${width}`))
   await sleep(500)
   await click('#step')
-  await wait('mobile day advance', async () => (await evaluate(snapshot))[1] !== saved[1])
+  await wait('day advance after restore', async () => (await evaluate(snapshot))[1] !== saved[1])
   if(process.argv.includes('--saves')){
     await evaluate(`new Promise((resolve,reject)=>{
       const req=indexedDB.open('estera-atlas')
@@ -407,7 +450,7 @@ try {
     await capture('farmer-wages')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS desktop, navigation, tax, expansion, day advance, new game, restore, mobile', saved)
+  console.log('PASS navigation, tax, expansion, day advance, new game, restore',width,saved)
 } finally {
   if (socket?.readyState === WebSocket.OPEN) await send('Browser.close').catch(() => {})
   socket?.close()

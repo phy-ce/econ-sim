@@ -90,7 +90,8 @@ window.atlasInit=(data,callback)=>{
 }
 // In the canvas, Godot handles Escape after any open popup consumes it.
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && !e.repeat && e.target!==$('#canvas') && send)send('escape')
+  // Godot's text input also receives Escape. Only bridge our own HTML controls.
+  if(e.key==='Escape' && !e.repeat && $('main').contains(e.target) && send)send('escape')
 })
 window.atlasFrame=(layout,chosen,mode,factor)=>{
   for(const [id,x,y,w,h] of JSON.parse(layout)){

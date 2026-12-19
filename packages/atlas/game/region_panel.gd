@@ -6,6 +6,7 @@ const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 var portrait := Art.picture("",58)
 var back := Button.new()
+var grip := preload("res://window_grip.gd").new()
 var commodity := Art.picture("",35)
 var facility_art := Art.picture("",42)
 var balance := Art.meter(Art.MINT,Art.CORAL)
@@ -259,6 +260,7 @@ func _ready():
 	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.")
 	Art.hint(forecast,"수익 전망","선택 수량과 기본 생산 방식에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
 	Art.hint(invest_toggle,"투자법","투자할 수 있는 계층을 정합니다. 누르면 개정안 선택지가 펼쳐집니다.")
+	grip.attach(self)
 	set_tab(0)
 
 func set_tab(index: int):
@@ -398,8 +400,8 @@ func resize_panel():
 	var extra := header.get_combined_minimum_size().y + 8 if pinned else 0.0
 	var height := minf(available,body.get_combined_minimum_size().y + extra + 30)
 	if tab == 3: height = minf(available,560)
-	position = Vector2(10,bottom-height) * scale
 	size = Vector2(minf(296,area.x - 76),height)
+	grip.place(Vector2(10,bottom-height) * scale)
 
 func set_locked(value: bool):
 	locked = value

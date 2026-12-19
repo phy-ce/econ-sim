@@ -3,7 +3,7 @@ main button,#regions,output,#notice,#status,#dock>div:first-child{
   position:absolute;opacity:0;pointer-events:none;border:0;padding:0;overflow:hidden
 }
 #notice,#status,#dock>div:first-child{width:1px;height:1px}
-.controls{position:absolute;display:grid;grid-template-columns:repeat(6,1fr);padding:7px 6px}
+.controls{position:absolute;display:grid;grid-template-columns:repeat(7,1fr);padding:7px 6px}
 .controls button{position:static}
 main button:focus-visible,#regions:focus-visible{
   opacity:1;outline:2px solid white;outline-offset:1px;color:transparent;background:none

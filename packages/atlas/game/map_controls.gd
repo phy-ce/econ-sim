@@ -100,7 +100,7 @@ func _ready():
 	Art.hint(slots.mode0,"지형","숲과 산, 도시와 도로를 봅니다. 지도를 끌어 이동하고 휠로 확대하세요.")
 	Art.hint(slots.mode1,"영토","왕국별 색으로 영토를 구분합니다. 도시의 방패 색은 소속 왕국을 뜻합니다.")
 	Art.hint(slots.mode2,"교역","화살표는 운송 방향과 상대 물량입니다. 지역 선택 후 상품별 발송량과 도착 예정량을 확인하세요.")
-	Art.hint(slots.manage,"왕실","연구, 공사, 예산과 법률을 관리하고 정치와 소식, 통계를 확인합니다.")
+	Art.hint(slots.manage,"왕실 단축키","R 연구    C 공사    B 예산    L 법률\nP 정치    N 소식    T 통계\n같은 키를 다시 누르면 닫힙니다.")
 	Art.hint(slots.regions,"지역 이동","도시로 이동하거나 이전 지도 위치로 돌아갑니다.")
 	Art.hint(slots.reset,"전체 지도","선택을 해제하고 처음 위치와 배율로 돌아갑니다.")
 	Art.hint(slots.plus,"확대","지도 중심을 기준으로 확대합니다.")

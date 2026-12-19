@@ -19,9 +19,10 @@
   <div><b id="date">경제 엔진 준비 중</b><small id="treasury"></small></div>
   <!-- Godot draws and handles the pointer. Keep keyboard and screen reader access in DOM order. -->
   <div class="controls" role="group" aria-label="시간 조작">
-    <button data-rate="0">정지</button><button data-rate="1">1배속</button>
-    <button data-rate="2">2배속</button><button data-rate="4">4배속</button>
-    <button data-rate="10">10배속</button><button id="step">하루 진행</button>
+    <button data-rate="0" aria-keyshortcuts="Space">정지</button><button data-rate="1" aria-keyshortcuts="1">1배속</button>
+    <button data-rate="2" aria-keyshortcuts="2">2배속</button><button data-rate="3" aria-keyshortcuts="3">3배속</button>
+    <button data-rate="4" aria-keyshortcuts="4">4배속</button><button data-rate="10" aria-keyshortcuts="5">10배속</button>
+    <button id="step" aria-keyshortcuts=".">하루 진행</button>
   </div>
   <div><button id="save" title="이 브라우저의 지도 저장 슬롯에 덮어쓰기">저장</button><button id="restore">불러오기</button></div>
 </div>

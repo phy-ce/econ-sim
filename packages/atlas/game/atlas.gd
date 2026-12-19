@@ -351,6 +351,35 @@ func region(point:Vector2)->int:
 	var id := roundi(mask.get_pixelv(p).r*8.5)
 	return id if id<=7 else 0
 
+func _input(e):
+	if browser and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		# Keep both desktop panels above map labels and below notices.
+		var hit := get_viewport().gui_get_hovered_control()
+		for panel in [details,management]:
+			if hit and (panel == hit or panel.is_ancestor_of(hit)):
+				hud.move_child(panel,hud.slots.notice.get_index()-1)
+				break
+	if not browser or not e is InputEventKey or not e.pressed: return
+	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or e.shift_pressed: return
+	if help.inspecting or help.pinned or clock_panel.locked: return
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner is LineEdit or owner is TextEdit:
+		if e.keycode == KEY_ESCAPE:
+			owner.release_focus()
+			get_viewport().set_input_as_handled()
+		return
+	var key: int = e.physical_keycode if e.physical_keycode else e.keycode
+	if e.echo:
+		if key == KEY_SPACE or key == KEY_PERIOD: get_viewport().set_input_as_handled()
+		return
+	if clock_panel.shortcut(key):
+		get_viewport().set_input_as_handled()
+	elif management.HOTKEYS.has(key):
+		var page: String = management.HOTKEYS[key]
+		if management.visible and management.page == page: management.close()
+		else: management.open(page)
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(e):
 	if e is InputEventKey and e.is_action_pressed("ui_cancel"):
 		command(["escape"])

@@ -14,6 +14,7 @@ const PAGE_HELP := {
 	"news":"왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다.",
 	"trends":"월별 왕국·직종·상품·건물·노동 통계를 기간별로 비교합니다."}
 const PAGES := {"research":"연구","projects":"공사","budget":"예산","laws":"법률","politics":"정치","news":"소식","trends":"통계"}
+const HOTKEYS := {KEY_R:"research",KEY_C:"projects",KEY_B:"budget",KEY_L:"laws",KEY_P:"politics",KEY_N:"news",KEY_T:"trends"}
 const LAW_NAMES := {"land":"토지세","poll":"인두세","income":"소득세","nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지","none":"복지 없음","poor":"구빈법","wage":"임금 보조","universal":"보편 보장"}
 const LAW_TYPES := {"tax":["세법","setTaxLaw"],"invest":["투자법","setInvestLaw"],"welfare":["복지법","setWelfareLaw"]}
 const LAW_EFFECTS := {
@@ -40,6 +41,7 @@ var techs := {}
 var selected_tech := ""
 var tech_filter := "전체"
 var graph_open := false
+var grip := preload("res://window_grip.gd").new()
 var successors := {}
 var locked := true
 var fields := {}
@@ -72,7 +74,7 @@ func _ready():
 	for key in PAGES:
 		var tab := button(header,PAGES[key],open.bind(key))
 		Art.badge(tab,PAGE_ICONS[key],26)
-		Art.hint(tab,PAGES[key],PAGE_HELP[key])
+		Art.hint(tab,PAGES[key]+"  ·  "+OS.get_keycode_string(HOTKEYS.find_key(key)),PAGE_HELP[key])
 		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		tab.add_theme_font_size_override("font_size",12)
@@ -90,6 +92,7 @@ func _ready():
 	scroll.add_child(body)
 	body.add_theme_constant_override("separation",10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grip.attach(self)
 
 func button(parent: Control, caption: String, callback: Callable) -> Button:
 	var b := Button.new()
@@ -127,7 +130,7 @@ func place(density: float):
 	var area := get_viewport_rect().size / density
 	var bottom := area.y - (116 if area.x <= 660 else 90)
 	size = Vector2(minf(404,area.x-20),clampf(bottom-124,115,550))
-	position = Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-size.y) * density
+	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-size.y) * density)
 
 func reset(catalog: Array, locations: Array):
 	close()
