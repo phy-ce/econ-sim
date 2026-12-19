@@ -400,6 +400,20 @@ try {
   await sleep(500)
   await click('#step')
   await wait('day advance after restore', async () => (await evaluate(snapshot))[1] !== saved[1])
+  if(process.argv.includes('--charts')){
+    const advance=async(days,month)=>{
+      await evaluate(`for(let i=0;i<${days};i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))`)
+      await wait('month '+month,()=>evaluate(`$('#date').textContent.includes('${month}월 1일')`),60000)
+    }
+    await advance(28,2)
+    await click('[data-page="trends"]')
+    await capture('pc-chart-first')
+    await advance(30,3)
+    for(const topic of ['construction','budget','assets','productivity']){
+      await evaluate(`atlasTrend('royal:${topic}')`)
+      await capture('pc-chart-'+topic)
+    }
+  }
   if(process.argv.includes('--saves')){
     await evaluate(`new Promise((resolve,reject)=>{
       const req=indexedDB.open('estera-atlas')

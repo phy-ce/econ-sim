@@ -336,6 +336,14 @@ func run():
 		"ticks":[30,60],"realms":[{"id":1,"name":"나라","values":[[1],[2]]}]}
 	office.update("trends",series)
 	check(office.fields.chart.legend.get_child(0).text.ends_with("ƒ2"),"chart")
+	var assets := series.duplicate(true)
+	assets.merge({"topic":"royal:assets","labels":["민간 상회 현금","금융가 자산"],"units":["money","money"],
+		"realms":[{"id":1,"name":"나라","values":[[-4,100],[-2,200]]},{"id":2,"name":"둘","values":[[2,100],[6,130]]}]},true)
+	assets.options.append({"id":"royal:assets","name":"자산과 소유"})
+	office.update("trends",assets)
+	var negative = office.fields.chart.legend.get_child(0)
+	check(negative.get_meta("bar") == Vector2(0.25,0) and negative.get_meta("hint")[1].contains("+ƒ2"),"signed bar and previous delta")
+	check(office.fields.chart.selector.item_count == 2,"replace indicators within a category")
 	var goods_series := series.duplicate(true)
 	goods_series.merge({"kind":"good","topic":"good:grain","labels":["가격","공급"],"units":["percent","amount"],
 		"realms":[{"id":0,"name":"대륙 전체","values":[[90,120],[110,111]]}]},true)

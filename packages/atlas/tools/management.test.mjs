@@ -110,6 +110,18 @@ test('monthly trends separate continental goods from kingdom occupations',()=>{
   const w=createWorld(42)
   for(let i=0;i<30;i++)step(w)
   const month=w.metrics.at(-1)
+  const kingdom=month.kingdoms[w.kingdoms[0].id]
+  for(const [topic,expected] of Object.entries({
+    construction:[kingdom.projects,kingdom.officeLevels,kingdom.pointsPerDay,kingdom.queuePoints,kingdom.levelsState,kingdom.levelsPrivate],
+    budget:[kingdom.revenueWeek,kingdom.govSpendWeek,kingdom.interest,kingdom.feesWeek,kingdom.taxRatio*100],
+    assets:[kingdom.privateCash,kingdom.manorCash,kingdom.financeCash,kingdom.assetsManor,kingdom.assetsFinance,kingdom.levelsManor,kingdom.levelsFinance],
+    productivity:[kingdom.livingCost5,kingdom.peasantIncome,kingdom.valueAddedPerWorker,kingdom.wageShare*100]
+  })){
+    const chart=trends(w,'royal:'+topic)
+    assert.deepEqual(chart.realms[0].values[0],expected)
+    assert.equal(chart.labels.length,expected.length)
+    assert.equal(chart.units.length,expected.length)
+  }
   const good=trends(w,'good:grain')
   assert.deepEqual(good.ticks,[30])
   const g=month.goods.grain
