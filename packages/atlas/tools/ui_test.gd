@@ -278,11 +278,21 @@ func run():
 	var owner_link = panel.industry.ownership_links.get_child(0)
 	owner_link.pressed.emit()
 	check(sent.pop_back() == ["building",1,42] and owner_link.text.contains("ƒ50"),"owner dividend and navigation")
+	check(not panel.industry.shares.visible,"partial ownership is not a full pie")
+	facility.econ.owners.append({"owner":"state","share":0.5,"levels":1,"dividendWeek":0})
+	panel.industry.update_view(facility,cities)
+	var ownership = panel.industry.shares
+	check(ownership.visible and ownership.total == 1.0,"multiple owners")
+	ownership.selected.emit(ownership.entries[0].id)
+	check(panel.industry.share_detail.text.contains("50.00%") and panel.industry.share_detail.text.contains("ƒ50"),"share separate from dividends")
+	panel.industry.update_view({"regionId":2,"list":[]},cities)
+	check(not ownership.visible and not panel.industry.share_detail.visible,"empty region clears owner detail")
 	facility.econ.owners = []
 	facility.holdings = [{"regionId":2,"id":71,"name":"소작지","kind":"rent","share":1}]
 	panel.industry.update_view(facility,cities)
 	owner_link.pressed.emit()
 	check(sent.pop_back() == ["building",2,71] and owner_link.text.contains("지대"),"holding link refresh")
+	check(not ownership.visible and not panel.industry.share_detail.visible,"clear previous ownership")
 	facility.holdings = null
 	panel.industry.upgrades.get_child(0).pressed.emit()
 	check(links.pop_back() == "printing","method technology link")

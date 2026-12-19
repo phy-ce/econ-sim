@@ -201,6 +201,12 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--industry')){
+    await press({x:258,y:217})
+    await sleep(750)
+    await capture('pc-industry',{x:0,y:110,width:370,height:620,scale:1})
+    await press({x:53,y:217})
+  }
   if(process.argv.includes('--politics')){
     await keyPress('p',80,'KeyP')
     await sleep(700)

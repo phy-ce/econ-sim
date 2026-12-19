@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-11 공개 검증 완료 · PC-12 로컬 검증 완료**
+**2026-12-20 · PC-12 공개 검증 완료 · PC-13 로컬 검증 완료**
 
-다음 작업은 PC-13 · 산업 운영 화면의 배당·유보 자산에 대한 툴팁과 복수 소유주 지분 원그래프다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-14 · 산업 운영에서 고용과 현재 일자리 수의 차이, 매출·원가와 주간 이익을 설명하는 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -285,6 +285,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-11 | b4b835d [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511169856) 및 공개 Edge --desktop --pages --people --accounts 통과. game/politics.gd, tools/{ui_test.gd,browser_test.mjs}에서 구성원·영향력 원그래프에 같은 색상을 적용하고 조각 선택으로 승인도 내역을 연다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --politics 통과. 농민 구성원 1,869,061명과 영향력 67.4%를 확인했다. 승인도 설명이 길어지면 목록 하단은 스크롤한다. |
 
 | 2026-12-20 | PC-12 | 31abda4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511490663) 및 공개 Edge --desktop --pages --politics 통과. game/household_detail.gd, tools/ui_test.gd에서 세전 소득 비중과 납세액을 분리하고 단일 소득원을 한 줄로 표시한다. Godot UI에서 임금 90·지대 30·세금 20의 세전 합계 120, 단일 출처와 이전 저장본 확인. Node 20건, 웹 빌드 및 Edge --desktop --people 통과. 브라우저에서는 소작농 판매와 납세를 확인했으며 복수 출처는 Godot UI 예제로 검증했다. |
+
+| 2026-12-20 | PC-13 | 31a9294 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511755965) 및 공개 Edge --desktop --pages --people 통과. game/industry.gd, tools/{ui_test.gd,browser_test.mjs}에 소유 지분 원그래프와 배당·유보 자산 설명 추가. 지분 합계가 불완전하거나 소유주가 한 곳이면 그래프를 숨긴다. Godot UI에서 국가·저택 각 50%와 소유주 이동, 빈 지역 전환 확인. Node 20건, 웹 빌드, Edge --desktop --industry 통과. 실제 시작 농장은 단일 소유주라 공동 소유는 UI 예제로 검증했다. |
 
 ### 세션을 마칠 때
 

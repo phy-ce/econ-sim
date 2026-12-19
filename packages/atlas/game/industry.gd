@@ -22,6 +22,10 @@ var upgrades := VBoxContainer.new()
 var toggle := Button.new()
 var summary := Label.new()
 var owners := Label.new()
+var shares := preload("res://share_ring.gd").new()
+var share_detail := Label.new()
+var owner_id := ""
+const SHARE_COLORS := [Art.MINT,Art.GOLD,Color("8dbcf5"),Color("dc91ae"),Color("a9d77a"),Color("bda1f6"),Art.CORAL]
 var ownership_links := VBoxContainer.new()
 var tabs := HBoxContainer.new()
 var operations := VBoxContainer.new()
@@ -84,6 +88,13 @@ func _ready():
 	operations.add_child(toggle)
 	owners.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	operations.add_child(owners)
+	operations.add_child(shares)
+	shares.caption = "소유 지분"
+	shares.selected.connect(func(id):
+		owner_id = "" if owner_id == id else id
+		display_share())
+	operations.add_child(share_detail)
+	share_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	operations.add_child(ownership_links)
 	add_child(report)
 	add_child(actions)
@@ -141,7 +152,8 @@ func update_view(data: Dictionary, cities: Array):
 		report.hide()
 		operations.show()
 		summary.text = "이 지역에는 건물이 없습니다."
-		for node in [buildings,method,change,toggle,owners,upgrades,ownership_links]: node.hide()
+		for node in [buildings,method,change,toggle,owners,upgrades,ownership_links,shares,share_detail]: node.hide()
+		owner_id = ""
 		list_key = ""
 		method_key = ""
 		current = {}
@@ -209,19 +221,47 @@ func update_view(data: Dictionary, cities: Array):
 	update_actions()
 	show_page(page)
 
+func display_share():
+	share_detail.hide()
+	for item in shares.entries:
+		if item.id == owner_id:
+			share_detail.text = "%s  ·  %.2f%%\n%s" % [item.name,item.size*100,item.explanation]
+			share_detail.show()
+			break
+	if not share_detail.visible: owner_id = ""
+	shares.active = owner_id
+	shares.queue_redraw()
+
 func update_ownership(data: Dictionary, cities: Array):
 	var econ: Dictionary = data.econ
 	var links := []
+	var slices := []
+	var total := 0.0
+	var explanation := "지난주 소유주에게 지급한 금액입니다. 지분은 건물 전체 레벨 중 소유한 레벨의 비율입니다."
+	shares.palette = {}
 	owners.text = "지난주 배당 ƒ" + UI.number(econ.dividendsWeek)
 	if econ.get("hasReserve",false):
-		owners.text += "\n유보 자산 ƒ%s / ƒ%s\n지난주 증감 ƒ%s" % [UI.number(econ.reserve),UI.number(econ.reserveCap),UI.number(econ.reserveWeek)]
+		owners.text += "\n유보 자산 ƒ%s / ƒ%s" % [UI.number(econ.reserve),UI.number(econ.reserveCap)]
+		explanation += "\n유보 자산은 건물이 배당하지 않고 남겨 둔 돈입니다.\nƒ%s / ƒ%s  ·  지난주 증감 ƒ%s" % [UI.full_number(econ.reserve),UI.full_number(econ.reserveCap),UI.full_number(econ.reserveWeek)]
+	Art.hint(owners,"지난주 배당  ·  ƒ"+UI.full_number(econ.dividendsWeek),explanation)
 	for owner in econ.owners:
 		var detail := "%d레벨 · %.2f%% · ƒ%s" % [owner.levels,owner.share*100,UI.number(owner.dividendWeek)]
+		var name_text := "국가"
 		if owner.owner == "state":
 			owners.text += "\n국가  " + detail
 		else:
-			var name_text := str(cities[int(owner.regionId)-1].name) + (" 저택" if owner.owner == "manor" else " 금융가")
+			name_text = str(cities[int(owner.regionId)-1].name) + (" 저택" if owner.owner == "manor" else " 금융가")
 			links.append([owner.regionId,owner.ownerBuildingId,name_text + "\n" + detail])
+		if owner.share <= 0: continue
+		var key := "%d:%d" % [data.id,owner.get("ownerBuildingId",0)]
+		shares.palette[key] = SHARE_COLORS[slices.size()%SHARE_COLORS.size()]
+		total += owner.share
+		slices.append({"id":key,"name":name_text,"short":name_text.get_slice(" ",name_text.count(" ")),
+			"size":owner.share,"value":"지분","explanation":"%d레벨  ·  지난주 배당 ƒ%s" % [owner.levels,UI.full_number(owner.dividendWeek)]})
+	shares.summary = "현재 소유한 건물 레벨을 기준으로 계산합니다."
+	shares.total_text = "%d곳" % slices.size() if slices.size() > 1 and is_equal_approx(total,1.0) else ""
+	shares.update_view(slices if shares.total_text else [],owner_id)
+	display_share()
 	for id in econ.get("ownerless",{}):
 		owners.text += "\n기타 배당 ƒ" + UI.number(econ.ownerless[id])
 	if data.get("holdings") != null:
@@ -242,6 +282,7 @@ func update_ownership(data: Dictionary, cities: Array):
 			b.set_meta("region",int(links[i][0]))
 			b.set_meta("facility",int(links[i][1]))
 			b.text = links[i][2]
+			Art.hint(b,b.text.get_slice("\n",0),"소유·보유 관계를 따라 해당 건물로 이동합니다.\n"+b.text.get_slice("\n",1))
 
 func show_page(index: int):
 	page = index
