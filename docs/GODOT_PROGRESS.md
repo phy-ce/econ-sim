@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-13 공개 검증 완료 · PC-14 로컬 검증 완료**
+**2026-12-20 · PC-14 공개 검증 완료 · PC-15 로컬 검증 완료**
 
-다음 작업은 PC-15 · 지역 선택 직후와 경계 이동 시 불필요한 지도·패널 재배치 줄이기다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-16 · 지역 창의 건설 항목에서 지역별 착공 한도와 부족 사유를 툴팁으로 확인하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -249,46 +249,27 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | UI-23·24 | game/management.gd의 세법 비교와 장부 펼치기, help.gd와 visuals.gd의 도움말을 시간·지도·건설·시장·연구·예산에 연결했다. quotes.gd는 정렬 지표 하나만 표시한다. Node 18건과 Godot UI 검사, 웹 빌드, Edge --hints 통과. 1366px 첫 툴팁 높이와 360px 도움말 표시를 확인하고 건설 선택과 닫기 후 저장본 발주가 0건임을 검사했다. 실제 터치 기기 미검증. |
 | 2026-12-19 | Pages·QA-09 | 0d3d44f로 Godot만 배포하도록 전환했다. 첫 빌드의 템플릿 경로 오류를 b627f55로 고쳐 Actions 50459722633이 성공했다. 커밋에서 추출한 워커 테스트 3건 통과. Edge 터치 에뮬레이션에서 건설 설명을 열고 닫을 때 2건이 발주되어 game/help.gd에서 원본 터치도 소비하도록 수정했다. tools/browser_test.mjs의 --hints에 터치 검사를 추가했다. 로컬 재빌드·UI 검사와 터치 재검사 통과, 저장된 발주 0건 확인. |
 | 2026-12-19 | QA-10 | de78df4 [배포 성공](https://github.com/phy-ce/econ-sim/actions/runs/50459973645). 공개 주소에서 `node packages/atlas/tools/browser_test.mjs --pages --hints` 통과. 지역 탐색, 세금, 증축, 하루 진행, 새 게임, 저장·복원 및 360px 터치 도움말을 검사했다. 도움말에서 건설을 눌러도 발주 0건, 로컬 별도 검사에서 닫은 뒤 정상 터치 1회로 1건 확인. 실제 모바일 기기 미검증. 기존 웹 게임과 Godot 저장 공간은 분리되어 있다. |
-
 | 2026-12-19 | UI-25 | 미커밋 packages/atlas/game/{politics,management}.gd와 tools/{management.mjs,management.test.mjs,ui_test.gd,browser_test.mjs}. 영향력과 승인도를 한 줄로 표시하고 법별 점수와 심의 중 반영분을 도움말로 분리했다. 법안별 조건과 기존 igChangeShock의 집단별 제안 반응을 표시한다. 장기 효과 예측은 미구현. Node 19건, Godot UI 검사, 웹 빌드, Edge --panels 통과. 360px에서 6개 집단, 선택 행 대비와 승인도 도움말을 확인하고 데스크톱에서 인두세 조건 및 반응을 확인했다. 실기기와 공개 배포는 이번 범위에서 미검증. |
-
 | 2026-12-19 | UI-26·MGMT-51·52 | 미커밋 game/{management,market_chart,region_panel}.gd, tools/{management,markets,markets.test,browser_test}.mjs, tools/ui_test.gd. 건설점 기록 없음과 대기를 구분하고 취소 손실과 예치금 반환액을 확인 화면에 유지했다. 분류·정렬 시 배정 순서 변경을 숨긴다. 시장에서 생산 건물 및 소비 건물의 예상 투입량을 조회한다. Node 20건·Godot UI·웹 빌드·Edge --panels 통과. 360px에서 공구 소비 3곳과 벌목장 이동, 두 행정청 증축 및 상한 3.5점씩 배정, 상세 펼치기를 확인했다. |
-
 | 2026-12-19 | MGMT-53·54·55 | 미커밋 game/{atlas,management,trends,tech_graph}.gd, tools/{economy,management,management.test,trends,browser_test}.mjs, tools/ui_test.gd. 검색 전에 유형을 함께 적용하고 새 월간 통계에 기록 누락과 0 구분을 추가했다. 연결도에서 선택과 연구 명령을 분리했다. 웹 빌드·Godot UI·Node 20건·Edge --inspect 및 --panels 통과. 360px 세 왕국의 농부 임금 및 농장 레벨, 소식 필터, 기술 연결도에서 기계식 식품 가공 선택과 상세 복귀 확인. 좁은 버튼의 식품 표기를 줄이고 목표까지 총 연구점으로 맞췄다. |
-
 | 2026-12-19 | SAVE-01 | 미커밋 game/{atlas,map_controls}.gd, web/atlas.js, tools/{economy,browser_test}.mjs, tools/ui_test.gd, README.md. 수동·월별 슬롯과 읽기 전용 이전 웹 저장 목록을 추가하고 시드 0을 구분했다. Node 20건, Godot UI, 웹 빌드, Edge --saves 통과. 임시 프로필에서 수동 복원, 메뉴로 자동 저장 켜기, 30일째 자동 저장, 이전 키에 둔 테스트 저장 복원과 원본 보존, 손상된 저장 거부 확인. 실제 사용자의 이전 저장은 읽지 않았다. |
-
 | 2026-12-19 | NAV-01 | game/{atlas,region_panel,population}.gd, tools/ui_test.gd, tools/browser_test.mjs. 지역별 탭과 산업·가계·시장 선택을 기록하고 지역 가격 목록의 공급·수요를 툴팁으로 옮겼다. Godot UI, 웹 빌드, Node 20건, Edge --panels 통과. 모바일 너비에서 공구 소비 목록 → 벌목장 → 이전 화면 → 앞으로 이동을 검증했다. |
-
 | 2026-12-19 | 배포 722b53e | [Actions 50465742532](https://github.com/phy-ce/econ-sim/actions/runs/50465742532) 성공. 공개 주소에서 Edge --desktop --pages --saves 통과. 새 지도, 수동·월별·이전 저장 복원, 세금과 증축, 탐색을 확인했다. |
-
 | 2026-12-19 | PC-01 | game/{atlas,management,region_panel,map_controls,time_controls,window_grip}.gd, web/{hud.css,index.html,atlas.js}, tools/{ui_test.gd,browser_test.mjs}, README.md. 3배속, Space·숫자키·왕실 단축키와 창 이동·초기화. 검색 Esc가 창까지 닫아 탐색 검사가 실패한 뒤 입력 종료를 별도 처리했다. Node 20건, Godot UI, 웹 빌드, Edge --desktop --workspace 재검사 통과. |
-
 | 2026-12-19 | PC-02 | 6ec1c61 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50466757335) 및 공개 Edge --desktop --workspace 통과. game/{atlas,map_controls,window_grip}.gd, tools/{economy,browser_test}.mjs, tools/ui_test.gd, web/index.html. PC 지도 오른쪽에 7개 바로가기와 미확인 소식 배지 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --dock에서 미확인 1건 → 0건, 연구 화면 열기·닫기 및 저장 복원 통과. |
-
 | 2026-12-19 | PC-03 | 4a5283e [배포](https://github.com/phy-ce/econ-sim/actions/runs/50468023625) 및 공개 Edge --desktop --dock 통과. game/trends.gd, tools/{trends,management.test,browser_test}.mjs, tools/ui_test.gd에 건설·주간 재정·자산과 소유·생활비와 생산성, 부호가 있는 비교 막대와 직전 기록 대비 도움말 추가. Node 20건, Godot UI, 웹 빌드와 Edge --desktop --charts 통과. 1366×800에서 두 달 경과 후 세 왕국을 동시에 볼 수 있도록 그래프 높이를 조정했다. |
-
 | 2026-12-19 | PC-04 | 5dde9e4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50494214356) 및 공개 Edge --desktop --pages --charts 통과. game/{atlas,help,trade_hint}.gd, tools/{browser_test.mjs,ui_test.gd}에서 교역선 강조와 양방향 상위 3개 화물 도움말을 추가했다. Godot UI, Node 20건, 웹 빌드, Edge --desktop --trade 통과. 남부 습지행 공구 128 표시를 확인했다. 지역별 상대 교역처는 다음 절에서 보완한다. |
-
 | 2026-12-19 | PC-05 | 7b84f4f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50496242830) 성공. 공개 Edge --desktop --pages --trade 첫 실행 시간 초과 후 단독 재실행 통과. game/region_panel.gd, tools/{browser_test.mjs,ui_test.gd}, README.md에 상품별 운송 상대 지역과 수량 도움말을 추가했다. Godot UI에서 발송·도착·화물 소진, Node 20건, 웹 빌드와 로컬 Edge --desktop --trade 통과. 거래 탭은 아직 텍스트 중심이다. |
-
 | 2026-12-19 | PC-06 | 5ecad2b [배포](https://github.com/phy-ce/econ-sim/actions/runs/50497000226)와 공개 Edge --desktop --pages --trade 통과. game/{market_chart,region_panel,time_controls}.gd와 tools/{browser_test.mjs,ui_test.gd}에서 공통 숫자 표기를 k/M/B/T로 축약하고 인구·수급·공사비·왕실 현금 전체 값과 거래량 비교 막대를 추가했다. Godot UI, Node 20건, 웹 빌드 통과. 로컬 서버 종료로 시간 초과 후 서버 재시작, Edge --desktop --trade 재검사 통과. 국고 ƒ11.1M과 도움말 ƒ11,104,629를 확인했다. |
-
 | 2026-12-19 | PC-07 | 38ece18 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50497851556)와 공개 Edge --desktop --pages --trade 통과. game/management.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에 예산 9개 항목의 정의와 전체 금액, 신용 한도 설명을 추가하고 Button 정렬 오류를 수정했다. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --accounts 통과. 주조 이름과 관세 금액에 올린 도움말을 확인했다. 세법별 설명은 다음 절에 보완한다. |
-
 | 2026-12-19 | PC-08 | 222fc4e [배포](https://github.com/phy-ce/econ-sim/actions/runs/50498185669) 및 공개 Edge --desktop --pages --accounts 통과. game/{management,budget_detail}.gd, tools/{ui_test.gd,browser_test.mjs}에 징수율과 세법 3종, 주간 세입 차액, 납세 인구 도움말 추가. Godot UI, Node 20건, 웹 빌드 통과. Edge 첫 검사 시간 초과 후 단독 --desktop --accounts 재실행 통과. 인두세 ƒ56,874와 현행 대비 ƒ-83,548을 확인했다. |
-
 | 2026-12-19 | PC-09 | 708eac8 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500060133) 및 공개 Edge --desktop --pages --accounts 통과. game/{region_panel,population,population_ring}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 PC 지역 창 높이 고정, 인구 원그래프와 색상 범례, 선택한 가계 자동 스크롤 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --people 통과. 소작농 94.5%와 661,540명, 클릭 후 가계 수지 확인. 로컬 마우스 해제부터 선택 반영 10ms는 실제 화면 출력 시간과 다르다. |
-
 | 2026-12-19 | PC-10 | 0c3a68f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500389983) 및 공개 Edge --desktop --pages --people 통과. 공개 마우스 해제에서 선택까지 13.2ms. game/{share_ring,population,management}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 인구 원그래프를 공용으로 분리하고 주간 수입·지출 원그래프와 색 범례, 항목별 도움말과 상세 이동 추가. Godot UI, Node 20건, 웹 빌드, Edge --desktop --people --accounts 통과. 국영 손익의 부호 변경과 주조 ƒ48,600 비중 25.7%를 확인했다. |
-
 | 2026-12-20 | PC-11 | b4b835d [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511169856) 및 공개 Edge --desktop --pages --people --accounts 통과. game/politics.gd, tools/{ui_test.gd,browser_test.mjs}에서 구성원·영향력 원그래프에 같은 색상을 적용하고 조각 선택으로 승인도 내역을 연다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --politics 통과. 농민 구성원 1,869,061명과 영향력 67.4%를 확인했다. 승인도 설명이 길어지면 목록 하단은 스크롤한다. |
-
 | 2026-12-20 | PC-12 | 31abda4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511490663) 및 공개 Edge --desktop --pages --politics 통과. game/household_detail.gd, tools/ui_test.gd에서 세전 소득 비중과 납세액을 분리하고 단일 소득원을 한 줄로 표시한다. Godot UI에서 임금 90·지대 30·세금 20의 세전 합계 120, 단일 출처와 이전 저장본 확인. Node 20건, 웹 빌드 및 Edge --desktop --people 통과. 브라우저에서는 소작농 판매와 납세를 확인했으며 복수 출처는 Godot UI 예제로 검증했다. |
-
 | 2026-12-20 | PC-13 | 31a9294 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511755965) 및 공개 Edge --desktop --pages --people 통과. game/industry.gd, tools/{ui_test.gd,browser_test.mjs}에 소유 지분 원그래프와 배당·유보 자산 설명 추가. 지분 합계가 불완전하거나 소유주가 한 곳이면 그래프를 숨긴다. Godot UI에서 국가·저택 각 50%와 소유주 이동, 빈 지역 전환 확인. Node 20건, 웹 빌드, Edge --desktop --industry 통과. 실제 시작 농장은 단일 소유주라 공동 소유는 UI 예제로 검증했다. |
-
 | 2026-12-20 | PC-14 | 9e60445 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512040699) 및 공개 Edge --desktop --pages --industry 통과. game/{industry,operating_flow}.gd, tools/{ui_test.gd,browser_test.mjs}에서 고용 과부족과 가동률·일 이익·주간 이동평균·비용 도움말 추가. Godot UI에서 일자리 0, 정원 초과·미달과 차액 확인. Node 20건, 웹 빌드, Edge --desktop --industry 통과. 남부 습지 농장 450명 고용과 일자리 400개, 주간 추정 ƒ-1,804 확인. |
+| 2026-12-20 | PC-15 | 762a0b2 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512254009) 및 공개 Edge --desktop --pages --industry 통과. game/{atlas,region_panel}.gd, tools/browser_test.mjs에서 마우스 경계 이동 시 셰이더와 도시 버튼만 갱신하고 확대 중심 계산을 통합했다. PC에서 내용 높이 변경마다 창을 재배치하지 않는다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --layout --people --workspace 통과. 경계 이동 시 전체 배치 호출 0회, 확대 시 1회, 선택 반영 11.8ms 확인. 실제 모니터 출력 지연은 별도다. |
 
 ### 세션을 마칠 때
 

@@ -251,7 +251,8 @@ func _ready():
 	border_title.text = "접경 지역 · 직통 교역로 없음"
 	body.add_child(border_title)
 	body.add_child(borders)
-	body.minimum_size_changed.connect(resize_panel)
+	body.minimum_size_changed.connect(func():
+		if get_viewport_rect().size.x / scale.x < 810: resize_panel())
 	Art.hint(market,"상품 선택","선택한 상품의 가격과 수급을 표시합니다. 시장 탭에서 다른 지역과 비교할 수 있습니다.")
 	Art.hint(price,"시장 가격","선택한 상품 한 단위의 현재 가격입니다. 자국·세계 가격은 거래량을 반영한 평균입니다.")
 	Art.hint(balance,"공급과 수요","민트색은 판매 제안량, 주황색은 구매 주문량의 상대 비중입니다. 실제 거래량은 시장의 거래 탭에서 확인하세요.")

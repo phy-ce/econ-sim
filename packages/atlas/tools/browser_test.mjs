@@ -170,6 +170,23 @@ try {
   }
   await click('#labels button:nth-child(4)')
   await wait('region', () => evaluate('current===model.cities[3].id'))
+  if(process.argv.includes('--layout')){
+    await evaluate(`(()=>{
+      window.frameCalls=0
+      window.realFrame=window.atlasFrame
+      window.atlasFrame=(...args)=>{window.frameCalls++;realFrame(...args)}
+    })()`)
+    for(const [x,y] of [[460,545],[640,315],[810,533],[1080,550]]){
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
+      await sleep(120)
+    }
+    assert.equal(await evaluate('frameCalls'),0,'map hover skips layout')
+    await evaluate("send('zoom',1.2)")
+    await sleep(450)
+    assert.equal(await evaluate('frameCalls'),1,'only one zoom layout')
+    await evaluate("window.atlasFrame=realFrame;send('zoom',1/1.2)")
+    await sleep(400)
+  }
   if(process.argv.includes('--trade')){
     await click('nav [data-mode="2"]')
     await wait('trade',()=>evaluate('layer===2'))

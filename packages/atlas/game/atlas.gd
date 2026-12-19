@@ -112,11 +112,14 @@ func sync_panels():
 		hud.shortcuts[key].set_pressed_no_signal(management.visible and management.page == key)
 	hud.legend.sync(mode,chosen == 0 and not management.visible)
 
-func refresh():
+func refresh(pivot := Vector2.INF):
 	var size := get_viewport_rect().size
 	if size.x == 0 or size.y == 0: return
 	var bounds := Vector2(mask.get_size())
 	zoom = maxf(minf(size.x/1580.,size.y/1020.),maxf(size.x/bounds.x,size.y/bounds.y))*factor
+	if pivot.is_finite():
+		# Keep the world point under the pointer fixed before clamping to the map.
+		center = to_local(pivot)-(pivot-size*0.5)/zoom
 	var half := size/(2.*zoom)
 	center = center.clamp(half-origin,bounds-half-origin)
 	scale = Vector2.ONE*zoom
@@ -134,11 +137,8 @@ func refresh():
 		browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
 
 func magnify(amount:float,pivot:Vector2):
-	var before := to_local(pivot)
 	factor = clampf(factor*amount,1.,4.)
-	refresh()
-	center += before-to_local(pivot)
-	refresh()
+	refresh(pivot)
 
 func change_time(rate: int):
 	speed = maxi(rate, 0)
@@ -365,7 +365,10 @@ func command(args:Array):
 			if chosen and args.size()>2:
 				var city = data.cities[chosen-1]
 				center = Vector2(city.x,city.y)
-		"zoom": magnify(float(args[1]),get_viewport_rect().size*.5)
+		"zoom":
+			hover = 0
+			magnify(float(args[1]),get_viewport_rect().size*.5)
+			return
 		"reset":
 			center = Vector2(800,520)
 			factor = 1.
@@ -433,8 +436,11 @@ func _unhandled_input(e):
 			dragging = false
 			var id := region(e.position)
 			if hover != id:
+				if browser:
+					if hover: hud.slots["city%d" % hover].set_pressed_no_signal(hover == chosen)
+					if id: hud.slots["city%d" % id].set_pressed_no_signal(true)
 				hover = id
-				refresh()
+				surface.set_shader_parameter("hover",float(hover))
 
 func _process(delta):
 	time += delta
