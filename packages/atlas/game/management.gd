@@ -30,6 +30,11 @@ const LAW_EFFECTS := {
 	"wage":"임금 일자리에서 일하는 주민에게 부족한 소득을 보조합니다.",
 	"universal":"소작농, 실업자와 임금 근로자에게 부족한 소득을 보조합니다."}
 const BUDGET := {"tax":"세금","wages":"정부 임금","stateFirms":"국영 사업 손익","build":"왕실 공사","welfare":"복지","tariffs":"관세","mint":"주조","goods":"원료","interest":"국채 이자"}
+const ACCOUNT_COLORS := {
+	"tax":Color("77dcb9"),"mint":Color("f7ca71"),"tariffs":Color("88c4fa"),
+	"wages":Color("e8ae67"),"stateFirms":Color("f18a79"),"build":Color("be9def"),
+	"goods":Color("7ac7d8"),"welfare":Color("aed575"),"interest":Color("f098c4")
+}
 const ACCOUNT_HELP := {
 	"tax":"현재 세법에 따라 주민에게 거두는 돈입니다. 세금 단계와 주민의 저축액, 징수율에 따라 달라집니다.",
 	"wages":"행정청과 학교 직원에게 국고에서 지급하는 임금입니다. 건축사무소 임금은 국영 사업 손익에 포함됩니다.",
@@ -655,10 +660,13 @@ func budget():
 		fields.compare = button(net,"단계 비교·한도",compare_budget.bind("tax"))
 		Art.hint(fields.compare,"예산 비교","정책을 바꾸지 않고 5단계 예상 수지와 남은 신용 한도를 봅니다.")
 		var flow := row()
-		fields.income = Art.stat(flow,"주간 수입","coin")
-		fields.expense = Art.stat(flow,"주간 지출","ev-price")
-		fields.income.add_theme_color_override("font_color",Art.MINT)
-		fields.expense.add_theme_color_override("font_color",Art.CORAL)
+		for side in ["income","expense"]:
+			var ring := preload("res://share_ring.gd").new()
+			ring.palette = ACCOUNT_COLORS
+			ring.caption = "주간 수입" if side == "income" else "주간 지출"
+			ring.selected.connect(show_budget_detail)
+			flow.add_child(ring)
+			fields[side] = ring
 		fields.balance = Art.meter(Art.MINT,Art.CORAL)
 		body.add_child(fields.balance)
 		line("정책 단계  ·  선택 즉시 적용",12).add_theme_color_override("font_color",Art.SOFT)
@@ -673,6 +681,12 @@ func budget():
 		body.add_child(HSeparator.new())
 		for item in data.lines:
 			var group := row()
+			var swatch := ColorRect.new()
+			swatch.color = ACCOUNT_COLORS[item.key]
+			swatch.custom_minimum_size = Vector2(8,8)
+			swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			group.add_child(swatch)
+			fields["swatch_"+item.key] = swatch
 			var link := button(group,BUDGET[item.key],show_budget_detail.bind(item.key))
 			fields["link_"+item.key] = link
 			Art.badge(link,ACCOUNT_ICONS[item.key],24)
@@ -684,11 +698,20 @@ func budget():
 			fields["amount_"+item.key] = amount
 	fields.total.text = "예상 순수지\nƒ" + UI.number(data.net)
 	Art.hint(fields.total,"주간 예상 순수지  ·  ƒ"+UI.full_number(data.net),"주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다.")
-	Art.hint(fields.income,"주간 수입  ·  ƒ"+UI.full_number(data.income),"이번 주에 국고로 들어올 것으로 예상되는 돈입니다.")
-	Art.hint(fields.expense,"주간 지출  ·  ƒ"+UI.full_number(absf(data.expense)),"이번 주에 국고에서 나갈 것으로 예상되는 돈입니다.")
 	fields.total.add_theme_color_override("font_color",Art.MINT if data.net >= 0 else Art.CORAL)
-	fields.income.text = "ƒ" + UI.number(data.income)
-	fields.expense.text = "ƒ" + UI.number(absf(data.expense))
+	var slices := {"income":[],"expense":[]}
+	for item in data.lines:
+		if item.weekly == 0: continue
+		var side := "income" if item.weekly > 0 else "expense"
+		slices[side].append({"id":item.key,"name":BUDGET[item.key],"size":absf(item.weekly),
+			"short":"국영 손익" if item.key == "stateFirms" else BUDGET[item.key],
+			"value":"ƒ"+UI.full_number(item.weekly),"explanation":ACCOUNT_HELP[item.key]})
+	for side in slices:
+		var amount := absf(data[side])
+		var ring = fields[side]
+		ring.total_text = "ƒ"+UI.number(amount)
+		ring.summary = "ƒ"+UI.full_number(amount)+"\n"+("이번 주에 국고로 들어올 예상 금액입니다." if side == "income" else "이번 주에 국고에서 나갈 예상 금액입니다.")
+		ring.update_view(slices[side],"")
 	fields.balance.value = 100.0*data.income/maxf(0.001,data.income+absf(data.expense))
 	for key in data.steps:
 		for i in 5:
@@ -700,6 +723,7 @@ func budget():
 				UI.full_number(estimate),"+" if diff>0 else "",UI.full_number(diff)])
 	for item in data.lines:
 		var amount: Button = fields["amount_"+item.key]
+		fields["swatch_"+item.key].modulate.a = 0.2 if item.weekly == 0 else 1.0
 		amount.text = "ƒ" + UI.number(item.weekly)
 		for control in [fields["link_"+item.key],amount]:
 			Art.hint(control,BUDGET[item.key]+"  ·  주간 ƒ"+UI.full_number(item.weekly),ACCOUNT_HELP[item.key]+"\n누르면 세부 내역을 봅니다.")

@@ -232,10 +232,10 @@ func run():
 	var ring = people.ring
 	var origin: Vector2 = ring.size/2
 	check(ring.visible and ring.total == 100 and ring.sector(origin) == -1,"population ring center")
-	var minority := family.duplicate()
+	var minority = ring.entries[0].duplicate()
 	minority.id = "expert"
 	minority.size = 25
-	ring.update_view([family,minority],"")
+	ring.update_view([ring.entries[0],minority],"")
 	ring.point_at(origin+Vector2(-26,-43))
 	check(ring.hovered == 1 and ring.get_meta("hint")[1].contains("20.0%"),"minority population slice")
 	people.render()
@@ -519,8 +519,14 @@ func test_budget_comparison(office, sent: Array):
 		"steps":{"tax":2,"wages":3,"welfare":1},"lines":[],
 		"netByLevel":{"tax":[50,100,150,200,250],"wages":[140,120,100,80,60],"welfare":[100,60,20,-20,-60]}}
 	office.open("budget")
-	for key in office.BUDGET: preview.lines.append({"key":key,"weekly":12345})
+	for key in office.BUDGET: preview.lines.append({"key":key,"weekly":-12345 if key == "stateFirms" else 12345})
 	office.update("budget",preview)
+	check(office.fields.expense.total == 12345 and office.fields.income.total == 8*12345,"state loss counts as spending")
+	preview.lines[2].weekly = 12345
+	office.update("budget",preview)
+	check(office.fields.expense.total == 0 and office.fields.income.total == 9*12345,"state profit moves to revenue")
+	office.fields.income.selected.emit("mint")
+	check(sent.pop_back() == ["budget_detail","mint",false],"open budget slice")
 	for item in preview.lines:
 		var hint = office.fields["link_"+item.key].get_meta("hint")
 		check(hint == office.fields["amount_"+item.key].get_meta("hint") and hint[0].contains("12,345"),"budget help "+item.key)

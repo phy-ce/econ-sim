@@ -10,7 +10,7 @@ var data := {}
 var tabs: Array[Button] = []
 var page := 0
 var rows := VBoxContainer.new()
-var ring := preload("res://population_ring.gd").new()
+var ring := preload("res://share_ring.gd").new()
 var expanded := ""
 var restore_goods := false
 var signature := ""
@@ -27,6 +27,8 @@ func _ready():
 		b.pressed.connect(change_page.bind(tabs.size()))
 		tabs.append(b)
 		header.add_child(b)
+	ring.palette = {"unskilled":Color("76ddbd"),"farmer":Color("f7ca71"),"skilled":Color("87b9ff"),"expert":Color("f28f78"),"gentry":Color("c2a0ef"),"peasant":Color("aed575"),"capitalist":Color("ef98c0"),"aristocrat":Color("72cdda")}
+	ring.caption = "총인구"
 	add_child(ring)
 	ring.selected.connect(expand)
 	add_child(rows)
@@ -76,7 +78,16 @@ func label():
 
 func render():
 	var entries: Array = data.get("households" if page == 0 else "wages",[])
-	ring.update_view(entries if page == 0 else [],expanded)
+	var slices := []
+	var total := 0.0
+	if page == 0:
+		for h in entries:
+			total += h.size
+			slices.append({"id":h.id,"name":h.name,"size":h.size,"value":UI.full_number(h.size)+"명",
+				"explanation":"생활수준 %.1f  ·  1인 소득 ƒ%.2f" % [h.sol,h.income]})
+	ring.total_text = UI.number(total) if total > 0 else ""
+	ring.summary = UI.full_number(total)+"명  ·  아래 목록에서도 계층을 선택할 수 있습니다."
+	ring.update_view(slices,expanded)
 	var key := JSON.stringify([page,entries.map(func(h): return h.name)])
 	if signature != key:
 		signature = key
@@ -90,7 +101,7 @@ func render():
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.custom_minimum_size.y = 37 if page == 0 else 59
 			Art.badge(b,h.id,26 if page == 0 else 44)
-			var tint: Color = ring.PALETTE.get(h.id,Art.SOFT)
+			var tint: Color = ring.palette.get(h.id,Art.SOFT)
 			Art.bottom_bar(b,tint if page == 0 else Art.GOLD)
 			if page == 0:
 				var swatch := ColorRect.new()
@@ -125,7 +136,6 @@ func render():
 			rows.get_child(2+i*2).text = text
 			rows.get_child(2+i*2).visible = w.id == expanded
 		return
-	var total: float = ring.total
 	for i in entries.size():
 		var h: Dictionary = entries[i]
 		var entry: Button = rows.get_child(i*2)

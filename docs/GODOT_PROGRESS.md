@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-08 공개 검증 완료 · PC-09 로컬 검증 완료**
+**2026-12-19 · PC-09 공개 검증 완료 · PC-10 로컬 검증 완료**
 
-다음 작업은 PC-10 · 왕실 예산의 수입·지출 구성을 각각 도넛형 원그래프로 비교하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-11 · 정치 탭에서 이해집단별 영향력 구성을 한눈에 보여주는 원그래프다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -155,7 +155,7 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 | state | 현금, 국채와 신용 한도, 예산 상세와 정책 단계 비교, 투자법·세법·복지법, 왕국별 이해집단과 승인 요인과 세법별 예상액 | 법률별 장기 효과 |
 | research | 연구 선택·중단, 선행·후속 기술과 해금 효과, 상태 필터와 검색, 연구 경로와 전체 연결도 | 실제 기기 조작 검증 |
 | news | 자국·안 읽음·경보·전체 및 유형 필터, 더 보기, 검색과 관련 화면 이동, 회사 상세 | 분류는 연결된 화면 기준 |
-| trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계, 건물·노동 통계와 기간 선택 | 건설 및 자산 추이 |
+| trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계, 건물·노동 통계와 기간 선택, 건설·재정·소유·생산성 비교 | 장기 기록 검증 |
 
 React의 창 배치·탐색 이력과 언어 전환은 별도 대조 대상이다.
 
@@ -279,6 +279,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | PC-08 | 222fc4e [배포](https://github.com/phy-ce/econ-sim/actions/runs/50498185669) 및 공개 Edge --desktop --pages --accounts 통과. game/{management,budget_detail}.gd, tools/{ui_test.gd,browser_test.mjs}에 징수율과 세법 3종, 주간 세입 차액, 납세 인구 도움말 추가. Godot UI, Node 20건, 웹 빌드 통과. Edge 첫 검사 시간 초과 후 단독 --desktop --accounts 재실행 통과. 인두세 ƒ56,874와 현행 대비 ƒ-83,548을 확인했다. |
 
 | 2026-12-19 | PC-09 | 708eac8 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500060133) 및 공개 Edge --desktop --pages --accounts 통과. game/{region_panel,population,population_ring}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 PC 지역 창 높이 고정, 인구 원그래프와 색상 범례, 선택한 가계 자동 스크롤 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --people 통과. 소작농 94.5%와 661,540명, 클릭 후 가계 수지 확인. 로컬 마우스 해제부터 선택 반영 10ms는 실제 화면 출력 시간과 다르다. |
+
+| 2026-12-19 | PC-10 | 0c3a68f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500389983) 및 공개 Edge --desktop --pages --people 통과. 공개 마우스 해제에서 선택까지 13.2ms. game/{share_ring,population,management}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 인구 원그래프를 공용으로 분리하고 주간 수입·지출 원그래프와 색 범례, 항목별 도움말과 상세 이동 추가. Godot UI, Node 20건, 웹 빌드, Edge --desktop --people --accounts 통과. 국영 손익의 부호 변경과 주조 ƒ48,600 비중 25.7%를 확인했다. |
 
 ### 세션을 마칠 때
 

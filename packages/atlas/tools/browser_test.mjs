@@ -204,7 +204,10 @@ try {
   if(process.argv.includes('--accounts')){
     await keyPress('b',66,'KeyB')
     await sleep(600)
-    await dragPanel(1264,410,0,203)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:934,y:384})
+    await sleep(750)
+    await capture('pc-budget-shares',{x:760,y:200,width:606,height:520,scale:1})
+    await dragPanel(1264,410,0,264)
     await sleep(500)
     for(const [name,x,y] of [['mint',962,596],['tariff',1180,553]]){
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
