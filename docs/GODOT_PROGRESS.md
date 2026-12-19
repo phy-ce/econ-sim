@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-09 공개 검증 완료 · PC-10 로컬 검증 완료**
+**2026-12-20 · PC-10 공개 검증 완료 · PC-11 로컬 검증 완료**
 
-다음 작업은 PC-11 · 정치 탭에서 이해집단별 영향력 구성을 한눈에 보여주는 원그래프다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-12 · 가계 소득 출처의 구성비와 납세액을 구분하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -281,6 +281,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | PC-09 | 708eac8 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500060133) 및 공개 Edge --desktop --pages --accounts 통과. game/{region_panel,population,population_ring}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 PC 지역 창 높이 고정, 인구 원그래프와 색상 범례, 선택한 가계 자동 스크롤 추가. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --people 통과. 소작농 94.5%와 661,540명, 클릭 후 가계 수지 확인. 로컬 마우스 해제부터 선택 반영 10ms는 실제 화면 출력 시간과 다르다. |
 
 | 2026-12-19 | PC-10 | 0c3a68f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50500389983) 및 공개 Edge --desktop --pages --people 통과. 공개 마우스 해제에서 선택까지 13.2ms. game/{share_ring,population,management}.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에서 인구 원그래프를 공용으로 분리하고 주간 수입·지출 원그래프와 색 범례, 항목별 도움말과 상세 이동 추가. Godot UI, Node 20건, 웹 빌드, Edge --desktop --people --accounts 통과. 국영 손익의 부호 변경과 주조 ƒ48,600 비중 25.7%를 확인했다. |
+
+| 2026-12-20 | PC-11 | b4b835d [배포](https://github.com/phy-ce/econ-sim/actions/runs/50511169856) 및 공개 Edge --desktop --pages --people --accounts 통과. game/politics.gd, tools/{ui_test.gd,browser_test.mjs}에서 구성원·영향력 원그래프에 같은 색상을 적용하고 조각 선택으로 승인도 내역을 연다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --politics 통과. 농민 구성원 1,869,061명과 영향력 67.4%를 확인했다. 승인도 설명이 길어지면 목록 하단은 스크롤한다. |
 
 ### 세션을 마칠 때
 

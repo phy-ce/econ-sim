@@ -201,6 +201,15 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--politics')){
+    await keyPress('p',80,'KeyP')
+    await sleep(700)
+    const clip={x:810,y:160,width:520,height:570,scale:1}
+    await capture('pc-groups',clip)
+    await press({x:1118,y:364})
+    await capture('pc-group-detail',clip)
+    await keyPress('p',80,'KeyP')
+  }
   if(process.argv.includes('--accounts')){
     await keyPress('b',66,'KeyB')
     await sleep(600)
