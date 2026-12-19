@@ -166,6 +166,14 @@ try {
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:103,y:389})
     await sleep(800)
     await capture('pc-freight')
+    await press({x:122,y:218})
+    await capture('pc-market-tabs')
+    await press({x:208,y:441})
+    await capture('pc-transactions')
+    await press({x:52,y:218})
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:476,y:770})
+    await sleep(800)
+    await capture('pc-money')
     await click('nav [data-mode="0"]')
   }
   if(process.argv.includes('--dock')){

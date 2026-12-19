@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-04 공개 검증 완료 · PC-05 로컬 검증 완료**
+**2026-12-19 · PC-05 공개 검증 완료 · PC-06 로컬 검증 완료**
 
-다음 작업은 PC-06 · 시장 거래 탭에서 오늘 거래량과 평균을 막대로 비교하고 재판매 집계 기준을 도움말로 옮기는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-07 · 주조와 관세를 포함한 예산 항목별 용어 및 전체 금액 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -271,6 +271,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | PC-04 | 5dde9e4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50494214356) 및 공개 Edge --desktop --pages --charts 통과. game/{atlas,help,trade_hint}.gd, tools/{browser_test.mjs,ui_test.gd}에서 교역선 강조와 양방향 상위 3개 화물 도움말을 추가했다. Godot UI, Node 20건, 웹 빌드, Edge --desktop --trade 통과. 남부 습지행 공구 128 표시를 확인했다. 지역별 상대 교역처는 다음 절에서 보완한다. |
 
 | 2026-12-19 | PC-05 | 7b84f4f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50496242830) 성공. 공개 Edge --desktop --pages --trade 첫 실행 시간 초과 후 단독 재실행 통과. game/region_panel.gd, tools/{browser_test.mjs,ui_test.gd}, README.md에 상품별 운송 상대 지역과 수량 도움말을 추가했다. Godot UI에서 발송·도착·화물 소진, Node 20건, 웹 빌드와 로컬 Edge --desktop --trade 통과. 거래 탭은 아직 텍스트 중심이다. |
+
+| 2026-12-19 | PC-06 | 5ecad2b [배포](https://github.com/phy-ce/econ-sim/actions/runs/50497000226)와 공개 Edge --desktop --pages --trade 통과. game/{market_chart,region_panel,time_controls}.gd와 tools/{browser_test.mjs,ui_test.gd}에서 공통 숫자 표기를 k/M/B/T로 축약하고 인구·수급·공사비·왕실 현금 전체 값과 거래량 비교 막대를 추가했다. Godot UI, Node 20건, 웹 빌드 통과. 로컬 서버 종료로 시간 초과 후 서버 재시작, Edge --desktop --trade 재검사 통과. 국고 ƒ11.1M과 도움말 ƒ11,104,629를 확인했다. |
 
 ### 세션을 마칠 때
 

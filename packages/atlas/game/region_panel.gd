@@ -254,8 +254,6 @@ func _ready():
 	Art.hint(market,"상품 선택","선택한 상품의 가격과 수급을 표시합니다. 시장 탭에서 다른 지역과 비교할 수 있습니다.")
 	Art.hint(price,"시장 가격","선택한 상품 한 단위의 현재 가격입니다. 자국·세계 가격은 거래량을 반영한 평균입니다.")
 	Art.hint(balance,"공급과 수요","민트색은 판매 제안량, 주황색은 구매 주문량의 상대 비중입니다. 실제 거래량은 시장의 거래 탭에서 확인하세요.")
-	Art.hint(volume,"공급","오늘 시장에 내놓은 양입니다. 판매되지 않은 물량도 포함합니다.")
-	Art.hint(demand,"수요","오늘 주문한 물량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다.")
 	Art.hint(building,"건물 선택","건물 이름이나 필요 기술을 검색하세요. 연구가 필요한 건물은 아래의 기술 버튼을 통해 연구 화면으로 이동합니다.")
 	Art.hint(less,"수량 줄이기","발주할 수량을 한 레벨 줄입니다.")
 	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.")
@@ -346,6 +344,8 @@ func show_quote(value: Dictionary):
 	price.text = "ƒ%.2f" % value.price
 	volume.text = "공급 " + UI.number(value.supply)
 	demand.text = "수요 " + UI.number(value.demand)
+	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"오늘 시장에 내놓은 양입니다. 판매되지 않은 물량도 포함합니다.")
+	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"오늘 주문한 물량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다.")
 	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
 	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
 
@@ -502,6 +502,7 @@ func render():
 			region = entry
 			break
 	population.text = UI.number(region.pop) + " 명"
+	Art.hint(population,"인구  ·  "+UI.full_number(region.pop)+"명","부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
 	levels.text = UI.number(region.levels)
 	populate(market,state.goods,"grain")
 	update_market(market.selected)
@@ -583,7 +584,12 @@ func update_cost(index: int):
 		return
 	cost.text = "공사비 ƒ" + UI.number(item.cost*quantity) if item.cost != null else "공사비 산정 대기"
 	if item.escrow > 0: cost.text += "\n착공 시 별도 예치 ƒ" + UI.number(item.escrow*quantity)
-	Art.hint(cost,"예상 공사비","레벨당 ƒ%s × %d레벨입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다." % [UI.number(item.cost),quantity] if item.cost != null else "공사비를 산정하고 있습니다.")
+	var estimate := "공사비를 산정하고 있습니다."
+	if item.cost != null:
+		estimate = "공사비 ƒ%s  ·  %d레벨" % [UI.full_number(item.cost*quantity),quantity]
+		if item.escrow > 0: estimate += "\n별도 예치 ƒ"+UI.full_number(item.escrow*quantity)
+		estimate += "\n레벨당 ƒ%s입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다." % UI.full_number(item.cost)
+	Art.hint(cost,"예상 공사비",estimate)
 
 func cost_reason(item: Dictionary, limit: Dictionary) -> String:
 	if limit.max < 1:

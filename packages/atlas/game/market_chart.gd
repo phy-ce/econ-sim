@@ -15,6 +15,9 @@ var good := ""
 var points := []
 var data := {}
 var trade := {}
+var transactions := VBoxContainer.new()
+var amounts: Array[Label] = []
+var meters := [Art.meter(Art.MINT),Art.meter(Art.GOLD)]
 var metric := 1
 var cursor := -1
 var buttons: Array[Button] = []
@@ -57,6 +60,28 @@ func _ready():
 	add_child(plot)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(caption)
+	add_child(transactions)
+	var labels := ["오늘 거래량","이동평균","생산자 재고","상인 판매분","오늘 발송"]
+	var hints := [
+		"오늘 실제로 팔린 수량입니다. 아래 이동평균과 같은 눈금으로 비교합니다.",
+		"최근 거래량에 더 큰 가중치를 두는 지수 이동평균입니다.",
+		"생산자가 보유하고 있는 이 상품의 재고입니다.",
+		"상인이 판매에 내놓은 물량입니다. 도착 후 팔리지 않아 다시 내놓은 물량도 포함합니다.",
+		"오늘 새로 출발한 물량입니다. 교역 지도에서는 현재 운송 중인 물량을 확인할 수 있습니다."]
+	for i in labels.size():
+		var row := HBoxContainer.new()
+		transactions.add_child(row)
+		var title := Label.new()
+		title.text = labels[i]
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var value := Label.new()
+		row.add_child(value)
+		amounts.append(value)
+		Art.hint(row,labels[i],hints[i])
+		if i < meters.size():
+			transactions.add_child(meters[i])
+			Art.hint(meters[i],labels[i],hints[i])
 	add_child(facility_controls)
 	for toggle in [producer_toggle,consumer_toggle]:
 		toggle.toggle_mode = true
@@ -81,7 +106,7 @@ func select_period(count: int):
 func select_metric(index: int):
 	metric = index
 	quotes.visible = metric == 5
-	caption.visible = metric not in [3,5]
+	caption.visible = metric not in [3,4,5]
 	table_opened.emit(metric == 5)
 	for i in buttons.size(): buttons[i].set_pressed_no_signal(i+1 == metric)
 	refresh()
@@ -163,6 +188,7 @@ func refresh_facilities():
 			Art.hint(link,"%s #%d" % [item.name,item.id],detail+"\n누르면 해당 건물로 이동합니다.")
 
 func refresh():
+	transactions.visible = metric == 4 and trade.has("sold")
 	refresh_facilities()
 	sources.visible = metric == 3 and not facilities.visible and data.has("supply")
 	periods.visible = metric <= 2 and data.get("points",[]).size() > 12
@@ -176,9 +202,13 @@ func refresh():
 			sources.update_view(data.supply,data.demand)
 		return
 	if metric == 4:
-		caption.text = ""
-		if trade.has("sold"):
-			caption.text = "오늘 거래량 %s  ·  평균 %s\n생산자 재고 %s\n상인 판매 물량 %s (재판매 포함)\n오늘 발송 %s" % [UI.number(trade.sold),UI.number(trade.volume),UI.number(trade.inventory),UI.number(trade.inbound),UI.number(trade.outbound)]
+		if transactions.visible:
+			var values := [trade.sold,trade.volume,trade.inventory,trade.inbound,trade.outbound]
+			var peak := maxf(trade.sold,trade.volume)
+			for i in amounts.size():
+				amounts[i].text = preload("res://trade_hint.gd").amount(values[i])
+				if i < meters.size():
+					meters[i].value = 100.0*values[i]/peak if peak > 0 else 0.0
 		return
 	if points.is_empty():
 		caption.text = "첫 주간 집계 후 추이가 표시됩니다."

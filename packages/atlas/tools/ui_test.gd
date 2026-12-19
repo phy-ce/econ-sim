@@ -38,7 +38,9 @@ func run():
 	check(clock.set_calendar(30,0) == "1년 2월 1일 00시","month start")
 	check(clock.set_calendar(359,23) == "1년 12월 30일 23시","year end")
 	check(clock.set_calendar(360,0) == "2년 1월 1일 00시","year start")
-	check(clock.set_treasury("왕실",-123456.5) == "왕실  ·  ƒ-123,456","currency")
+	check(clock.set_treasury("왕실",-123456.5) == "왕실  ·  ƒ-123.5k" and clock.treasury.get_meta("hint")[0].contains("-123,456"),"currency")
+	check(Clock.number(999)=="999" and Clock.number(1000)=="1.0k" and Clock.number(68643)=="68.6k","thousands")
+	check(Clock.number(999950)=="1.0M" and Clock.number(11104629)=="11.1M" and Clock.number(-1200000000)=="-1.2B" and Clock.number(1e12)=="1.0T","large units")
 	check(Clock.FONT.has_char("왕".unicode_at(0)) and ThemeDB.fallback_font.has_char(402),"font coverage")
 	clock.requested.connect(func(rate): sent.append(rate))
 	clock.choose(4)
@@ -93,7 +95,7 @@ func run():
 		"transit":{"1:2":{"from":1,"to":2,"goods":{"grain":4}}},
 		"invest":{"current":"nobles","options":[{"id":"nobles","eligible":true},{"id":"upper","eligible":false}]}}
 	panel.select_region(1,cities,1,true)
-	check(panel.population.text == "2,345 명" and panel.price.text == "ƒ1.25","population and price")
+	check(panel.population.text == "2.3k 명" and panel.price.text == "ƒ1.25","population and price")
 	check(panel.portrait.texture != null and panel.commodity.texture != null and panel.facility_art.texture != null,"region artwork")
 	check(absf(panel.balance.value - 12000.0/210) < 0.01,"supply share")
 	check(not panel.law.get_parent().visible,"collapsed investment")
@@ -120,7 +122,7 @@ func run():
 	panel.build_search.results.get_child(0).pressed.emit()
 	check(panel.building.get_selected_metadata() == "farm" and sent.is_empty(),"search without construction")
 	panel.more.pressed.emit()
-	check(panel.cost.text.ends_with("2,501"),"two-level cost")
+	check(panel.cost.text.ends_with("2.5k") and panel.cost.get_meta("hint")[1].contains("2,501"),"two-level cost")
 	panel.forecast.button_pressed = true
 	check(sent.pop_back() == ["forecast_request",1,"farm",2],"forecast selected quantity")
 	panel.update_forecast({"region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":90,"payback":28,
@@ -179,6 +181,15 @@ func run():
 	check(chart.points.size() == 104 and chart.points[0][1] == 36,"long market window")
 	chart.periods.get_child(3).pressed.emit()
 	check(chart.points.size() == 140 and chart.cursor == -1,"partial market window")
+	chart.select_metric(4)
+	var sample := {"sold":10,"volume":20,"inventory":12,"inbound":3,"outbound":1}
+	chart.update_view({"region":2,"good":"grain","points":[],"trade":sample})
+	check(chart.transactions.visible and chart.meters[0].value == 50 and chart.meters[1].value == 100,"volume comparison")
+	check(chart.amounts[3].text == "3" and chart.amounts[3].get_parent().has_meta("hint"),"merchant explanation")
+	sample.sold = 0
+	sample.volume = 0
+	chart.refresh()
+	check(chart.meters[0].value == 0 and chart.meters[1].value == 0,"no transactions")
 	chart.update_view({"region":2,"good":"grain","points":[],"quotes":[
 		{"id":"grain","name":"곡물","price":1,"ratio":1,"scale":300},
 		{"id":"tools","name":"공구","price":5,"ratio":2,"scale":150}]})

@@ -168,6 +168,16 @@ func set_calendar(tick: int, hour: int) -> String:
 	return calendar.text
 
 static func number(value: float) -> String:
+	if absf(value) < 999.5: return full_number(value)
+	var scaled := absf(value)
+	var unit := -1
+	var suffixes := ["k","M","B","T"]
+	while unit < suffixes.size()-1 and (unit < 0 or scaled >= 999.95):
+		scaled /= 1000.0
+		unit += 1
+	return ("-" if value < 0 else "") + "%.1f" % (roundf(scaled*10.0)/10.0) + suffixes[unit]
+
+static func full_number(value: float) -> String:
 	# Match JavaScript Math.round, including negative half values.
 	var amount := floori(value + 0.5)
 	var digits := str(absi(amount))
@@ -177,5 +187,6 @@ static func number(value: float) -> String:
 
 func set_treasury(realm: String, cash: float) -> String:
 	treasury.text = realm + "  ·  ƒ" + number(cash)
+	Art.hint(treasury,"왕실 현금  ·  ƒ"+full_number(cash),"국채와 신용 한도는 왕실의 예산 탭에서 확인하세요.\nk = 천  ·  M = 백만  ·  B = 십억  ·  T = 조")
 	fit_line(treasury)
 	return treasury.text
