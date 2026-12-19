@@ -6,6 +6,15 @@ var picture := Art.picture("royal-crown",44)
 const COLORS = preload("res://map_controls.gd").REALMS
 signal requested(topic: String)
 var topics := OptionButton.new()
+const KINDS := {"royal":"왕국","class":"직종","good":"상품","building":"건물","labor":"노동"}
+const HELP := {
+	"royal":"왕국별 월말 지표입니다. 연간 GDP는 1년 단위로 환산한 값입니다.",
+	"class":"직종별 인구에는 부양가족이 포함됩니다. 생활수준과 부 단계는 인구를 반영한 평균입니다.",
+	"good":"대륙 전체의 하루 공급·수요·판매는 이동평균입니다. 평균 가격은 기본가를 100%로 봅니다.",
+	"building":"건물이 위치한 왕국별 합계입니다. 하루 손익은 이동평균이며 적자 레벨은 손익이 음수인 건물의 레벨 합계입니다.",
+	"labor":"평균 일당은 고용 인원으로 가중한 임금입니다. 고용이 없으면 0으로 기록됩니다. 실업 인원에는 부양가족을 포함하지 않습니다."}
+var categories := HBoxContainer.new()
+var previous_topics := {}
 const PERIODS := [12,60,360]
 var selector := OptionButton.new()
 var period_buttons: Array[Button] = []
@@ -20,6 +29,16 @@ var cursor := -1
 
 func _ready():
 	add_theme_constant_override("separation",10)
+	add_child(categories)
+	for kind in KINDS:
+		var tab := Button.new()
+		tab.text = KINDS[kind]
+		tab.toggle_mode = true
+		tab.custom_minimum_size.y = 30
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.pressed.connect(select_category.bind(kind))
+		Art.hint(tab,KINDS[kind]+" 통계",HELP[kind])
+		categories.add_child(tab)
 	topics.get_popup().add_theme_font_override("font",UI.FONT)
 	topics.get_popup().max_size = Vector2i(330,320)
 	topics.custom_minimum_size.y = 34
@@ -58,17 +77,38 @@ func _ready():
 	add_child(date)
 	add_child(legend)
 
+func select_category(kind: String):
+	if history.is_empty(): return
+	if kind == history.kind:
+		categories.get_child(KINDS.keys().find(kind)).set_pressed_no_signal(true)
+		return
+	if previous_topics.has(kind):
+		requested.emit(previous_topics[kind])
+		return
+	for option in history.options:
+		if option.id.get_slice(":",0) == kind:
+			requested.emit(option.id)
+			return
+
 func set_period(index: int):
 	period = index
 	cursor = -1
 	redraw()
 
 func set_history(data: Dictionary):
-	picture.texture = Art.icon(data.topic.get_slice(":",1) if data.topic.contains(":") else "royal-crown")
-	if topics.item_count == 0:
+	var key: String = data.topic.get_slice(":",1) if data.topic.contains(":") else "royal-crown"
+	picture.texture = Art.icon("b-"+key if data.kind == "building" else key)
+	previous_topics[data.kind] = data.topic
+	for i in categories.get_child_count():
+		categories.get_child(i).set_pressed_no_signal(KINDS.keys()[i] == data.kind)
+	if history.get("kind") != data.kind:
+		topics.clear()
 		for item in data.options:
-			topics.add_item(item.name)
+			if item.id.get_slice(":",0) != data.kind: continue
+			topics.add_item(item.name.trim_prefix(KINDS[data.kind]+" · "))
 			topics.set_item_metadata(topics.item_count-1,item.id)
+		topics.get_parent().visible = data.kind != "royal"
+		Art.hint(selector,KINDS[data.kind]+" 통계",HELP[data.kind])
 	for i in topics.item_count:
 		if topics.get_item_metadata(i) == data.topic: topics.select(i)
 	if history.get("kind") != data.kind:
@@ -99,6 +139,9 @@ func format_value(value: float) -> String:
 		"percent": return "%.1f%%" % value
 		"decimal": return "%.2f" % value
 		"amount": return UI.number(value)
+		"wage": return "ƒ%.2f" % value
+		"levels": return UI.number(value) + "레벨"
+		"slots": return UI.number(value) + "자리"
 		_: return "ƒ" + UI.number(value)
 
 func redraw():

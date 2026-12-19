@@ -35,6 +35,19 @@ func run():
 	check(sent == [-1],"step once")
 	sent.clear()
 
+	var hud := preload("res://map_controls.gd").new()
+	root.add_child(hud)
+	hud.action.connect(func(args): sent.append(args))
+	hud.open_saves({"monthly":false,"slots":[{"tick":30,"seed":42},null,{"error":true}]})
+	check(hud.saves.get_item_text(0).contains("2월 1일"),"manual save date")
+	check(hud.saves.is_item_disabled(1) and hud.saves.is_item_disabled(2),"missing and broken save slots disabled")
+	hud.saves.id_pressed.emit(3)
+	check(sent.pop_back() == ["monthly",true],"enable monthly saves")
+	hud.saves.id_pressed.emit(0)
+	check(sent.pop_back() == ["load_slot","manual"],"manual slot")
+	hud.saves.hide()
+	hud.queue_free()
+
 	var panel := PanelUI.new()
 	root.add_child(panel)
 	panel.action.connect(func(args): sent.append(args))
@@ -149,12 +162,18 @@ func run():
 	chart.sources.charts.get_child(1).pressed.emit()
 	check(not chart.sources.rows[0][0].visible,"empty demand")
 	await process_frame
-	chart.update_view({"region":2,"good":"grain","points":[],"producers":[{"region":2,"id":9,"name":"농장","amount":12.5}]})
+	chart.update_view({"region":2,"good":"grain","points":[],"producers":[{"region":2,"id":9,"name":"농장","amount":12.5}],
+		"consumers":[{"region":3,"id":11,"name":"식품 공장","amount":3.5,"capacity":7}]})
 	chart.producer_toggle.button_pressed = true
-	chart.producers.get_child(0).pressed.emit()
+	chart.facilities.get_child(0).pressed.emit()
 	check(sent.pop_back() == ["building",2,9],"open market producer")
+	chart.consumer_toggle.button_pressed = true
+	var consumer = chart.facilities.get_child(0)
+	check(not chart.producer_toggle.button_pressed and consumer.text.contains("약 3.50") and consumer.get_meta("hint")[1].contains("7.00"),"input estimate")
+	consumer.pressed.emit()
+	check(sent.pop_back() == ["building",3,11],"open market consumer")
 	chart.update_view({"region":2,"good":"grain","points":[],"producers":[]})
-	check(chart.producer_toggle.disabled and not chart.producers.get_child(0).visible,"clear stale producers")
+	check(chart.producer_toggle.disabled and chart.consumer_toggle.disabled and not consumer.visible,"clear stale facilities")
 	await process_frame
 	var family := {"id":"farmer","name":"농부","size":100,"sol":2,"food":1,"fulfillment":1,"income":1.25,
 		"cash":100,"spend":120,"savings":510,"sources":null,"consumed":[{"id":"grain","name":"곡물","qty":25}]}
@@ -169,6 +188,13 @@ func run():
 	check(info.ledger.text.contains("기록 없음") and info.ledger.text.contains("ƒ-20"),"old ledger")
 	info.tabs.get_child(1).pressed.emit()
 	check(info.consumed.visible and info.items.get_child(0).text.contains("곡물  25.00 / 0.2500"),"daily consumption per person")
+	var household_view = panel.navigation_state()
+	var household_data = people.data
+	info.items.get_child(0).pressed.emit()
+	check(panel.tab == 1,"household opens market")
+	panel.restore_navigation(household_view)
+	people.update_view(household_data)
+	check(panel.tab == 2 and people.expanded == "farmer" and people.showing_goods(),"restore consumption view")
 	people.change_page(1)
 	people.rows.get_child(1).pressed.emit()
 	check(people.rows.get_child(2).text.contains("상승") and people.rows.get_child(1).text.contains("국영 —"),"regional wages")
@@ -273,6 +299,13 @@ func run():
 	office.choose_tech("d")
 	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":10},"points":0,"literacy":0.3})
 	check(office.fields.path == ["a","b","c","d"] and office.fields.path_summary.text.contains("480점"),"shared prerequisite counted once")
+	office.fields.graph_button.pressed.emit()
+	await process_frame
+	var graph = office.fields.graph
+	check(graph.tiers.size() == 3 and graph.path.size() == 4,"graph shared prerequisite")
+	graph.nodes.b.pressed.emit()
+	check(graph.path.size() == 2 and office.selected_tech == "b" and office.data.current == "a","inspect graph without issuing a command")
+	office.choose_tech("d")
 	office.data.known = ["a"]
 	office.data.current = null
 	office.data.available = ["b","c"]
@@ -294,6 +327,13 @@ func run():
 	office.fields.chart.selector.select(1)
 	office.fields.chart.redraw()
 	check(office.fields.chart.legend.get_child(0).text.ends_with("111"),"goods supply")
+	var labor := series.duplicate(true)
+	labor.merge({"kind":"labor","topic":"labor:farmer","labels":["평균 일당"],"units":["wage"],
+		"realms":[{"id":1,"name":"왕국","values":[[0.5],[0.75]]}]},true)
+	labor.options.append({"id":"labor:farmer","name":"노동 · 농부"})
+	office.update("trends",labor)
+	check(office.fields.chart.legend.get_child(0).text.ends_with("ƒ0.75"),"daily wage precision")
+	check(office.fields.chart.topics.item_count == 1 and office.fields.chart.topics.text == "농부","filter trend topics by category")
 	office.open("politics")
 	var group := {"id":"rural","name":"농민","status":"powerful","members":2300,
 		"mood":"neutral","approval":1.0,"clout":0.5,"parts":{"stances":1,"change":0,"sol":0},
@@ -304,6 +344,8 @@ func run():
 	office.update("politics",politics)
 	var view = office.fields.politics
 	check(view.selector.selected == 1,"politics home kingdom")
+	check(not view.rows.rural[0].text.contains("\n") and view.rows.rural[3].text.contains("+1.0"),"compact political score")
+	check(view.rows.rural[0].get_meta("hint")[1].contains("세법 +1.0"),"political breakdown on demand")
 	view.rows.rural[0].pressed.emit()
 	office.update("politics",politics)
 	check(view.rows.rural[1].visible and view.rows.rural[1].text.contains("-2.0"),"pending approval")
@@ -312,22 +354,42 @@ func run():
 	check(not view.rows.rural[1].visible and view.law.text.contains("전제"),"politics kingdom switch")
 	check(view.rows.rural[2].value == 50,"clout bar")
 	office.open("laws")
-	var policies := {"financeRatio":0.25,"tax":{"current":"land","options":[]},
+	var policies := {"financeRatio":0.25,"lawDays":180,"tax":{"current":"land","options":[
+		{"id":"poll","threshold":0.35,"eligible":false,"reactions":[{"name":"농민","points":5}]}]},
 		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
 	office.update("laws",policies)
 	office.fields.law_tax.pressed.emit()
+	var hint: String = office.fields.poll.get_meta("hint")[1]
+	check(office.fields.poll.text == "인두세" and hint.contains("35%") and hint.contains("+5점   농민"),"law conditions and reactions on demand")
 	check(office.fields.options_tax.visible and not office.fields.options_invest.visible,"law drawer")
 	office.fields.law_invest.pressed.emit()
 	check(not office.fields.options_tax.visible and office.fields.options_invest.visible,"switch law drawer")
 	office.open("projects")
 	var job := {"id":3,"type":"farm","name":"농장","region":1,"levels":1,"target":null,"paused":false,
-		"progress":0.45,"days":2,"spent":500,"points":45,"required":100,"today":20,"capped":false,"escrow":0}
+		"progress":0.45,"days":2,"spent":500,"points":45,"required":100,"today":2,"dailyLimit":3.5,"capped":false,"escrow":75}
 	office.update("projects",{"jobs":[job],"privateJobs":[],"royalPoints":20,"privatePoints":0,"limit":40})
 	check(office.fields.bar0.value == 45 and office.fields.pct0.text == "45%","project progress bar")
 	check(not office.fields[0].visible,"collapsed project detail")
 	office.fields.details0.button_pressed = true
 	office.fields.details0.pressed.emit()
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500"),"expanded project detail")
+	check(office.fields.head0.get_meta("hint")[1].contains("한도 3.5점"),"construction daily cap")
+	var second := job.duplicate()
+	second.merge({"target":5,"id":7,"today":0,"progress":0.7},true)
+	var works := {"jobs":[job,second],"privateJobs":[],"royalPoints":2,"privatePoints":0,"limit":40}
+	office.update("projects",works)
+	office.fields.sort.item_selected.emit(1)
+	check(office.fields.pct0.text.contains("70%") and office.fields[1].visible and works.jobs[0].id == 3,"display sort preserves priority and expanded job")
+	office.fields.filter.item_selected.emit(4)
+	check(not office.fields.has("pct1") and office.fields.pct0.text.contains("대기"),"waiting projects")
+	second.today = null
+	office.update("projects",works)
+	check(not office.fields.has("pct0"),"no record is not waiting")
+	office.fields.filter.item_selected.emit(2)
+	check(office.fields.head0.get_meta("hint")[1].contains("기록이 없습니다"),"expansion without daily record")
+	office.confirm_project(7)
+	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500") and office.fields[0].text.contains("ƒ75"),"cancel keeps loss and escrow visible")
+	office.switch_projects(false)
 	office.action.connect(func(args): sent.append(args))
 	office.open("news")
 	var feed := {"tick":50,"filter":"all","query":"","unread":2,"total":0,"events":[],"pauseOnDanger":false}
@@ -338,11 +400,17 @@ func run():
 	office.update("news",feed)
 	check(office.fields.news_input == editor and editor.text == "농장","retain news draft")
 	editor.text_submitted.emit(editor.text)
-	check(sent.pop_back() == ["news","all",-1,40,"농장"],"news search")
+	check(sent.pop_back() == ["news","all",-1,40,"농장","all"],"news search")
 	feed.query = "농장"
 	office.update("news",feed)
 	office.more_news()
-	check(sent.pop_back() == ["news","all",-1,80,"농장"],"paginate search")
+	check(sent.pop_back() == ["news","all",-1,80,"농장","all"],"paginate search")
+	office.fields.category.item_selected.emit(4)
+	check(sent.pop_back() == ["news","all",-1,40,"농장","building"],"news category resets pagination")
+	feed.category = "building"
+	office.update("news",feed)
+	office.filter_news("unread")
+	check(sent.pop_back() == ["news","unread",-1,40,"농장","building"],"news category persists across filters")
 	office.update("news",{"company":{"name":"상회","kingdom":"왕국","state":false,"cash":120,"debt":20,"profit":-5,
 		"facilities":[{"id":4,"region":1,"name":"농장","level":2,"active":true}]}})
 	check(office.fields.finance.text.contains("순자금 ƒ100"),"company net cash")

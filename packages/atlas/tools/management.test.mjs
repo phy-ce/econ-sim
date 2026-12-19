@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createWorld,playerCompany,applyCommand,step} from '../../sim/src/index.ts'
+import {createWorld,playerCompany,applyCommand,step,igChangeShock,IG_NAMES,TUNE} from '../../sim/src/index.ts'
 import {industry,management,technologies,catalogue,buildForecast} from './management.mjs'
 import {populationReader} from './population.mjs'
 import {workplace,production} from './workplace.mjs'
@@ -8,6 +8,23 @@ import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
 import {captureConstruction,constructionActivity} from '../../client/src/constructionActivity.ts'
+
+test('law previews use the current law, without applying a proposal',()=>{
+  const w=createWorld(42)
+  const k=w.kingdoms.find(k=>k.id===playerCompany(w).kingdomId)
+  k.investLaw='middle'
+  const laws=management(w,'laws')
+  assert.equal(laws.lawDays,TUNE.lawDays)
+  assert.equal(laws.invest.options.find(o=>o.id==='upper').threshold,null)
+  for(const kind of ['tax','invest','welfare']){
+    const {current:from,options}=laws[kind]
+    for(const option of options)for(const [id,name] of Object.entries(IG_NAMES)){
+      const row=option.reactions?.find(r=>r.name===name.ko)
+      assert.equal(row?.points??0,igChangeShock(id,{kind,from,to:option.id}))
+    }
+  }
+  assert.equal(k.lawChange?.invest,undefined)
+})
 
 test('daily construction points include completed jobs and exclude stale activity',()=>{
   const w=createWorld(42)
@@ -103,6 +120,24 @@ test('monthly trends separate continental goods from kingdom occupations',()=>{
     assert.deepEqual(realm.values[0],[m.popBy.farmer,m.solBy.farmer,m.wealthBy.farmer,m.foodBy.farmer*100,m.growthBy.farmer])
   }
   assert.equal(trends(w,'missing').topic,'royal')
+  const farms=trends(w,'building:farm')
+  const workers=trends(w,'labor:farmer')
+  assert.equal(farms.kind,'building')
+  assert.equal(workers.units[0],'wage')
+  for(const realm of farms.realms){
+    const m=month.kingdoms[realm.id], t=m.typeBy.farm
+    assert.deepEqual(realm.values[0],[m.levelsBy.farm,t.employed,t.slots,t.profit,t.lossLevels])
+    const l=m.labor.farmer
+    assert.deepEqual(workers.realms.find(k=>k.id===realm.id).values[0],[l.wage,l.employed,l.slots,l.jobless])
+  }
+  const m=month.kingdoms[farms.realms[0].id]
+  delete m.typeBy.farm
+  delete m.levelsBy.farm
+  assert.deepEqual(trends(w,'building:farm').realms[0].values[0],[0,0,0,0,0])
+  delete m.typeBy
+  delete m.labor
+  assert.deepEqual(trends(w,'building:farm').ticks,[])
+  assert.deepEqual(trends(w,'labor:farmer').ticks,[])
   delete month.goods.grain
   assert.deepEqual(trends(w,'good:grain').ticks,[])
 })
@@ -149,6 +184,15 @@ test('news searches the whole filtered history before pagination',()=>{
   assert.equal(management(w,'news',{companyId:-1}).company,null)
   assert.deepEqual(management(w,'news',{...options,filter:'alerts'}).events.map(e=>e.tick),[1])
   assert.equal(management(w,'news',{...options,query:''}).total,50)
+  w.events[0].topic='lawChanged'
+  w.events[1].topic='lawFailed'
+  w.events[2].topic='researchDone'
+  const laws=management(w,'news',{...options,category:'laws'})
+  assert.equal(laws.total,2)
+  assert.deepEqual(laws.events.map(e=>e.tick),[1])
+  assert.equal(laws.unread,50)
+  assert.equal(management(w,'news',{...options,category:'research',filter:'alerts'}).total,0)
+  assert.equal(management(w,'news',{...options,category:'research'}).total,1)
 })
 
 test('alert baseline, repeat suppression, pause preference and research priority',()=>{

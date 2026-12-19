@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · UI-23·24 및 Godot 전용 Pages 배포·공개 검증 완료 · de78df4**
+**2026-12-19 · UI-25~26·MGMT-51~55·SAVE-01·NAV-01 로컬 검증 완료 · Pages 반영 중**
 
-다음 작업은 UI-25 · 정치 화면의 지지율과 법안 효과를 요약하고 세부 근거를 도움말로 옮긴다.
+다음 작업은 모바일 지도에서 두 손가락으로 확대·축소하고 이동하는 기능이다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -28,7 +28,7 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 | 새 게임 | [geography.gd](../packages/atlas/game/geography.gd)가 지형과 도로를 생성한다. [world.worker.mjs](../packages/atlas/tools/world.worker.mjs)와 [paint.mjs](../packages/atlas/tools/paint.mjs)가 같은 시드로 초기 왕국과 인구를 읽고 지도 이미지를 만든다. |
 | 경제 진행 | [economy.mjs](../packages/atlas/tools/economy.mjs)가 [sim.worker.ts](../packages/client/src/sim.worker.ts)에 명령을 보낸다. 워커가 [기존 시뮬레이션](../packages/sim/src/index.ts)을 실행하고, 화면용 요약이 Godot으로 돌아온다. 명령 규격은 [protocol.ts](../packages/client/src/protocol.ts)에 있다. |
 | 화면 | [game/](../packages/atlas/game/)의 Godot 스크립트가 지도와 범례, 시간 조작, 지역·왕실 창을 처리한다. [web/](../packages/atlas/web/)은 웹 실행과 키보드 접근성을 맡는다. [bundle.mjs](../packages/atlas/tools/bundle.mjs)가 경제 코드와 워커를 묶는다. `dist/`는 빌드 결과라서 직접 편집하지 않는다. |
-| 저장 | 동일 브라우저와 주소의 IndexedDB `estera-atlas` → `games` → `manual` 한 슬롯을 사용한다. 기존 React 저장과 별도다. 새로고침하면 기본 지도가 열린다. 저장본은 불러오기 버튼으로 복구한다. |
+| 저장 | 동일 브라우저와 주소의 IndexedDB `estera-atlas` → `games` → `manual` 및 `monthly`를 사용한다. 자동 저장은 선택 사항이다. 이전 React의 `estera-save-v7`은 읽기만 한다. 새로고침하면 기본 지도가 열린다. 불러오기에서 원하는 저장본을 선택한다. |
 
 ## 작업 순서
 
@@ -134,6 +134,14 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 
 - [x] UI-24 · 마우스와 터치 도움말
 
+- [x] UI-25 · 정치 집단별 승인도와 법안별 반응
+
+- [x] UI-26 · 공사 배정과 진행 상태 도움말
+- [x] MGMT-51·52 · 공사 분류와 정렬, 원료 소비 건물
+- [x] MGMT-53~55 · 소식 유형, 건물·노동 월별 통계, 전체 기술 연결도
+- [x] SAVE-01 · 월별 자동 저장과 이전 웹 저장 불러오기
+- [x] NAV-01 · 지역 상세 탐색 기록과 이전 화면 버튼
+
 ### 관리 화면 대조
 
 [창 목록](../packages/client/src/windowLayout.ts), [앱](../packages/client/src/App.tsx), [화면 연결](../packages/client/src/views/GameWindow.tsx) 기준이다. 위 순서는 제안이며 세부 화면 전체를 완료한 것으로 간주하지 않는다.
@@ -142,14 +150,14 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 |---|---|---|
 | map | 생성, 선택, 이동, 영토와 교역, 접경·직통로 구분, 지역 목록과 탐색 기록 | 터치 기기 검증 |
 | region | 지역 요약, 인접 이동, 가계와 임금, 산업 손익과 가동·방식, 필요 연구 이동, 직장별 인구와 생산, 소유주 상세 | 직장별 상품 수량 원장 없음 |
-| market | 지역·자국·세계 시세와 정렬, 가격·재고 추이, 수급 출처, 거래·운송과 7개 지역 비교, 상품별 생산자와 최대 260주 추이 | 상품별 소비 건물 |
-| construction | 건물 검색, 자국 수량별 착공과 증축, 공사 순서와 중지·재개, 손실 안내와 취소, 왕실·민간 공사와 일일 건설점, 수량별 수익 전망 | 공사 분류와 정렬 |
+| market | 지역·자국·세계 시세와 정렬, 가격·재고 추이, 수급 출처, 거래·운송과 7개 지역 비교, 상품별 생산·소비 건물과 최대 260주 추이 | 건물별 원료 소비량은 산업 화면과 같은 추정치 |
+| construction | 건물 검색, 자국 수량별 착공과 증축, 공사 순서와 중지·재개, 손실 안내와 취소, 왕실·민간 공사와 일일 건설점, 수량별 수익 전망, 분류·정렬 | 실기기에서 순서 변경 검증 |
 | state | 현금, 국채와 신용 한도, 예산 상세와 정책 단계 비교, 투자법·세법·복지법, 왕국별 이해집단과 승인 요인과 세법별 예상액 | 법률별 장기 효과 |
-| research | 연구 선택·중단, 선행·후속 기술과 해금 효과, 상태 필터와 검색, 연구 경로 | 전체 기술 연결도 |
-| news | 자국·안 읽음·경보·전체 필터, 더 보기, 검색과 관련 화면 이동, 회사 상세 | 소식 유형별 분류 |
-| trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계와 기간 선택 | 건물·노동 통계 |
+| research | 연구 선택·중단, 선행·후속 기술과 해금 효과, 상태 필터와 검색, 연구 경로와 전체 연결도 | 실제 기기 조작 검증 |
+| news | 자국·안 읽음·경보·전체 및 유형 필터, 더 보기, 검색과 관련 화면 이동, 회사 상세 | 분류는 연결된 화면 기준 |
+| trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계, 건물·노동 통계와 기간 선택 | 건설 및 자산 추이 |
 
-React의 창 배치·탐색 이력과 언어 전환, 자동 저장은 별도 대조 대상이다.
+React의 창 배치·탐색 이력과 언어 전환은 별도 대조 대상이다.
 
 ### 남은 검증과 범위
 
@@ -241,6 +249,16 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | UI-23·24 | game/management.gd의 세법 비교와 장부 펼치기, help.gd와 visuals.gd의 도움말을 시간·지도·건설·시장·연구·예산에 연결했다. quotes.gd는 정렬 지표 하나만 표시한다. Node 18건과 Godot UI 검사, 웹 빌드, Edge --hints 통과. 1366px 첫 툴팁 높이와 360px 도움말 표시를 확인하고 건설 선택과 닫기 후 저장본 발주가 0건임을 검사했다. 실제 터치 기기 미검증. |
 | 2026-12-19 | Pages·QA-09 | 0d3d44f로 Godot만 배포하도록 전환했다. 첫 빌드의 템플릿 경로 오류를 b627f55로 고쳐 Actions 50459722633이 성공했다. 커밋에서 추출한 워커 테스트 3건 통과. Edge 터치 에뮬레이션에서 건설 설명을 열고 닫을 때 2건이 발주되어 game/help.gd에서 원본 터치도 소비하도록 수정했다. tools/browser_test.mjs의 --hints에 터치 검사를 추가했다. 로컬 재빌드·UI 검사와 터치 재검사 통과, 저장된 발주 0건 확인. |
 | 2026-12-19 | QA-10 | de78df4 [배포 성공](https://github.com/phy-ce/econ-sim/actions/runs/50459973645). 공개 주소에서 `node packages/atlas/tools/browser_test.mjs --pages --hints` 통과. 지역 탐색, 세금, 증축, 하루 진행, 새 게임, 저장·복원 및 360px 터치 도움말을 검사했다. 도움말에서 건설을 눌러도 발주 0건, 로컬 별도 검사에서 닫은 뒤 정상 터치 1회로 1건 확인. 실제 모바일 기기 미검증. 기존 웹 게임과 Godot 저장 공간은 분리되어 있다. |
+
+| 2026-12-19 | UI-25 | 미커밋 packages/atlas/game/{politics,management}.gd와 tools/{management.mjs,management.test.mjs,ui_test.gd,browser_test.mjs}. 영향력과 승인도를 한 줄로 표시하고 법별 점수와 심의 중 반영분을 도움말로 분리했다. 법안별 조건과 기존 igChangeShock의 집단별 제안 반응을 표시한다. 장기 효과 예측은 미구현. Node 19건, Godot UI 검사, 웹 빌드, Edge --panels 통과. 360px에서 6개 집단, 선택 행 대비와 승인도 도움말을 확인하고 데스크톱에서 인두세 조건 및 반응을 확인했다. 실기기와 공개 배포는 이번 범위에서 미검증. |
+
+| 2026-12-19 | UI-26·MGMT-51·52 | 미커밋 game/{management,market_chart,region_panel}.gd, tools/{management,markets,markets.test,browser_test}.mjs, tools/ui_test.gd. 건설점 기록 없음과 대기를 구분하고 취소 손실과 예치금 반환액을 확인 화면에 유지했다. 분류·정렬 시 배정 순서 변경을 숨긴다. 시장에서 생산 건물 및 소비 건물의 예상 투입량을 조회한다. Node 20건·Godot UI·웹 빌드·Edge --panels 통과. 360px에서 공구 소비 3곳과 벌목장 이동, 두 행정청 증축 및 상한 3.5점씩 배정, 상세 펼치기를 확인했다. |
+
+| 2026-12-19 | MGMT-53·54·55 | 미커밋 game/{atlas,management,trends,tech_graph}.gd, tools/{economy,management,management.test,trends,browser_test}.mjs, tools/ui_test.gd. 검색 전에 유형을 함께 적용하고 새 월간 통계에 기록 누락과 0 구분을 추가했다. 연결도에서 선택과 연구 명령을 분리했다. 웹 빌드·Godot UI·Node 20건·Edge --inspect 및 --panels 통과. 360px 세 왕국의 농부 임금 및 농장 레벨, 소식 필터, 기술 연결도에서 기계식 식품 가공 선택과 상세 복귀 확인. 좁은 버튼의 식품 표기를 줄이고 목표까지 총 연구점으로 맞췄다. |
+
+| 2026-12-19 | SAVE-01 | 미커밋 game/{atlas,map_controls}.gd, web/atlas.js, tools/{economy,browser_test}.mjs, tools/ui_test.gd, README.md. 수동·월별 슬롯과 읽기 전용 이전 웹 저장 목록을 추가하고 시드 0을 구분했다. Node 20건, Godot UI, 웹 빌드, Edge --saves 통과. 임시 프로필에서 수동 복원, 메뉴로 자동 저장 켜기, 30일째 자동 저장, 이전 키에 둔 테스트 저장 복원과 원본 보존, 손상된 저장 거부 확인. 실제 사용자의 이전 저장은 읽지 않았다. |
+
+| 2026-12-19 | NAV-01 | game/{atlas,region_panel,population}.gd, tools/ui_test.gd, tools/browser_test.mjs. 지역별 탭과 산업·가계·시장 선택을 기록하고 지역 가격 목록의 공급·수요를 툴팁으로 옮겼다. Godot UI, 웹 빌드, Node 20건, Edge --panels 통과. 모바일 너비에서 공구 소비 목록 → 벌목장 → 이전 화면 → 앞으로 이동을 검증했다. |
 
 ### 세션을 마칠 때
 

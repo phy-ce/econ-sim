@@ -3,12 +3,12 @@ import {kingdomLiteracy} from '../../sim/src/finance.ts'
 import {production,workplace} from './workplace.mjs'
 import {materialsPerLevel} from '../../sim/src/production.ts'
 import {privatizePrice,sellsShares,TUNE,GOODS,creditLimit,isOwnerBuilding,holdingsOf} from '../../sim/src/index.ts'
-import {interestGroups,VOTING_NAMES,IG_APPROVAL_CAP} from '../../sim/src/index.ts'
+import {interestGroups,VOTING_NAMES,IG_APPROVAL_CAP,IG_NAMES,igChangeShock} from '../../sim/src/index.ts'
 import {ownNewsFilter} from '../../client/src/news.ts'
 import {eventDestination} from '../../client/src/eventDestination.ts'
 import {trends} from './trends.mjs'
 import {buildingEcon,isGovernment,knowsTech,TECH_BY_ID} from '../../sim/src/index.ts'
-import {landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,
+import {landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,MAX_POINTS_PER_LEVEL_DAY,
   TRADING_POST,tradeEscrowPerLevel,BUILDING_TYPES,canBuildType,constructionEstimate} from '../../sim/src/index.ts'
 
 import {availableMethods,estimateAfterEntry,wagesAt} from '../../sim/src/index.ts'
@@ -123,6 +123,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
         id:j.id,type:j.typeId,name:BUILDING_BY_ID[j.typeId].name,region:j.regionId,levels:j.levels??1,
         progress:j.points/j.required,spent:j.spent,escrow:j.escrow??0,paused:!!j.paused,
         days:j.ticksElapsed,points:j.points,required:j.required,target:j.targetBuildingId,
+        dailyLimit:MAX_POINTS_PER_LEVEL_DAY*(j.levels??1),
         today:byId.get(j.id)?.points??null,capped:!!byId.get(j.id)?.capped
       }))
       return {jobs:jobs(own),privateJobs:jobs(local),royalPoints:total(own),privatePoints:total(local),
@@ -136,8 +137,21 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
         return {id:k.id,name:k.name,voting:VOTING_NAMES[votingLaw].ko,groups}
       })}
     case 'trends': return trends(w)
-    case 'laws':
-      return {...policyStatus(w,me.kingdomId),tick:w.tick}
+    case 'laws': {
+      const laws=policyStatus(w,me.kingdomId)
+      for(const kind of ['tax','invest','welfare']){
+        const {current:from,options}=laws[kind]
+        const currentIndex=options.findIndex(o=>o.id===from)
+        for(const [index,option] of options.entries()){
+          if(kind==='invest' && index<=currentIndex)option.threshold=null
+          if(option.id===from)continue
+          option.reactions=Object.entries(IG_NAMES).map(([id,name])=>({
+            name:name.ko,points:igChangeShock(id,{kind,from,to:option.id})
+          })).filter(row=>row.points!==0)
+        }
+      }
+      return {...laws,tick:w.tick,lawDays:TUNE.lawDays}
+    }
     case 'news': {
       if(news.companyId!=null){
         const c=w.companies.find(c=>c.id===news.companyId)
@@ -155,8 +169,18 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const query=(news.query??'').trim()
       const normalize=text=>text.toLowerCase().replace(/\s+/g,'')
       const term=normalize(query)
-      const matching=w.events.filter(e=>filters[news.filter](e)&&(!term||normalize(e.text).includes(term)))
-      return {tick:w.tick,filter:news.filter,query,total:matching.length,unread:w.events.filter(unread).length,
+      const category=news.category||'all'
+      const matching=[]
+      for(const e of w.events){
+        if(!filters[news.filter](e)||(term&&!normalize(e.text).includes(term)))continue
+        if(category!=='all'){
+          const link=eventDestination(w,e)
+          const key=link?.tab??link?.kind??'other'
+          if(category!==key)continue
+        }
+        matching.push(e)
+      }
+      return {tick:w.tick,filter:news.filter,category,query,total:matching.length,unread:w.events.filter(unread).length,
         events:matching.slice(-news.limit).reverse().map(e=>({
           tick:e.tick,text:e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
         }))}

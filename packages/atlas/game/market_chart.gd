@@ -2,9 +2,12 @@ extends VBoxContainer
 
 signal requested(region: int, good: String, scope: String)
 signal table_opened(value: bool)
-signal producer_selected(region_id: int, building_id: int)
+signal facility_selected(region_id: int, building_id: int)
+const Art = preload("res://visuals.gd")
+var facility_controls := HBoxContainer.new()
 var producer_toggle := Button.new()
-var producers := VBoxContainer.new()
+var consumer_toggle := Button.new()
+var facilities := VBoxContainer.new()
 var scope := "local"
 const UI = preload("res://time_controls.gd")
 var region := 0
@@ -54,12 +57,17 @@ func _ready():
 	add_child(plot)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(caption)
+	add_child(facility_controls)
+	for toggle in [producer_toggle,consumer_toggle]:
+		toggle.toggle_mode = true
+		toggle.custom_minimum_size.y = 32
+		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		toggle.toggled.connect(switch_facilities.bind(toggle))
+		facility_controls.add_child(toggle)
+	Art.hint(producer_toggle,"생산 건물","현재 생산 방식으로 이 상품을 만드는 건물을 최근 생산량순으로 봅니다.")
+	Art.hint(consumer_toggle,"소비 건물","이 상품을 원료로 쓰는 건물을 예상 투입량순으로 봅니다. 가계 소비와 거래 주문은 제외됩니다.")
+	add_child(facilities)
 	add_child(sources)
-	producer_toggle.toggle_mode = true
-	producer_toggle.custom_minimum_size.y = 32
-	producer_toggle.toggled.connect(func(_value): refresh())
-	add_child(producer_toggle)
-	add_child(producers)
 	add_child(quotes)
 	select_metric(1)
 
@@ -108,33 +116,55 @@ func point_at(event: InputEvent):
 func format_value(value: float) -> String:
 	return "ƒ%.2f" % value if metric == 1 else UI.number(value)
 
-func visit_producer(index: int):
-	var item: Dictionary = data.producers[index]
-	producer_selected.emit(int(item.region),int(item.id))
+func switch_facilities(enabled: bool, toggle: Button):
+	if enabled:
+		var other := consumer_toggle if toggle == producer_toggle else producer_toggle
+		other.set_pressed_no_signal(false)
+	refresh()
 
-func refresh_producers():
-	producer_toggle.visible = metric == 3 and data.has("producers")
-	producers.visible = producer_toggle.visible and producer_toggle.button_pressed
-	if not producer_toggle.visible: return
-	producer_toggle.text = "생산 건물 %d곳  ·  최근 생산량" % data.producers.size()
+func visit_facility(link: Button):
+	var item: Dictionary = link.get_meta("facility")
+	facility_selected.emit(int(item.region),int(item.id))
+
+func refresh_facilities():
+	facility_controls.visible = metric == 3 and data.has("producers")
+	facilities.visible = facility_controls.visible and (producer_toggle.button_pressed or consumer_toggle.button_pressed)
+	if not facility_controls.visible: return
+	var consumers: Array = data.get("consumers",[])
+	producer_toggle.text = "생산 %d곳" % data.producers.size()
+	consumer_toggle.text = "소비 %d곳" % consumers.size()
 	producer_toggle.disabled = data.producers.is_empty()
-	if not producers.visible: return
-	while producers.get_child_count() < data.producers.size():
+	consumer_toggle.disabled = consumers.is_empty()
+	if producer_toggle.disabled: producer_toggle.set_pressed_no_signal(false)
+	if consumer_toggle.disabled: consumer_toggle.set_pressed_no_signal(false)
+	facilities.visible = producer_toggle.button_pressed or consumer_toggle.button_pressed
+	if not facilities.visible:
+		for link in facilities.get_children(): link.hide()
+		return
+	var inputs := consumer_toggle.button_pressed
+	var entries: Array = consumers if inputs else data.producers
+	while facilities.get_child_count() < entries.size():
 		var link := Button.new()
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		link.custom_minimum_size.y = 36
-		link.pressed.connect(visit_producer.bind(producers.get_child_count()))
-		producers.add_child(link)
-	for i in producers.get_child_count():
-		var link: Button = producers.get_child(i)
-		link.visible = i < data.producers.size()
+		link.pressed.connect(visit_facility.bind(link))
+		facilities.add_child(link)
+	for i in facilities.get_child_count():
+		var link: Button = facilities.get_child(i)
+		link.visible = i < entries.size()
 		if link.visible:
-			var item: Dictionary = data.producers[i]
-			link.text = "%s #%d  ·  %.2f" % [item.name,item.id,item.amount]
+			var item: Dictionary = entries[i]
+			link.set_meta("facility",item)
+			Art.badge(link,"b-"+item.get("type",""),28)
+			link.text = "%s  ·  %s%.2f" % [item.name,"약 " if inputs else "",item.amount]
+			var detail := "최근 생산량 %.2f" % item.amount
+			if inputs:
+				detail = "필요량 %.2f  ·  예상 투입량 %.2f\n가동 규모와 원료 충족률로 계산한 추정치입니다." % [item.capacity,item.amount]
+			Art.hint(link,"%s #%d" % [item.name,item.id],detail+"\n누르면 해당 건물로 이동합니다.")
 
 func refresh():
-	refresh_producers()
-	sources.visible = metric == 3 and data.has("supply")
+	refresh_facilities()
+	sources.visible = metric == 3 and not facilities.visible and data.has("supply")
 	periods.visible = metric <= 2 and data.get("points",[]).size() > 12
 	plot.visible = metric <= 2 and points.size() > 1
 	if metric == 5:

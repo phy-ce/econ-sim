@@ -5,6 +5,7 @@ signal research(id: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 var portrait := Art.picture("",58)
+var back := Button.new()
 var commodity := Art.picture("",35)
 var facility_art := Art.picture("",42)
 var balance := Art.meter(Art.MINT,Art.CORAL)
@@ -98,6 +99,13 @@ func _ready():
 	heading.add_child(location)
 	location.add_child(kingdom)
 	location.add_child(title)
+	back.text = "←"
+	back.custom_minimum_size = Vector2(28,30)
+	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func(): action.emit(["navigate",false]))
+	Art.hint(back,"이전 화면","이전에 살펴본 지역, 시장 또는 건물로 돌아갑니다. 시간과 명령은 되돌리지 않습니다.")
+	heading.add_child(back)
+	back.hide()
 	heading.add_child(close)
 	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title.add_theme_font_size_override("font_size",22)
@@ -154,7 +162,7 @@ func _ready():
 	freight.add_theme_color_override("font_color",Color("9adcc5"))
 	market.item_selected.connect(update_market)
 	body.add_child(chart)
-	chart.producer_selected.connect(func(id,facility): action.emit(["building",id,facility]))
+	chart.facility_selected.connect(func(id,facility): action.emit(["building",id,facility]))
 	chart.table_opened.connect(func(value): compare.visible = tab == 1 and not value)
 	chart.quotes.chosen.connect(func(id):
 		for i in market.item_count:
@@ -279,9 +287,48 @@ func set_tab(index: int):
 
 func open_market(id: String):
 	if locked: return
+	action.emit(["remember_detail"])
 	select_match(id,market)
 	chart.select_metric(1)
 	set_tab(1)
+
+func navigation_state() -> Dictionary:
+	var view := {"tab":tab,"scroll":scroll.scroll_vertical}
+	if market.selected >= 0: view.good = market.get_selected_metadata()
+	match tab:
+		1:
+			view.merge({"scope":scope,"metric":chart.metric,"weeks":chart.weeks,"side":chart.sources.selected,
+				"producers":chart.producer_toggle.button_pressed,"consumers":chart.consumer_toggle.button_pressed})
+		2:
+			view.merge({"page":households.page,"expanded":households.expanded,"goods":households.showing_goods()})
+		3:
+			view.merge({"facility":industry.selected,"page":industry.page})
+	return view
+
+func restore_navigation(view: Dictionary):
+	if not selected: return
+	if view.has("good"): select_match(view.good,market)
+	set_tab(view.tab)
+	match tab:
+		1:
+			change_scope(view.scope)
+			chart.select_period(view.weeks)
+			chart.sources.selected = view.side
+			chart.producer_toggle.set_pressed_no_signal(view.producers)
+			chart.consumer_toggle.set_pressed_no_signal(view.consumers)
+			chart.select_metric(view.metric)
+		2:
+			households.change_page(view.page)
+			households.expanded = view.expanded
+			households.restore_goods = view.goods
+			households.render()
+		3:
+			industry.select_region(selected,view.facility)
+			industry.page = view.page
+	var region_id := selected
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if selected == region_id and tab == view.tab: scroll.scroll_vertical = view.scroll
 
 func change_scope(key: String):
 	scope = key
@@ -309,21 +356,22 @@ func show_markets(good: String):
 			var b := Button.new()
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b.custom_minimum_size.y = 48
+			b.custom_minimum_size.y = 40
 			b.add_theme_font_size_override("font_size",12)
 			Art.badge(b,"region-%d" % r.id,36)
 			b.toggle_mode = true
 			var id := int(r.id)
 			b.pressed.connect(func():
-				change_scope("local")
 				b.set_pressed_no_signal(selected == id)
-				action.emit(["pick",id,true]))
+				action.emit(["pick",id,true])
+				change_scope("local"))
 			compare.add_child(b)
 	for i in state.regions.size():
 		var r: Dictionary = state.regions[i]
 		var value: Dictionary = r.market[good]
 		var b: Button = compare.get_child(i)
-		b.text = "%s    ƒ%.2f\n공급 %s  ·  수요 %s" % [locations[int(r.id)-1].name,value.price,UI.number(value.supply),UI.number(value.demand)]
+		b.text = "%s    ƒ%.2f" % [locations[int(r.id)-1].name,value.price]
+		Art.hint(b,locations[int(r.id)-1].name,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
 
 func row(parent: Control, left: Control, right: Control):

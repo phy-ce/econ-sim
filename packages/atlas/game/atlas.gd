@@ -128,13 +128,18 @@ func change_time(rate: int):
 		browser.atlasDispatch(JSON.stringify({"type":"stepOnce"}))
 
 func map_view() -> Dictionary:
-	return {"chosen":chosen,"center":center,"factor":factor,"mode":mode}
+	return {"chosen":chosen,"center":center,"factor":factor,"mode":mode,"detail":details.navigation_state()}
 
 func sync_navigation():
+	details.back.visible = not previous_views.is_empty() and previous_views.back().chosen != 0
+	details.portrait.custom_minimum_size.x = 38 if details.back.visible else 58
 	browser.atlasNavigation(not previous_views.is_empty(),not next_views.is_empty())
 
 func remember_view(target: int):
 	if target == chosen or not target: return
+	remember_detail()
+
+func remember_detail():
 	previous_views.append(map_view())
 	if previous_views.size() > 60: previous_views.pop_front()
 	next_views.clear()
@@ -152,6 +157,8 @@ func navigate(forward: bool):
 	factor = view.factor
 	mode = view.mode
 	sync_navigation()
+	refresh()
+	if chosen: details.restore_navigation(view.detail)
 
 func command(args:Array):
 	match str(args[0]):
@@ -177,9 +184,10 @@ func command(args:Array):
 			browser.atlasNewsCompany(args[1])
 			return
 		"news":
-			browser.atlasNews(args[1],args[2],args[3],args[4])
+			browser.atlasNews(args[1],args[2],args[3],args[4],args[5])
 			return
 		"building":
+			if chosen and chosen == int(args[1]): remember_detail()
 			command(["pick",args[1],true])
 			details.set_tab(3)
 			details.industry.select_region(chosen,int(args[2]))
@@ -212,6 +220,10 @@ func command(args:Array):
 			return
 		"navigate":
 			navigate(args[1])
+			return
+		"remember_detail":
+			remember_detail()
+			return
 		"manage":
 			if management.visible:
 				management.close()
@@ -246,8 +258,20 @@ func command(args:Array):
 		"speed":
 			change_time(int(args[1]))
 			return
-		"save", "restore":
-			browser.atlasDispatch(JSON.stringify({"type":str(args[0])}))
+		"save":
+			browser.atlasDispatch(JSON.stringify({"type":"save"}))
+			return
+		"restore":
+			browser.atlasSaves()
+			return
+		"slots":
+			hud.open_saves(JSON.parse_string(args[1]))
+			return
+		"monthly":
+			browser.atlasMonthly(args[1])
+			return
+		"load_slot":
+			browser.atlasDispatch(JSON.stringify({"type":"restore","slot":args[1]}))
 			return
 		"order":
 			if chosen:

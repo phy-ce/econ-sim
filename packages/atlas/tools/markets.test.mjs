@@ -1,7 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {recentMarkets, marketSeries, breakdown, marketSummary, marketView} from './markets.mjs'
-import {createWorld,playerCompany,step} from '../../sim/src/index.ts'
+import {createWorld,playerCompany,step,getMethod} from '../../sim/src/index.ts'
+import {production} from './workplace.mjs'
+
+test('facilities consuming a good match active recipes, market scope and the industry estimate',()=>{
+  const w=createWorld(42)
+  step(w)
+  const own=playerCompany(w).kingdomId
+  const region=4
+  const users=w.buildings.filter(b=>getMethod(b.typeId,b.methodId).inputs.tools)
+  const paused=users.find(b=>b.regionId===region)
+  paused.active=false
+  for(const scope of ['local','kingdom','world']){
+    const {consumers}=marketView(w,[],region,'tools',scope)
+    const expected=users.filter(b=>scope==='world'||(scope==='local'?b.regionId===region:
+      w.regions.find(r=>r.id===b.regionId).kingdomId===own))
+    assert.deepEqual(new Set(consumers.map(c=>c.id)),new Set(expected.map(b=>b.id)))
+    for(const [i,c] of consumers.entries()){
+      const flow=production(w,users.find(b=>b.id===c.id)).inputs.find(g=>g.id==='tools')
+      assert.deepEqual([c.amount,c.capacity],[flow.amount,flow.capacity])
+      if(i)assert.ok(consumers[i-1].amount>=c.amount)
+    }
+    if(scope==='local')assert.equal(consumers.find(c=>c.id===paused.id).amount,0)
+  }
+})
 
 test('regional source averages, daily fallback and distinct sales and cargo', () => {
   const grain = {

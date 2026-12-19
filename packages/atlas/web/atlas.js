@@ -17,7 +17,7 @@ window.atlasFail=()=>{
   timer=setTimeout(()=>statusBox.hidden=true,5000)
 }
 window.atlasRetry=()=>{
-  if(worker?.restoreSeed)return atlasFail()
+  if(worker?.restoreSeed!=null)return atlasFail()
   if(++attempts>6)return atlasFail()
   worker.postMessage({owners:model.cities.map(c=>c.realm).join(),previous:model.seed})
 }
@@ -43,7 +43,7 @@ window.generateMap=restoreSeed=>{
       if(data.seed)return send('generate',data.seed)
       send('install',JSON.stringify(data.atlas),new Uint8Array(data.pixels),new Uint8Array(data.regions),data.width,data.height)
     }
-    if(restoreSeed){
+    if(restoreSeed!=null){
       worker.restoreSeed=restoreSeed
       setTimeout(()=>send('generate',restoreSeed),0)
     }else atlasRetry()

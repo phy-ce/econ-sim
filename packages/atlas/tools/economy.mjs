@@ -69,8 +69,8 @@ window.atlasDangerPause=value=>{
   try{localStorage.setItem(pauseKey,String(value))}catch{notify('이번 실행에만 설정을 적용했습니다.')}
   queueMicrotask(updatePage)
 }
-window.atlasNews=(filter,read,limit,query='')=>{
-  news={filter,read,limit,query}
+window.atlasNews=(filter,read,limit,query='',category='all')=>{
+  news={filter,read,limit,query,category}
   queueMicrotask(updatePage)
 }
 let chartTick=null
@@ -144,8 +144,13 @@ function lock(value){
   queueMicrotask(()=>send?.('clockLock',busy))
 }
 
-// Keep this prototype's manual save separate from the React game's saves.
-async function slot(json){
+// Legacy saves are read only. Manual and monthly snapshots use distinct IndexedDB keys.
+const autoKey='estera-atlas.monthly'
+let monthly=false, saveRequests=[]
+try{monthly=localStorage.getItem(autoKey)==='true'}catch{}
+async function slot(key,json){
+  if(key==='legacy')return localStorage.getItem('estera-save-v7')
+  if(key!=='manual'&&key!=='monthly')throw Error('Unknown save slot')
   const db=await new Promise((resolve,reject)=>{
     const request=indexedDB.open('estera-atlas',1)
     request.onupgradeneeded=()=>request.result.createObjectStore('games')
@@ -156,11 +161,41 @@ async function slot(json){
     return await new Promise((resolve,reject)=>{
       const tx=db.transaction('games',json?'readwrite':'readonly')
       const store=tx.objectStore('games')
-      const op=json?store.put(json,'manual'):store.get('manual')
+      const op=json?store.put(json,key):store.get(key)
       tx.oncomplete=()=>resolve(op.result)
       tx.onabort=()=>reject(tx.error)
     })
   }finally{db.close()}
+}
+
+async function describeSlot(key){
+  try{
+    const saved=await slot(key)
+    if(!saved)return null
+    const {tick,seed}=JSON.parse(saved.json??saved)
+    return Number.isSafeInteger(tick)&&tick>=0&&Number.isSafeInteger(seed)?{tick,seed}:null
+  }catch{return {error:true}}
+}
+
+window.atlasSaves=async()=>{
+  if(busy)return
+  lock(true)
+  queueMicrotask(()=>send('speed',0))
+  const slots=await Promise.all(['manual','monthly','legacy'].map(describeSlot))
+  lock(false)
+  queueMicrotask(()=>send('slots',JSON.stringify({slots,monthly})))
+}
+window.atlasMonthly=enabled=>{
+  monthly=enabled
+  try{localStorage.setItem(autoKey,String(monthly))}
+  catch{notify('자동 저장 설정을 이번 실행에만 적용했습니다.');return}
+  notify(monthly?'매달 별도 슬롯에 자동 저장합니다.':'월별 자동 저장을 껐습니다.')
+}
+
+function requestSave(key){
+  // Worker messages arrive in request order, including overlapping manual and monthly saves.
+  saveRequests.push(key)
+  sim.postMessage({type:'save',includeClock:true})
 }
 
 function snapshot(w){
@@ -187,6 +222,7 @@ function receive({data:m}){
   if(m.type==='hour'&&state)clock(m.hour)
   if(m.type==='state'){
     const summary=snapshot(m.world)
+    if(monthly&&state&&Math.floor(summary.tick/30)>Math.floor(state.tick/30))requestSave('monthly')
     latest=m.world
     activity=m.constructionActivity
     history=recentMarkets(history,m)
@@ -207,7 +243,14 @@ function receive({data:m}){
     else if(alert)notify(alert.event.text)
   }
   if(m.type==='saved'){
-    slot({json:m.json,dayProgress:m.dayProgress}).then(()=>notify('이 브라우저에 저장했습니다.'),()=>notify('저장 공간을 확인해 주세요.')).finally(()=>lock(false))
+    const key=saveRequests.shift()
+    if(!key)return
+    const write=slot(key,{json:m.json,dayProgress:m.dayProgress})
+    if(key==='monthly'){
+      write.catch(()=>notify('자동 저장 실패 · 브라우저 저장 공간을 확인하세요.'))
+    }else{
+      write.then(()=>notify('이 브라우저에 저장했습니다.'),()=>notify('저장 공간을 확인해 주세요.')).finally(()=>lock(false))
+    }
   }
 }
 
@@ -226,6 +269,7 @@ function activate(seed,callback){
   industryRegion=0
   queueMicrotask(()=>send('technologies',JSON.stringify(technologies)))
   state=null
+  saveRequests=[]
   sim?.terminate()
   sim=pending?.sim??new Worker('simulation.js')
   sim.onmessage=receive
@@ -251,11 +295,11 @@ function abort(){
   pending=null
   lock(false)
 }
-async function restore(){
+async function restore(key='manual'){
   lock(true)
   send('speed',0)
   try{
-    const saved=await slot()
+    const saved=await slot(key)
     if(!saved){notify('저장된 게임이 없습니다.');lock(false);return}
     const world=JSON.parse(saved.json??saved)
     if(!Number.isSafeInteger(world.seed))throw Error()
@@ -287,8 +331,8 @@ function updateSpeed(value){
 }
 window.atlasDispatch=json=>{
   const msg=JSON.parse(json)
-  if(msg.type==='restore')return void queueMicrotask(restore)
-  if(msg.type==='save'){lock(true);msg.includeClock=true}
+  if(msg.type==='restore')return void queueMicrotask(()=>restore(msg.slot))
+  if(msg.type==='save'){lock(true);return requestSave('manual')}
   if(msg.type==='speed')updateSpeed(Math.round(msg.ticksPerSecond*24/25))
   sim.postMessage(msg)
 }

@@ -1,5 +1,6 @@
 import {BUILDING_BY_ID,CLASS_DEFS,GOODS,getMethod} from '../../sim/src/index.ts'
 import {marketOf,marketPriceHistory,scopeRegions} from '../../client/src/marketScope.ts'
+import {production} from './workplace.mjs'
 
 // The simulation posts weekly samples, including a full reset after loading.
 export function recentMarkets(previous, {history, resetHistory}) {
@@ -28,13 +29,19 @@ export function marketView(world, history, region, good, scope) {
   const aggregate = marketOf(world,key)
   const item = aggregate[good]
   const locations=new Map(regions.map(r=>[r.id,r.name]))
-  const producers=[]
+  const producers=[], consumers=[]
   for(const b of world.buildings){
-    if(!locations.has(b.regionId)||!getMethod(b.typeId,b.methodId).outputs[good])continue
-    producers.push({id:b.id,region:b.regionId,name:locations.get(b.regionId)+' · '+BUILDING_BY_ID[b.typeId].name,
-      amount:b.active&&!b.idle ? b.last.output[good]??0 : 0})
+    if(!locations.has(b.regionId))continue
+    const method=getMethod(b.typeId,b.methodId)
+    if(!method.outputs[good]&&!method.inputs[good])continue
+    const info={id:b.id,region:b.regionId,type:b.typeId,name:locations.get(b.regionId)+' · '+BUILDING_BY_ID[b.typeId].name}
+    if(method.outputs[good])producers.push({...info,amount:b.active&&!b.idle ? b.last.output[good]??0 : 0})
+    if(method.inputs[good]){
+      const input=production(world,b).inputs.find(item=>item.id===good)
+      consumers.push({...info,amount:input.amount,capacity:input.capacity})
+    }
   }
-  producers.sort((a,b)=>b.amount-a.amount||a.id-b.id)
+  for(const rows of [producers,consumers])rows.sort((a,b)=>b.amount-a.amount||a.id-b.id)
   function sources(side) {
     const totals = Object.create(null)
     const recent = side+'ByEma', daily = side+'By'
@@ -44,7 +51,7 @@ export function marketView(world, history, region, good, scope) {
     }
     return breakdown({[markets.some(m=>m[recent]) ? recent : daily]:totals},side)
   }
-  return {...marketSeries(history,region,good,ids),scope,producers,
+  return {...marketSeries(history,region,good,ids),scope,producers,consumers,
     quotes:Object.entries(aggregate).map(([id,m])=>({
       id,name:GOODS[id].name,price:m.price,ratio:m.ratio,
       scale:m.price*(m.demandEma+m.supplyEma)/2

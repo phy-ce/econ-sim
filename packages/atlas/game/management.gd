@@ -12,10 +12,22 @@ const PAGE_HELP := {
 	"laws":"현행 법을 눌러 세법, 투자법, 복지법의 개정 조건을 비교합니다.",
 	"politics":"왕국별 이해집단의 영향력과 정책에 대한 승인도를 봅니다.",
 	"news":"왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다.",
-	"trends":"매달 말 기록한 왕국·직종·상품 통계를 기간별로 비교합니다."}
+	"trends":"월별 왕국·직종·상품·건물·노동 통계를 기간별로 비교합니다."}
 const PAGES := {"research":"연구","projects":"공사","budget":"예산","laws":"법률","politics":"정치","news":"소식","trends":"통계"}
 const LAW_NAMES := {"land":"토지세","poll":"인두세","income":"소득세","nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지","none":"복지 없음","poor":"구빈법","wage":"임금 보조","universal":"보편 보장"}
 const LAW_TYPES := {"tax":["세법","setTaxLaw"],"invest":["투자법","setInvestLaw"],"welfare":["복지법","setWelfareLaw"]}
+const LAW_EFFECTS := {
+	"land":"소작농에게 1인당 정액을 걷습니다.",
+	"poll":"소작농을 제외한 주민에게 1인당 정액을 걷습니다.",
+	"income":"소작농을 제외한 주민의 임금과 배당에 과세합니다. 자급 소득은 면세입니다.",
+	"nobles":"상급·하급 귀족만 금융가 지분을 살 수 있습니다.",
+	"upper":"귀족과 전문가가 금융가 지분을 살 수 있습니다.",
+	"middle":"귀족, 전문가, 기술자가 금융가 지분을 살 수 있습니다.",
+	"lower":"귀족, 전문가, 기술자, 노동자와 농부가 금융가 지분을 살 수 있습니다.",
+	"none":"왕실이 복지 급여를 지급하지 않습니다.",
+	"poor":"소작농과 실업자에게 부족한 소득을 보조합니다.",
+	"wage":"임금 일자리에서 일하는 주민에게 부족한 소득을 보조합니다.",
+	"universal":"소작농, 실업자와 임금 근로자에게 부족한 소득을 보조합니다."}
 const BUDGET := {"tax":"세금","wages":"정부 임금","stateFirms":"국영 사업 손익","build":"왕실 공사","welfare":"복지","tariffs":"관세","mint":"주조","goods":"원료","interest":"국채 이자"}
 var page := "research"
 const ACCOUNT_ICONS := {"tax":"coin","wages":"expert","stateFirms":"b-admin","build":"ev-build","welfare":"ev-famine","tariffs":"m-ship","goods":"tools","interest":"ev-seize","mint":"private-purse"}
@@ -27,12 +39,16 @@ var cities := []
 var techs := {}
 var selected_tech := ""
 var tech_filter := "전체"
+var graph_open := false
 var successors := {}
 var locked := true
 var fields := {}
 var signature := ""
 var cancel_id := -1
 var private_projects := false
+var project_filter := 0
+var project_sort := 0
+var project_details := {}
 var compare_policy := ""
 var expanded_law := ""
 var last_read := -1
@@ -118,7 +134,11 @@ func reset(catalog: Array, locations: Array):
 	cities = locations
 	selected_tech = ""
 	private_projects = false
+	project_filter = 0
+	project_sort = 0
+	project_details.clear()
 	tech_filter = "전체"
+	graph_open = false
 	last_read = -1
 	news_limit = 40
 	techs.clear()
@@ -236,9 +256,51 @@ func update_path():
 	if data.points > 0:
 		fields.path_summary.text += "\n지난주 속도로 약 %d주" % ceili(remaining/data.points)
 
+func graph_detail(id: String):
+	selected_tech = id
+	var tech: Dictionary = techs[id]
+	var route := []
+	collect_path(id,route)
+	var remaining := 0.0
+	for step in route: remaining += maxf(0,techs[step].cost-data.progress.get(step,0))
+	fields.graph_name.text = tech.name + "  ·  " + tech_status(id)
+	fields.graph_cost.text = "목표까지 %s점" % UI.number(remaining)
+	fields.graph_cost.visible = remaining > 0
+	Art.hint(fields.graph_name,tech.name,"\n".join(tech.unlocks) if tech.unlocks else "추가 해금 없음")
+
+func show_graph():
+	graph_open = true
+	scroll.scroll_vertical = 0
+	research()
+
+func research_graph():
+	var next := JSON.stringify(["graph",data.known,data.current,data.available])
+	if signature != next:
+		signature = next
+		clear()
+		var header := row()
+		fields.graph_name = cell(header,"")
+		fields.graph_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var back := button(header,"상세 보기",func(): choose_tech(selected_tech))
+		Art.hint(back,"기술 상세","선택한 기술의 연구 비용과 해금 효과를 봅니다. 연구는 상세 화면에서 시작합니다.")
+		fields.graph = preload("res://tech_graph.gd").new()
+		body.add_child(fields.graph)
+		var footer := row()
+		fields.graph_cost = cell(footer,"")
+		var guide := cell(footer,"경로 안내  ?")
+		guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		Art.hint(guide,"기술 연결도","위에서 아래로 이어집니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다. 기술을 눌러 경로를 비교하세요.")
+		fields.graph.selected.connect(graph_detail)
+		fields.graph.configure(techs,data,selected_tech)
+	else:
+		graph_detail(selected_tech)
+
 func research():
 	if selected_tech.is_empty():
 		selected_tech = data.current if data.current else (data.available[0] if data.available else techs.keys()[0])
+	if graph_open:
+		research_graph()
+		return
 	var next := JSON.stringify([data.known,data.current,data.available,selected_tech,tech_filter])
 	if signature != next:
 		var groups := {"전체":techs.keys(),"가능":[],"잠김":[],"완료":[]}
@@ -281,7 +343,11 @@ func research():
 		list.get_popup().add_theme_font_override("font",UI.FONT)
 		list.fit_to_longest_item = false
 		list.clip_text = true
-		body.add_child(list)
+		var picker := row()
+		picker.add_child(list)
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fields.graph_button = button(picker,"연결도",show_graph)
+		Art.hint(fields.graph_button,"기술 연결도","전체 기술의 선행 조건과 후속 기술을 한눈에 확인합니다. 기술 선택만으로는 연구가 바뀌지 않습니다.")
 		for id in groups[tech_filter]:
 			list.add_item(techs[id].name + "  ·  " + tech_status(id))
 			list.set_item_metadata(list.item_count-1,id)
@@ -335,6 +401,7 @@ func change_research(id):
 	order({"type":"setResearch","techId":id})
 
 func choose_tech(id: String):
+	graph_open = false
 	tech_filter = "전체"
 	selected_tech = id
 	open("research")
@@ -350,15 +417,46 @@ func cancel_project(id: int):
 
 func switch_projects(is_private: bool):
 	private_projects = is_private
+	project_filter = 0
 	cancel_id = -1
 	scroll.scroll_vertical = 0
 	projects()
 
-func projects():
+func project_menu(parent: Control, choices: Array, selected: int, sorting: bool):
+	var menu := OptionButton.new()
+	menu.get_popup().add_theme_font_override("font",UI.FONT)
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.custom_minimum_size.y = 30
+	for title in choices: menu.add_item(title)
+	menu.select(selected)
+	menu.item_selected.connect(func(index):
+		if sorting: project_sort = index
+		else: project_filter = index
+		cancel_id = -1
+		scroll.scroll_vertical = 0
+		projects())
+	parent.add_child(menu)
+	fields["sort" if sorting else "filter"] = menu
+	Art.hint(menu,"표시 순서" if sorting else "공사 분류","목록만 바뀝니다. 왕실 공사의 우선순위를 바꾸려면 전체 공사와 배정순을 선택하세요.")
+
+func project_list() -> Array:
 	var jobs: Array = data.privateJobs if private_projects else data.jobs
+	match project_filter:
+		1: jobs = jobs.filter(func(j): return not j.target)
+		2: jobs = jobs.filter(func(j): return j.target != null)
+		3: jobs = jobs.filter(func(j): return j.paused)
+		4: jobs = jobs.filter(func(j): return not j.paused and j.today == 0)
+	if project_sort:
+		var key: String = ["","progress","spent","days"][project_sort]
+		jobs = jobs.duplicate()
+		jobs.sort_custom(func(a,b): return a.id < b.id if a[key] == b[key] else a[key] > b[key])
+	return jobs
+
+func projects():
+	var jobs := project_list()
 	var ids := []
 	for j in jobs: ids.append([j.id,j.paused,j.target])
-	var next := JSON.stringify([ids,cancel_id,private_projects])
+	var next := JSON.stringify([ids,cancel_id,private_projects,project_filter,project_sort])
 	if signature != next:
 		signature = next
 		clear()
@@ -370,25 +468,33 @@ func projects():
 			b.toggle_mode = true
 			b.set_pressed_no_signal(lane == private_projects)
 			fields.lanes.append(b)
-		fields.received = line("")
-		if ids.is_empty(): line("진행 중인 민간 공사가 없습니다." if private_projects else "자국 지역을 선택해 공사를 시작하세요.")
+		var menus := row()
+		project_menu(menus,["전체 공사","신축","증축","중지","배정 대기"],project_filter,false)
+		project_menu(menus,["배정순","진행률순","비용순","기간순"],project_sort,true)
+		fields.received = line("",13)
+		Art.hint(fields.received,"오늘 배정한 건설점","선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다.")
+		if ids.is_empty():
+			if project_filter: line("조건에 맞는 공사가 없습니다.")
+			else: line("진행 중인 민간 공사가 없습니다." if private_projects else "자국 지역을 선택해 공사를 시작하세요.")
 		for i in ids.size():
 			var j: Dictionary = jobs[i]
 			body.add_child(HSeparator.new())
 			var head := row()
+			fields["head%d" % i] = head
 			head.add_child(Art.picture("b-"+j.type,42))
 			var name_label := cell(head,"%s  %d레벨\n%s · %s" % [j.name,j.levels,cities[int(j.region)-1].name,"증축" if j.target else "신축"])
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields["pct%d" % i] = Label.new()
 			head.add_child(fields["pct%d" % i])
-			var details := button(head,"상세",toggle_project.bind(i))
+			var details := button(head,"상세",toggle_project.bind(i,j.id))
 			details.toggle_mode = true
+			details.set_pressed_no_signal(project_details.has(j.id))
 			details.visible = cancel_id != j.id
 			fields["details%d" % i] = details
 			fields["bar%d" % i] = Art.meter(Art.GOLD if j.paused else Art.MINT)
 			body.add_child(fields["bar%d" % i])
 			fields[i] = line("")
-			fields[i].visible = cancel_id == j.id
+			fields[i].visible = cancel_id == j.id or details.button_pressed
 			fields[i].add_theme_color_override("font_color",Art.CORAL if cancel_id == j.id else Art.SOFT)
 			var group := row()
 			if private_projects:
@@ -399,8 +505,11 @@ func projects():
 				button(group,"유지",confirm_project.bind(-1))
 				button(group,"공사 취소 확정",cancel_project.bind(int(j.id)))
 				continue
-			button(group,"↑",order.bind({"type":"moveConstruction","constructionId":j.id,"index":i-1})).disabled = i == 0
-			button(group,"↓",order.bind({"type":"moveConstruction","constructionId":j.id,"index":i+1})).disabled = i+1 == ids.size()
+			if project_sort == 0 and project_filter == 0:
+				for offset in [-1,1]:
+					var move := button(group,"↑" if offset < 0 else "↓",order.bind({"type":"moveConstruction","constructionId":j.id,"index":i+offset}))
+					move.disabled = i+offset < 0 or i+offset >= ids.size()
+					Art.hint(move,"배정 순서 변경","앞쪽 공사부터 일일 한도까지 건설점을 배정합니다. 중지한 공사는 건너뜁니다.")
 			button(group,"재개" if j.paused else "중지",order.bind({"type":"pauseConstruction","constructionId":j.id,"paused":not j.paused}))
 			if j.target: button(group,"건물",visit_building.bind(int(j.region),int(j.target)))
 			else: button(group,"지역",jump.bind(int(j.region)))
@@ -409,21 +518,31 @@ func projects():
 	fields.lanes[0].text = "왕실 %d / %d" % [data.jobs.size(),data.limit]
 	fields.lanes[1].text = "민간 %d건" % data.privateJobs.size()
 	var received = data.privatePoints if private_projects else data.royalPoints
-	fields.received.text = "오늘 배정  ·  기록 없음" if received == null else "오늘 배정 %.1f점  ·  완료 공사 포함" % received
+	fields.received.text = "전체 배정  ·  기록 없음" if received == null else "오늘 전체 배정 %.1f점" % received
+	if project_filter: fields.received.text += "    ·    표시 %d건" % jobs.size()
 	for i in ids.size():
 		var j: Dictionary = jobs[i]
-		var status := "중지됨" if j.paused else ("일일 한도 도달" if j.capped else ("배정 대기" if j.today == 0 else ""))
+		var status := "중지" if j.paused else ("한도 도달" if j.capped else ("대기" if j.today == 0 else ""))
 		fields["bar%d" % i].value = j.progress*100
 		fields["pct%d" % i].text = "%d%%" % floori(j.progress*100)
 		if status: fields["pct%d" % i].text += "\n" + status
 		fields[i].text = "%d일째  ·  ƒ%s  ·  %.1f / %.1f점" % [j.days,UI.number(j.spent),j.points,j.required]
 		if j.today != null: fields[i].text += "  ·  오늘 +%.1f점" % j.today
+		var hint: String = fields[i].text + "\n일일 한도 %.1f점  ·  남은 작업 %.1f점" % [j.dailyLimit,maxf(0,j.required-j.points)]
+		if j.paused: hint += "\n재개할 때까지 새 건설점을 받지 않습니다."
+		elif j.capped: hint += "\n오늘 받을 수 있는 건설점을 모두 받았습니다."
+		elif j.today == null: hint += "\n오늘 배정 기록이 없습니다."
+		elif j.today == 0: hint += "\n오늘 받은 건설점이 없습니다. 공사 순서와 가용 건설점을 확인하세요."
+		for node in [fields["head%d" % i],fields["details%d" % i],fields["bar%d" % i]]:
+			Art.hint(node,j.name,hint)
 		if cancel_id == j.id:
 			fields[i].text = "취소하면 투입한 ƒ%s를 잃습니다." % UI.number(j.spent)
 			if j.escrow > 0: fields[i].text += " 예치금 ƒ%s는 반환됩니다." % UI.number(j.escrow)
 
-func toggle_project(index: int):
+func toggle_project(index: int, id: int):
 	fields[index].visible = fields["details%d" % index].button_pressed
+	if fields[index].visible: project_details[id] = true
+	else: project_details.erase(id)
 
 func show_budget_detail(key: String, alternate := false):
 	compare_policy = ""
@@ -566,6 +685,31 @@ func toggle_law(key: String):
 		fields["options_"+id].visible = expanded_law == id
 		fields["law_"+id].set_pressed_no_signal(expanded_law == id)
 
+func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
+	var text: String = LAW_EFFECTS[opt.id]
+	if key == "welfare" and opt.id != "none":
+		text += " 귀족과 자본가는 제외됩니다."
+	var pending = policy.get("pending")
+	if policy.current == opt.id:
+		return text + ("\n취소하면 심의 중인 개정안을 철회합니다." if pending else "")
+	var active: bool = pending != null and pending.to == opt.id
+	if not active:
+		text += "\n심의 기간 %d일" % data.lawDays
+		if pending: text += " · 기존 안건을 교체합니다."
+	if opt.get("tech") and not opt.unlocked: text += "\n필요 기술 · " + techs[opt.tech].name
+	if opt.threshold != null:
+		text += "\n금융가 자산 비율 %.0f%% 이상 필요" % (opt.threshold*100)
+	var groups := {}
+	for reaction in opt.reactions:
+		var points: int = reaction.points
+		if not groups.has(points): groups[points] = []
+		groups[points].append(reaction.name)
+	if not groups.is_empty():
+		text += "\n\n심의 중인 안의 승인도 영향" if active else "\n\n제안 시 승인도 영향"
+		for points in groups:
+			text += "\n%+d점   %s" % [points," · ".join(groups[points])]
+	return text
+
 func laws():
 	var states := []
 	for key in LAW_TYPES:
@@ -580,6 +724,7 @@ func laws():
 		var assets := row()
 		assets.add_child(Art.picture("b-finance",38))
 		fields.ratio = cell(assets,"")
+		Art.hint(fields.ratio,"금융가 자산 비율","저택과 금융가의 자산 합계 중 금융가의 몫입니다. 세법 변경과 투자 대상 확대 시 심의가 끝나는 날에도 조건을 충족해야 합니다.")
 		fields.asset_bar = Art.meter(Art.GOLD)
 		body.add_child(fields.asset_bar)
 		for key in LAW_TYPES:
@@ -590,6 +735,7 @@ func laws():
 			header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			header.toggle_mode = true
 			header.set_pressed_no_signal(key == expanded_law)
+			Art.hint(header,LAW_NAMES[policy.current],LAW_EFFECTS[policy.current] + "\n누르면 개정안을 비교할 수 있습니다.")
 			fields["law_"+key] = header
 			if pending: fields[key] = line("")
 			var options := VBoxContainer.new()
@@ -603,14 +749,17 @@ func laws():
 				var current: bool = id == policy.current
 				var active: bool = pending != null and pending.to == id
 				var caption: String = LAW_NAMES[id]
-				if opt.threshold != null: caption += "  ·  %.0f%%" % (opt.threshold*100)
 				fields[id] = cell(group,caption)
 				fields[id].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				var explanation := law_hint(key,policy,opt)
+				Art.hint(fields[id],caption,explanation)
 				if opt.get("tech") and not opt.unlocked:
-					button(group,techs[opt.tech].name,choose_tech.bind(opt.tech))
+					var tech_button := button(group,techs[opt.tech].name,choose_tech.bind(opt.tech))
+					Art.hint(tech_button,caption,explanation + "\n누르면 연구 화면으로 이동합니다.")
 				else:
 					var title := "개정 중" if active else ("취소" if current and pending else ("현행" if current else ("개정" if opt.eligible else "잠김")))
 					var b := button(group,title,order.bind({"type":LAW_TYPES[key][1],"law":id}))
+					Art.hint(b,caption,explanation)
 					b.disabled = active or (current and not pending) or not opt.eligible
 	fields.ratio.text = "금융가 자산 비율 %.1f%%" % (data.financeRatio*100)
 	fields.asset_bar.value = data.financeRatio*100
@@ -622,23 +771,27 @@ func laws():
 	for opt in data.welfare.options:
 		fields[opt.id].text = LAW_NAMES[opt.id] + "  ·  주 ƒ" + UI.number(absf(opt.weekly))
 
+const NEWS_TYPES := {"all":"모든 유형","research":"연구","laws":"법률","budget":"예산","building":"건물","region":"지역","company":"회사","other":"기타"}
+
+func request_news(changes := {}):
+	if not changes.is_empty():
+		news_limit = 40
+		scroll.scroll_vertical = 0
+	action.emit(["news",changes.get("filter",data.filter),last_read,news_limit,changes.get("query",data.query),changes.get("category",data.get("category","all"))])
+
 func search_news(query: String):
-	news_limit = 40
-	scroll.scroll_vertical = 0
-	action.emit(["news",data.filter,last_read,news_limit,query.strip_edges()])
+	request_news({"query":query.strip_edges()})
 
 func filter_news(key: String):
-	news_limit = 40
-	scroll.scroll_vertical = 0
-	action.emit(["news",key,last_read,news_limit,data.query])
+	request_news({"filter":key})
 
 func mark_read():
 	last_read = int(data.tick)
-	action.emit(["news",data.filter,last_read,news_limit,data.query])
+	request_news()
 
 func more_news():
 	news_limit += 40
-	action.emit(["news",data.filter,last_read,news_limit,data.query])
+	request_news()
 
 func visit_building(region: int, id: int):
 	close()
@@ -675,7 +828,8 @@ func news():
 	if data.has("company"):
 		company_view(data.company)
 		return
-	var next := JSON.stringify([data.filter,data.query,data.unread,data.total,data.events,data.pauseOnDanger])
+	var category: String = data.get("category","all")
+	var next := JSON.stringify([data.filter,category,data.query,data.unread,data.total,data.events,data.pauseOnDanger])
 	if signature == next: return
 	var search_bar: HBoxContainer
 	if fields.has("news_input"):
@@ -703,7 +857,9 @@ func news():
 	pause.toggle_mode = true
 	pause.set_pressed_no_signal(data.pauseOnDanger)
 	cell(head,"미확인 %d" % data.unread)
-	button(head,"모두 읽음",mark_read).disabled = data.unread == 0
+	var mark := button(head,"모두 읽음",mark_read)
+	mark.disabled = data.unread == 0
+	Art.hint(mark,"자국 소식 모두 읽음","검색과 분류로 숨겨진 자국 소식까지 현재 날짜를 기준으로 읽음 처리합니다.")
 	Art.hint(pause,"왕실 위험 시 자동 정지","왕실에 위험 소식이 오면 시간을 멈춥니다. 연구 완료 시에는 항상 정지합니다.")
 	var filters := {"mine":"자국","unread":"안 읽음","alerts":"경보","all":"전체"}
 	var bar := row()
@@ -712,7 +868,20 @@ func news():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.toggle_mode = true
 		b.set_pressed_no_signal(data.filter == key)
-	if data.query: line("‘%s’ 검색 결과 %d건" % [data.query,data.total])
+	var types := row()
+	var menu := OptionButton.new()
+	menu.get_popup().add_theme_font_override("font",UI.FONT)
+	menu.custom_minimum_size = Vector2(135,32)
+	for key in NEWS_TYPES:
+		menu.add_item(NEWS_TYPES[key])
+		if key == category: menu.select(menu.item_count-1)
+	menu.item_selected.connect(func(index): request_news({"category":NEWS_TYPES.keys()[index]}))
+	types.add_child(menu)
+	fields.category = menu
+	Art.hint(menu,"소식 유형","소식에서 이동할 수 있는 화면을 기준으로 분류합니다. 이동할 화면이 없는 소식은 기타에서 볼 수 있습니다.")
+	var count := cell(types,"%d건" % data.total)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if data.query: Art.hint(count,"검색 결과","‘%s’에 해당하는 소식입니다." % data.query)
 	if data.events.is_empty(): line("해당하는 소식이 없습니다.")
 	for event in data.events:
 		body.add_child(HSeparator.new())

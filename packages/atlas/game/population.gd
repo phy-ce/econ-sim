@@ -10,6 +10,7 @@ var tabs: Array[Button] = []
 var page := 0
 var rows := VBoxContainer.new()
 var expanded := ""
+var restore_goods := false
 var signature := ""
 
 func _ready():
@@ -39,9 +40,17 @@ func select_region(id: int):
 	region = id
 	data = {}
 	expanded = ""
+	restore_goods = false
 	if not id: page = 0
 	change_page(page)
 	requested.emit(id)
+
+func showing_goods() -> bool:
+	if page != 0 or expanded.is_empty(): return false
+	for i in rows.get_child_count()/2:
+		var details = rows.get_child(i*2+1)
+		if details.visible: return details.consumed.visible
+	return false
 
 func update_view(values: Dictionary):
 	if values.id != region or not region: return
@@ -109,6 +118,9 @@ func render():
 		entry.set_pressed_no_signal(h.id == expanded)
 		details.visible = h.id == expanded
 		if not details.visible: continue
+		if restore_goods:
+			details.select(1)
+			restore_goods = false
 		details.update_view(h,entry.get_child(0).value)
 
 func money(value) -> String:

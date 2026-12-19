@@ -13,6 +13,8 @@ var locked: Array[Button] = []
 var density := 1.0
 var legend := preload("res://map_legend.gd").new()
 var destinations := PopupMenu.new()
+var saves := PopupMenu.new()
+const SAVE_KEYS := ["manual","monthly","legacy"]
 const REALMS := [Color.WHITE, Color("63d390"), Color("f17856"), Color("5eaff5")]
 
 func box(fill: Color, border := Color.TRANSPARENT) -> StyleBoxFlat:
@@ -76,6 +78,16 @@ func _ready():
 	button("reset","전체",["reset"],13)
 	locked.append(button("regions","지역",["regions"],13))
 	add_child(destinations)
+	add_child(saves)
+	saves.add_theme_font_override("font",UI.FONT)
+	saves.add_theme_stylebox_override("panel",box(INK,GOLD))
+	saves.add_theme_stylebox_override("hover",box(Color("284747")))
+	saves.add_theme_color_override("font_color",TEXT)
+	saves.add_theme_color_override("font_hover_color",Art.MINT)
+	saves.add_theme_color_override("font_disabled_color",Art.SOFT)
+	saves.id_pressed.connect(func(id):
+		if id == 3: action.emit(["monthly",not saves.is_item_checked(saves.get_item_index(id))])
+		elif id >= 0 and id < SAVE_KEYS.size(): action.emit(["load_slot",SAVE_KEYS[id]]))
 	destinations.add_theme_font_override("font",UI.FONT)
 	destinations.id_pressed.connect(func(id):
 		if id >= 100: action.emit(["navigate",id == 101])
@@ -94,15 +106,38 @@ func _ready():
 	Art.hint(slots.plus,"확대","지도 중심을 기준으로 확대합니다.")
 	Art.hint(slots.minus,"축소","지도 중심을 기준으로 축소합니다.")
 	Art.hint(slots.save,"수동 저장","현재 브라우저의 저장 슬롯 하나를 덮어씁니다.")
-	Art.hint(slots.restore,"불러오기","저장한 지도를 복원하고 시간을 멈춥니다. 저장하지 않은 진행 상황은 사라집니다.")
+	Art.hint(slots.restore,"불러오기","시간을 멈추고 저장 목록을 엽니다. 월별 자동 저장은 수동 저장과 별개입니다. 이전 웹 게임의 원본은 그대로 유지됩니다.")
 	set_locked(true)
 	label("notice",13)
 	label("status",14)
 
 func set_locked(value: bool):
-	if value: destinations.hide()
+	if value:
+		destinations.hide()
+		saves.hide()
 	for b in locked:
 		b.disabled = value
+
+func open_saves(data: Dictionary):
+	saves.clear()
+	var titles := ["수동 저장","월별 자동 저장","이전 웹 게임"]
+	for i in SAVE_KEYS.size():
+		var snapshot = data.slots[i]
+		var stamp := "비어 있음"
+		if snapshot and snapshot.get("error",false): stamp = "읽기 실패"
+		elif snapshot:
+			var tick := int(snapshot.tick)
+			stamp = "%d년 %d월 %d일" % [1+floori(tick/360.0),1+floori(tick%360/30.0),1+tick%30]
+		saves.add_item(titles[i]+"   ·   "+stamp,i)
+		saves.set_item_disabled(i,not snapshot or snapshot.get("error",false))
+	saves.add_separator()
+	saves.add_check_item("매달 별도 슬롯에 자동 저장",3)
+	saves.set_item_checked(saves.get_item_index(3),data.monthly)
+	saves.add_item("닫기",4)
+	saves.add_theme_font_size_override("font_size",roundi(14*density))
+	saves.add_theme_constant_override("v_separation",roundi(22*density))
+	saves.add_theme_constant_override("h_separation",roundi(12*density))
+	saves.popup_centered()
 
 func open_regions(can_back: bool, can_forward: bool):
 	if slots.regions.disabled: return
@@ -128,6 +163,7 @@ func show_message(key: String, message: String):
 func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 	density = viewport.x / maxf(logical_width,1)
 	destinations.hide()
+	saves.hide()
 	var area := viewport / density
 	legend.scale = Vector2.ONE * density
 	legend.size = area

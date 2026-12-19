@@ -73,6 +73,9 @@ const ready = "document.querySelector('#dock')?.inert===false && !!window.atlasF
 const snapshot = "[model.seed,$('#date').textContent,$('#treasury').textContent]"
 async function regionKey(key, windowsVirtualKeyCode) {
   await evaluate("$('#regions').focus()")
+  await keyPress(key,windowsVirtualKeyCode)
+}
+async function keyPress(key, windowsVirtualKeyCode) {
   for (const type of ['keyDown','keyUp'])
     await send('Input.dispatchKeyEvent', {type,key,code:key,windowsVirtualKeyCode})
 }
@@ -172,11 +175,45 @@ try {
   if(process.argv.includes('--panels')){
     await evaluate("send('manage')")
     await capture('panels')
+    await press({x:1235,y:412})
+    await capture('tech-graph')
+    await viewport(360)
+    await sleep(500)
+    await press({x:155,y:530})
+    await capture('mobile-tech-graph')
+    await press({x:295,y:239})
+    await capture('mobile-tech-detail')
+    await viewport(1366)
+    await sleep(450)
     await press({x:1010,y:190})
     await capture('budget')
     for(const [x,name] of [[1065,'laws'],[1116,'politics'],[1165,'news'],[1010,'budget']]){
       await press({x,y:190})
       await capture(name)
+      if(name==='laws'){
+        await press({x:950,y:336})
+        await sleep(350)
+        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:954,y:420})
+        await sleep(600)
+        await capture('law-reaction')
+      }
+      if(name==='politics'){
+        await viewport(360)
+        await capture('politics-mobile')
+        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:120,y:312})
+        await sleep(600)
+        await capture('politics-hint')
+        await press({x:120,y:312})
+        await capture('politics-expanded')
+        await viewport(1366)
+        await sleep(450)
+      }
+      if(name==='news'){
+        await viewport(360)
+        await capture('mobile-news')
+        await viewport(1366)
+        await sleep(450)
+      }
     }
     await viewport(360)
     await capture('mobile-budget')
@@ -206,8 +243,22 @@ try {
     await capture('mobile-market')
     await press({x:150,y:412})
     await capture('mobile-sources')
-    await press({x:206,y:512})
+    await press({x:206,y:534})
     await capture('mobile-demand')
+    await press({x:96,y:294})
+    await typeText('공구')
+    await sleep(400)
+    await press({x:115,y:330})
+    await sleep(500)
+    await press({x:214,y:448})
+    await capture('mobile-consumers')
+    await press({x:128,y:490})
+    await capture('mobile-consumer-building')
+    await press({x:218,y:151})
+    await capture('mobile-market-back')
+    assert.equal(await evaluate("$('#regions [value=forward]').disabled"),false)
+    await navigate('forward')
+    await capture('mobile-building-forward')
     await press({x:51,y:214})
     await viewport(1366)
     await sleep(350)
@@ -266,8 +317,12 @@ try {
     await sleep(400)
     await press({x:965,y:190})
     await capture('projects')
-    await press({x:1247,y:352})
+    await press({x:1247,y:392})
     await capture('project-detail')
+    await viewport(360)
+    await capture('mobile-projects')
+    await viewport(1366)
+    await sleep(450)
     await evaluate("send('escape')")
   }
   await click('#newGame')
@@ -276,6 +331,9 @@ try {
   await regionKey('End',35)
   await wait('new map selection', () => evaluate('current===model.cities.at(-1).id'))
   await click('#restore')
+  await capture('save-menu')
+  await keyPress('ArrowDown',40)
+  await keyPress('Enter',13)
   await wait('restore map, date and treasury', async () =>
     await evaluate(ready) && JSON.stringify(await evaluate(snapshot)) === JSON.stringify(saved), 100000)
   await wait('restored navigation reset', () => evaluate(emptyHistory))
@@ -285,6 +343,50 @@ try {
   await sleep(500)
   await click('#step')
   await wait('mobile day advance', async () => (await evaluate(snapshot))[1] !== saved[1])
+  if(process.argv.includes('--saves')){
+    await evaluate(`new Promise((resolve,reject)=>{
+      const req=indexedDB.open('estera-atlas')
+      req.onsuccess=()=>{
+        const db=req.result
+        const read=db.transaction('games').objectStore('games').get('manual')
+        read.onsuccess=()=>{
+          try{
+            window.originalSave=read.result.json
+            localStorage.setItem('estera-save-v7',originalSave)
+            resolve(true)
+          }catch(e){reject(e)}
+        }
+        db.close()
+      }
+    })`)
+    await click('#restore')
+    await capture('mobile-save-menu')
+    for(let i=0;i<3;i++)await keyPress('ArrowDown',40)
+    await keyPress('Enter',13)
+    await wait('monthly enabled',()=>evaluate("localStorage.getItem('estera-atlas.monthly')==='true'"),5000)
+    await evaluate("for(let i=0;i<28;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
+    await wait('monthly save',()=>evaluate(`new Promise(resolve=>{
+      const req=indexedDB.open('estera-atlas')
+      req.onsuccess=()=>{
+        const db=req.result
+        const op=db.transaction('games').objectStore('games').get('monthly')
+        op.onsuccess=()=>resolve(op.result && JSON.parse(op.result.json).tick===30)
+        db.close()
+      }
+    })`),60000)
+    const month=await evaluate(snapshot)
+    await evaluate("send('load_slot','legacy')")
+    await wait('legacy restore',async()=>await evaluate(ready)&&JSON.stringify(await evaluate(snapshot))===JSON.stringify(saved))
+    await evaluate("send('load_slot','monthly')")
+    await wait('monthly restore',async()=>await evaluate(ready)&&JSON.stringify(await evaluate(snapshot))===JSON.stringify(month))
+    assert.equal(await evaluate("localStorage.getItem('estera-save-v7')===originalSave"),true)
+    await evaluate("send('load_slot','manual')")
+    await wait('manual save preserved',async()=>await evaluate(ready)&&JSON.stringify(await evaluate(snapshot))===JSON.stringify(saved))
+    await evaluate("localStorage.setItem('estera-save-v7','{}');send('load_slot','legacy')")
+    await wait('invalid legacy save rejected',()=>evaluate(ready+" && $('#notice').textContent.includes('읽을 수 없습니다')"))
+    assert.deepEqual(await evaluate(snapshot),saved)
+    console.log('PASS monthly, legacy, manual save isolation')
+  }
   if(process.argv.includes('--inspect')){
     await viewport(1366)
     await evaluate("for(let i=0;i<28;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
@@ -299,6 +401,10 @@ try {
     await capture('grain')
     await viewport(360)
     await capture('mobile-trends')
+    await evaluate("atlasTrend('building:farm')")
+    await capture('farm-levels')
+    await evaluate("atlasTrend('labor:farmer')")
+    await capture('farmer-wages')
   }
   assert.deepEqual(errors,[])
   console.log('PASS desktop, navigation, tax, expansion, day advance, new game, restore, mobile', saved)
