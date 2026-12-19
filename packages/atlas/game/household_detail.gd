@@ -3,7 +3,14 @@ extends VBoxContainer
 signal market_requested(id: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
-const SOURCES := {"wages":"임금","dividends":"배당","rent":"지대","sales":"판매","welfare":"복지","other":"기타","tax":"납세"}
+const SOURCES := {"wages":"임금","dividends":"배당","rent":"지대","sales":"판매","welfare":"복지","other":"기타"}
+const EXPLANATIONS := {
+	"wages":"일한 대가로 받은 급여입니다.","dividends":"보유한 지분에 따라 받은 이익 분배금입니다.",
+	"rent":"토지를 빌려주고 받은 돈입니다.","sales":"상품을 팔아 받은 돈입니다.",
+	"welfare":"왕실에서 받은 생활 지원금입니다.","other":"다른 소득 항목에 속하지 않는 수입입니다."}
+var sources := preload("res://share_ring.gd").new()
+var breakdown := Label.new()
+var current_source := ""
 var population := Label.new()
 var ledger := Label.new()
 var consumed := VBoxContainer.new()
@@ -30,10 +37,18 @@ func _ready():
 	add_child(cash)
 	var totals := HBoxContainer.new()
 	cash.add_child(totals)
-	income = Art.stat(totals,"직종 소득","coin")
+	income = Art.stat(totals,"세후 소득","coin")
 	costs = Art.stat(totals,"직종 지출","private-purse")
 	cash.add_child(ledger)
 	ledger.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sources.palette = {"wages":Art.MINT,"dividends":Art.GOLD,"rent":Color("bca3ed"),"sales":Color("89c0f5"),"welfare":Color("b2da70"),"other":Art.CORAL}
+	sources.caption = "세전 소득"
+	sources.selected.connect(func(id):
+		current_source = "" if current_source == id else id
+		show_source())
+	cash.add_child(sources)
+	breakdown.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cash.add_child(breakdown)
 	add_child(consumed)
 	consumed.add_child(heading)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -46,17 +61,46 @@ func select(index: int):
 	consumed.visible = index == 1
 	for i in 2: tabs.get_child(i).set_pressed_no_signal(i == index)
 
+func show_source():
+	breakdown.visible = false
+	sources.active = current_source
+	sources.queue_redraw()
+	for item in sources.entries:
+		if item.id == current_source:
+			breakdown.text = "%s  ·  %s\n%s" % [item.name,item.value,item.explanation]
+			breakdown.show()
+			return
+	current_source = ""
+
 func update_view(h: Dictionary, share: float):
 	population.text = "비중 %.1f%%  ·  식량 %.0f%%  ·  수요 충족 %.0f%%" % [share,h.food*100,h.fulfillment*100]
 	income.text = "ƒ" + UI.number(h.cash)
 	costs.text = "ƒ" + UI.number(h.spend)
+	Art.hint(income,"세후 소득  ·  ƒ"+UI.full_number(h.cash),"이 계층이 하루 동안 받은 소득에서 세금을 뺀 금액입니다.")
+	Art.hint(costs,"직종 지출  ·  ƒ"+UI.full_number(h.spend),"이 계층이 하루 동안 소비에 쓴 돈입니다.")
 	ledger.text = "수지 ƒ%s  ·  저축 ƒ%s" % [UI.number(h.cash-h.spend),UI.number(h.savings)]
+	var description := "수지 ƒ%s  ·  저축 ƒ%s" % [UI.full_number(h.cash-h.spend),UI.full_number(h.savings)]
+	var components := []
+	var gross := 0.0
 	if h.sources == null:
 		ledger.text += "\n소득 출처 기록 없음"
 	else:
+		var tax: float = h.sources.get("tax",0)
 		for source in SOURCES:
 			var amount: float = h.sources.get(source,0)
-			if amount: ledger.text += "\n%s  ƒ%s" % [SOURCES[source],UI.number(amount)]
+			if amount <= 0: continue
+			gross += amount
+			components.append({"id":source,"name":SOURCES[source],"size":amount,
+				"value":"ƒ"+UI.full_number(amount),"explanation":EXPLANATIONS[source]})
+			description += "\n%s  ƒ%s" % [SOURCES[source],UI.full_number(amount)]
+		if components.size() == 1: ledger.text += "\n%s ƒ%s" % [components[0].name,UI.number(gross)]
+		if tax > 0: ledger.text += ("  ·  " if components.size() == 1 else "\n")+"납세 ƒ"+UI.number(tax)
+		description += "\n납세 ƒ"+UI.full_number(tax)+"  ·  세후 소득에 이미 반영했습니다."
+	Art.hint(ledger,"하루 수지",description)
+	sources.total_text = "ƒ"+UI.number(gross) if components.size() > 1 else ""
+	sources.summary = description
+	sources.update_view(components if components.size() > 1 else [],current_source)
+	show_source()
 	var goods: Array = h.consumed if h.get("consumed") != null else []
 	heading.text = "하루 소비량  ·  현물 포함\n직종 합계 / 1인당"
 	if goods.is_empty(): heading.text = "오늘 소비한 상품 없음" if h.get("consumed") != null else "소비량 기록 없음"

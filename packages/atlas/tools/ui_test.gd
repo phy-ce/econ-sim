@@ -242,6 +242,16 @@ func run():
 	people.rows.get_child(0).pressed.emit()
 	var info = people.rows.get_child(1)
 	check(info.ledger.text.contains("기록 없음") and info.ledger.text.contains("ƒ-20"),"old ledger")
+	var mixed := family.duplicate()
+	mixed.sources = {"wages":90,"rent":30,"tax":20}
+	info.update_view(mixed,100)
+	check(info.sources.total == 120 and info.sources.entries.size() == 2 and info.ledger.text.contains("납세 ƒ20"),"tax excluded from gross shares")
+	info.sources.selected.emit("rent")
+	check(info.breakdown.visible and info.breakdown.text.contains("지대"),"income source explanation")
+	mixed.sources = {"wages":120,"tax":20}
+	info.update_view(mixed,100)
+	check(not info.sources.visible and not info.breakdown.visible and info.ledger.text.contains("임금 ƒ120"),"single source compact")
+	info.update_view(family,100)
 	info.tabs.get_child(1).pressed.emit()
 	check(info.consumed.visible and info.items.get_child(0).text.contains("곡물  25.00 / 0.2500"),"daily consumption per person")
 	var household_view = panel.navigation_state()
