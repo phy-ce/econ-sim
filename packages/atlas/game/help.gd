@@ -16,6 +16,7 @@ var anchor := Vector2.ZERO
 var last_mouse := Vector2.ZERO
 var keyboard := false
 var click_position := Vector2.INF
+var held_touches := {}
 
 func _ready():
 	layer = 10
@@ -86,6 +87,17 @@ func position_card():
 
 func _input(event: InputEvent):
 	if not is_instance_valid(key): return
+	# Web sends native touch as well as emulated mouse events to buttons.
+	if event is InputEventScreenTouch:
+		if event.pressed and (inspecting or pinned or pressed):
+			held_touches[event.index] = true
+		if held_touches.has(event.index):
+			get_viewport().set_input_as_handled()
+			if not event.pressed: held_touches.erase(event.index)
+		return
+	if event is InputEventScreenDrag and held_touches.has(event.index):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed:
 		keyboard = true
 		if event.keycode == KEY_F1 and not event.echo:

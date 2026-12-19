@@ -1,8 +1,8 @@
-// Run against the local atlas server. Never connect to an existing browser.
+// Use the local atlas server or --pages. Never connect to an existing browser.
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -57,6 +57,7 @@ async function press(point) {
     await send('Input.dispatchMouseEvent', { ...point, type, button:'left', clickCount:1 })
 }
 async function capture(name) {
+  await mkdir(new URL('../.cache/',import.meta.url),{recursive:true})
   await sleep(450)
   const {data}=await send('Page.captureScreenshot',{format:'png'})
   await writeFile(new URL('../.cache/'+name+'.png',import.meta.url),Buffer.from(data,'base64'))
@@ -150,12 +151,19 @@ try {
     await capture('hover')
     await viewport(360)
     await sleep(500)
-    await click('#help')
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true})
+    async function tap(x,y) {
+      await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+      await sleep(100)
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    }
+    await tap(330,43)
     await capture('help')
-    await press({x:246,y:454})
+    await tap(246,454)
     await capture('build-hint')
-    await press({x:246,y:454})
+    await tap(246,454)
     await capture('dismissed')
+    await send('Emulation.setTouchEmulationEnabled',{enabled:false})
     const save=await saveAndRead()
     assert.equal(save.jobs.length,0)
     await viewport(1366)
