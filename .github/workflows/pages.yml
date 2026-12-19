@@ -24,16 +24,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vite build --base=/econ-sim/
-        working-directory: packages/client
-      # 규칙 사전은 /econ-sim/encyclopedia/ 에 함께 올린다
-      - run: npx vite build --base=/econ-sim/encyclopedia/ --outDir ../client/dist/encyclopedia --emptyOutDir
-        working-directory: packages/encyclopedia
-      # 실험 보고서(비교 실행 그래프)는 /econ-sim/reports/ 에 올린다 (tools/reports, 데이터는 packages/sim/cli/report.py 가 만든다)
-      - run: npx vite build tools/reports --base=/econ-sim/reports/ --outDir ../../packages/client/dist/reports --emptyOutDir
+      - run: npm ci --prefix packages/atlas/tools
+      - run: node --import tsx --test packages/atlas/tools/*.test.mjs
+      - name: Install Godot and single-threaded web template
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fsSL --retry 3 "$base/Godot_v4.7.2-stable_linux.x86_64.zip" -o editor.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip' | sha256sum -c -
+          unzip -q editor.zip
+          curl -fsSL --retry 3 "$base/Godot_v4.7.2-stable_export_templates.tpz" -o templates.tpz
+          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz' | sha256sum -c -
+          unzip -j templates.tpz '*web_nothreads_release.zip' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Test UI and export Godot game
+        run: pwsh -File packages/atlas/build.ps1 -Godot "$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: packages/client/dist
+          path: packages/atlas/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

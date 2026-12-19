@@ -1,0 +1,121 @@
+extends VBoxContainer
+
+signal changed(cmd: Dictionary)
+const UI = preload("res://time_controls.gd")
+const Art = preload("res://visuals.gd")
+var selected := 0
+var locked := true
+var data := {}
+var confirm := false
+var status := Label.new()
+var expansion := HBoxContainer.new()
+var estimate := Label.new()
+var sale := Button.new()
+var sale_note := Label.new()
+var recovery := Label.new()
+var salvage := HFlowContainer.new()
+var remove := Button.new()
+var keep := Button.new()
+var cancel := Button.new()
+
+func _ready():
+	add_theme_constant_override("separation",8)
+	for node in [status,expansion,estimate,sale,sale_note,HSeparator.new(),recovery,salvage,remove,keep,cancel]:
+		add_child(node)
+		if node is Label: node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if node is Button: node.custom_minimum_size.y = 32
+	Art.badge(sale,"private-purse",26)
+	Art.badge(remove,"demolish",28)
+	remove.add_theme_color_override("font_color",Art.CORAL)
+	estimate.add_theme_color_override("font_color",Art.GOLD)
+	recovery.add_theme_font_size_override("font_size",12)
+	recovery.add_theme_color_override("font_color",Art.SOFT)
+	for count in [1,5]:
+		var b := Button.new()
+		b.text = "%d레벨 증축" % count
+		Art.badge(b,"ev-build",24)
+		b.custom_minimum_size.y = 32
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(expand.bind(count))
+		expansion.add_child(b)
+	sale.pressed.connect(func():
+		if not sale.disabled and data.sale:
+			changed.emit({"type":"setPrivatize","buildingId":selected,"on":not data.sale.on}))
+	remove.pressed.connect(request_removal)
+	keep.text = "철거하지 않기"
+	keep.pressed.connect(clear_confirmation)
+	cancel.text = "철거 대기 전체 취소"
+	cancel.pressed.connect(func():
+		if not cancel.disabled:
+			clear_confirmation()
+			changed.emit({"type":"cancelDemolish","buildingId":selected}))
+	visibility_changed.connect(func():
+		if not is_visible_in_tree(): clear_confirmation())
+
+func set_locked(value: bool):
+	if locked == value: return
+	locked = value
+	clear_confirmation()
+
+func clear_confirmation():
+	confirm = false
+	render()
+
+func expand(count: int):
+	if locked or data.is_empty() or count > data.limit.max: return
+	clear_confirmation()
+	changed.emit({"type":"expand","buildingId":selected,"levels":count})
+
+func request_removal():
+	if locked or data.is_empty() or data.queued or data.shrinking >= data.level: return
+	if not confirm:
+		confirm = true
+		render()
+		return
+	clear_confirmation()
+	changed.emit({"type":"demolish","buildingId":selected,"levels":1})
+
+func update_view(id: int, values: Dictionary):
+	if selected != id or data.is_empty() or values.level != data.level or values.shrinking != data.shrinking or values.queued:
+		confirm = false
+	selected = id
+	data = values
+	render()
+
+func render():
+	if data.is_empty(): return
+	status.text = "현재 %d레벨" % data.level
+	if data.queued: status.text += "  ·  증축 %d" % data.queued
+	if data.shrinking: status.text += "  ·  철거 대기 %d" % data.shrinking
+	expansion.get_child(0).disabled = locked or data.limit.max < 1
+	expansion.get_child(1).disabled = locked or data.limit.max < 5
+	estimate.text = data.limit.reason
+	if data.limit.max > 0:
+		estimate.text = "레벨당 예상 공사비 ƒ" + UI.number(data.cost) if data.get("cost") != null else "공사비 산정 대기"
+		if data.escrow: estimate.text += "\n별도 예치금 ƒ" + UI.number(data.escrow)
+	sale.visible = data.sale != null
+	sale_note.visible = sale.visible
+	sale.disabled = locked or not sale.visible
+	if data.sale:
+		sale.text = "민영화 중단" if data.sale.on else "민영화 허용"
+		sale_note.text = "레벨당 매각가 ƒ%s\n허용하면 매주 1레벨씩 매각될 수 있습니다." % UI.number(data.sale.price)
+	recovery.text = "매주 1레벨 철거  ·  회수 자재 %d일간 판매" % data.days
+	while salvage.get_child_count() < data.salvage.size():
+		var chip := HBoxContainer.new()
+		chip.add_child(Art.picture("",28))
+		chip.add_child(Label.new())
+		salvage.add_child(chip)
+	for i in salvage.get_child_count():
+		var chip := salvage.get_child(i)
+		chip.visible = i < data.salvage.size()
+		if chip.visible:
+			var item: Dictionary = data.salvage[i]
+			chip.get_child(0).texture = Art.icon(item.get("id",""))
+			chip.get_child(1).text = "%s %s" % [item.name,UI.number(item.quantity)]
+	remove.disabled = locked or data.queued > 0 or data.shrinking >= data.level
+	remove.text = "증축 중 철거 불가" if data.queued else "1레벨 철거 예약"
+	if confirm:
+		remove.text = "마지막 레벨 철거 확정" if data.shrinking+1 == data.level else "1레벨 철거 확정"
+	keep.visible = confirm
+	cancel.visible = data.shrinking > 0
+	cancel.disabled = locked or data.shrinking == 0

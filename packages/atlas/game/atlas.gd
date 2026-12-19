@@ -1,0 +1,412 @@
+extends Node2D
+
+const MASK = preload("res://regions.png")
+var mask := MASK.get_image()
+var data = JSON.parse_string(FileAccess.get_file_as_string("res://atlas.json"))
+var surface := ShaderMaterial.new()
+var paths: Array[Curve2D] = []
+var center := Vector2(800, 520)
+var origin := Vector2(400, 220)
+var zoom := 1.0
+var factor := 1.0
+var mode := 0
+var chosen := 0
+var previous_views: Array[Dictionary] = []
+var next_views: Array[Dictionary] = []
+var hover := 0
+var dragging := false
+var down := Vector2.ZERO
+var browser
+var callback
+var time := 0.0
+var projects := {}
+var speed := 0
+var clock_panel := preload("res://time_controls.gd").new()
+var hud := preload("res://map_controls.gd").new()
+var help := preload("res://help.gd").new()
+var details := preload("res://region_panel.gd").new()
+var management := preload("res://management.gd").new()
+
+var land := Sprite2D.new()
+
+func _ready():
+	land.texture = preload("res://landscape.webp")
+	land.centered = false
+	land.position = -origin
+	land.scale = Vector2(mask.get_size()) / land.texture.get_size()
+	land.z_index = -1
+	surface.shader = preload("res://map.gdshader")
+	surface.set_shader_parameter("areas", MASK)
+	land.material = surface
+	add_child(land)
+	update_routes()
+	if OS.has_feature("web"):
+		add_child(clock_panel)
+		clock_panel.requested.connect(change_time)
+		add_child(hud)
+		help.key = hud.slots.help
+		add_child(help)
+		hud.action.connect(command)
+		hud.install_cities(data.cities)
+		hud.add_child(details)
+		hud.move_child(details,hud.slots.notice.get_index())
+		details.action.connect(command)
+		details.research.connect(management.choose_tech)
+		details.industry.requested.connect(func(id,facility): browser.atlasIndustry(id,facility))
+		details.chart.requested.connect(func(id,good,scope): browser.atlasMarket(id,good,scope))
+		details.households.requested.connect(func(id): browser.atlasPopulation(id))
+		hud.add_child(management)
+		hud.move_child(management,hud.slots.notice.get_index())
+		management.action.connect(command)
+		management.page_requested.connect(func(page):
+			browser.atlasPage(page)
+			sync_panels())
+		browser = JavaScriptBridge.get_interface("window")
+		callback = JavaScriptBridge.create_callback(command)
+		browser.atlasInit(JSON.stringify(data),callback)
+	get_viewport().size_changed.connect(resize_hud)
+	resize_hud()
+
+func resize_hud():
+	help.dismiss()
+	var size := get_viewport_rect().size
+	if size.x <= 0 or size.y <= 0: return
+	if browser:
+		browser.atlasLayout(JSON.stringify(hud.layout(size,float(browser.innerWidth),clock_panel)))
+	refresh()
+
+func update_routes():
+	paths.clear()
+	var realms := PackedInt32Array()
+	for city in data.cities: realms.append(int(city.realm))
+	surface.set_shader_parameter("realms",realms)
+	for route in data.routes:
+		var path := Curve2D.new()
+		for point in route.points:
+			path.add_point(Vector2(point[0],point[1]))
+		paths.append(path)
+func sync_panels():
+	var compact := get_viewport_rect().size.x / hud.density < 810
+	details.visible = chosen != 0 and not (compact and management.visible)
+	details.resize_panel()
+	hud.slots.manage.set_pressed_no_signal(management.visible)
+	hud.legend.sync(mode,chosen == 0 and not management.visible)
+
+func refresh():
+	var size := get_viewport_rect().size
+	if size.x == 0 or size.y == 0: return
+	var bounds := Vector2(mask.get_size())
+	zoom = maxf(minf(size.x/1580.,size.y/1020.),maxf(size.x/bounds.x,size.y/bounds.y))*factor
+	var half := size/(2.*zoom)
+	center = center.clamp(half-origin,bounds-half-origin)
+	scale = Vector2.ONE*zoom
+	position = size*.5-center*zoom
+	surface.set_shader_parameter("mode",mode)
+	surface.set_shader_parameter("chosen",float(chosen))
+	surface.set_shader_parameter("hover",float(hover))
+	surface.set_shader_parameter("step_uv",Vector2.ONE/bounds*1.5/zoom)
+	if browser:
+		hud.sync(mode, factor, int(data.seed))
+		details.select_region(chosen,data.cities,hud.density,mode == 2)
+		management.place(hud.density)
+		sync_panels()
+		var labels := hud.place_cities(data.cities,position,zoom,size,chosen,hover)
+		browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
+
+func magnify(amount:float,pivot:Vector2):
+	var before := to_local(pivot)
+	factor = clampf(factor*amount,1.,4.)
+	refresh()
+	center += before-to_local(pivot)
+	refresh()
+
+func change_time(rate: int):
+	speed = maxi(rate, 0)
+	clock_panel.set_rate(speed)
+	browser.atlasDispatch(JSON.stringify({"type":"speed","ticksPerSecond":speed*25.0/24.0}))
+	if rate == -1:
+		browser.atlasDispatch(JSON.stringify({"type":"stepOnce"}))
+
+func map_view() -> Dictionary:
+	return {"chosen":chosen,"center":center,"factor":factor,"mode":mode}
+
+func sync_navigation():
+	browser.atlasNavigation(not previous_views.is_empty(),not next_views.is_empty())
+
+func remember_view(target: int):
+	if target == chosen or not target: return
+	previous_views.append(map_view())
+	if previous_views.size() > 60: previous_views.pop_front()
+	next_views.clear()
+	sync_navigation()
+
+func navigate(forward: bool):
+	var source := next_views if forward else previous_views
+	var destination := previous_views if forward else next_views
+	if source.is_empty(): return
+	management.close()
+	destination.append(map_view())
+	var view: Dictionary = source.pop_back()
+	chosen = view.chosen
+	center = view.center
+	factor = view.factor
+	mode = view.mode
+	sync_navigation()
+
+func command(args:Array):
+	match str(args[0]):
+		"help":
+			help.toggle()
+			return
+		"trend_topic":
+			browser.atlasTrend(args[1])
+			return
+		"forecast_request":
+			browser.atlasForecast(args[1],args[2],args[3])
+			return
+		"forecast":
+			details.update_forecast(JSON.parse_string(args[1]))
+			return
+		"budget_detail":
+			browser.atlasBudget(args[1],args[2])
+			return
+		"danger_pause":
+			browser.atlasDangerPause(args[1])
+			return
+		"news_company":
+			browser.atlasNewsCompany(args[1])
+			return
+		"news":
+			browser.atlasNews(args[1],args[2],args[3],args[4])
+			return
+		"building":
+			command(["pick",args[1],true])
+			details.set_tab(3)
+			details.industry.select_region(chosen,int(args[2]))
+			return
+		"population":
+			details.households.update_view(JSON.parse_string(args[1]))
+			return
+		"market":
+			details.update_market_view(JSON.parse_string(args[1]))
+			return
+		"industry":
+			details.industry.update_view(JSON.parse_string(args[1]),data.cities)
+			return
+		"escape":
+			if help.inspecting or help.pinned:
+				help.dismiss()
+				return
+			if management.visible:
+				management.close()
+				return
+			chosen = 0
+		"technologies":
+			previous_views.clear()
+			next_views.clear()
+			sync_navigation()
+			management.reset(JSON.parse_string(args[1]),data.cities)
+			return
+		"regions":
+			hud.open_regions(not previous_views.is_empty(),not next_views.is_empty())
+			return
+		"navigate":
+			navigate(args[1])
+		"manage":
+			if management.visible:
+				management.close()
+			else:
+				management.open(management.page)
+			return
+		"management":
+			management.update(args[1],JSON.parse_string(args[2]))
+			return
+		"royal":
+			if not management.locked:
+				browser.atlasDispatch(JSON.stringify({"type":"command","cmd":JSON.parse_string(args[1])}))
+			return
+		"message":
+			hud.show_message(args[1],args[2])
+			return
+		"newGame":
+			browser.atlasNewGame()
+			return
+		"calendar":
+			browser.atlasDate(clock_panel.set_calendar(int(args[1]),int(args[2])))
+			return
+		"clockLock":
+			clock_panel.set_locked(args[1])
+			hud.set_locked(args[1])
+			details.set_locked(args[1])
+			management.locked = args[1]
+			return
+		"clockKey":
+			clock_panel.choose(int(args[1]))
+			return
+		"speed":
+			change_time(int(args[1]))
+			return
+		"save", "restore":
+			browser.atlasDispatch(JSON.stringify({"type":str(args[0])}))
+			return
+		"order":
+			if chosen:
+				var order = JSON.parse_string(args[1])
+				order.regionId = chosen
+				browser.atlasDispatch(JSON.stringify({"type":"command","cmd":order}))
+		"economy":
+			var state = JSON.parse_string(args[1])
+			if int(state.seed)!=int(data.seed): return
+			details.state = state
+			details.render()
+			projects.clear()
+			for region_data in state.regions:
+				if region_data.jobs.size():
+					projects[int(region_data.id)] = region_data.jobs[0]
+			browser.atlasDisplay(speed,clock_panel.set_treasury(state.name,state.cash))
+			return
+		"generate":
+			var generator = preload("res://geography.gd").new()
+			var edges := []
+			for route in data.routes: edges.append([route.a,route.b])
+			var result = generator.generate(int(args[1]),edges)
+			if result.is_empty():
+				browser.atlasRetry()
+			else:
+				browser.atlasPaint(JSON.stringify(result),Marshalls.raw_to_base64(generator.fields.to_byte_array()))
+			return
+		"install":
+			var pixels := JavaScriptBridge.js_buffer_to_packed_byte_array(args[2])
+			var regions := JavaScriptBridge.js_buffer_to_packed_byte_array(args[3])
+			var size := Vector2i(int(args[4]),int(args[5]))
+			if pixels.size()!=size.x*size.y*4 or regions.size()!=2400*1440*4:
+				browser.atlasFail()
+				return
+			var image := Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGBA8,pixels)
+			mask = Image.create_from_data(2400,1440,false,Image.FORMAT_RGBA8,regions)
+			land.texture = ImageTexture.create_from_image(image)
+			land.scale = Vector2(mask.get_size()) / Vector2(size)
+			surface.set_shader_parameter("areas",ImageTexture.create_from_image(mask))
+			data = JSON.parse_string(args[1])
+			details.state = {}
+			hud.install_cities(data.cities)
+			speed = 0
+			clock_panel.set_rate(0)
+			projects.clear()
+			update_routes()
+			center = Vector2(800,520)
+			factor = 1.
+			chosen = 0
+			dragging = false
+			browser.atlasInit(args[1],callback)
+		"mode": mode = int(args[1])
+		"city":
+			remember_view(int(args[1]))
+			var toggle := details.visible and chosen == int(args[1])
+			if management.visible and get_viewport_rect().size.x / hud.density < 810:
+				management.close()
+			chosen = 0 if toggle else int(args[1])
+		"pick":
+			remember_view(int(args[1]))
+			management.close()
+			chosen = int(args[1])
+			if chosen and args.size()>2:
+				var city = data.cities[chosen-1]
+				center = Vector2(city.x,city.y)
+		"zoom": magnify(float(args[1]),get_viewport_rect().size*.5)
+		"reset":
+			center = Vector2(800,520)
+			factor = 1.
+			chosen = 0
+	hover = 0
+	refresh()
+
+func region(point:Vector2)->int:
+	var p := Vector2i((to_local(point)+origin).floor())
+	if not Rect2i(Vector2i.ZERO,mask.get_size()).has_point(p): return 0
+	var id := roundi(mask.get_pixelv(p).r*8.5)
+	return id if id<=7 else 0
+
+func _unhandled_input(e):
+	if e is InputEventKey and e.is_action_pressed("ui_cancel"):
+		command(["escape"])
+		get_viewport().set_input_as_handled()
+		return
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: down = e.position
+			elif dragging and down.distance_to(e.position)<5:
+				if management.visible and get_viewport_rect().size.x / hud.density < 810:
+					management.close()
+				var target := region(e.position)
+				remember_view(target)
+				chosen = target
+				refresh()
+			dragging = e.pressed
+		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			magnify(1.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./1.18,e.position)
+	elif e is InputEventMouseMotion:
+		if dragging and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			center -= e.relative/zoom
+			hover = 0
+			refresh()
+		else:
+			dragging = false
+			var id := region(e.position)
+			if hover != id:
+				hover = id
+				refresh()
+
+func _process(delta):
+	time += delta
+	queue_redraw()
+
+func draw_freight(path: Curve2D, a: int, b: int, reverse: bool):
+	var flow = details.state.get("transit",{}).get("%d:%d" % [a,b])
+	if flow == null: return
+	var length := path.get_baked_length()
+	if length <= 0: return
+	var fraction := fmod(time * 0.16 + a * 0.17, 1.0)
+	var distance := length * (1.0 - fraction if reverse else fraction)
+	var direction := path.sample_baked_with_rotation(distance).x
+	if reverse: direction = -direction
+	var normal := direction.orthogonal()
+	var point := path.sample_baked(distance) + normal * 5.0 / zoom
+	var radius := clampf(4.0 + log(1.0 + float(flow.quantity)) * 0.55,4,10) / zoom
+	var tip := point + direction * radius
+	var tail := point - direction * radius
+	var wing := normal * radius * 0.65
+	draw_colored_polygon(PackedVector2Array([tip,tail+wing,tail-wing]),Color("fff2bb"))
+	draw_polyline(PackedVector2Array([tip,tail+wing,tail-wing,tip]),Color("482910"),1.2/zoom,true)
+
+func _draw():
+	if mode==2:
+		for i in paths.size():
+			var route = data.routes[i]
+			var active:bool = chosen==0 or chosen==int(route.a) or chosen==int(route.b)
+			var path := paths[i]
+			var points := path.get_baked_points()
+			draw_polyline(points,Color("422815"),5./zoom,true)
+			draw_polyline(points,Color("ffc560") if active else Color("907653"),2./zoom,true)
+			if active:
+				draw_freight(path,int(route.a),int(route.b),false)
+				draw_freight(path,int(route.b),int(route.a),true)
+	for city in data.cities:
+		var p := Vector2(city.x,city.y)
+		if projects.has(int(city.id)):
+			var job = projects[int(city.id)]
+			var bar := p+Vector2(-23,-60)/zoom
+			draw_rect(Rect2(bar,Vector2(46,6)/zoom),Color("122229"))
+			draw_rect(Rect2(bar+Vector2.ONE/zoom,Vector2(44*job.progress,4)/zoom),Color("ab9680") if job.paused else Color("ffcf68"))
+		if chosen==city.id:
+			draw_arc(p,47.+sin(time*2.),0.,TAU,64,Color("ffdd85"),2./zoom,true)
+		for i in 5:
+			var t := fmod(time*.32+i*.2+city.id*.35,1.)
+			draw_circle(p+Vector2(13.+18.*t+2.*sin(time+t*7.),-22.-40.*t),2.+5.*t,Color(.98,.94,.86,.38*(1.-t)))
+	for pos in [Vector2(56,226),Vector2(142,833),Vector2(1517,146)]:
+		if region(pos)!=0: continue
+		var p:Vector2 = pos+Vector2(28.*sin(time*.09+pos.y),2.*sin(time+pos.x))
+		draw_colored_polygon(PackedVector2Array([p+Vector2(-13,0),p+Vector2(14,0),p+Vector2(7,6),p+Vector2(-8,6)]),Color("522e20"))
+		draw_line(p,p+Vector2(0,-25),Color("362319"),1.6)
+		for side in [-1,1]:
+			draw_colored_polygon(PackedVector2Array([p+Vector2(side,-23 if side==1 else -17),p+Vector2(side*11,-3),p+Vector2(side,-3)]),Color("ffefc9"))

@@ -1,0 +1,274 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createWorld,playerCompany,applyCommand,step} from '../../sim/src/index.ts'
+import {industry,management,technologies,catalogue,buildForecast} from './management.mjs'
+import {populationReader} from './population.mjs'
+import {workplace,production} from './workplace.mjs'
+import {alertReader} from './alerts.mjs'
+import {budgetDetail} from './budget.mjs'
+import {trends} from './trends.mjs'
+import {captureConstruction,constructionActivity} from '../../client/src/constructionActivity.ts'
+
+test('daily construction points include completed jobs and exclude stale activity',()=>{
+  const w=createWorld(42)
+  const me=playerCompany(w)
+  const admin=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
+  assert.equal(applyCommand(w,me.id,{type:'expand',buildingId:admin.id,levels:2}),null)
+  const jobs=()=>w.constructions.filter(j=>j.companyId===me.id)
+  const done=jobs()[0]
+  done.points=done.required-0.25
+  const before=captureConstruction(w)
+  step(w)
+  const activity=constructionActivity(before,w.tick)
+  const read=()=>management(w,'projects',undefined,activity)
+  assert.ok(!jobs().includes(done))
+  assert.equal(read().jobs[0].target,admin.id)
+  assert.ok(Math.abs(read().royalPoints-read().jobs[0].today-0.25)<1e-6)
+  step(w)
+  assert.equal(read().royalPoints,null)
+  assert.equal(read().jobs[0].today,null)
+})
+
+test('royal facility actions follow ownership, project and demolition state',()=>{
+  const w=createWorld(42)
+  const me=playerCompany(w)
+  const admin=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
+  const read=()=>industry(w,admin.regionId,admin.id).actions
+  const run=cmd=>assert.equal(applyCommand(w,me.id,{buildingId:admin.id,...cmd}),null)
+  assert.equal(read().sale,null)
+  assert.ok(read().salvage.length>0)
+  assert.equal(industry(w,4,0).actions,null)
+  run({type:'demolish'})
+  assert.equal(read().shrinking,1)
+  assert.equal(read().limit.max,0)
+  run({type:'cancelDemolish'})
+  assert.equal(read().shrinking,0)
+  run({type:'expand',levels:5})
+  assert.equal(read().queued,5)
+  assert.ok(applyCommand(w,me.id,{type:'demolish',buildingId:admin.id}))
+  for(const job of w.constructions.filter(j=>j.targetBuildingId===admin.id))
+    run({type:'cancelConstruction',constructionId:job.id})
+  run({type:'build',regionId:4,typeId:'farm'})
+  for(let i=0;i<120 && w.constructions.some(j=>j.companyId===me.id);i++)step(w)
+  const farm=w.buildings.find(b=>b.companyId===me.id && b.typeId==='farm')
+  const sale=()=>industry(w,4,farm.id).actions.sale
+  assert.ok(sale().price>0)
+  for(const on of [true,false]){
+    run({type:'setPrivatize',buildingId:farm.id,on})
+    assert.equal(sale().on,on)
+  }
+})
+
+test('all budget breakdowns reconcile with weekly lines without issuing commands',()=>{
+  const w=createWorld(42)
+  for(let i=0;i<8;i++)step(w)
+  const before=JSON.stringify(w)
+  const kingdom=playerCompany(w).kingdomId
+  const preview=management(w,'budget')
+  assert.equal(preview.lines.length,9)
+  assert.equal(preview.cash,playerCompany(w).cash)
+  assert.ok(preview.credit>0)
+  for(const key of ['tax','wages','welfare']){
+    assert.equal(preview.netByLevel[key].length,5)
+    assert.equal(preview.netByLevel[key][preview.steps[key]-1],preview.net)
+  }
+  for(const line of preview.lines){
+    const detail=budgetDetail(w,kingdom,line.key)
+    if(line.key==='tax'){
+      assert.deepEqual(detail.laws.map(row=>row.law).sort(),['income','land','poll'])
+      const current=detail.laws.find(row=>row.law===detail.law)
+      assert.ok(Math.abs(current.weekly-(detail.weekly-detail.smoothing))<0.001)
+    }
+    for(const view of detail.alternate?[detail,budgetDetail(w,kingdom,line.key,true)]:[detail]){
+      const total=view.items.reduce((sum,item)=>sum+item.weekly,view.smoothing)
+      assert.ok(Math.abs(total-view.weekly)<0.001,line.key)
+      assert.ok(view.items.every(row=>row.name && !row.name.includes('undefined')))
+      assert.equal(view.preview,line.weekly,line.key)
+    }
+  }
+  assert.equal(JSON.stringify(w),before)
+})
+
+test('monthly trends separate continental goods from kingdom occupations',()=>{
+  const w=createWorld(42)
+  for(let i=0;i<30;i++)step(w)
+  const month=w.metrics.at(-1)
+  const good=trends(w,'good:grain')
+  assert.deepEqual(good.ticks,[30])
+  const g=month.goods.grain
+  assert.deepEqual(good.realms[0].values[0],[g.ratio*100,g.supply,g.demand,g.sold])
+  const farmers=trends(w,'class:farmer')
+  for(const realm of farmers.realms){
+    const m=month.kingdoms[realm.id]
+    assert.deepEqual(realm.values[0],[m.popBy.farmer,m.solBy.farmer,m.wealthBy.farmer,m.foodBy.farmer*100,m.growthBy.farmer])
+  }
+  assert.equal(trends(w,'missing').topic,'royal')
+  delete month.goods.grain
+  assert.deepEqual(trends(w,'good:grain').ticks,[])
+})
+
+test('construction forecast follows ordered levels and never places an order',()=>{
+  const w=createWorld(42)
+  const me=playerCompany(w)
+  const region=w.regions.find(r=>r.kingdomId===me.kingdomId).id
+  const before=JSON.stringify(w)
+  const f=buildForecast(w,region,'farm',2)
+  assert.ok(Math.abs(f.profit-(f.revenue-f.inputs-f.wages))<1e-6)
+  assert.equal(f.payback,Math.ceil(catalogue(w,me).find(b=>b.id==='farm').cost*2/f.profit))
+  assert.notEqual(f.profit,2*buildForecast(w,region,'farm',1).profit)
+  assert.equal(buildForecast(w,region,'admin',1),null)
+  assert.equal(buildForecast(w,region,'farm',0),null)
+  assert.equal(buildForecast(w,region,'paper_mill',1),null)
+  assert.equal(JSON.stringify(w),before)
+})
+
+test('owner buildings link back to private holdings and distinguish rents',()=>{
+  const w=createWorld(42)
+  const manor=w.buildings.find(b=>b.typeId==='manor')
+  const portfolio=industry(w,manor.regionId,manor.id).holdings
+  assert.ok(portfolio.some(h=>h.kind==='rent'&&h.regionId===manor.regionId))
+  const privateBuilding=w.buildings.find(b=>Object.keys(b.owners??{}).length)
+  const owner=industry(w,privateBuilding.regionId,privateBuilding.id).econ.owners[0]
+  const holdings=industry(w,owner.regionId,owner.ownerBuildingId).holdings
+  assert.equal(holdings.find(h=>h.id===privateBuilding.id).share,owner.share)
+})
+
+test('news searches the whole filtered history before pagination',()=>{
+  const w=createWorld(42)
+  const companyId=playerCompany(w).id
+  w.events=Array.from({length:50},(_,tick)=>({companyId,tick,kind:tick===1?'danger':'info',text:tick<3?'곡물 농장':'일반'}))
+  const options={filter:'all',query:' 곡물농장 ',read:-1,limit:1}
+  const view=management(w,'news',options)
+  assert.equal(view.total,3)
+  assert.deepEqual(view.events.map(e=>e.tick),[2])
+  assert.equal(view.unread,50)
+  assert.deepEqual(view.events[0].destination,{kind:'company',id:companyId})
+  const {company}=management(w,'news',{companyId})
+  assert.equal(company.cash,playerCompany(w).cash)
+  assert.deepEqual(company.facilities.map(b=>b.id),w.buildings.filter(b=>b.companyId===companyId).map(b=>b.id))
+  assert.equal(management(w,'news',{companyId:-1}).company,null)
+  assert.deepEqual(management(w,'news',{...options,filter:'alerts'}).events.map(e=>e.tick),[1])
+  assert.equal(management(w,'news',{...options,query:''}).total,50)
+})
+
+test('alert baseline, repeat suppression, pause preference and research priority',()=>{
+  const read=alertReader()
+  const danger={companyId:100,tick:1,kind:'danger',text:'미지급 100'}
+  const research={companyId:100,tick:2,kind:'info',topic:'researchDone',text:'연구 완료'}
+  assert.equal(read([danger],true,true),null)
+  assert.equal(read([danger],true,true),null)
+  assert.equal(read([{...danger,tick:2}],true,false).pause,false)
+  assert.equal(read([{...danger,tick:3}],true,true).pause,true)
+  assert.equal(read([{...danger,tick:4}],true,true).pause,false)
+  assert.equal(read([{...danger,tick:41}],true,true).pause,true)
+  assert.equal(read([{...danger,companyId:null}],true,true).pause,false)
+  assert.equal(read([{...research,companyId:99}],true,true),null)
+  assert.deepEqual(read([research,danger],true,false),{event:research,pause:true})
+  assert.equal(alertReader()([research],true,true),null)
+})
+
+test('building flows and household members are scoped to one workplace',()=>{
+  const w=createWorld(42)
+  step(w)
+  const farm=w.buildings.find(b=>b.typeId==='farm' && b.last.output.grain>0)
+  const flows=production(w,farm)
+  assert.equal(flows.outputs.find(g=>g.id==='grain').amount,farm.last.output.grain)
+  assert.ok(flows.inputs.length>0)
+  assert.equal(flows.inputs[0].amount,flows.inputs[0].capacity*farm.last.inputFill)
+  const stopped=production(w,{...farm,active:false})
+  assert.ok([...stopped.inputs,...stopped.outputs].every(item=>item.amount===0))
+  const row={prof:'farmer',work:12,literacy:0.3,food:1,lastSpend:2,lastIncome:8}
+  const groups=workplace({pops:[{...row,size:1,sol:4},{...row,size:3,sol:8},{...row,work:13,size:99,sol:11}]},12)
+  assert.equal(groups[0].size,4)
+  assert.equal(groups[0].sol,7)
+  assert.equal(groups[0].income,4)
+  assert.equal(groups[0].fulfillment,null)
+  const weighted=workplace({pops:[{...row,size:1,sol:4,fulfillment:0},{...row,size:3,sol:8,fulfillment:1}]},12)
+  assert.equal(weighted[0].fulfillment,0.75)
+})
+
+test('regional wages and household receipts use live pops and tolerate incomplete saves',()=>{
+  const w=createWorld(42)
+  step(w)
+  const read=populationReader()
+  const region=w.regions[0]
+  const before=JSON.stringify(w)
+  const {wages,households}=read(w,region.id)
+  assert.equal(wages[0].wage,region.wages.unskilled)
+  assert.ok(wages.every(row=>Number.isFinite(row.idle) && Number.isFinite(row.target)))
+  const pop=w.pops.find(p=>p.regionId===region.id && p.incomeBreakdown?.tax)
+  const ledger=households.find(h=>h.id===pop.prof)
+  const taxes=w.pops.filter(p=>p.regionId===region.id && p.prof===pop.prof)
+    .reduce((sum,p)=>sum+(p.incomeBreakdown?.tax??0),0)
+  assert.equal(ledger.sources.tax,taxes)
+  assert.equal(ledger.cash,region.households[pop.prof].lastIncome)
+  assert.ok(households.some(h=>h.consumed.length))
+  for(const h of households)for(const item of h.consumed)
+    assert.equal(item.qty,region.households[h.id].consumed[item.id])
+  assert.equal(JSON.stringify(w),before)
+  delete pop.incomeBreakdown
+  assert.equal(read(w,region.id).households.find(h=>h.id===pop.prof).sources,null)
+  assert.equal(read(w,w.regions[1].id).id,w.regions[1].id)
+})
+
+test('management views do not mutate the world and reflect live commands',()=>{
+  const w=createWorld(42)
+  const me=playerCompany(w)
+  const before=JSON.stringify(w)
+  const politics=management(w,'politics')
+  assert.equal(politics.home,me.kingdomId)
+  assert.equal(politics.realms.length,w.kingdoms.length)
+  for(const realm of politics.realms){
+    assert.ok(realm.voting)
+    assert.equal(realm.groups.length,6)
+    assert.ok(realm.groups.every(g=>Math.abs(g.approval)<=politics.cap))
+  }
+  for(const key of ['research','budget','projects','news','laws','trends'])assert.ok(management(w,key))
+  assert.equal(industry(w,4,0).editable,false)
+  const admin=w.buildings.find(b=>b.typeId==='admin'&&b.companyId===me.id)
+  const read=()=>industry(w,admin.regionId,admin.id)
+  assert.equal(read().canToggle,false)
+  assert.equal(JSON.stringify(w),before)
+  const command=cmd=>assert.equal(applyCommand(w,me.id,cmd),null)
+  const opt=read().methods.find(m=>m.id==='admin_professional')
+  assert.equal(opt.requires,'인쇄술')
+  assert.equal(opt.tech,'printing')
+  const paper=()=>catalogue(w,me).find(t=>t.id==='paper_mill')
+  assert.deepEqual(paper().options,[{id:'printing',name:'인쇄술'}])
+  assert.equal(paper().capacity,undefined)
+  assert.deepEqual(catalogue(w,me).find(t=>t.id==='foodplant').options.map(t=>t.id),['milling','food_machinery'])
+  assert.ok(technologies.find(t=>t.id==='printing').unlocks.some(s=>s.includes('전문 관료제')))
+  command({type:'setResearch',techId:'printing'})
+  for(let i=0;i<8;i++)step(w)
+  const points=management(w,'research').progress.printing
+  assert.ok(points>0)
+  command({type:'setResearch',techId:null})
+  assert.equal(management(w,'research').progress.printing,points)
+  me.research.known.push('printing')
+  assert.ok(paper().capacity[admin.regionId])
+  assert.equal(paper().options,undefined)
+  assert.equal(read().methods.find(m=>m.id===opt.id).requires,null)
+  command({type:'setMethod',buildingId:admin.id,methodId:opt.id})
+  assert.equal(read().method,opt.id)
+  command({type:'setBudget',item:'tax',value:4})
+  assert.equal(management(w,'budget').steps.tax,4)
+  command({type:'setWelfareLaw',law:'poor'})
+  assert.equal(management(w,'laws').welfare.pending.to,'poor')
+  command({type:'setWelfareLaw',law:'none'})
+  assert.equal(management(w,'laws').welfare.pending,undefined)
+  command({type:'build',typeId:'farm',regionId:4,levels:2})
+  const jobs=management(w,'projects').jobs
+  assert.equal(jobs.length,2)
+  command({type:'moveConstruction',constructionId:jobs[0].id,index:1})
+  assert.equal(management(w,'projects').jobs[0].id,jobs[1].id)
+  assert.ok(management(w,'news').events.some(e=>e.destination?.kind==='region'&&e.destination.id===4))
+  assert.deepEqual(management(w,'news',{filter:'unread',read:w.tick,limit:40}).events,[])
+  const max=()=>catalogue(w,me).find(t=>t.id==='farm').capacity[4].max
+  const available=max()
+  command({type:'cancelConstruction',constructionId:jobs[0].id})
+  assert.equal(max(),available+1)
+  while(w.tick<31)step(w)
+  const chart=management(w,'trends')
+  assert.deepEqual(chart.ticks,[30])
+  for(const k of chart.realms)assert.equal(k.values[0][0],w.metrics[0].kingdoms[k.id].gdp)
+})

@@ -3,8 +3,8 @@
 **English** | [한국어](README.ko.md)
 
 **Play in the browser: https://phy-ce.github.io/econ-sim/** (built from `main` on every push)
-· Rules encyclopedia: https://phy-ce.github.io/econ-sim/encyclopedia/
-· Experiment reports: https://phy-ce.github.io/econ-sim/reports/
+
+[Godot build instructions](packages/atlas/README.md) · [Previous web game](https://github.com/phy-ce/econ-sim/tree/ca1f7155d7048765e04492e7330397da51146d07)
 
 A management game about the market economy of an early-modern continent. Three kingdoms (Estera, Belonia and Karten) share seven regions. You play the crown of Estera. Each kingdom has two companies: the crown (a state company whose cash is the treasury) and one private company that runs private buildings and decides what to build with the savings held by manors and financial districts. About five million simulated people work, eat, save, migrate and change jobs. The economic loop is inspired by Victoria 3, but the rules and numbers are this game's own. The currency is the florin (ƒ).
 
@@ -59,7 +59,7 @@ npm run encyclopedia                                   # http://localhost:5200
 npm run build -w @econ/encyclopedia                    # production build (packages/encyclopedia/dist)
 ```
 
-Entries are data in `packages/sim/src/encyclopedia.ts`. Values are read from the code (`TUNE`, `data.ts` and other constants), never copied. Deep links use the hash: `/#price-formula`. The test `packages/sim/test/core/encyclopedia.test.ts` fails when a numbered section of `docs/DESIGN.md` or a `TUNE` key has no entry, or when an entry's function throws. On GitHub Pages it is served at `/econ-sim/encyclopedia/`.
+Entries are data in `packages/sim/src/encyclopedia.ts`. Values are read from the code (`TUNE`, `data.ts` and other constants), never copied. Deep links use the hash: `/#price-formula`. The test `packages/sim/test/core/encyclopedia.test.ts` fails when a numbered section of `docs/DESIGN.md` or a `TUNE` key has no entry, or when an entry's function throws.
 
 ## Experiment reports
 
@@ -72,7 +72,7 @@ TITLE="High nobles 1/10" L="main,1/10" python cli/report.py 2026-10-22-arist10 o
 cd ../.. && npm run reports                                                # http://localhost:5201
 ```
 
-`report.py` also reads per-year diagnostic files (one JSON line per year with `y` and `seed`; nested objects become `stock.gov` style keys); pass `name=file` to name runs. Report files (`format: 2`) list metric names once in `keys` and store one row `[year, value, ...]` per run, seed and year (3 significant digits); `python cli/report.py --convert` rewrites older reports. Every metric has a Korean name, group and unit; hovering a metric name shows its definition when it has one. On GitHub Pages the viewer is served at `/econ-sim/reports/`, deep links use the hash (`/reports/#2026-10-22-arist10`).
+`report.py` also reads per-year diagnostic files (one JSON line per year with `y` and `seed`; nested objects become `stock.gov` style keys); pass `name=file` to name runs. Report files (`format: 2`) list metric names once in `keys` and store one row `[year, value, ...]` per run, seed and year (3 significant digits); `python cli/report.py --convert` rewrites older reports. Every metric has a Korean name, group and unit; hovering a metric name shows its definition when it has one.
 
 Controls: `Space` pauses and resumes, `1`–`5` set the speed (1× = about one game day per real second, then 2×, 3×, 4× and 10× for debugging).
 

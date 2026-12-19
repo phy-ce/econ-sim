@@ -1,0 +1,305 @@
+// Run against the local atlas server. Never connect to an existing browser.
+import { spawn } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const profile = await mkdtemp(join(tmpdir(), 'estera-atlas-'))
+const browser = spawn(process.env.ATLAS_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', [
+  '--headless=new', '--no-first-run', '--no-default-browser-check', '--enable-unsafe-swiftshader',
+  '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+], { stdio: 'ignore', windowsHide: true })
+const errors = []
+browser.on('error', error => errors.push(error.message))
+let socket, serial = 0
+const pending = new Map()
+async function wait(label, check, limit = 30000) {
+  const start = Date.now()
+  do {
+    if (errors.length) throw Error(errors.join('\n'))
+    if (browser.exitCode !== null) throw Error('Browser exited ' + browser.exitCode)
+    const result = await check()
+    if (result) return result
+    await sleep(150)
+  } while (Date.now() - start < limit)
+  throw Error('Timeout waiting for ' + label)
+}
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++serial
+    const timer = setTimeout(() => reject(Error(method + ' timed out')), 10000)
+    pending.set(id, message => {
+      clearTimeout(timer)
+      if (message.error) reject(Error(message.error.message))
+      else resolve(message.result)
+    })
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+}
+async function evaluate(expression) {
+  const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise:true })
+  if (exceptionDetails) throw Error(exceptionDetails.exception?.description || expression)
+  return result.value
+}
+async function click(selector) {
+  const point = await evaluate(`(() => {
+    const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect()
+    if (!r.width || !r.height) throw Error('Invisible target')
+    return { x:r.x+r.width/2, y:r.y+r.height/2 }
+  })()`)
+  await press(point)
+}
+async function press(point) {
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
+    await send('Input.dispatchMouseEvent', { ...point, type, button:'left', clickCount:1 })
+}
+async function capture(name) {
+  await sleep(450)
+  const {data}=await send('Page.captureScreenshot',{format:'png'})
+  await writeFile(new URL('../.cache/'+name+'.png',import.meta.url),Buffer.from(data,'base64'))
+}
+async function typeText(text) {
+  for(const key of text)for(const type of ['keyDown','keyUp'])
+    await send('Input.dispatchKeyEvent',{type,key,text:type==='keyDown'?key:''})
+}
+const viewport = width => send('Emulation.setDeviceMetricsOverride', {
+  width, height:800, mobile:width < 600, deviceScaleFactor:1,
+})
+const ready = "document.querySelector('#dock')?.inert===false && !!window.atlasFrame && !!model && !!$('#date').textContent"
+const snapshot = "[model.seed,$('#date').textContent,$('#treasury').textContent]"
+async function regionKey(key, windowsVirtualKeyCode) {
+  await evaluate("$('#regions').focus()")
+  for (const type of ['keyDown','keyUp'])
+    await send('Input.dispatchKeyEvent', {type,key,code:key,windowsVirtualKeyCode})
+}
+async function navigate(direction) {
+  await evaluate(`(() => {
+    const menu = $('#regions')
+    const option = menu.querySelector('[value="${direction}"]')
+    if (option.disabled) throw Error('Disabled navigation')
+    menu.value = option.value
+    menu.dispatchEvent(new Event('change'))
+  })()`)
+}
+const emptyHistory = "['back','forward'].every(id=>$('#regions [value='+id+']').disabled)"
+async function saveAndRead() {
+  // Wait for a fresh notification even if the previous save message is still visible.
+  await evaluate(`(() => {
+    window.saveDone=false
+    const observer=new MutationObserver(()=>{
+      if($('#notice').textContent.includes('저장했습니다')){
+        window.saveDone=true
+        observer.disconnect()
+      }
+    })
+    observer.observe($('#notice'),{childList:true})
+  })()`)
+  await click('#save')
+  await wait('save', () => evaluate(ready + ' && window.saveDone'))
+  return evaluate(`new Promise((resolve,reject)=>{
+    const open=indexedDB.open('estera-atlas')
+    open.onerror=()=>reject(open.error)
+    open.onsuccess=()=>{
+      const db=open.result
+      const read=db.transaction('games').objectStore('games').get('manual')
+      read.onerror=()=>reject(read.error)
+      read.onsuccess=()=>{
+        try {
+          const w=JSON.parse(read.result.json)
+          const me=w.companies.find(c=>c.isPlayer)
+          const realm=w.kingdoms.find(k=>k.id===me.kingdomId)
+          const office=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
+          const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points])
+          resolve({seed:w.seed,tick:w.tick,tax:realm.budget.tax,office:office.id,jobs})
+        } catch(error){reject(error)}
+      }
+      db.close()
+    }
+  })`)
+}
+try {
+  const page = await wait('DevTools', async () => {
+    try {
+      const port = parseInt(await readFile(join(profile, 'DevToolsActivePort'), 'utf8'), 10)
+      const response = await fetch('http://127.0.0.1:' + port + '/json/list')
+      return (await response.json()).find(p => p.type === 'page' && p.url === 'about:blank')
+    } catch { return false }
+  })
+  socket = new WebSocket(page.webSocketDebuggerUrl)
+  await once(socket, 'open', { signal:AbortSignal.timeout(10000) })
+  socket.onmessage = event => {
+    const { id, method, params, ...reply } = JSON.parse(event.data)
+    pending.get(id)?.(reply)
+    pending.delete(id)
+    if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text)
+    if (method === 'Runtime.consoleAPICalled' && params.type === 'error')
+      errors.push(params.args.map(a => a.value ?? a.description).join(' '))
+  }
+  await send('Runtime.enable')
+  await viewport(1366)
+  await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
+  await wait('startup', () => evaluate(ready))
+  await click('#labels button:nth-child(4)')
+  await wait('region', () => evaluate('current===model.cities[3].id'))
+  if(process.argv.includes('--hints')){
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:65,y:261})
+    await sleep(650)
+    await capture('hover')
+    await viewport(360)
+    await sleep(500)
+    await click('#help')
+    await capture('help')
+    await press({x:246,y:454})
+    await capture('build-hint')
+    await press({x:246,y:454})
+    await capture('dismissed')
+    const save=await saveAndRead()
+    assert.equal(save.jobs.length,0)
+    await viewport(1366)
+    await sleep(450)
+  }
+  if(process.argv.includes('--panels')){
+    await evaluate("send('manage')")
+    await capture('panels')
+    await press({x:1010,y:190})
+    await capture('budget')
+    for(const [x,name] of [[1065,'laws'],[1116,'politics'],[1165,'news'],[1010,'budget']]){
+      await press({x,y:190})
+      await capture(name)
+    }
+    await viewport(360)
+    await capture('mobile-budget')
+    await press({x:275,y:245})
+    await capture('mobile-comparison')
+    await press({x:156,y:240})
+    await sleep(400)
+    await press({x:90,y:545})
+    await capture('mobile-taxes')
+    await evaluate("send('escape')")
+    await capture('mobile-region')
+    await press({x:179,y:214})
+    await capture('mobile-population')
+    await press({x:135,y:306})
+    await capture('mobile-household')
+    await press({x:211,y:383})
+    await capture('mobile-consumption')
+    await press({x:210,y:257})
+    await capture('mobile-wages')
+    await press({x:243,y:214})
+    await capture('mobile-industry')
+    await press({x:144,y:312})
+    await capture('mobile-production')
+    await press({x:230,y:312})
+    await capture('mobile-workers')
+    await press({x:108,y:214})
+    await capture('mobile-market')
+    await press({x:150,y:412})
+    await capture('mobile-sources')
+    await press({x:206,y:512})
+    await capture('mobile-demand')
+    await press({x:51,y:214})
+    await viewport(1366)
+    await sleep(350)
+  }
+  if(process.argv.includes('--inspect')){
+    await evaluate("send('manage')")
+    await capture('management')
+    await evaluate(`(() => {
+      window.forecasts=[]
+      const request=window.atlasForecast
+      window.atlasForecast=(...args)=>{forecasts.push(args); request(...args)}
+    })()`)
+    await press({x:250,y:530})
+    await wait('forecast',()=>evaluate('forecasts.length>0'),4000)
+    await press({x:264,y:494})
+    await wait('two levels',()=>evaluate('forecasts.at(-1)[2]===2'),4000)
+    await press({x:1040,y:326})
+    await typeText('인쇄')
+    await capture('forecast')
+    await press({x:135,y:408})
+    await typeText('종이')
+    await capture('search')
+    await press({x:142,y:445})
+    await wait('locked construction clears forecast',()=>evaluate('forecasts.at(-1)[0]===0'),4000)
+    await press({x:1030,y:365})
+    await capture('selected')
+    await evaluate("send('escape')")
+  }
+  await click('nav [data-mode="1"]')
+  await wait('political map', () => evaluate('layer===1'))
+  const labels = await evaluate("$('#labels').innerHTML")
+  await regionKey('End',35)
+  await wait('keyboard region', () => evaluate('current===model.cities.at(-1).id'))
+  await click('#plus')
+  await wait('zoom', () => evaluate("$('output').textContent==='130%'"))
+  await navigate('back')
+  await wait('previous position', async () => await evaluate("current===model.cities[3].id && $('output').textContent==='100%' && layer===1")
+    && await evaluate("$('#labels').innerHTML") === labels)
+  await navigate('forward')
+  await wait('next position', () => evaluate("current===model.cities.at(-1).id && $('output').textContent==='130%'"))
+  const base=await saveAndRead()
+  const tax=base.tax===4 ? 3 : 4
+  for(const cmd of [{type:'setBudget',item:'tax',value:tax},{type:'expand',buildingId:base.office,levels:2}])
+    await evaluate(`send('royal',${JSON.stringify(JSON.stringify(cmd))})`)
+  const initial = await evaluate(snapshot)
+  await click('#step')
+  await wait('day advance', async () => (await evaluate(snapshot))[1] !== initial[1])
+  const saved = await evaluate(snapshot)
+  const record=await saveAndRead()
+  assert.equal(record.tax,tax)
+  assert.equal(record.tick,base.tick+1)
+  assert.equal(record.jobs.length,base.jobs.length+2)
+  assert.ok(record.jobs.slice(-2).every(([id])=>id===base.office))
+  if(process.argv.includes('--panels')){
+    await evaluate("send('manage')")
+    await sleep(400)
+    await press({x:965,y:190})
+    await capture('projects')
+    await press({x:1247,y:352})
+    await capture('project-detail')
+    await evaluate("send('escape')")
+  }
+  await click('#newGame')
+  await wait('new map', () => evaluate(ready + ' && model.seed!==' + JSON.stringify(saved[0])), 100000)
+  await wait('new map navigation reset', () => evaluate(emptyHistory))
+  await regionKey('End',35)
+  await wait('new map selection', () => evaluate('current===model.cities.at(-1).id'))
+  await click('#restore')
+  await wait('restore map, date and treasury', async () =>
+    await evaluate(ready) && JSON.stringify(await evaluate(snapshot)) === JSON.stringify(saved), 100000)
+  await wait('restored navigation reset', () => evaluate(emptyHistory))
+  assert.deepEqual(await saveAndRead(),record)
+  await viewport(360)
+  await wait('mobile layout', () => evaluate("$('#step').getBoundingClientRect().right<=360 && innerWidth===360"))
+  await sleep(500)
+  await click('#step')
+  await wait('mobile day advance', async () => (await evaluate(snapshot))[1] !== saved[1])
+  if(process.argv.includes('--inspect')){
+    await viewport(1366)
+    await evaluate("for(let i=0;i<28;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
+    await wait('first month',()=>evaluate("$('#date').textContent.includes('2월 1일')"),60000)
+    await evaluate("send('manage')")
+    await sleep(500)
+    await press({x:1210,y:190})
+    await sleep(450)
+    await evaluate("atlasTrend('class:farmer')")
+    await capture('farmers')
+    await evaluate("atlasTrend('good:grain')")
+    await capture('grain')
+    await viewport(360)
+    await capture('mobile-trends')
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS desktop, navigation, tax, expansion, day advance, new game, restore, mobile', saved)
+} finally {
+  if (socket?.readyState === WebSocket.OPEN) await send('Browser.close').catch(() => {})
+  socket?.close()
+  if (browser.pid && browser.exitCode === null) {
+    try { await once(browser, 'exit', { signal:AbortSignal.timeout(5000) }) }
+    catch { browser.kill() }
+  }
+  await rm(profile, { recursive:true, force:true, maxRetries:5, retryDelay:300 })
+}

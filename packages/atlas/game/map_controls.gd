@@ -1,0 +1,247 @@
+extends CanvasLayer
+
+# Godot positions the controls and exposes their rectangles for keyboard focus.
+signal action(args: Array)
+const UI = preload("res://time_controls.gd")
+const Art = preload("res://visuals.gd")
+const INK := UI.INK
+const GOLD := UI.GOLD
+const TEXT := UI.TEXT
+var slots := {}
+var modes: Array[Button] = []
+var locked: Array[Button] = []
+var density := 1.0
+var legend := preload("res://map_legend.gd").new()
+var destinations := PopupMenu.new()
+const REALMS := [Color.WHITE, Color("63d390"), Color("f17856"), Color("5eaff5")]
+
+func box(fill: Color, border := Color.TRANSPARENT) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(5)
+	return style
+
+func register(key: String, node: Control, px: int):
+	slots[key] = node
+	add_child(node)
+	node.hide()
+	node.mouse_force_pass_scroll_events = false
+	node.add_theme_font_override("font", UI.FONT)
+	node.set_meta("px", px)
+	node.add_theme_color_override("font_color", TEXT)
+
+func button(key: String, title: String, args: Array, px := 14) -> Button:
+	var b := Button.new()
+	register(key,b,px)
+	b.text = title
+	b.clip_text = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal",box(INK,Color("c9ac71")))
+	b.add_theme_stylebox_override("disabled",box(INK,Color("786a51")))
+	b.add_theme_stylebox_override("hover",box(Color("39433a"),GOLD))
+	b.add_theme_stylebox_override("pressed",box(GOLD))
+	b.add_theme_stylebox_override("hover_pressed",box(TEXT))
+	for state in ["pressed","hover_pressed"]:
+		b.add_theme_color_override("font_"+state+"_color",INK)
+	b.pressed.connect(func(): action.emit(args))
+	return b
+
+func label(key: String, px: int):
+	var line := Label.new()
+	register(key,line,px)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.add_theme_stylebox_override("normal",box(INK,GOLD))
+	line.clip_text = true
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	if key != "zoom":
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _ready():
+	layer = 2
+	add_child(legend)
+	locked.append(button("save","저장",["save"],13))
+	locked.append(button("restore","불러오기",["restore"],13))
+	for title in ["지형","영토","교역"]:
+		var index := modes.size()
+		var b := button("mode"+str(index),title,["mode",index])
+		b.toggle_mode = true
+		modes.append(b)
+	button("plus","+",["zoom",1.3],22)
+	label("zoom",12)
+	button("minus","−",["zoom",1.0/1.3],22)
+	button("reset","전체",["reset"],13)
+	locked.append(button("regions","지역",["regions"],13))
+	add_child(destinations)
+	destinations.add_theme_font_override("font",UI.FONT)
+	destinations.id_pressed.connect(func(id):
+		if id >= 100: action.emit(["navigate",id == 101])
+		else: action.emit(["pick",id,true]))
+	locked.append(button("manage","왕실",["manage"]))
+	slots.manage.toggle_mode = true
+	locked.append(button("newGame","새 게임",["newGame"],13))
+	button("help","?",["help"],18).toggle_mode = true
+	Art.hint(slots.help,"도움말","마우스를 항목 위에 잠시 두세요. 터치 화면에서는 ?를 누르고 항목을 선택하세요. 다시 누르면 닫힙니다.")
+	Art.hint(slots.mode0,"지형","숲과 산, 도시와 도로를 봅니다. 지도를 끌어 이동하고 휠로 확대하세요.")
+	Art.hint(slots.mode1,"영토","왕국별 색으로 영토를 구분합니다. 도시의 방패 색은 소속 왕국을 뜻합니다.")
+	Art.hint(slots.mode2,"교역","화살표는 운송 방향과 상대 물량입니다. 지역 선택 후 상품별 발송량과 도착 예정량을 확인하세요.")
+	Art.hint(slots.manage,"왕실","연구, 공사, 예산과 법률을 관리하고 정치와 소식, 통계를 확인합니다.")
+	Art.hint(slots.regions,"지역 이동","도시로 이동하거나 이전 지도 위치로 돌아갑니다.")
+	Art.hint(slots.reset,"전체 지도","선택을 해제하고 처음 위치와 배율로 돌아갑니다.")
+	Art.hint(slots.plus,"확대","지도 중심을 기준으로 확대합니다.")
+	Art.hint(slots.minus,"축소","지도 중심을 기준으로 축소합니다.")
+	Art.hint(slots.save,"수동 저장","현재 브라우저의 저장 슬롯 하나를 덮어씁니다.")
+	Art.hint(slots.restore,"불러오기","저장한 지도를 복원하고 시간을 멈춥니다. 저장하지 않은 진행 상황은 사라집니다.")
+	set_locked(true)
+	label("notice",13)
+	label("status",14)
+
+func set_locked(value: bool):
+	if value: destinations.hide()
+	for b in locked:
+		b.disabled = value
+
+func open_regions(can_back: bool, can_forward: bool):
+	if slots.regions.disabled: return
+	destinations.set_item_disabled(destinations.get_item_index(100),not can_back)
+	destinations.set_item_disabled(destinations.get_item_index(101),not can_forward)
+	var anchor: Button = slots.regions
+	var width := roundi(222*density)
+	destinations.add_theme_font_size_override("font_size",roundi(14*density))
+	destinations.add_theme_constant_override("v_separation",roundi(12*density))
+	destinations.max_size = Vector2i(width,roundi(minf(300*density,get_viewport().get_visible_rect().size.y-16*density)))
+	destinations.popup(Rect2i(roundi(anchor.position.x-width-6*density),roundi(maxf(8*density,anchor.position.y-145*density)),width,0))
+
+func sync(mode: int, factor: float, seed_value: int):
+	for i in modes.size():
+		modes[i].set_pressed_no_signal(i == mode)
+	slots.zoom.text = "%d%%" % roundi(factor * 100)
+	Art.hint(slots.newGame,"새 게임 · 시드 %d" % seed_value,"새 지도를 생성합니다. 저장하지 않은 진행 상황은 사라집니다.")
+
+func show_message(key: String, message: String):
+	slots[key].text = message
+	slots[key].visible = not message.is_empty()
+
+func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
+	density = viewport.x / maxf(logical_width,1)
+	destinations.hide()
+	var area := viewport / density
+	legend.scale = Vector2.ONE * density
+	legend.size = area
+	var narrow := area.x <= 660
+	var top := 24.0 if area.y >= 520 else 6.0
+	var nav_w := clampf((area.x-130)/4.0-4,38,98) if area.x < 540 else (72.0 if area.x < 960 else 98.0)
+	var start := 6.0 if area.x < 540 else roundf((area.x-4*nav_w-12)*0.5)
+	var bottom := area.y - (5 if narrow else 15)
+	var clock_x := roundf((area.x-276)/2) if narrow else roundf((area.x-586)/2)+184
+	var row_x := roundf((area.x-302)/2) if narrow else clock_x-184
+	var row_y := bottom - (102 if narrow else 54)
+	var row_h := 44 if narrow else 54
+	var save_x := row_x+182 if narrow else clock_x+282
+	var zoom_x := area.x - (52 if area.x <= 1000 else 67)
+	var zoom_y := maxf(104,area.y - (263 if narrow else (240 if area.x <= 1000 else 174)))
+	var text_w := minf(360,area.x-16)
+	var rects := {
+		"newGame":Rect2(area.x-(244 if area.x > 1000 else 116),top,66,40),
+		"help":Rect2(area.x-(174 if area.x > 1000 else 46),top,36,40),
+		"save":Rect2(save_x,row_y,46,row_h),
+		"restore":Rect2(save_x+50,row_y,70,row_h),
+		"plus":Rect2(zoom_x,zoom_y,42,38),
+		"zoom":Rect2(zoom_x,zoom_y+42,42,24),
+		"minus":Rect2(zoom_x,zoom_y+70,42,38),
+		"reset":Rect2(zoom_x,zoom_y+112,42,clampf(row_y-zoom_y-116,26,38) if area.x <= 1000 else 38),
+		"regions":Rect2(zoom_x,zoom_y-42,42,38),
+		"notice":Rect2((area.x-text_w)/2,top+57,text_w,36),
+		"status":Rect2((area.x-text_w)/2,area.y*0.45,text_w,54)
+	}
+	for i in 4:
+		var key := "mode"+str(i) if i<3 else "manage"
+		rects[key] = Rect2(start+i*(nav_w+4),top,nav_w,52 if nav_w < 68 else 40)
+		var tab: Button = slots[key]
+		Art.badge(tab,["m-tree","crest","m-ship","royal-crown"][i],roundi((26 if nav_w < 80 else 30)*density))
+		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if nav_w < 68 else HORIZONTAL_ALIGNMENT_LEFT
+		tab.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if nav_w < 68 else VERTICAL_ALIGNMENT_CENTER
+		tab.set_meta("px",12 if nav_w < 68 else 14)
+	var result := {}
+	for key in rects:
+		var node: Control = slots[key]
+		var rect: Rect2 = rects[key]
+		node.position = (rect.position*density).round()
+		node.add_theme_font_size_override("font_size",maxi(1,roundi(node.get_meta("px") * density)))
+		node.size = (rect.size*density).round()
+		node.visible = not node.text.is_empty() if key in ["notice","status"] else true
+		result[key] = [rect.position.x,rect.position.y,rect.size.x,rect.size.y]
+	clock.place(Rect2(Vector2(clock_x,bottom-54)*density, Vector2(276,54)*density))
+	clock.place_summary(Rect2(Vector2(row_x,row_y)*density,Vector2(178,row_h)*density))
+	result.controls = [clock_x,bottom-54,276,54]
+	return result
+
+func install_cities(cities: Array):
+	destinations.clear()
+	for city in cities:
+		destinations.add_item("%s  ·  %s 왕국" % [city.name,city.kingdom],int(city.id))
+	destinations.add_separator()
+	destinations.add_item("이전 위치",100)
+	destinations.add_item("다음 위치",101)
+	legend.set_world(cities,REALMS)
+	for city in cities:
+		var key := "city%d" % int(city.id)
+		var b: Button = slots.get(key)
+		if not b:
+			b = button(key,"",["city",int(city.id)])
+			move_child(b,0)
+			b.toggle_mode = true
+			b.add_theme_stylebox_override("pressed",box(Color("624b28"),TEXT))
+			b.add_theme_stylebox_override("hover_pressed",box(Color("705234"),TEXT))
+			b.add_theme_color_override("font_pressed_color",TEXT)
+			b.add_theme_color_override("font_hover_pressed_color",TEXT)
+			b.draw.connect(draw_shield.bind(b))
+		b.text = "      " + str(city.name)
+		Art.hint(b,city.name,city.kingdom + " 왕국 · 선택하면 지역의 시장, 인구, 산업을 확인할 수 있습니다.")
+		b.set_meta("realm",int(city.realm))
+		b.queue_redraw()
+
+func draw_shield(b: Button):
+	var tint: Color = REALMS[b.get_meta("realm")]
+	b.draw_set_transform(Vector2(9*density,b.size.y/2),0,Vector2.ONE*density)
+	b.draw_colored_polygon(PackedVector2Array([Vector2(0,-7),Vector2(13,-7),Vector2(12,3),Vector2(6,8),Vector2(1,3)]),tint)
+	b.draw_line(Vector2(0,-7),Vector2(13,-7),GOLD,2)
+
+func place_cities(cities: Array, origin: Vector2, zoom: float, viewport: Vector2, chosen: int, hover: int) -> Array:
+	var layout := []
+	var narrow := viewport.x / density <= 960
+	var bottom := viewport.y - (112 if viewport.x / density <= 660 else 76) * density
+	var occupied: Array[Rect2] = []
+	for city in cities:
+		var id := int(city.id)
+		var b: Button = slots["city%d" % id]
+		var point := origin + Vector2(city.x,city.y) * zoom
+		var px := roundi((12 if narrow else 14) * density)
+		b.add_theme_font_size_override("font_size",px)
+		var width := UI.FONT.get_string_size(city.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x + 42*density
+		var extent := Vector2(width,(29 if narrow else 36)*density).ceil()
+		var right := viewport.x - 5*density
+		if point.y + 20*density + extent.y > slots.regions.position.y:
+			right = slots.plus.position.x - 5*density
+		var pos := Vector2(clampf(point.x - width/2,5*density,maxf(5*density,right-extent.x)),point.y+20*density)
+		if pos.y + extent.y > bottom:
+			pos.y = point.y - extent.y - 18*density
+		var rect := Rect2(pos.round(),extent)
+		for other in occupied:
+			if rect.intersects(other):
+				rect.position.y = other.position.y - extent.y - 3*density
+		b.visible = Rect2(Vector2.ZERO,viewport).has_point(point) and rect.position.y >= 86*density and rect.end.y <= bottom
+		if not b.visible:
+			layout.append([id,0,0,0,0])
+			continue
+		occupied.append(rect)
+		b.position = rect.position
+		b.size = extent
+		b.set_pressed_no_signal(id == chosen or id == hover)
+		var p := b.position / viewport * 100
+		var s := b.size / viewport * 100
+		layout.append([id,p.x,p.y,s.x,s.y])
+	return layout

@@ -116,6 +116,35 @@ function enqueue(cmd: Command) {
   if (err) pendingErrors.push(err);
 }
 
+// 변환에 성공해도 필수 목록이 깨졌으면 첫 화면 전송이나 다음 틱에서 실패한다.
+function readSave(input: unknown): World | null {
+  try {
+    if (!input || typeof input !== 'object' || !('version' in input) || !Number.isInteger(input.version)) return null;
+    const w = migrateWorld(input);
+    if (!w || !Number.isSafeInteger(w.tick) || w.tick < 0) return null;
+    const lists = [
+      w.regions,
+      w.kingdoms,
+      w.companies,
+      w.pops,
+      w.buildings,
+      w.constructions,
+      w.salvage,
+      w.history,
+      w.metrics,
+      w.events,
+    ];
+    for (const list of lists) {
+      if (!Array.isArray(list) || !list.every((item) => item && typeof item === 'object' && !Array.isArray(item)))
+        return null;
+    }
+    if (!w.regions.length || !w.kingdoms.length || !playerCompany(w)) return null;
+    return w;
+  } catch {
+    return null;
+  }
+}
+
 const FRAME_MS = 100;
 setInterval(() => {
   if (ticksPerSecond > 0) {
@@ -156,13 +185,17 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
     case 'load': {
       targetTick = null;
       // 옛 저장은 지금 형식으로 바꾼다 (sim compat.ts). 바꿀 수 없는 저장이면 지금 게임을 그대로 둔다
-      const loaded = migrateWorld(msg.world);
-      if (!loaded) break;
+      const loaded = readSave(msg.world);
+      if (!loaded) {
+        post({ type: 'loadResult', ok: false, manual: !!msg.manual });
+        return;
+      }
       world = loaded;
+      post({ type: 'loadResult', ok: true, manual: !!msg.manual });
       postedHistory = 0;
       resetHistory = true;
       queue = [];
-      budget = 0;
+      budget = typeof msg.dayProgress === 'number' && msg.dayProgress >= 0 && msg.dayProgress < 1 ? msg.dayProgress : 0;
       activity = null;
       break;
     }
@@ -178,7 +211,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
       budget = 0;
       break;
     case 'save':
-      post({ type: 'saved', json: JSON.stringify(world) });
+      post({ type: 'saved', json: JSON.stringify(world), ...(msg.includeClock ? { dayProgress: budget } : {}) });
       return;
   }
   publish();

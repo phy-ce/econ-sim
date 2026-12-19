@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {recentMarkets, marketSeries, breakdown, marketSummary, marketView} from './markets.mjs'
+import {createWorld,playerCompany,step} from '../../sim/src/index.ts'
+
+test('regional source averages, daily fallback and distinct sales and cargo', () => {
+  const grain = {
+    demandByEma:{'pop:farmer':10,'bld:farm':5,import:4,trader:3,export:2,unknown:1,other:1,tiny:0.0001},
+    demandBy:{import:1},supplyBy:{import:8},sold:2,shippedIn:7,shippedOut:1,inventory:3,volumeEma:5
+  }
+  const {total,rows,averaged}=breakdown(grain,'demand')
+  assert.equal(averaged,true)
+  assert.equal(total,26)
+  assert.equal(rows.length,6)
+  assert.equal(rows.at(-1).value,2)
+  assert.equal(rows[0].label,'농부 소비')
+  assert.deepEqual(breakdown(grain,'supply'),{total:8,averaged:false,rows:[{label:'해외 수입',value:8}]})
+  assert.equal(breakdown({},'supply').rows.length,0)
+  const summary=marketSummary({grain}).grain
+  assert.equal(summary.demandByEma,undefined)
+})
+
+test('world and home kingdom use weighted quotes, simple history and total inventory',()=>{
+  const world=createWorld(42)
+  step(world)
+  const own=playerCompany(world).kingdomId
+  const foreign=world.regions.find(r=>r.kingdomId!==own).id
+  const prices={},inventory={}
+  for(const r of world.regions){
+    prices[r.id]={grain:r.id}
+    inventory[r.id]={grain:10}
+    Object.assign(r.market.grain,{price:r.id,volumeEma:r.id,shippedIn:7,shippedOut:1,sold:2})
+  }
+  for(const scope of ['world','kingdom','local']){
+    const regions=world.regions.filter(r=>scope==='world'||(scope==='kingdom'?r.kingdomId===own:r.id===foreign))
+    const data=marketView(world,[{tick:7,prices,inventory}],foreign,'grain',scope)
+    const farms=world.buildings.filter(b=>b.typeId==='farm'&&regions.some(r=>r.id===b.regionId))
+    assert.ok(farms.every(b=>data.producers.some(p=>p.id===b.id)))
+    assert.ok(data.producers.every((p,i)=>regions.some(r=>r.id===p.region)&&(!i||data.producers[i-1].amount>=p.amount)))
+    const sum=regions.reduce((v,r)=>v+r.id,0)
+    const n=regions.length
+    assert.deepEqual(data.points,[[7,sum/n,n*10]])
+    assert.equal(data.trade.price,regions.reduce((v,r)=>v+r.id*r.id,0)/sum)
+    assert.deepEqual([data.trade.inbound,data.trade.outbound,data.trade.sold,data.trade.volume],[7*n,n,2*n,sum])
+  }
+})
+
+test('append up to 260 weekly samples and replace on restore', () => {
+  const history = Array.from({length:270}, (_, tick) => ({tick}))
+  const window = recentMarkets([], {history, resetHistory:true})
+  assert.deepEqual(window, history.slice(10))
+  const next = recentMarkets(window, {history:[{tick:270}]})
+  assert.equal(next[0].tick, 11)
+  assert.equal(next.at(-1).tick, 270)
+  assert.equal(recentMarkets(next, {history:[]}), next)
+  assert.deepEqual(recentMarkets(next, {history:[], resetHistory:true}), [])
+  assert.deepEqual(recentMarkets(next, {history:[{tick:2}], resetHistory:true}), [{tick:2}])
+})
+
+test('read only the requested regional good and retain zero stock', () => {
+  const history = [{tick:1}, {tick:2, prices:{1:{grain:9},2:{grain:2,iron:4}}, inventory:{2:{grain:0}}}]
+  assert.deepEqual(marketSeries(history,2,'grain'), {region:2,good:'grain',points:[[2,2,0]]})
+  assert.deepEqual(marketSeries(history,2,'iron').points, [])
+})

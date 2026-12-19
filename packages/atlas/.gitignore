@@ -1,0 +1,4 @@
+game/.godot/
+dist/
+tools/node_modules/
+.cache/

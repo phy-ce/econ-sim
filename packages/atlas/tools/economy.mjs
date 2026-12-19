@@ -1,0 +1,306 @@
+import {BUILDING_BY_ID, GOODS, playerCompany} from '../../sim/src/index.ts'
+import {populationReader} from './population.mjs'
+import {alertReader} from './alerts.mjs'
+import {budgetDetail} from './budget.mjs'
+import {trends} from './trends.mjs'
+
+import {policyStatus} from '../../sim/src/policy.ts'
+import {inTransit} from './transit.mjs'
+import {recentMarkets,marketView,marketSummary} from './markets.mjs'
+import {management,technologies,industry,catalogue,buildForecast} from './management.mjs'
+let forecast=null
+function updateForecast(){
+  if(!forecast||!latest)return
+  const {region,type,levels}=forecast
+  send('forecast',JSON.stringify({...forecast,result:buildForecast(latest,region,type,levels)}))
+}
+window.atlasForecast=(region,type,levels)=>{
+  forecast=region?{region,type,levels}:null
+  queueMicrotask(updateForecast)
+}
+let industryRegion=0,facility=0
+function updateIndustry(){
+  if(industryRegion && latest)send('industry',JSON.stringify(industry(latest,industryRegion,facility,state.buildings)))
+}
+window.atlasIndustry=(id,buildingId)=>{
+  industryRegion=id
+  facility=buildingId
+  queueMicrotask(updateIndustry)
+}
+let latest, activity, page=''
+let people, populationRegion=0
+function updatePopulation(){
+  if(!populationRegion || !latest)return
+  const data=people(latest,populationRegion)
+  if(data)send('population',JSON.stringify(data))
+}
+window.atlasPopulation=id=>{
+  populationRegion=id
+  queueMicrotask(updatePopulation)
+}
+let history=[], marketRegion=0, marketGood='', marketScope='local'
+function updateMarket(){
+  if(!marketRegion || !latest)return
+  send('market',JSON.stringify(marketView(latest,history,marketRegion,marketGood,marketScope)))
+}
+window.atlasMarket=(id,good,scope)=>{
+  marketScope=scope
+  marketRegion=id
+  marketGood=good
+  queueMicrotask(updateMarket)
+}
+let news
+let newsCompany=null
+window.atlasNewsCompany=id=>{
+  newsCompany=id
+  queueMicrotask(updatePage)
+}
+let budgetKey='', secondary=false
+window.atlasBudget=(key,alternate)=>{
+  budgetKey=key
+  secondary=alternate
+  queueMicrotask(updatePage)
+}
+let alerts, running=false, pauseOnDanger=true
+const pauseKey='estera-atlas.pauseOnDanger'
+try{pauseOnDanger=localStorage.getItem(pauseKey)!=='false'}catch{}
+window.atlasDangerPause=value=>{
+  pauseOnDanger=value
+  try{localStorage.setItem(pauseKey,String(value))}catch{notify('이번 실행에만 설정을 적용했습니다.')}
+  queueMicrotask(updatePage)
+}
+window.atlasNews=(filter,read,limit,query='')=>{
+  news={filter,read,limit,query}
+  queueMicrotask(updatePage)
+}
+let chartTick=null
+let chartTopic='royal'
+window.atlasTrend=topic=>{
+  chartTopic=topic
+  chartTick=null
+  queueMicrotask(updatePage)
+}
+function updatePage(){
+  if(page==='trends'&&latest){
+    const tick=latest.metrics?.at(-1)?.tick??-1
+    if(tick===chartTick)return
+    chartTick=tick
+  }
+  if(page && latest){
+    const view=page==='trends'?trends(latest,chartTopic):page==='budget' && budgetKey
+      ? {detail:budgetDetail(latest,state.realm,budgetKey,secondary)}
+      : management(latest,page,newsCompany==null?news:{companyId:newsCompany},activity)
+    if(page==='news')view.pauseOnDanger=pauseOnDanger
+    send('management',page,JSON.stringify(view))
+  }
+}
+window.atlasPage=key=>{
+  chartTopic='royal'
+  newsCompany=null
+  page=key
+  budgetKey=''
+  chartTick=null
+  queueMicrotask(updatePage)
+}
+const $=s=>document.querySelector(s)
+const goods=Object.entries(GOODS).map(([id,t])=>({id,name:t.name}))
+let sim, send, state, noticeTimer, pending, busy=false
+const dock=$('#dock')
+const controls=dock.querySelector('.controls')
+const date=$('#date')
+const treasury=$('#treasury')
+const hud={
+  help:$('#help'),
+  manage:$('#manage'),
+  regions:$('#regions'),
+  save:$('#save'),restore:$('#restore'),newGame:$('#newGame'),
+  plus:$('#plus'),minus:$('#minus'),reset:$('#reset'),zoom:$('output'),
+  status:$('#status'),notice:$('#notice')
+}
+for(const b of document.querySelectorAll('nav [data-mode]'))hud['mode'+b.dataset.mode]=b
+window.atlasLayout=json=>{
+  for(const [key,[x,y,w,h]] of Object.entries(JSON.parse(json))){
+    const element=key==='controls'?controls:hud[key]
+    element.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px'
+  }
+}
+const messages=new MutationObserver(records=>{
+  for(const element of new Set(records.map(record=>record.target))){
+    send?.('message',element.id,element.hidden?'':element.textContent)
+  }
+})
+for(const element of [hud.notice,hud.status])messages.observe(element,{childList:true,attributeFilter:['hidden']})
+const notify=text=>{
+  clearTimeout(noticeTimer)
+  $('#notice').textContent=text
+  $('#notice').hidden=false
+  noticeTimer=setTimeout(()=>$('#notice').hidden=true,4000)
+}
+function lock(value){
+  busy=value
+  dock.inert=value
+  hud.regions.disabled=value
+  $('#newGame').disabled=value
+  queueMicrotask(()=>send?.('clockLock',busy))
+}
+
+// Keep this prototype's manual save separate from the React game's saves.
+async function slot(json){
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('estera-atlas',1)
+    request.onupgradeneeded=()=>request.result.createObjectStore('games')
+    request.onsuccess=()=>resolve(request.result)
+    request.onerror=()=>reject(request.error)
+  })
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('games',json?'readwrite':'readonly')
+      const store=tx.objectStore('games')
+      const op=json?store.put(json,'manual'):store.get('manual')
+      tx.oncomplete=()=>resolve(op.result)
+      tx.onabort=()=>reject(tx.error)
+    })
+  }finally{db.close()}
+}
+
+function snapshot(w){
+  const me=playerCompany(w)
+  const buildings=catalogue(w,me)
+  const regions=w.regions.map(r=>({
+    id:r.id,realm:r.kingdomId,market:marketSummary(r.market),
+    pop:w.pops.reduce((n,p)=>p.regionId===r.id?n+p.size:n,0),
+    levels:w.buildings.reduce((n,b)=>b.regionId===r.id?n+b.level:n,0),
+    jobs:w.constructions.filter(j=>j.regionId===r.id&&j.companyId===me.id).map(j=>({
+      id:j.id,name:BUILDING_BY_ID[j.typeId].name,paused:!!j.paused,
+      progress:Math.min(1,j.points/j.required)
+    }))
+  }))
+  const {invest}=policyStatus(w,me.kingdomId)
+  return {seed:w.seed,tick:w.tick,cash:me.cash,realm:me.kingdomId,name:me.name,regions,invest,goods,buildings,transit:inTransit(w)}
+}
+
+function clock(hour){
+  send('calendar',state.tick,Math.floor(hour))
+}
+window.atlasDate=text=>{date.textContent=text}
+function receive({data:m}){
+  if(m.type==='hour'&&state)clock(m.hour)
+  if(m.type==='state'){
+    const summary=snapshot(m.world)
+    latest=m.world
+    activity=m.constructionActivity
+    history=recentMarkets(history,m)
+    state=summary
+    send('economy',JSON.stringify(summary))
+    updateMarket()
+    updatePopulation()
+    updateIndustry()
+    updateForecast()
+    updatePage()
+    clock(m.hour)
+    const alert=alerts(m.world.events,running,pauseOnDanger)
+    if(alert?.pause){
+      send('speed',0)
+      const reason=alert.event.topic==='researchDone' ? alert.event.text.split('. ')[0] : '왕실 위험 · 소식에서 확인하세요'
+      notify('자동 정지 · '+reason)
+    }else if(m.errors.length)notify(m.errors[0].text)
+    else if(alert)notify(alert.event.text)
+  }
+  if(m.type==='saved'){
+    slot({json:m.json,dayProgress:m.dayProgress}).then(()=>notify('이 브라우저에 저장했습니다.'),()=>notify('저장 공간을 확인해 주세요.')).finally(()=>lock(false))
+  }
+}
+
+function activate(seed,callback){
+  send=callback
+  latest=null
+  forecast=null
+  alerts=alertReader()
+  running=false
+  people=populationReader()
+  populationRegion=0
+  history=[]
+  marketRegion=0
+  news=undefined
+  page=''
+  industryRegion=0
+  queueMicrotask(()=>send('technologies',JSON.stringify(technologies)))
+  state=null
+  sim?.terminate()
+  sim=pending?.sim??new Worker('simulation.js')
+  sim.onmessage=receive
+  sim.onerror=()=>{lock(false);notify('경제 엔진을 시작할 수 없습니다.')}
+  if(pending){
+    const loaded=pending
+    pending=null
+    // Dispatch after Godot has finished installing the map.
+    queueMicrotask(()=>{
+      send('speed',0)
+      receive(loaded.event)
+      notify('저장한 게임을 불러왔습니다.')
+      lock(false)
+    })
+  }else{
+    lock(true)
+    sim.postMessage({type:'new',seed})
+    sim.addEventListener('message',()=>lock(false),{once:true})
+  }
+}
+function abort(){
+  pending?.sim.terminate()
+  pending=null
+  lock(false)
+}
+async function restore(){
+  lock(true)
+  send('speed',0)
+  try{
+    const saved=await slot()
+    if(!saved){notify('저장된 게임이 없습니다.');lock(false);return}
+    const world=JSON.parse(saved.json??saved)
+    if(!Number.isSafeInteger(world.seed))throw Error()
+    // Validate in an isolated worker before replacing the current world.
+    const candidate=new Worker('simulation.js')
+    pending={sim:candidate}
+    pending.event=await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(reject,15000)
+      const done=fn=>value=>{clearTimeout(timeout);fn(value)}
+      candidate.onerror=done(reject)
+      candidate.onmessage=e=>{
+        if(e.data.type==='loadResult'&&!e.data.ok)done(reject)()
+        if(e.data.type==='state')done(resolve)(e)
+      }
+      candidate.postMessage({type:'load',world,manual:true,dayProgress:saved.dayProgress})
+    })
+    snapshot(pending.event.data.world)
+    if(world.seed===state.seed){
+      send('reset')
+      activate(world.seed,send)
+    }
+    else window.generateMap(world.seed)
+  }catch{abort();notify('저장한 게임을 읽을 수 없습니다.')}
+}
+
+function updateSpeed(value){
+  running=value>0
+  for(const button of dock.querySelectorAll('[data-rate]'))button.setAttribute('aria-pressed',Number(button.dataset.rate)===value)
+}
+window.atlasDispatch=json=>{
+  const msg=JSON.parse(json)
+  if(msg.type==='restore')return void queueMicrotask(restore)
+  if(msg.type==='save'){lock(true);msg.includeClock=true}
+  if(msg.type==='speed')updateSpeed(Math.round(msg.ticksPerSecond*24/25))
+  sim.postMessage(msg)
+}
+window.atlasDisplay=(speed,balance)=>{
+  updateSpeed(speed)
+  treasury.textContent=balance
+}
+dock.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b||busy||!send)return
+  if(b.dataset.rate!==undefined)send('clockKey',Number(b.dataset.rate))
+  if(b.id==='step')send('clockKey',-1)
+  if(b.id==='save'||b.id==='restore')send(b.id)
+}
+window.economy={activate,abort,freeze(){send('speed',0);lock(true)}}

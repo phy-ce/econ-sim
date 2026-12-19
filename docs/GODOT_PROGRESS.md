@@ -1,0 +1,245 @@
+# 에스테라 Godot 이식 진행 기록
+
+## 재개 지점
+
+**2026-12-19 · UI-23·24 완료 · Pages 배포 검증 중**
+
+다음 작업은 공개 주소에서 도움말과 저장 복원 확인.
+
+### 새 세션에서 시작하기
+
+1. 이 문서와 [실행 안내](../packages/atlas/README.md)를 읽고 아래 명령으로 실제 파일을 확인한다. 체크리스트와 코드가 다르면 먼저 차이를 기록한다.
+2. 기존 웹 게임의 마지막 배포 기준은 `ca1f715`이다. Pages는 `packages/atlas/dist`만 게시한다. 기존 클라이언트에는 미커밋 작업이 남아 있으므로 보존한다.
+3. 서버와 브라우저는 세션이 끝나면 종료될 수 있다. 아래 실행 절차로 확인한다. 진행 중인 작업이 있으면 마지막 검증 지점부터 재개한다.
+
+```powershell
+git status --short
+git log -1 --oneline
+Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
+```
+
+## 이식 방향과 코드 위치
+
+사용자가 선택한 방식은 **Godot에서 기존 TypeScript 경제 엔진을 호출하는 웹 버전**이다. 기존 React 게임은 동작 비교용으로 남겨 둔다. GDScript나 C++로 경제 계산을 다시 작성하는 작업은 정해지지 않았다.
+
+| 역할 | 파일과 동작 |
+|---|---|
+| 지도와 명령 | [atlas.gd](../packages/atlas/game/atlas.gd)가 지도를 그리고 `JavaScriptBridge`로 명령을 전달한다. [map.gdshader](../packages/atlas/game/map.gdshader)가 영토와 선택 영역을 표시한다. |
+| 새 게임 | [geography.gd](../packages/atlas/game/geography.gd)가 지형과 도로를 생성한다. [world.worker.mjs](../packages/atlas/tools/world.worker.mjs)와 [paint.mjs](../packages/atlas/tools/paint.mjs)가 같은 시드로 초기 왕국과 인구를 읽고 지도 이미지를 만든다. |
+| 경제 진행 | [economy.mjs](../packages/atlas/tools/economy.mjs)가 [sim.worker.ts](../packages/client/src/sim.worker.ts)에 명령을 보낸다. 워커가 [기존 시뮬레이션](../packages/sim/src/index.ts)을 실행하고, 화면용 요약이 Godot으로 돌아온다. 명령 규격은 [protocol.ts](../packages/client/src/protocol.ts)에 있다. |
+| 화면 | [game/](../packages/atlas/game/)의 Godot 스크립트가 지도와 범례, 시간 조작, 지역·왕실 창을 처리한다. [web/](../packages/atlas/web/)은 웹 실행과 키보드 접근성을 맡는다. [bundle.mjs](../packages/atlas/tools/bundle.mjs)가 경제 코드와 워커를 묶는다. `dist/`는 빌드 결과라서 직접 편집하지 않는다. |
+| 저장 | 동일 브라우저와 주소의 IndexedDB `estera-atlas` → `games` → `manual` 한 슬롯을 사용한다. 기존 React 저장과 별도다. 새로고침하면 기본 지도가 열린다. 저장본은 불러오기 버튼으로 복구한다. |
+
+## 작업 순서
+
+체크는 구현과 검증이 끝난 항목에만 한다. UI-02 이후는 제안 순서이며 사용자가 변경할 수 있다.
+
+- [x] MAP-01 · Godot 웹 빌드, 이동·확대·지역 선택, 지형·영토·교역 보기
+- [x] MAP-02 · 시드별 대륙과 7개 지역, 3개 왕국, 9개 교역로 생성
+- [x] SIM-01 · 실제 경제 워커 연결, 시간 진행과 지역별 인구·가격·수요·공급 표시
+- [x] SIM-02 · 자국 건설과 공사 중지·재개, 지도 위 공사 진척도
+- [x] SIM-03 · 수동 저장 및 동일·다른 시드에서 날짜와 시각까지 복원
+- [x] UI-01 · 하단 시간 버튼 6개 이식
+- [x] UI-02 · 날짜와 시각 표시 이식
+- [x] UI-03 · 왕실 이름과 보유 자금 표시 이식
+- [x] UI-04 · 저장·불러오기 버튼과 결과 알림 이식
+- [x] UI-05 · 지형·영토·교역 전환 버튼 이식
+- [x] UI-06 · 확대·축소·전체 지도 버튼 이식
+- [x] UI-07 · 새 게임 버튼과 생성 진행 표시 이식
+- [x] UI-08 · 한글 글꼴의 웹 배포 조건과 렌더링을 확인한 후 지명 표시 이식
+- [x] UI-09 · 지역명·왕국·인구·인접 지역 표시 이식
+- [x] UI-10 · 상품 선택과 가격·공급·수요 표시 이식
+- [x] UI-11 · 건설 선택과 비용·진척도, 중지·재개 이식
+- [x] UI-12 · 투자법 선택과 잠금·개정 상태 이식
+- [x] MAP-03 · 실제 교역 화물의 방향과 수량 표시
+- [x] QA-01 · Godot 지도와 지역 창 회귀 테스트를 저장소에 추가
+- [x] MGMT-01 · 기존 React 관리 화면과 이식 범위 대조
+- [x] MGMT-02 · 연구 목록·선행 기술·진척과 시작·중단
+- [x] MGMT-03 · 왕실 전체 공사 목록과 위치 이동
+- [x] MGMT-04 · 예산 수입·지출 및 조절
+- [x] MGMT-05 · 왕실 소식과 발생 지역 이동
+- [x] MGMT-06 · 세법·투자법·복지법의 조건과 개정·취소
+- [x] MGMT-07 · 시장에서 상품별 지역 가격과 수급 비교
+- [x] MGMT-08 · 지역의 인구 계층과 생활수준
+- [x] MGMT-09 · 지역 산업별 건물 손익과 가동·생산 방식 관리
+- [x] MGMT-10 · 왕국별 경제·생활·재정 지표 추이
+- [x] QA-02 · 관리 화면 회귀 검사와 작은 화면 점검
+- [x] MGMT-11 · 건설 수량·취소·비용 안내
+- [x] MGMT-12 · 왕실 소식 필터·읽음과 관련 화면 연결
+- [x] UI-13 · 지도 조작 배치·알림을 Godot 뷰포트로 통합
+- [x] UI-14 · 왕관·나침반·지도 범례 이식
+- [x] QA-03 · 웹 배포 빌드와 브라우저 회귀 검사
+- [x] MGMT-13 · 지역 시장 상품 가격 추이
+- [x] MGMT-14 · 지역 시장 재고 추이
+- [x] UI-15 · 선택 목록과 패널의 Esc 닫기 순서
+- [x] UI-16 · 지역 상세 탭과 닫기 버튼 고정
+- [x] MGMT-15 · 왕실 정치와 이해집단
+- [x] MGMT-16 · 연구 선후 관계 탐색
+- [x] MGMT-17 · 연구 상태별 필터
+- [x] MGMT-18 · 산업 생산 방식에서 필요 연구 열기
+- [x] MGMT-19 · 건설 목록에서 잠긴 건물의 연구 열기
+- [x] MGMT-20 · 지역 인구의 직종별 임금과 실업률
+- [x] MGMT-21 · 가계 소득과 지출 상세
+- [x] MGMT-22 · 상품별 공급·수요 출처
+- [x] MGMT-23 · 지역별 상품 거래와 수송량
+- [x] MGMT-24 · 산업 건물별 투입·산출 내역
+- [x] MGMT-25 · 직장별 종사자와 생활수준
+- [x] MGMT-26 · 시장 지역·자국·세계 범위 선택
+- [x] MGMT-27 · 시장 상품 시세표와 정렬
+- [x] MAP-04 · 지도 경계와 교역로 연결 관계 대조
+- [x] MAP-05 · 교역로와 지리적 경계 구분 표시
+- [x] MAP-06 · 화면 밖 지역으로 바로 이동
+- [x] MAP-07 · 지역 이동과 확대 상태의 지도 탐색 기록
+- [x] QA-04 · 지도 탐색과 복원 동작 자동 검사
+- [x] MGMT-28 · 연구 완료 알림과 자동 정지
+- [x] MGMT-29 · 위험 알림과 자동 정지 설정
+- [x] MGMT-30 · 왕실 주간 예산 항목 상세
+- [x] MGMT-31 · 예산 상세에서 건물과 지역 이동
+- [x] MGMT-32 · 왕실 건물 증축과 공사 수량
+- [x] MGMT-33 · 왕실 생산 건물 가동률
+- [x] MGMT-34 · 왕실 건물 민영화 설정
+- [x] MGMT-35 · 철거 대기·취소와 회수 예상량
+- [x] MGMT-36 · 왕실 공사의 실제 진척·병목 표시
+- [x] MGMT-37 · 공사에서 증축 대상 건물로 이동
+- [x] QA-05 · 배포 전 Godot 스크립트와 UI 검사
+- [x] QA-06 · 실제 브라우저의 관리 명령과 저장 회귀
+- [x] MGMT-38 · 예산 단계 비교와 신용 한도
+- [x] MGMT-39 · 예산 상세의 세법별 예상액
+- [x] MGMT-40 · 기술명과 연구 효과 검색
+- [x] MGMT-41 · 건물명·필요 기술과 시장 상품명 검색
+- [x] MGMT-42 · 소식 검색
+- [x] MGMT-43 · 상품별 생산자
+- [x] MGMT-44 · 시장 장기 추이
+- [x] MGMT-45 · 소식의 회사 상세
+- [x] MGMT-46 · 소유주 상세
+- [x] MGMT-47 · 지역 직종별 소비와 직장별 충족률
+- [x] MGMT-48 · 건설 후 수익 전망
+- [x] QA-07 · 웹 검색과 건설 전망 검증
+- [x] MGMT-49 · 목표 기술의 연구 경로
+- [x] MGMT-50 · 직종·상품 월별 통계
+- [x] QA-08 · 월별 통계의 데스크톱·모바일 검증
+- [x] UI-17 · 지역·연구·예산·인구·산업 삽화와 수치 요약
+
+- [x] UI-18 · 왕실과 시장의 글자 밀도 완화
+
+- [x] UI-19 · 예산과 시장 구성 그래프
+
+- [x] UI-20 · 산업 생산과 종사자
+
+- [x] UI-21 · 수익 전망과 시설의 비용 시각화
+
+- [x] UI-22 · 가계 수지와 임금
+
+- [x] UI-23 · 예산 항목과 세법 비교
+
+- [x] UI-24 · 마우스와 터치 도움말
+
+### 관리 화면 대조
+
+[창 목록](../packages/client/src/windowLayout.ts), [앱](../packages/client/src/App.tsx), [화면 연결](../packages/client/src/views/GameWindow.tsx) 기준이다. 위 순서는 제안이며 세부 화면 전체를 완료한 것으로 간주하지 않는다.
+
+| React 창 | Godot에서 확인한 범위 | 남은 주요 기능 |
+|---|---|---|
+| map | 생성, 선택, 이동, 영토와 교역, 접경·직통로 구분, 지역 목록과 탐색 기록 | 터치 기기 검증 |
+| region | 지역 요약, 인접 이동, 가계와 임금, 산업 손익과 가동·방식, 필요 연구 이동, 직장별 인구와 생산, 소유주 상세 | 직장별 상품 수량 원장 없음 |
+| market | 지역·자국·세계 시세와 정렬, 가격·재고 추이, 수급 출처, 거래·운송과 7개 지역 비교, 상품별 생산자와 최대 260주 추이 | 상품별 소비 건물 |
+| construction | 건물 검색, 자국 수량별 착공과 증축, 공사 순서와 중지·재개, 손실 안내와 취소, 왕실·민간 공사와 일일 건설점, 수량별 수익 전망 | 공사 분류와 정렬 |
+| state | 현금, 국채와 신용 한도, 예산 상세와 정책 단계 비교, 투자법·세법·복지법, 왕국별 이해집단과 승인 요인과 세법별 예상액 | 법률별 장기 효과 |
+| research | 연구 선택·중단, 선행·후속 기술과 해금 효과, 상태 필터와 검색, 연구 경로 | 전체 기술 연결도 |
+| news | 자국·안 읽음·경보·전체 필터, 더 보기, 검색과 관련 화면 이동, 회사 상세 | 소식 유형별 분류 |
+| trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계와 기간 선택 | 건물·노동 통계 |
+
+React의 창 배치·탐색 이력과 언어 전환, 자동 저장은 별도 대조 대상이다.
+
+### 남은 검증과 범위
+
+- 투자법 개정 완료는 별도 테스트 저장본에서 검증했다. 새 게임에서 연구와 금융가 자산 조건을 직접 달성하는 경로는 미검증이다.
+- 접경과 직통 교역로가 다를 수 있어 따로 표시한다. 교역 화살표는 운송 방향과 물량 크기를 보여 준다.
+- 관리 기능은 기존 명령과 계산 함수를 재사용한다. 여러 창의 화면 배치 방식은 확정되지 않았다.
+
+## 실행과 검증
+
+저장소 루트의 PowerShell에서 실행한다. 로컬에 설치된 Godot 4.7.2 콘솔 경로를 예시로 썼다. 다른 환경에서는 동일 버전의 실행 파일과 웹 내보내기 템플릿을 준비한다. `.tmp/godot-web/web.zip`이 있으면 빌드 스크립트가 로컬 템플릿으로 사용한다. 평소에는 기본 지도를 교체하는 `-Seed` 옵션을 생략한다.
+
+```powershell
+$godot = '..\terraforming mars like\tools\godot\Godot_v4.7.2-stable_win64_console.exe'
+.\packages\atlas\build.ps1 -Godot $godot
+# 5207 포트에서 지도 서버가 실행되지 않은 경우에만 별도 터미널에서 실행
+node packages/atlas/tools/serve.mjs
+```
+
+[로컬 지도](http://127.0.0.1:5207/)를 새로고침한다. 기본 시드 42에서 남부 습지를 선택하고 하루 진행 → 곡물 농장 건설 → 공사 중지·재개 → 4배속 → 정지 순서로 확인한다. 저장 테스트는 별도 브라우저 프로필에서 수행해 사용자 슬롯을 보존한다.
+
+```powershell
+& $godot --headless --path packages/atlas/game --script ../tools/ui_test.gd
+node --import tsx --test packages/atlas/tools/management.test.mjs packages/atlas/tools/transit.test.mjs packages/atlas/tools/markets.test.mjs
+node packages/atlas/tools/browser_test.mjs
+node_modules\.bin\vitest.cmd run --dir packages packages/client/test/workerLoad.test.ts packages/sim/test/core/laws.test.ts
+npm.cmd run typecheck -w @econ/client
+```
+
+브라우저 검사는 서버를 켠 상태에서 실행한다. 임시 프로필에서 지도·날짜·국고 복원과 모바일 너비의 시간 조작을 검사한다. 개별 관리 화면은 웹 빌드에서 추가로 확인한다.
+
+## 작업 기록
+
+| 날짜 | 작업 | 결과와 근거 |
+|---|---|---|
+| 2026-12-18 | MAP-01~02 | Edge에서 연속 새 게임 두 번으로 지도와 왕국 배치가 달라지는 것을 확인했다. 기본 지도의 9개 도로는 양 끝이 도시와 일치했고 바다를 지나는 표본이 없었다. |
+| 2026-12-18 | SIM-01~03 (체크리스트에서 복원한 요약) | 경제 워커, 지역 통계, 건설 진척과 중지·재개, 동일·다른 시드의 날짜와 시각 복원 완료. 문서 인코딩 오류로 이전 검증 기록의 세부 수치와 시작 명령 원문은 대조하지 못했다. |
+| 2026-12-18 | 인수인계 | 전용 진행 문서와 진입 링크를 만들었다. UI-01은 착수 전이다. |
+| 2026-12-18 | UI-01 | 미추적 packages/atlas 아래 game/atlas.gd, game/time_controls.gd, tools/economy.mjs, web/index.html, web/economy.css의 기존 구현을 확인했다. time_controls.gd에서 휠 전달을 막고 web/atlas.css에서 캔버스 최대 크기를 제한했다. Godot 4.7.2 Web 내보내기와 워커 별도 번들 성공. Edge 별도 프로필 1366×800과 360×800에서 6개 버튼, 배속 선택, 10배속 중 정지 명령 직후 stepOnce 1회, 정지 유지, 지역 선택·지도 위치·확대율 유지와 버튼 위 휠을 확인했다. Enter로 22일→23일, 새 게임·복원 중 잠금과 완료 후 정지, 다른 시드에서 23일 복원을 확인했다. workerLoad.test.ts 3개 통과. 실제 터치 기기와 스크린 리더는 미검증이다. |
+| 2026-12-18 | UI-02 | 미추적 packages/atlas 아래 game/atlas.gd, game/time_controls.gd, tools/economy.mjs, web/economy.css 변경. Godot에서 30일·12개월 달력을 계산하고 한글 날짜를 그린다. Godot 4.7.2 웹 내보내기와 번들 성공. Edge 별도 프로필에서 calendar 명령에 29·30·359·360일을 넣어 월말·연말 경계를 확인했다. 실제 워커로 하루 진행, 1배속과 정지, 같은 시드 및 새 게임 후 다른 시드에서 시간 단위 복원을 검증했다. 1366×800과 360×800 화면을 확인했다. 한글 시스템 글꼴이 없는 환경은 미검증이다. |
+| 2026-12-18 | UI-03 | 미추적 packages/atlas의 game/{atlas,time_controls}.gd, game/fonts, web/economy.css, tools/economy.mjs, build.ps1, README.md 변경. 나눔고딕 Bold와 OFL 원문 포함, ƒ는 Godot 보조 글꼴로 확인. Edge에서 건설 전후 ƒ11,092,119→ƒ11,071,425, 다른 시드에서 복원, 360px에서 음수와 긴 금액의 표시·반올림 확인. 새 시드에서도 왕실명은 에스테라 왕실이었다. |
+| 2026-12-18 | UI-04·UI-05·UI-06·UI-07 | 미추적 packages/atlas의 game/{atlas,map_controls}.gd, tools/economy.mjs, web/{index.html,hud.css,atlas.js} 변경. Edge에서 포인터로 영토→교역→지형, 100→130→100%, 전체 지도, 저장·복원 알림, 새 게임 생성 문구와 다른 시드 복원을 확인했다. 360px에서 지명이 확대 버튼과 겹치며 알림이 전체 지도 버튼을 덮는 문제를 발견했다. |
+| 2026-12-18 | UI-08 | 미추적 packages/atlas의 game/{atlas,map_controls}.gd, web/{hud.css,atlas.js} 변경. 나눔고딕과 왕국별 문장을 적용했다. Edge에서 기본 7개 지명과 남부 습지 선택, 확대·축소, 새 시드 및 복원을 검증했다. 360px에서 동부 삼림을 확대 버튼 왼쪽으로 옮기고 결과 알림을 상단에 배치했다. |
+| 2026-12-18 | UI-09·UI-10·UI-11·UI-12 | 미추적 packages/atlas의 game/{region_panel,atlas,time_controls}.gd, tools/economy.mjs, web/{index.html,atlas.js,economy.css} 변경. Edge에서 남부 습지 인구·레벨, 곡물→섬유, 농장 착공·중지·재개와 진척 7%, 강변 평야로 이동 및 외국 명령 숨김, 360px 배치 확인. 기본 투자법 잠금 확인 후 별도 테스트 저장본에 upper와 printing을 설정해 귀족만으로 개정 시작·취소·재신청·180일 후 완료를 확인했다. Vitest가 .tmp 복사본까지 수집해 한 번 실패해 --dir packages로 범위를 지정했고 워커·법 테스트 7개가 통과했다. |
+| 2026-12-18 | MAP-03 | 미추적 packages/atlas의 tools/{transit,economy}.mjs, game/{atlas,region_panel}.gd, web/atlas.js 변경. Edge에서 시드 42의 7일차에 3→1·2·6, 5→4, 7→6 배송을 확인하고 저장·하루 진행·복원 후 경로별 상품 수량을 비교했다. 무역소 정보가 없거나 도착 후 재판매 중인 화물은 제외한다. 화살표 위치는 진행률을 나타내지 않는다. |
+| 2026-12-18 | QA-01 | packages/atlas/tools/ui_test.gd와 transit.test.mjs를 추가하고 README에 실행 절차를 기록했다. Godot 헤드리스에서 날짜·자금·지역 창·잠금·명령 검사 실패 0개, Node 화물 집계 테스트 1개 통과. 샌드박스에서 시스템 루트 인증서 저장소 읽기 오류가 출력되지만 로컬 테스트와 Web 내보내기는 정상 종료했다. |
+| 2026-12-18 | MGMT-01 | WindowId 8개와 App.tsx 및 GameWindow.tsx의 연결을 대조하고 관리 화면 표를 추가했다. 다음 순서는 투자법의 연구 조건을 직접 확인할 수 있도록 연구부터 제안했다. |
+| 2026-12-18 | MGMT-02·MGMT-03·MGMT-04·MGMT-05 | 미추적 packages/atlas의 game/{atlas,map_controls,management}.gd, tools/{economy,management}.mjs, web/{index.html,atlas.js,hud.css} 변경. Edge에서 제분과 염장 143점 누적·중지·재개, 곡물 농장 2건의 순서 교환과 중지·재개, 세금 4단계 적용 확인. 저장 복원 후 연구와 예산 유지. 공사 소식의 지역 보기와 360px 표시를 확인했다. 좁은 화면에서 복원 알림이 4초간 탭을 덮는다. |
+| 2026-12-18 | MGMT-06 | 미추적 packages/atlas/game/{atlas,management,time_controls,region_panel}.gd, web/{atlas.js,hud.css}, tools/management.mjs 변경. 왕실 법률에서 세법·투자법·복지법과 요구 비율을 보여 준다. Edge에서 투자법→인쇄술 연구 이동, 구빈법 개정 180일 표시와 취소, 320px 배치를 확인했다. 선택 탭 대비와 좁은 화면 알림 위치를 조정했다. 세법은 기본 시드에서 잠겨 개정 미검증. |
+| 2026-12-18 | MGMT-07·MGMT-08 | 미추적 packages/atlas의 game/region_panel.gd, tools/economy.mjs 변경. Edge에서 남부 습지 시장 비교, 곡물→섬유 가격·수급 갱신과 강변 평야 이동을 확인했다. 320×670에서 인구 계층, 생활수준, 식량과 소비 충족률, 1인당 소득 표시를 확인했다. |
+| 2026-12-18 | MGMT-09 | 미추적 packages/atlas의 game/{atlas,industry,region_panel}.gd와 tools/{economy,management}.mjs 변경. Edge에서 남부 습지 민간 농장 손익과 100% 저택 지분, 왕실 농장 완공 후 500자리→가동 중지 0자리→재개 500자리, 기술이 필요한 두 방식의 잠금을 확인했다. 해금 후 방식 변경은 회귀 검사에 포함할 예정이다. |
+| 2026-12-18 | MGMT-10 | 미추적 packages/atlas/game/{management,trends}.gd와 tools/{management,economy}.mjs 변경. Edge에서 첫 기록 전 안내를 확인한 뒤 10배속으로 95일 이상 진행해 3개월의 GDP와 실업 인구 비율을 확인했다. 320px에서 두 창이 열리면 뒤 창이 일부 보인다. |
+| 2026-12-18 | QA-02 | 미추적 packages/atlas의 tools/{management.test.mjs,ui_test.gd}, game/{atlas,map_controls,region_panel}.gd, README.md 변경. Node 2개 및 Godot 헤드리스 검사 통과. 테스트 세계에서 인쇄술 해금 후 행정청 생산 방식 변경 확인. Edge 320×680에서 왕실과 지역 창을 교대로 표시하고 810×690에서 두 창을 나란히 확인했다. 알림과 지역 창 상단을 분리했다. |
+| 2026-12-18 | MGMT-11 | 미추적 packages/atlas/game/{region_panel,management}.gd, tools/{management,economy}.mjs와 tools/ui_test.gd 변경. 수량·예상 공사비·무역소 예치금을 구분했다. Edge 남부 습지 곡물 농장 2건 발주 후 각각 7%, 취소 시 ƒ27,249 손실 표시, 유지 시 두 ID 보존 및 확정 후 선택한 한 건만 제거됨을 확인했다. |
+| 2026-12-18 | MGMT-12 | 미추적 packages/atlas의 game/{atlas,industry,management}.gd, tools/{economy,management,management.test}.mjs 변경. 기존 ownNewsFilter와 eventDestination 사용. Edge 소식 3건 모두 읽음, 안 읽음 0건, 전체 3건, 지역 보기 확인. 읽음은 저장 파일에 넣지 않고 게임을 열 때 초기화한다. 건물·법률·연구 링크는 별도 검증이 필요하다. |
+| 2026-12-18 | UI-13 | packages/atlas의 game/{atlas,map_controls,time_controls}.gd, tools/economy.mjs와 web 변경. CSS 측정 코드를 제거하고 Godot 배치를 브라우저에 전달한다. Edge 1366·360px에서 시간 버튼 전부, 휠 차단, 키보드, 새 게임과 저장 복원을 재검증했다. 날짜 테스트에서 2일 10시 복원 확인. |
+| 2026-12-18 | UI-14 | 미추적 packages/atlas의 game/{map_legend,map_controls,atlas}.gd 및 web/{index.html,atlas.js,atlas.css} 변경. Edge 기본 지도, 영토, 교역, 왕실 화면을 순서대로 열고 왕관, 나침반, 세 왕국 색상과 이름을 확인했다. |
+| 2026-12-18 | QA-03 | `tools/browser_test.mjs`와 실행 안내 추가. build.ps1 전체 성공, Edge 임시 프로필 2회에서 지역 선택·영토·하루·새 시드·저장 복원(시드·날짜·국고)·360px 하루 진행 통과. 건설과 교역 검사는 여전히 별도다. |
+| 2026-12-18 | MGMT-13·MGMT-14 | `markets.mjs`, `market_chart.gd`, 지역 창·워커 연결. 워커의 주간 증분 30개를 보관하고 복원 시 교체한다. 같은 지역 재선택 강조 유지. 빌드·Edge 회귀 통과, 10배속 남부 습지 곡물 6주 가격·재고 전환 확인. Godot UI 실패 0(인증서 경고), Node 4개 통과. 기기 터치 확인은 남음. |
+| 2026-12-18 | UI-15·UI-16 | `atlas.js`, `atlas.gd`, `region_panel.gd`에서 캔버스 단축키 처리와 지역 헤더 분리. Edge로 상품 목록 Esc 한 번에 지역 4→0 재현 후 수정, 두 번에 걸쳐 4→4→0 확인. 1366·360px 시장 끝까지 스크롤 시 탭 고정, 800×380에서 전체 스크롤 배치 확인. 전체 빌드·Godot UI·Node 4건 통과. 실제 휴대폰 미검증. |
+| 2026-12-18 | MGMT-15 | `politics.gd`, `management.gd/.mjs`에 왕국 선택, 투표법, 집단 6개, 승인 요인·법별 입장 조회 추가. 빌드·Edge 320px 지주 펼침, Godot 왕국 전환·승인 상세, Node 원본 불변 등 4건 통과. 심의 법안 문구 보완 후 다음 빌드에서 재검증. 실제 휴대폰 미확인. |
+| 2026-12-18 | MGMT-16·MGMT-17 | `management.gd` 후속·선행·진행 중 이동과 상태 필터. Godot 이동·빈 필터 및 정치 문구 테스트, Node 4개, 웹 빌드와 브라우저 회귀 통과. Edge 320px 후속·잠김·가능 탐색 후 제분과 염장 시작 명령 1건 확인. 검색어 입력은 미구현. |
+| 2026-12-18 | MGMT-18·MGMT-19 | `industry.gd`, `region_panel.gd`, `atlas.gd`, `management.mjs`에서 필요 기술 연결. 빌드와 Godot UI·Node 4건 통과. Edge 행정청 #1001→인쇄술→360px 복귀, 정밀 기기 공장 건설 비활성 확인. 탐색 명령 발행 0건. 인쇄술 보유 전후는 테스트 세계의 보유 목록을 바꿔 검증했으며 실제 연구 완료까지 기다리지는 않았다. |
+| 2026-12-18 | MGMT-20·MGMT-21 | `population.gd/.mjs`, `region_panel.gd`, `atlas.gd`, `economy.mjs`에 선택 지역만 임금·실업과 가계 현금 흐름을 계산하도록 연결. 빌드·Godot UI·Node 5개 통과. Edge 남부 습지 노동자 수지와 320px 임금 확인. 소득 원장 누락은 모의 저장 데이터로 확인. 임금 목표는 기존 화면처럼 주간 표본. |
+| 2026-12-18 | MGMT-22·MGMT-23 | `markets.mjs`, `economy.mjs`, `market_chart.gd`, `region_panel.gd` 출처와 거래 추가. 시장 상세는 선택 상품만 전송. 빌드·Godot UI·Node 6건·Edge 회귀 통과. 시드 42 하루 후 남부 습지 곡물 평균 공급 68,150·평균 수요 59,619·당일 거래 59,463이 엔진과 일치. 상인 판매 물량에 재판매 포함. |
+| 2026-12-18 | MGMT-24·MGMT-25 | `workplace.mjs`, `management.mjs`, `industry.gd`에 건물별 생산·종사자 추가. 원료는 기존 화면 산식으로 추정, 산출은 실제 기록 사용. Godot UI·Node 7건·빌드 통과. Edge 남부 습지 #1020 산출 1,846.9와 부양가족 포함 1,600명 확인. 종사자 직종별 원장 상세는 남음. |
+| 2026-12-18 | MGMT-26 | `markets.mjs`가 기존 `marketScope.ts`를 사용. Godot UI·Node 8건·웹 빌드 통과. Edge 하루 후 자국 곡물 공급 205,431과 세계 공급 533,080이 엔진과 일치. 세계 320px 표기 확인. 이력이 불완전한 주는 제외됨. |
+| 2026-12-18 | MGMT-27 | `quotes.gd`, `market_chart.gd`, `region_panel.gd`, `markets.mjs`에 범위별 규모·가격·기준가 대비 정렬과 상품 선택 추가. Godot UI·Node 8건·빌드·브라우저 회귀 통과. Edge 320px 세계 가격 내림차순→고급 가구 ƒ40 추이 이동 확인. 수급비 정렬은 남음. |
+| 2026-12-18 | MAP-04 | `tools/borders.mjs`, `map.test.mjs` 두 검사 통과. 시드 42 도시 7곳·왕국·도로 9쌍·양 끝점과 육지 표본이 일치. 접경 11쌍 중 3–4와 5–6은 직통 교역로 없음. 코너 접촉은 제외. 다른 시드 미검증. |
+| 2026-12-18 | MAP-05 | `atlas.json`에 기본 마스크 접경 추가, `paint.mjs`로 새 시드에서도 계산. `region_panel.gd` 직통·접경 구분. 빌드·Godot UI·Node 10건 통과. Edge 남부 습지 직통 2곳과 접경 중앙 고원 별도 표시, 새 시드 96177954 접경 대칭 확인. 모든 시드 검사는 하지 않음. |
+| 2026-12-18 | MAP-06 | `map_controls.gd`, `atlas.gd`, `web`, `economy.mjs`에 지역 목록 추가. 빌드 성공, Edge 360px 130%에서 목록으로 벨마르 항 이동, 키보드 End로 회색 협곡 이동 확인. 낮은 가로 화면의 새 게임 버튼 간격은 추가 점검 필요. |
+| 2026-12-18 | MAP-07·QA-04 | 지도 탐색 기록을 최대 60개 보관하고 새 게임·복원에서 초기화. 빌드 및 Edge 임시 프로필 회귀 통과. 360px 메뉴에서 169%→130% 돌아가기, 키보드와 뒤·앞 이동, 초기 지명 배치·배율·선택·모드 복구, 새 시드·복원 후 기록 초기화 확인. 지도 기록에 열려 있던 관리 창 내용은 포함하지 않는다. |
+| 2026-12-18 | MGMT-28·MGMT-29 | `alerts.mjs`, `economy.mjs`, 왕실 소식 설정 추가. 빌드·Godot UI·Node 11건 통과. Edge 360px에서 위험 정지 끈 뒤 시드 42 새 게임 인쇄술을 10배속으로 완료, 1년 8월 16일 자동 정지 및 행정청 기술 잠금 해제 확인. 위험 중복·복원 억제는 단위 테스트로 확인. 위험 설정은 별도 로컬 키 사용. |
+| 2026-12-18 | MGMT-30·MGMT-31 | `budget.mjs`, `budget_detail.gd` 등 주간 예산 9개 항목, 원료와 관세의 교차 분류, 지역·건물 이동. 요약은 roundBudget으로 맞추고 세부 합계를 별도 표시. 빌드·Godot UI·Node 12건 통과. Edge 320px에서 정부 임금→행정청 #1001 이동 확인, 정책 명령 0건. 적자·부채 상태 별도 검증은 남음. |
+| 2026-12-18 | MGMT-32·MGMT-33·MGMT-34·MGMT-35 | `facility_actions.gd`, `industry.gd`, `management.mjs` 등에서 왕실 증축과 민영화·철거 관리. 엔진이 가동률을 자동 결정하므로 수치만 표시. 빌드·Godot UI·Node 13건 통과. Edge 행정청 철거 첫 클릭 명령 없음→확정→취소→5레벨 증축과 철거 차단 확인. 민영화 켜기·끄기는 시뮬레이션 농장으로 검증. 실제 매각 완료 미확인. |
+| 2026-12-18 | MGMT-36·MGMT-37 | `economy.mjs`, `management.mjs/.gd`에 건설점과 완료 포함 합계, 왕실·민간 목록, 증축 건물 바로가기. 빌드·Godot UI·Node 14건 통과. Edge 320px 5레벨 증축 16.7점, 한도 도달 및 행정청 이동 확인. 민간은 빈 목록으로 확인. 배정 0인 경우 원인 추정 없이 대기 표시. |
+| 2026-12-18 | QA-05·QA-06 | `build.ps1`이 스크립트 오류·UI 실패·미완료를 확인한다. 잘못된 테스트 호출로 내보내기 중단 확인 후 수정하고 전체 빌드 성공. Godot UI·Node 14건·Vitest 워커/위험/법 9건 통과. `browser_test.mjs` 세금·행정청 증축 2건 적용, 새 시드로 전환 후 복원·재저장 비교 2회 성공. 명령은 Godot 브리지로 전달. 실제 기기 미검증. |
+| 2026-12-19 | MGMT-38 | 미추적 packages/atlas의 game/management.gd와 tools/management{,.test}.mjs에 비교 기능이 이미 있었다. management.gd에 증감액 설명과 화면 전환 검사를 추가하고 tools/ui_test.gd에서 세 정책의 5단계 비교, 한도 초과와 갱신, 명령 없이 복귀를 검사했다. Godot UI 실패 0건, Node 14건 통과. Web 내보내기 후 샌드박스에서 esbuild 상위 폴더 접근이 거부되어 승인된 node packages/atlas/tools/bundle.mjs로 재실행하고 정적 파일 복사 완료. 브라우저에서 비교 화면 배치는 미검증. |
+| 2026-12-19 | MGMT-39 | 기존 game/budget_detail.gd의 세법별 주간 추정액에 현행 추정액 대비 증감을 추가했다. tools/management.test.mjs에서 장부 조정 전 합계 대조, 관리 테스트 7건 통과. tools/ui_test.gd에서 현행·증감과 지역 이동 통과. |
+| 2026-12-19 | MGMT-40·41 | packages/atlas/game/catalog_search.gd 추가, management.gd와 region_panel.gd 연결. 연구 효과·기술명·건물·상품 검색. Godot 헤드리스에서 결과 없음, 해금 효과로 기술 선택, 필요 기술로 잠긴 건물 찾기와 발주 방지 검사 통과. 실제 한국어 IME 입력 미검증. |
+| 2026-12-19 | MGMT-42~44 | game/management.gd·atlas.gd, tools/economy.mjs·management.mjs에서 소식 검색과 페이지 이동을 연결했다. 웹 빌드와 Edge 기본 회귀 통과. game/market_chart.gd·region_panel.gd, tools/markets.mjs에서 생산 건물 이동과 최대 260주 추이를 구현했다. Godot UI, 관리 8건, 시장 4건 통과. 생산 목록과 장기 추이는 브라우저 미검증. |
+| 2026-12-19 | MGMT-45·46 | tools/management.mjs·economy.mjs와 game/management.gd·atlas.gd에 소식의 회사 상세와 시설 이동을 추가했다. game/industry.gd·region_panel.gd에서 지분·배당·유보 자산과 저택·금융가의 보유 시설을 연결했다. Godot UI 및 관리 9건 통과. 실제 브라우저에서 회사 이동 미검증. |
+| 2026-12-19 | MGMT-47·48 | tools/population.mjs·workplace.mjs, game/population.gd·industry.gd에서 지역 직종별 상품 소비와 직장별 충족률을 표시한다. 정수 나눗셈으로 소비량이 0이 되는 문제를 수정했다. tools/management.mjs·economy.mjs, game/region_panel.gd·atlas.gd에서 선택 수량으로 estimateAfterEntry를 호출한다. 웹 빌드·Godot UI와 Node 17건 통과. 직장별 상품 수량은 원장에 없다. |
+| 2026-12-19 | QA-07 | packages/atlas/tools/browser_test.mjs --inspect 추가, README.md 갱신. Edge 1366×800에서 남부 습지 곡물 농장 2레벨 예상 일 이익 ƒ92·회수 3,205일, 인쇄술과 종이 공장 검색·선택 및 잠금 확인. 전체 Edge 회귀 통과. 완성된 한글 키 입력으로 검사해 OS 조합 입력은 미검증. |
+| 2026-12-19 | MGMT-49·50 | game/management.gd에서 공통 선행 기술을 중복 없이 정리해 남은 연구점과 예상 주수를 표시한다. tools/trends.mjs 추가, management.mjs·economy.mjs, game/atlas.gd·trends.gd에 직종·상품 월별 통계를 연결했다. Godot UI와 관리 테스트 11건 통과. 월별 자료가 빠진 항목은 해당 월을 제외한다. |
+| 2026-12-19 | QA-08·UI-17 | tools/browser_test.mjs --inspect 및 --panels, tools/icons.mjs, game/icons.{webp,json}, visuals.gd, time_controls.gd, region_panel.gd, management.gd, population.gd, industry.gd, quotes.gd, tools/management.mjs. 기존 클라이언트 삽화 72개를 묶어 지역·시장·인구·산업·왕실에 사용했다. 웹 빌드, Godot UI 및 Node 18건, Edge 두 경로 통과. 360px에서 지역·인구·산업·예산·첫 달 곡물 가격 90% 확인. 실제 터치 미검증. |
+| 2026-12-19 | UI-18 | game/map_controls.gd·region_panel.gd·market_chart.gd·management.gd·politics.gd·trends.gd, tools/management.mjs·ui_test.gd·browser_test.mjs. 지도 모드와 도시 삽화, 현행 법률 접기, 정치 영향력과 공사 진행률, 첫 집계 그래프 간소화. Edge --panels로 시장·정치·공사 화면과 저장 복원 통과. 공사 상세 접기는 다음 화면 검증에 포함한다. |
+| 2026-12-19 | UI-19·20 | game/management.gd·market_chart.gd·market_sources.gd·industry_report.gd·industry.gd·region_panel.gd 및 tools/workplace.mjs·ui_test.gd·browser_test.mjs. 수급 구성 원형 그래프, 단계별 순수지 막대, 생산품과 종사자 카드, 상품에서 시장 이동을 구현했다. 빌드·Godot UI·Node 18건 통과. Edge 동시 실행 때 시작 시간 초과 후 --panels 단독 통과. 360px에서 다섯 단계와 공급·수요, 공구 투입과 곡물 산출 및 농부 카드 확인. |
+| 2026-12-19 | UI-21·22 | game/operating_flow.gd·facility_actions.gd·industry.gd·region_panel.gd·visuals.gd·politics.gd·household_detail.gd·population.gd 및 tools/population.mjs·management.mjs·ui_test.gd·browser_test.mjs. 매출과 비용 비교, 철거 자재, 가계 수지와 소비 상품 분리, 임금 비교. 빌드·Godot UI·Node 18건 통과. Edge --inspect, --panels를 순차로 실행해 통과했고 360px 가계·상품·임금을 확인했다. |
+| 2026-12-19 | UI-23·24 | game/management.gd의 세법 비교와 장부 펼치기, help.gd와 visuals.gd의 도움말을 시간·지도·건설·시장·연구·예산에 연결했다. quotes.gd는 정렬 지표 하나만 표시한다. Node 18건과 Godot UI 검사, 웹 빌드, Edge --hints 통과. 1366px 첫 툴팁 높이와 360px 도움말 표시를 확인하고 건설 선택과 닫기 후 저장본 발주가 0건임을 검사했다. 실제 터치 기기 미검증. |
+
+### 세션을 마칠 때
+
+맨 위 재개 지점에 날짜, 작업 번호, 완료·진행 중·보류 상태, 다음 행동 한 가지를 적는다. 작업 기록에 변경 파일과 실제로 실행한 검증 결과를 추가한다. 중간에 멈춘 경우 재현 순서와 실패 원인, 아직 확인하지 않은 내용을 남긴다. 커밋했다면 해당 해시를 적고, 미커밋 작업이라면 새 파일을 포함한 위치를 남긴다.

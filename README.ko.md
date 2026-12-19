@@ -3,8 +3,8 @@
 [English](README.md) | **한국어**
 
 **브라우저에서 플레이:** https://phy-ce.github.io/econ-sim/
-· [규칙 백과](https://phy-ce.github.io/econ-sim/encyclopedia/)
-· [실험 리포트](https://phy-ce.github.io/econ-sim/reports/)
+
+[Godot 빌드 안내](packages/atlas/README.md) · [이전 웹 게임](https://github.com/phy-ce/econ-sim/tree/ca1f7155d7048765e04492e7330397da51146d07)
 
 근세 대륙의 시장 경제를 다루는 경영 게임입니다. 에스테라, 벨로니아, 카르텐 세 왕국이 일곱 지역을 나눠 갖고, 플레이어는 에스테라 왕실을 맡습니다. 경제 루프는 Victoria 3에서 영감을 받았지만, 규칙과 수치는 이 게임의 독자적인 설계입니다.
 
@@ -42,7 +42,7 @@ tools/reports          실험 리포트 뷰어
 
 ## 상세 규칙
 
-세계, 기술, 건설, 계층, 화폐, AI의 상세 규칙은 [영어 README](README.md#world)와 [규칙 백과](https://phy-ce.github.io/econ-sim/encyclopedia/)에 정리되어 있습니다. 진단 도구와 실험 리포트 작성법도 영어 README를 참고하세요.
+세계, 기술, 건설, 계층, 화폐, AI의 상세 규칙은 [영어 README](README.md#world)와 [규칙 백과](packages/encyclopedia)에 정리되어 있습니다. 진단 도구와 실험 리포트 작성법도 영어 README를 참고하세요.
 
 ## 아트
 

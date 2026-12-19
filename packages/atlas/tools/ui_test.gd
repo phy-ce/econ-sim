@@ -1,0 +1,396 @@
+extends SceneTree
+
+const Clock = preload("res://time_controls.gd")
+const PanelUI = preload("res://region_panel.gd")
+var failures := 0
+var sent := []
+
+func check(ok: bool, message: String):
+	if not ok:
+		push_error(message)
+		failures += 1
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var controller: Script = load("res://atlas.gd")
+	check(controller != null and controller.can_instantiate(),"map controller compiles")
+	var clock := Clock.new()
+	root.add_child(clock)
+	clock.place(Rect2(0,0,276,54))
+	clock.place_line(clock.calendar,Rect2(0,0,176,24))
+	clock.place_line(clock.treasury,Rect2(0,24,176,20))
+	check(clock.set_calendar(29,23) == "1년 1월 30일 23시","month end")
+	check(clock.set_calendar(30,0) == "1년 2월 1일 00시","month start")
+	check(clock.set_calendar(359,23) == "1년 12월 30일 23시","year end")
+	check(clock.set_calendar(360,0) == "2년 1월 1일 00시","year start")
+	check(clock.set_treasury("왕실",-123456.5) == "왕실  ·  ƒ-123,456","currency")
+	check(Clock.FONT.has_char("왕".unicode_at(0)) and ThemeDB.fallback_font.has_char(402),"font coverage")
+	clock.requested.connect(func(rate): sent.append(rate))
+	clock.choose(4)
+	check(sent.is_empty(),"locked time controls")
+	clock.set_locked(false)
+	clock.choose(-1)
+	check(sent == [-1],"step once")
+	sent.clear()
+
+	var panel := PanelUI.new()
+	root.add_child(panel)
+	panel.action.connect(func(args): sent.append(args))
+	var cities := [{"id":1,"name":"도시","kingdom":"왕국","realm":1,"neighbors":[2]},
+		{"id":2,"name":"마을","kingdom":"이웃","realm":2,"neighbors":[1]}]
+	var home := {"id":1,"realm":1,"pop":2345,"levels":10,"jobs":[{"id":5,"name":"농장","progress":0.25,"paused":false}],
+		"market":{"grain":{"price":1.25,"supply":120,"demand":90}}}
+	var away := home.duplicate(true)
+	away.id = 2
+	away.realm = 2
+	panel.state = {"regions":[home,away],"realm":1,"goods":[{"id":"grain","name":"곡물"}],
+		"buildings":[{"id":"farm","name":"농장","cost":1250.5,"escrow":0,"capacity":{"1":{"max":3}}}],
+		"transit":{"1:2":{"from":1,"to":2,"goods":{"grain":4}}},
+		"invest":{"current":"nobles","options":[{"id":"nobles","eligible":true},{"id":"upper","eligible":false}]}}
+	panel.select_region(1,cities,1,true)
+	check(panel.population.text == "2,345 명" and panel.price.text == "ƒ1.25","population and price")
+	check(panel.portrait.texture != null and panel.commodity.texture != null and panel.facility_art.texture != null,"region artwork")
+	check(absf(panel.balance.value - 12000.0/210) < 0.01,"supply share")
+	check(not panel.law.get_parent().visible,"collapsed investment")
+	panel.invest_toggle.button_pressed = true
+	check(panel.law.get_parent().visible,"expand investment")
+	check(panel.freight.text.ends_with("발송 4"),"outbound")
+	check(panel.law.is_item_disabled(1),"locked law")
+	panel.toggle_job(5)
+	check(sent.is_empty(),"locked construction")
+	panel.set_locked(false)
+	var links := []
+	panel.research.connect(func(id): links.append(id))
+	panel.state.buildings.append({"id":"paper_mill","name":"종이 공장 · 연구 필요","options":[{"id":"printing","name":"인쇄술"}]})
+	panel.render()
+	panel.build_search.refresh("인쇄술")
+	panel.build_search.results.get_child(0).pressed.emit()
+	check(panel.building.get_selected_metadata() == "paper_mill","find building by prerequisite")
+	check(panel.build.disabled and panel.requirements.visible,"locked construction research")
+	panel.build.pressed.emit()
+	panel.requirements.get_child(0).pressed.emit()
+	check(sent.is_empty() and links.pop_back() == "printing","open tech without building")
+	panel.build_search.refresh("농장")
+	panel.build_search.results.get_child(0).pressed.emit()
+	check(panel.building.get_selected_metadata() == "farm" and sent.is_empty(),"search without construction")
+	panel.more.pressed.emit()
+	check(panel.cost.text.ends_with("2,501"),"two-level cost")
+	panel.forecast.button_pressed = true
+	check(sent.pop_back() == ["forecast_request",1,"farm",2],"forecast selected quantity")
+	panel.update_forecast({"region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":90,"payback":28,
+		"revenue":120,"inputs":10,"wages":20,"priceChange":-0.01}})
+	panel.update_forecast({"region":1,"type":"farm","levels":1,"result":null})
+	check(panel.outlook.text.contains("회수 28일") and panel.outlook.text.contains("이익 ƒ90"),"ignore stale forecast")
+	check(panel.forecast_chart.visible and panel.forecast_chart.amounts == Vector3(120,10,20),"forecast chart")
+	panel.forecast.button_pressed = false
+	check(sent.pop_back() == ["forecast_request",0,"",0],"release forecast")
+	panel.build.pressed.emit()
+	var cmd = JSON.parse_string(sent.pop_back()[1])
+	check(cmd.typeId == "farm" and cmd.levels == 2 and panel.quantity == 1,"build")
+	panel.toggle_job(5)
+	check(JSON.parse_string(sent.pop_back()[1]).paused,"pause")
+	home.jobs[0].paused = true
+	panel.render()
+	panel.toggle_job(5)
+	check(not JSON.parse_string(sent.pop_back()[1]).paused,"resume")
+	panel.state.invest.pending = {"to":"upper"}
+	panel.render()
+	panel.law.select(0)
+	panel.update_apply(0)
+	check(panel.apply.text == "취소" and not panel.apply.disabled,"cancel pending law")
+	panel.neighbors.get_child(0).pressed.emit()
+	check(sent.pop_back() == ["pick",2,true],"neighbor")
+	panel.select_region(2,cities,1,true)
+	check(panel.foreign.visible and not panel.domestic.visible,"foreign")
+	check(panel.freight.text.contains("도착 예정 4"),"inbound")
+	panel.toggle_job(5)
+	check(sent.is_empty(),"foreign command guard")
+	panel.set_tab(1)
+	panel.goods_search.refresh("곡물")
+	check(panel.goods_search.visible and panel.goods_search.results.get_child(0).text == "곡물","market search")
+	panel.goods_search.results.get_child(0).pressed.emit()
+	check(not panel.goods_search.results.visible and panel.market.get_selected_metadata() == "grain","select market result")
+	check(panel.compare.get_child_count() == 2,"market comparison")
+	var chart = panel.chart
+	check(chart.region == 2 and chart.good == "grain" and not chart.plot.visible,"empty market")
+	chart.update_view({"region":1,"good":"grain","points":[[0,99,22]]})
+	check(chart.points.is_empty(),"discard late market response")
+	chart.update_view({"region":2,"good":"grain","points":[[359,1.25,0]]})
+	check(chart.caption.text.begins_with("1년 12월 30일  ·  ƒ1.25"),"single day")
+	await process_frame
+	chart.update_view({"region":2,"good":"grain","points":[[359,1.25,0],[360,2.5,0]]})
+	chart.buttons[1].pressed.emit()
+	check(chart.caption.text.begins_with("2년 1월 1일  ·  0  ·  최근 2주"),"flat inventory")
+	var samples := []
+	for i in 140: samples.append([i*7,i,2*i])
+	chart.update_view({"region":2,"good":"grain","points":samples})
+	check(chart.points.size() == 30 and chart.points[0][1] == 110,"default market window")
+	chart.periods.get_child(2).pressed.emit()
+	check(chart.points.size() == 104 and chart.points[0][1] == 36,"long market window")
+	chart.periods.get_child(3).pressed.emit()
+	check(chart.points.size() == 140 and chart.cursor == -1,"partial market window")
+	chart.update_view({"region":2,"good":"grain","points":[],"quotes":[
+		{"id":"grain","name":"곡물","price":1,"ratio":1,"scale":300},
+		{"id":"tools","name":"공구","price":5,"ratio":2,"scale":150}]})
+	chart.select_metric(5)
+	var top = chart.quotes.rows.get_child(0)
+	check(top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
+	chart.quotes.sort_quotes("price")
+	check(top.get_meta("good") == "tools","descending price")
+	chart.quotes.sort_quotes("price")
+	top.pressed.emit()
+	check(chart.metric == 1 and panel.compare.visible,"ascending price and quote selection")
+	chart.select_metric(3)
+	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
+	chart.update_view({"region":2,"good":"grain","points":[],"supply":supply,"demand":{"total":0,"averaged":false,"rows":[]}})
+	check(chart.sources.rows[0][3].text == "75.0%","share chart")
+	chart.sources.charts.get_child(1).pressed.emit()
+	check(not chart.sources.rows[0][0].visible,"empty demand")
+	await process_frame
+	chart.update_view({"region":2,"good":"grain","points":[],"producers":[{"region":2,"id":9,"name":"농장","amount":12.5}]})
+	chart.producer_toggle.button_pressed = true
+	chart.producers.get_child(0).pressed.emit()
+	check(sent.pop_back() == ["building",2,9],"open market producer")
+	chart.update_view({"region":2,"good":"grain","points":[],"producers":[]})
+	check(chart.producer_toggle.disabled and not chart.producers.get_child(0).visible,"clear stale producers")
+	await process_frame
+	var family := {"id":"farmer","name":"농부","size":100,"sol":2,"food":1,"fulfillment":1,"income":1.25,
+		"cash":100,"spend":120,"savings":510,"sources":null,"consumed":[{"id":"grain","name":"곡물","qty":25}]}
+	panel.set_tab(2)
+	check(chart.region == 0 and chart.points.is_empty(),"release market")
+	var people = panel.households
+	people.update_view({"id":2,"households":[family],"tenant":2,"wages":[
+		{"id":"farmer","name":"농부","wage":3,"target":4,"direction":"up","idle":0.2}]})
+	check(people.rows.get_child(0).text.contains("100명"),"households")
+	people.rows.get_child(0).pressed.emit()
+	var info = people.rows.get_child(1)
+	check(info.ledger.text.contains("기록 없음") and info.ledger.text.contains("ƒ-20"),"old ledger")
+	info.tabs.get_child(1).pressed.emit()
+	check(info.consumed.visible and info.items.get_child(0).text.contains("곡물  25.00 / 0.2500"),"daily consumption per person")
+	people.change_page(1)
+	people.rows.get_child(1).pressed.emit()
+	check(people.rows.get_child(2).text.contains("상승") and people.rows.get_child(1).text.contains("국영 —"),"regional wages")
+	panel.set_tab(3)
+	var facility := {"regionId":2,"id":7,"active":true,"canToggle":false,"editable":true,
+		"list":[{"id":7,"name":"행정청","level":1,"owner":"왕실"}],
+		"method":"a","methods":[{"id":"a","name":"기본","requires":null},{"id":"b","name":"개선","tech":"printing","requires":"인쇄술"}],
+		"econ":{"employed":10,"jobs":20,"profitWeek":100,"owners":[],"dividendsWeek":0,
+		"day":{"sales":10,"inputs":4,"wages":3,"profit":3}}}
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.method.is_item_disabled(1),"method technology")
+	facility.econ.owners = [{"owner":"manor","regionId":1,"ownerBuildingId":42,"share":0.5,"levels":1,"dividendWeek":50}]
+	panel.industry.update_view(facility,cities)
+	var owner_link = panel.industry.ownership_links.get_child(0)
+	owner_link.pressed.emit()
+	check(sent.pop_back() == ["building",1,42] and owner_link.text.contains("ƒ50"),"owner dividend and navigation")
+	facility.econ.owners = []
+	facility.holdings = [{"regionId":2,"id":71,"name":"소작지","kind":"rent","share":1}]
+	panel.industry.update_view(facility,cities)
+	owner_link.pressed.emit()
+	check(sent.pop_back() == ["building",2,71] and owner_link.text.contains("지대"),"holding link refresh")
+	facility.holdings = null
+	panel.industry.upgrades.get_child(0).pressed.emit()
+	check(links.pop_back() == "printing","method technology link")
+	check(not panel.industry.toggle.visible,"government building cannot stop")
+	facility.methods[1].requires = null
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.upgrades.get_child_count() == 0,"method unlocked")
+	panel.industry.method.select(1)
+	panel.industry.update_actions()
+	panel.industry.change.pressed.emit()
+	check(JSON.parse_string(sent.pop_back()[1]).methodId == "b","method change")
+	facility.actions = {"level":1,"queued":0,"shrinking":0,"days":28,"limit":{"max":2,"reason":""},
+		"salvage":[{"id":"timber","name":"목재","quantity":200}],"sale":null,"escrow":0,"cost":975}
+	panel.industry.update_view(facility,cities)
+	panel.industry.show_page(3)
+	var facility_controls = panel.industry.actions
+	check(facility_controls.salvage.get_child(0).get_child(0).texture != null,"salvage icon")
+	check(facility_controls.expansion.get_child(1).disabled and not facility_controls.sale.visible,"facility limits")
+	facility_controls.remove.pressed.emit()
+	check(facility_controls.confirm and facility_controls.remove.text.contains("마지막"),"last level confirmation")
+	panel.industry.show_page(0)
+	check(not facility_controls.confirm,"discard confirmation on leaving facilities")
+	panel.industry.show_page(3)
+	facility_controls.remove.pressed.emit()
+	facility_controls.remove.pressed.emit()
+	check(JSON.parse_string(sent.pop_back()[1]).type == "demolish","confirmed demolition")
+	facility.actions.shrinking = 1
+	facility.actions.limit = {"max":0,"reason":"철거 대기 중"}
+	panel.industry.update_view(facility,cities)
+	check(facility_controls.remove.disabled and facility_controls.cancel.visible,"pending demolition")
+	facility_controls.cancel.pressed.emit()
+	check(JSON.parse_string(sent.pop_back()[1]).type == "cancelDemolish","cancel demolition")
+	facility.production = {"inputs":[],"outputs":[{"id":"grain","name":"곡물","price":2,"amount":25,"capacity":50}],"points":null}
+	facility.workers = [{"id":"farmer","name":"농부","size":40,"sol":3,"income":4,"spend":2,"literacy":0.3,"food":1,"fulfillment":0.75}]
+	panel.industry.show_page(2)
+	var farmer = panel.industry.report.fields.farmer
+	check(not farmer[1].visible and farmer[0].text.contains("수지 ƒ2"),"worker compact row")
+	farmer[0].button_pressed = true
+	check(farmer[1].visible and farmer[1].text.contains("75.0%"),"worker details")
+	panel.industry.show_page(1)
+	var crop = panel.industry.report.fields.outgrain
+	check(crop[1].value == 50,"production gauge")
+	crop[0].pressed.emit()
+	check(panel.tab == 1 and panel.market.get_selected_metadata() == "grain","production opens commodity market")
+	var office := preload("res://management.gd").new()
+	root.add_child(office)
+	office.reset([{"id":"a","name":"연구","cost":100,"requires":[],"unlocks":[]},
+		{"id":"b","name":"후속","cost":120,"requires":["a"],"unlocks":["제지소 건설"]}],cities)
+	office.locked = false
+	office.open("research")
+	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":20},"points":10,"literacy":0.3})
+	check(office.fields.progress.value == 20 and office.fields.points.text.contains("8주"),"research")
+	check(office.fields.filters["완료"].disabled,"empty research filter")
+	office.fields.filters["잠김"].pressed.emit()
+	office.update("research",office.data)
+	check(office.selected_tech == "b" and office.fields.list.item_count == 1,"locked techs")
+	office.fields["선행 기술"].get_child(0).pressed.emit()
+	office.update("research",office.data)
+	check(office.selected_tech == "a" and office.fields.list.item_count == 2,"prerequisite")
+	office.fields["후속 기술"].get_child(0).pressed.emit()
+	office.update("research",office.data)
+	check(office.selected_tech == "b","successor")
+	office.fields.active.pressed.emit()
+	office.update("research",office.data)
+	check(office.selected_tech == "a","return to current research")
+	var search = office.fields.search
+	search.refresh("없는 기술")
+	check(search.results.get_child(0) is Label,"empty tech search")
+	search.refresh("제지소건설")
+	search.input.text_submitted.emit("제지소건설")
+	office.update("research",office.data)
+	check(office.selected_tech == "b" and office.data.current == "a","find by unlock without changing research")
+	check(office.fields.path_summary.text.contains("200점") and office.fields.path_summary.text.contains("20주"),"research path estimate")
+	office.data.progress.a = 50
+	office.update("research",office.data)
+	check(office.fields.path_summary.text.contains("170점"),"live path progress")
+	office.reset([{"id":"a","name":"기초","cost":100,"requires":[],"unlocks":[]},
+		{"id":"b","name":"첫째","cost":120,"requires":["a"],"unlocks":[]},
+		{"id":"c","name":"둘째","cost":130,"requires":["a"],"unlocks":[]},
+		{"id":"d","name":"목표","cost":140,"requires":["b","c"],"unlocks":[]}],cities)
+	office.choose_tech("d")
+	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":10},"points":0,"literacy":0.3})
+	check(office.fields.path == ["a","b","c","d"] and office.fields.path_summary.text.contains("480점"),"shared prerequisite counted once")
+	office.data.known = ["a"]
+	office.data.current = null
+	office.data.available = ["b","c"]
+	office.update("research",office.data)
+	check(office.fields.path == ["b","c","d"],"skip completed prerequisite")
+	office.fields.path_links.c.pressed.emit()
+	check(office.selected_tech == "c","open path technology")
+	office.open("trends")
+	var series := {"kind":"royal","topic":"royal","labels":["국고"],"units":["money"],
+		"options":[{"id":"royal","name":"왕국 종합"},{"id":"good:grain","name":"상품 · 곡물"}],
+		"ticks":[30,60],"realms":[{"id":1,"name":"나라","values":[[1],[2]]}]}
+	office.update("trends",series)
+	check(office.fields.chart.legend.get_child(0).text.ends_with("ƒ2"),"chart")
+	var goods_series := series.duplicate(true)
+	goods_series.merge({"kind":"good","topic":"good:grain","labels":["가격","공급"],"units":["percent","amount"],
+		"realms":[{"id":0,"name":"대륙 전체","values":[[90,120],[110,111]]}]},true)
+	office.update("trends",goods_series)
+	check(office.fields.chart.legend.get_child(0).text.ends_with("110.0%"),"goods ratio")
+	office.fields.chart.selector.select(1)
+	office.fields.chart.redraw()
+	check(office.fields.chart.legend.get_child(0).text.ends_with("111"),"goods supply")
+	office.open("politics")
+	var group := {"id":"rural","name":"농민","status":"powerful","members":2300,
+		"mood":"neutral","approval":1.0,"clout":0.5,"parts":{"stances":1,"change":0,"sol":0},
+		"stance":{"tax":1,"invest":0,"welfare":0,"voting":0},"pending":-2}
+	var politics := {"cap":20,"home":2,"realms":[
+		{"id":1,"name":"하나","voting":"전제","groups":[group]},
+		{"id":2,"name":"둘","voting":"과두","groups":[group]}]}
+	office.update("politics",politics)
+	var view = office.fields.politics
+	check(view.selector.selected == 1,"politics home kingdom")
+	view.rows.rural[0].pressed.emit()
+	office.update("politics",politics)
+	check(view.rows.rural[1].visible and view.rows.rural[1].text.contains("-2.0"),"pending approval")
+	view.selector.select(0)
+	view.selector.item_selected.emit(0)
+	check(not view.rows.rural[1].visible and view.law.text.contains("전제"),"politics kingdom switch")
+	check(view.rows.rural[2].value == 50,"clout bar")
+	office.open("laws")
+	var policies := {"financeRatio":0.25,"tax":{"current":"land","options":[]},
+		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
+	office.update("laws",policies)
+	office.fields.law_tax.pressed.emit()
+	check(office.fields.options_tax.visible and not office.fields.options_invest.visible,"law drawer")
+	office.fields.law_invest.pressed.emit()
+	check(not office.fields.options_tax.visible and office.fields.options_invest.visible,"switch law drawer")
+	office.open("projects")
+	var job := {"id":3,"type":"farm","name":"농장","region":1,"levels":1,"target":null,"paused":false,
+		"progress":0.45,"days":2,"spent":500,"points":45,"required":100,"today":20,"capped":false,"escrow":0}
+	office.update("projects",{"jobs":[job],"privateJobs":[],"royalPoints":20,"privatePoints":0,"limit":40})
+	check(office.fields.bar0.value == 45 and office.fields.pct0.text == "45%","project progress bar")
+	check(not office.fields[0].visible,"collapsed project detail")
+	office.fields.details0.button_pressed = true
+	office.fields.details0.pressed.emit()
+	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500"),"expanded project detail")
+	office.action.connect(func(args): sent.append(args))
+	office.open("news")
+	var feed := {"tick":50,"filter":"all","query":"","unread":2,"total":0,"events":[],"pauseOnDanger":false}
+	office.update("news",feed)
+	var editor = office.fields.news_input
+	editor.text = "농장"
+	feed.unread = 3
+	office.update("news",feed)
+	check(office.fields.news_input == editor and editor.text == "농장","retain news draft")
+	editor.text_submitted.emit(editor.text)
+	check(sent.pop_back() == ["news","all",-1,40,"농장"],"news search")
+	feed.query = "농장"
+	office.update("news",feed)
+	office.more_news()
+	check(sent.pop_back() == ["news","all",-1,80,"농장"],"paginate search")
+	office.update("news",{"company":{"name":"상회","kingdom":"왕국","state":false,"cash":120,"debt":20,"profit":-5,
+		"facilities":[{"id":4,"region":1,"name":"농장","level":2,"active":true}]}})
+	check(office.fields.finance.text.contains("순자금 ƒ100"),"company net cash")
+	office.fields.back.pressed.emit()
+	check(sent.pop_back() == ["news_company",null],"return to filtered news")
+	office.fields.facilities[0].pressed.emit()
+	check(sent.pop_back() == ["building",1,4],"company facility navigation")
+	test_budget_comparison(office,sent)
+	office.open("budget")
+	office.update("budget",{"detail":{"key":"wages","weekly":-125,"preview":-100,"smoothing":0,
+		"alternate":false,"secondary":false,"items":[{"name":"행정청","buildingId":7,"regionId":2,
+		"weekly":-125,"jobsBy":[{"name":"관료","employed":10,"perHead":1.8}]}]}})
+	var budget = office.fields.detail
+	check(budget.summary.text.contains("ƒ-100") and budget.summary.text.contains("ƒ-125"),"budget rounding")
+	budget.rows.get_child(0).pressed.emit()
+	check(sent.pop_back() == ["building",2,7],"budget building navigation")
+	office.open("budget")
+	office.update("budget",{"detail":{"key":"tax","weekly":120,"preview":100,"smoothing":0,
+		"collection":1,"law":"land","laws":[{"law":"land","weekly":120},{"law":"poll","weekly":140},{"law":"income","weekly":80}],
+		"alternate":false,"secondary":false,"items":[{"name":"농부","regionId":1,
+		"weekly":120,"payers":30,"rate":0.02,"base":"land"}]}})
+	var taxes = office.fields.detail.tax_rows
+	check(taxes.land[0].text.contains("토지세  ƒ120  ·  현행") and taxes.poll[0].text.contains("인두세  ƒ140  ·  +20") and taxes.income[0].text.contains("소득세  ƒ80  ·  -40"),"tax law comparison")
+	check(taxes.poll[1].value == 100 and taxes.land[1].value < 100,"relative tax revenue")
+	office.fields.detail.expand.button_pressed = true
+	check(office.fields.detail.rows.get_child(0).text.contains("납세 인구"),"tax disclosure")
+	office.fields.detail.rows.get_child(0).pressed.emit()
+	check(sent.pop_back() == ["pick",1,true],"budget region navigation")
+	await process_frame
+	print("Atlas UI failures: ",failures)
+	quit(1 if failures else 0)
+
+func test_budget_comparison(office, sent: Array):
+	var count := sent.size()
+	var preview := {"cash":500,"debt":200,"credit":1000,"net":100,"income":300,"expense":-200,
+		"steps":{"tax":2,"wages":3,"welfare":1},"lines":[],
+		"netByLevel":{"tax":[50,100,150,200,250],"wages":[140,120,100,80,60],"welfare":[100,60,20,-20,-60]}}
+	office.open("budget")
+	office.update("budget",preview)
+	office.fields.compare.pressed.emit()
+	check(office.fields.treasury.text.contains("남은 한도 ƒ800"),"available credit")
+	check(office.fields[1].text.contains("현재") and office.fields[4].text.contains("(+150)"),"tax comparison")
+	office.fields.wages.pressed.emit()
+	check(office.fields[2].text.contains("현재") and office.fields[4].text.contains("(-40)"),"wage comparison")
+	office.fields.welfare.pressed.emit()
+	preview.debt = 1100
+	preview.netByLevel.welfare[4] = -90
+	office.update("budget",preview)
+	check(office.fields.treasury.text.contains("남은 한도 ƒ0") and office.fields[4].text.contains("ƒ-90"),"live welfare and credit")
+	office.fields.back.pressed.emit()
+	check(office.fields.tax[1].button_pressed and sent.size() == count,"read-only comparison and return")

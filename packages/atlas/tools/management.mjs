@@ -1,0 +1,165 @@
+import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus} from '../../sim/src/index.ts'
+import {kingdomLiteracy} from '../../sim/src/finance.ts'
+import {production,workplace} from './workplace.mjs'
+import {materialsPerLevel} from '../../sim/src/production.ts'
+import {privatizePrice,sellsShares,TUNE,GOODS,creditLimit,isOwnerBuilding,holdingsOf} from '../../sim/src/index.ts'
+import {interestGroups,VOTING_NAMES,IG_APPROVAL_CAP} from '../../sim/src/index.ts'
+import {ownNewsFilter} from '../../client/src/news.ts'
+import {eventDestination} from '../../client/src/eventDestination.ts'
+import {trends} from './trends.mjs'
+import {buildingEcon,isGovernment,knowsTech,TECH_BY_ID} from '../../sim/src/index.ts'
+import {landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,
+  TRADING_POST,tradeEscrowPerLevel,BUILDING_TYPES,canBuildType,constructionEstimate} from '../../sim/src/index.ts'
+
+import {availableMethods,estimateAfterEntry,wagesAt} from '../../sim/src/index.ts'
+
+export function buildForecast(w,region,type,levels){
+  const me=playerCompany(w)
+  if(!w.regions.some(r=>r.id===region&&r.kingdomId===me.kingdomId)||!BUILDING_BY_ID[type]||
+    !Number.isInteger(levels)||levels<1||levels>MAX_LEVELS_PER_PROJECT)return null
+  // The atlas build order omits methodId, so commands.ts uses the first unlocked method.
+  const method=availableMethods(me,type)[0]
+  if(!method||!Object.keys(method.outputs).length)return null
+  const estimate=estimateAfterEntry(w,region,type,method.id,wagesAt(me,type,w,region),levels)
+  const profit=estimate.profit*levels
+  const cost=constructionEstimate(w,me,type).cost*levels
+  return {region,type,levels,method:method.name,profit,payback:profit>0&&Number.isFinite(cost)?Math.ceil(cost/profit):null,
+    revenue:estimate.revenue*levels,inputs:estimate.inputCost*levels,wages:estimate.wageCost*levels,
+    priceChange:estimate.outputPriceChange}
+}
+
+export function catalogue(w,me){
+  const slots=MAX_CONCURRENT_CONSTRUCTIONS-w.constructions.filter(j=>j.companyId===me.id).length
+  const office=hasBuilder(w,me)
+  const available=BUILDING_TYPES.filter(t=>canBuildType(me,t)).map(t=>{
+    const escrow=t.id===TRADING_POST?tradeEscrowPerLevel():0
+    const capacity={}
+    for(const r of w.regions){
+      if(r.kingdomId!==me.kingdomId)continue
+      let max=Math.min(MAX_LEVELS_PER_PROJECT,slots)
+      let reason=slots<=0?'동시 공사 한도 도달':''
+      if(!office&&t.id!=='builder'){max=0;reason='건축사무소 필요'}
+      if(t.land&&max>0){
+        max=Math.min(max,landFree(w,r.id,t.land))
+        if(max<1)reason='건설 부지 부족'
+      }
+      if(t.deposit&&max>0){
+        max=Math.min(max,depositFree(w,r.id,t.deposit))
+        if(max<1)reason='매장량 부족'
+      }
+      if(escrow&&max>0){
+        max=Math.min(max,Math.floor(me.cash/escrow))
+        if(max<1)reason='무역소 예치금 부족'
+      }
+      capacity[r.id]={max:Math.max(0,Math.floor(max)),reason}
+    }
+    return {id:t.id,name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
+  })
+  const locked=BUILDING_TYPES.filter(t=>!t.auto&&(!t.stateOnly||me.state)&&!canBuildType(me,t))
+  return available.concat(locked.map(t=>({
+    id:t.id,name:t.name+' · 연구 필요',
+    options:[...new Set(t.methods.map(m=>m.tech))].map(id=>({id,name:TECH_BY_ID[id].name}))
+  })))
+}
+
+function facilityActions(w,me,b,buildings){
+  const entry=buildings.find(item=>item.id===b.typeId)
+  const limit=entry?.capacity?.[b.regionId]??{max:0,reason:'증축 불가'}
+  const queued=w.constructions.filter(job=>job.targetBuildingId===b.id).reduce((n,job)=>n+(job.levels??1),0)
+  const mats=b.materials??materialsPerLevel(w,undefined,b.typeId)
+  const salvage=Object.entries(mats).filter(([,v])=>v>0).map(([id,v])=>({
+    id,name:GOODS[id].name,quantity:v*TUNE.salvageShare
+  }))
+  return {level:b.level,queued,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
+    limit:b.shrinking ? {max:0,reason:'철거 대기 중'} : limit,cost:entry?.cost,escrow:entry?.escrow??0,
+    sale:b.stateOwned && sellsShares(b.typeId) ? {...privatizePrice(w,me,b),on:!!b.privatize} : null}
+}
+
+export function industry(w,regionId,buildingId,buildings){
+  const me=playerCompany(w)
+  const local=w.buildings.filter(b=>b.regionId===regionId)
+  const mine=b=>b.companyId===me.id&&!BUILDING_BY_ID[b.typeId].auto
+  local.sort((a,b)=>Number(mine(b))-Number(mine(a)))
+  const list=local.map(b=>({id:b.id,type:b.typeId,name:BUILDING_BY_ID[b.typeId].name,level:b.level,
+    owner:mine(b)?'왕실':BUILDING_BY_ID[b.typeId].auto?'자동':b.stateOwned?'국영':'민간'}))
+  const b=local.find(b=>b.id===buildingId)??local[0]
+  if(!b)return {regionId,list}
+  const holdings=isOwnerBuilding(b.typeId)?holdingsOf(w,b).map(({building:h,kind,share})=>({
+    id:h.id,regionId:h.regionId,name:BUILDING_BY_ID[h.typeId].name,kind,share
+  })):null
+  const methods=BUILDING_BY_ID[b.typeId].methods.map(m=>({
+    id:m.id,name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
+  }))
+  return {regionId,list,id:b.id,holdings,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
+    editable:mine(b),methods,method:b.methodId,econ:buildingEcon(w,b),utilization:b.utilization,
+    actions:mine(b)?facilityActions(w,me,b,buildings??catalogue(w,me)):null,
+    production:production(w,b),workers:workplace(w,b.id)}
+}
+
+const laws={poll:'인두세',income:'소득세',upper:'투자법 · 전문가까지',middle:'투자법 · 기술자까지',lower:'투자법 · 노동자·농부까지'}
+export const technologies=TECHS.map(({id,name,cost,requires})=>{
+  const u=unlocksOf(id)
+  const unlocks=[...u.buildings.map(b=>BUILDING_BY_ID[b].name+' 건설'),
+    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].name+' · '+getMethod(m.typeId,m.methodId).name),
+    ...u.policies.map(p=>laws[p]??p)]
+  const icons=[...u.buildings.map(b=>'b-'+b),...u.methods.map(m=>'b-'+m.typeId),...u.policies.map(()=>'ev-seize')]
+  return {id,name,cost,requires,unlocks,icons}
+})
+
+// Only compute the open page, especially the five-level budget preview.
+export function management(w,page,news={filter:'mine',read:-1,limit:40},activity=null){
+  const me=playerCompany(w)
+  switch(page){
+    case 'research':
+      return {...me.research,available:researchableTechs(me),literacy:kingdomLiteracy(w,me.kingdomId)}
+    case 'projects': {
+      const entries=activity?.tick===w.tick ? activity.entries : null
+      const byId=new Map(entries?.map(e=>[e.id,e]))
+      const privateIds=new Set(w.companies.filter(c=>c.kingdomId===me.kingdomId&&!c.state).map(c=>c.id))
+      const own=id=>id===me.id
+      const local=id=>privateIds.has(id)
+      const total=match=>entries?.filter(e=>match(e.companyId)).reduce((n,e)=>n+e.points,0)??null
+      const jobs=match=>w.constructions.filter(j=>match(j.companyId)).map(j=>({
+        id:j.id,type:j.typeId,name:BUILDING_BY_ID[j.typeId].name,region:j.regionId,levels:j.levels??1,
+        progress:j.points/j.required,spent:j.spent,escrow:j.escrow??0,paused:!!j.paused,
+        days:j.ticksElapsed,points:j.points,required:j.required,target:j.targetBuildingId,
+        today:byId.get(j.id)?.points??null,capped:!!byId.get(j.id)?.capped
+      }))
+      return {jobs:jobs(own),privateJobs:jobs(local),royalPoints:total(own),privatePoints:total(local),
+        limit:MAX_CONCURRENT_CONSTRUCTIONS}
+    }
+    case 'budget':
+      return {...budgetPreview(w,me.kingdomId),cash:me.cash,debt:me.debt,credit:creditLimit(w,me)}
+    case 'politics':
+      return {home:me.kingdomId,cap:IG_APPROVAL_CAP,realms:w.kingdoms.map(k=>{
+        const {votingLaw,groups}=interestGroups(w,k.id)
+        return {id:k.id,name:k.name,voting:VOTING_NAMES[votingLaw].ko,groups}
+      })}
+    case 'trends': return trends(w)
+    case 'laws':
+      return {...policyStatus(w,me.kingdomId),tick:w.tick}
+    case 'news': {
+      if(news.companyId!=null){
+        const c=w.companies.find(c=>c.id===news.companyId)
+        if(!c)return {company:null}
+        const facilities=w.buildings.filter(b=>b.companyId===c.id).map(b=>({
+          id:b.id,region:b.regionId,level:b.level,active:b.active,
+          name:w.regions.find(r=>r.id===b.regionId).name+' · '+BUILDING_BY_ID[b.typeId].name
+        }))
+        return {company:{id:c.id,name:c.name,kingdom:w.kingdoms.find(k=>k.id===c.kingdomId).name,
+          state:c.state,cash:c.cash,debt:c.debt,profit:c.lastWeekProfit,facilities}}
+      }
+      const mine=ownNewsFilter(w)
+      const unread=e=>mine(e)&&e.tick>news.read
+      const filters={mine,unread,alerts:e=>e.kind!=='info',all:()=>true}
+      const query=(news.query??'').trim()
+      const normalize=text=>text.toLowerCase().replace(/\s+/g,'')
+      const term=normalize(query)
+      const matching=w.events.filter(e=>filters[news.filter](e)&&(!term||normalize(e.text).includes(term)))
+      return {tick:w.tick,filter:news.filter,query,total:matching.length,unread:w.events.filter(unread).length,
+        events:matching.slice(-news.limit).reverse().map(e=>({
+          tick:e.tick,text:e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
+        }))}
+    }
+  }
+}

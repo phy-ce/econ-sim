@@ -1,0 +1,115 @@
+extends VBoxContainer
+
+signal requested(id: int)
+const UI = preload("res://time_controls.gd")
+const Art = preload("res://visuals.gd")
+signal market_requested(id: String)
+var region := 0
+var data := {}
+var tabs: Array[Button] = []
+var page := 0
+var rows := VBoxContainer.new()
+var expanded := ""
+var signature := ""
+
+func _ready():
+	var header := HBoxContainer.new()
+	add_child(header)
+	for title in ["가계","임금"]:
+		var b := Button.new()
+		b.text = title
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 30
+		b.pressed.connect(change_page.bind(tabs.size()))
+		tabs.append(b)
+		header.add_child(b)
+	add_child(rows)
+	rows.add_theme_constant_override("separation",8)
+	change_page(0)
+
+func change_page(index: int):
+	if page != index: expanded = ""
+	page = index
+	for i in tabs.size(): tabs[i].set_pressed_no_signal(i == page)
+	render()
+
+func select_region(id: int):
+	if region == id: return
+	region = id
+	data = {}
+	expanded = ""
+	if not id: page = 0
+	change_page(page)
+	requested.emit(id)
+
+func update_view(values: Dictionary):
+	if values.id != region or not region: return
+	data = values
+	render()
+
+func expand(id: String):
+	expanded = "" if expanded == id else id
+	render()
+
+func label():
+	var text := Label.new()
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(text)
+
+func render():
+	var entries: Array = data.get("households" if page == 0 else "wages",[])
+	var key := JSON.stringify([page,entries.map(func(h): return h.name)])
+	if signature != key:
+		signature = key
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		if page == 1: label()
+		for h in entries:
+			var b := Button.new()
+			b.toggle_mode = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.custom_minimum_size.y = 59
+			Art.badge(b,h.id,44)
+			Art.bottom_bar(b,Art.MINT if page == 0 else Art.GOLD)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.pressed.connect(expand.bind(h.id))
+			rows.add_child(b)
+			if page == 1: label()
+			else:
+				var info := preload("res://household_detail.gd").new()
+				info.market_requested.connect(market_requested.emit)
+				rows.add_child(info)
+	if data.is_empty(): return
+	if page == 1:
+		rows.get_child(0).text = "소작 1인 소득  " + money(data.tenant) if entries else "임금 기록 없음"
+		var highest := 0.001
+		for w in entries: highest = maxf(highest,w.wage)
+		for i in entries.size():
+			var w: Dictionary = entries[i]
+			var direction := "상승" if w.direction == "up" else ("하락" if w.direction == "down" else "유지")
+			var button: Button = rows.get_child(1+i*2)
+			button.text = "%s   ·   실업 %.1f%%\n시장 %s  ·  국영 %s" % [w.name,w.idle*100,money(w.wage),money(w.get("state"))]
+			button.get_child(0).value = 100.0*w.wage/highest
+			button.set_pressed_no_signal(w.id == expanded)
+			var text := "52주 평균 " + money(w.get("average"))
+			if w.has("target"): text += "\n목표 %s  ·  %s" % [money(w.target),direction]
+			rows.get_child(2+i*2).text = text
+			rows.get_child(2+i*2).visible = w.id == expanded
+		return
+	var total := 0.0
+	for h in entries: total += h.size
+	for i in entries.size():
+		var h: Dictionary = entries[i]
+		var entry: Button = rows.get_child(i*2)
+		var details := rows.get_child(i*2+1)
+		entry.text = "%s   %s명\n생활수준 %.1f   ·   ƒ%.2f / 인" % [h.name,UI.number(h.size),h.sol,h.income]
+		entry.get_child(0).value = 100*h.size/maxf(total,1)
+		entry.set_pressed_no_signal(h.id == expanded)
+		details.visible = h.id == expanded
+		if not details.visible: continue
+		details.update_view(h,entry.get_child(0).value)
+
+func money(value) -> String:
+	return "ƒ%.2f" % value if value != null else "—"

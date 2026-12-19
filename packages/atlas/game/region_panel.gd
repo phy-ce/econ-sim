@@ -1,0 +1,603 @@
+extends PanelContainer
+
+signal action(args: Array)
+signal research(id: String)
+const UI = preload("res://time_controls.gd")
+const Art = preload("res://visuals.gd")
+var portrait := Art.picture("",58)
+var commodity := Art.picture("",35)
+var facility_art := Art.picture("",42)
+var balance := Art.meter(Art.MINT,Art.CORAL)
+var demand := Label.new()
+var invest_toggle := Button.new()
+const LAWS := {"nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지"}
+var scroll := ScrollContainer.new()
+var frame := VBoxContainer.new()
+var header := VBoxContainer.new()
+var body := VBoxContainer.new()
+var title := Label.new()
+var kingdom := Label.new()
+var population := Label.new()
+var levels := Label.new()
+var neighbors := HFlowContainer.new()
+var border_title := Label.new()
+var borders := HFlowContainer.new()
+var market := OptionButton.new()
+var goods_search := preload("res://catalog_search.gd").new()
+var build_search := preload("res://catalog_search.gd").new()
+var scopes := HBoxContainer.new()
+var scope := "local"
+var price := Label.new()
+var volume := Label.new()
+var freight := Label.new()
+var foreign := Label.new()
+var domestic := VBoxContainer.new()
+var building := OptionButton.new()
+var cost := Label.new()
+var forecast := Button.new()
+var outlook := Label.new()
+var forecast_chart := preload("res://operating_flow.gd").new()
+var forecast_note := Label.new()
+var forecast_key := []
+var requirements := HFlowContainer.new()
+var quantity := 1
+var count_label := Label.new()
+var less := Button.new()
+var more := Button.new()
+var jobs := VBoxContainer.new()
+var law := OptionButton.new()
+var build := Button.new()
+var apply := Button.new()
+var selected := 0
+var state := {}
+var region := {}
+var locked := true
+var law_signature := ""
+var tab := 0
+var tabs: Array[Button] = []
+var compare := VBoxContainer.new()
+var chart := preload("res://market_chart.gd").new()
+var households := preload("res://population.gd").new()
+var industry := preload("res://industry.gd").new()
+var locations := []
+var trade := false
+var overview: Array[Control] = []
+
+func _ready():
+	hide()
+	theme = UI.panel_theme(13)
+	var box := StyleBoxFlat.new()
+	box.bg_color = UI.INK
+	box.border_color = UI.GOLD
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(14)
+	add_theme_stylebox_override("panel",box)
+	add_child(frame)
+	frame.add_theme_constant_override("separation",8)
+	header.add_theme_constant_override("separation",8)
+	frame.add_child(header)
+	frame.add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_force_pass_scroll_events = false
+	scroll.follow_focus = true
+	scroll.add_child(body)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",8)
+	var close := Button.new()
+	close.text = "×"
+	close.custom_minimum_size = Vector2(32,30)
+	close.pressed.connect(func(): action.emit(["pick",0]))
+	var heading := HBoxContainer.new()
+	header.add_child(heading)
+	heading.add_child(portrait)
+	var location := VBoxContainer.new()
+	location.alignment = BoxContainer.ALIGNMENT_CENTER
+	location.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(location)
+	location.add_child(kingdom)
+	location.add_child(title)
+	heading.add_child(close)
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title.add_theme_font_size_override("font_size",22)
+	title.add_theme_color_override("font_color",UI.TEXT)
+	var pages := HBoxContainer.new()
+	header.add_child(pages)
+	for caption in ["개요","시장","인구","산업"]:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.text = caption
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 29
+		b.pressed.connect(set_tab.bind(tabs.size()))
+		pages.add_child(b)
+		tabs.append(b)
+	var totals := HBoxContainer.new()
+	body.add_child(totals)
+	Art.stat(totals,"인구","farmer",population,"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
+	Art.stat(totals,"건물 레벨","b-admin",levels,"지역 내 모든 건물의 레벨 합계입니다. 산업 탭에서 개별 건물을 확인하세요.")
+	overview.assign([totals])
+	body.add_child(households)
+	body.add_child(industry)
+	industry.changed.connect(func(cmd): action.emit(["order",JSON.stringify(cmd)]))
+	industry.research.connect(research.emit)
+	industry.report.market_requested.connect(open_market)
+	households.market_requested.connect(open_market)
+	industry.visit.connect(func(id,facility): action.emit(["building",id,facility]))
+	body.add_child(scopes)
+	for area in ["local","kingdom","world"]:
+		var b := Button.new()
+		b.text = {"local":"이 지역","kingdom":"자국","world":"세계"}[area]
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 28
+		b.pressed.connect(change_scope.bind(area))
+		scopes.add_child(b)
+	body.add_child(goods_search)
+	goods_search.picked.connect(select_match.bind(market))
+	row(body,market,price)
+	market.get_parent().add_child(commodity)
+	market.get_parent().move_child(commodity,0)
+	price.add_theme_font_size_override("font_size",17)
+	price.add_theme_color_override("font_color",Art.GOLD)
+	body.add_child(balance)
+	var amounts_line := HBoxContainer.new()
+	body.add_child(amounts_line)
+	amounts_line.add_child(volume)
+	amounts_line.add_child(demand)
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.add_theme_color_override("font_color",Art.MINT)
+	demand.add_theme_color_override("font_color",Art.CORAL)
+	body.add_child(freight)
+	freight.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	freight.add_theme_color_override("font_color",Color("9adcc5"))
+	market.item_selected.connect(update_market)
+	body.add_child(chart)
+	chart.producer_selected.connect(func(id,facility): action.emit(["building",id,facility]))
+	chart.table_opened.connect(func(value): compare.visible = tab == 1 and not value)
+	chart.quotes.chosen.connect(func(id):
+		for i in market.item_count:
+			if market.get_item_metadata(i) == id:
+				market.select(i)
+				chart.select_metric(1)
+				update_market(i)
+				scroll.scroll_vertical = 0
+				break)
+	body.add_child(compare)
+	body.add_child(foreign)
+	foreign.text = "다른 왕국의 영토입니다."
+	body.add_child(domestic)
+	domestic.add_theme_constant_override("separation",7)
+	domestic.add_child(HSeparator.new())
+	build.text = "건설"
+	Art.primary(build)
+	domestic.add_child(build_search)
+	build_search.picked.connect(select_match.bind(building))
+	row(domestic,building,build)
+	building.get_parent().add_child(facility_art)
+	building.get_parent().move_child(facility_art,0)
+	var amounts := HBoxContainer.new()
+	domestic.add_child(amounts)
+	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	amounts.add_child(count_label)
+	less.text = "−"
+	more.text = "+"
+	for b in [less,more]:
+		b.custom_minimum_size = Vector2(38,28)
+		amounts.add_child(b)
+	less.pressed.connect(adjust_count.bind(-1))
+	more.pressed.connect(adjust_count.bind(1))
+	row(domestic,cost,forecast)
+	cost.add_theme_color_override("font_color",Art.GOLD)
+	forecast.text = "수익 전망"
+	forecast.toggle_mode = true
+	forecast.custom_minimum_size.y = 30
+	forecast.toggled.connect(func(_value): request_forecast())
+	outlook.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	domestic.add_child(outlook)
+	domestic.add_child(forecast_chart)
+	domestic.add_child(forecast_note)
+	forecast_chart.hide()
+	forecast_note.hide()
+	forecast_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	forecast_note.add_theme_color_override("font_color",Art.SOFT)
+	forecast_note.add_theme_font_size_override("font_size",12)
+	domestic.add_child(requirements)
+	cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	domestic.add_child(jobs)
+	building.item_selected.connect(func(index):
+		quantity = 1
+		update_cost(index))
+	build.pressed.connect(func():
+		if build.disabled: return
+		order({"type":"build","typeId":building.get_selected_metadata(),"levels":quantity})
+		quantity = 1
+		update_cost(building.selected))
+	domestic.add_child(HSeparator.new())
+	domestic.add_child(invest_toggle)
+	Art.badge(invest_toggle,"ev-seize")
+	invest_toggle.toggle_mode = true
+	invest_toggle.toggled.connect(func(value): law.get_parent().visible = value)
+	apply.text = "적용"
+	row(domestic,law,apply)
+	law.get_parent().hide()
+	law.item_selected.connect(update_apply)
+	apply.pressed.connect(func(): order({"type":"setInvestLaw","law":law.get_selected_metadata()}))
+	for picker in [market,building,law]:
+		picker.fit_to_longest_item = false
+		picker.clip_text = true
+		picker.get_popup().max_size = Vector2i(320,330)
+		picker.get_popup().add_theme_font_override("font",UI.FONT)
+		picker.get_popup().add_theme_font_size_override("font_size",14)
+	body.add_child(HSeparator.new())
+	var caption := Label.new()
+	caption.text = "직통 교역로"
+	body.add_child(caption)
+	body.add_child(neighbors)
+	overview.append_array([body.get_child(-3),caption,neighbors])
+	border_title.text = "접경 지역 · 직통 교역로 없음"
+	body.add_child(border_title)
+	body.add_child(borders)
+	body.minimum_size_changed.connect(resize_panel)
+	Art.hint(market,"상품 선택","선택한 상품의 가격과 수급을 표시합니다. 시장 탭에서 다른 지역과 비교할 수 있습니다.")
+	Art.hint(price,"시장 가격","선택한 상품 한 단위의 현재 가격입니다. 자국·세계 가격은 거래량을 반영한 평균입니다.")
+	Art.hint(balance,"공급과 수요","민트색은 판매 제안량, 주황색은 구매 주문량의 상대 비중입니다. 실제 거래량은 시장의 거래 탭에서 확인하세요.")
+	Art.hint(volume,"공급","오늘 시장에 내놓은 양입니다. 판매되지 않은 물량도 포함합니다.")
+	Art.hint(demand,"수요","오늘 주문한 물량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다.")
+	Art.hint(building,"건물 선택","건물 이름이나 필요 기술을 검색하세요. 연구가 필요한 건물은 아래의 기술 버튼을 통해 연구 화면으로 이동합니다.")
+	Art.hint(less,"수량 줄이기","발주할 수량을 한 레벨 줄입니다.")
+	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.")
+	Art.hint(forecast,"수익 전망","선택 수량과 기본 생산 방식에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
+	Art.hint(invest_toggle,"투자법","투자할 수 있는 계층을 정합니다. 누르면 개정안 선택지가 펼쳐집니다.")
+	set_tab(0)
+
+func set_tab(index: int):
+	tab = index
+	if tab != 0: forecast.button_pressed = false
+	goods_search.visible = tab == 1
+	for i in tabs.size(): tabs[i].set_pressed_no_signal(i == tab)
+	for node in overview: node.visible = tab == 0
+	border_title.visible = tab == 0 and borders.get_child_count() > 0
+	borders.visible = border_title.visible
+	compare.visible = tab == 1 and not chart.quotes.visible
+	scopes.visible = tab == 1
+	chart.visible = tab == 1
+	if tab != 1:
+		scope = "local"
+		chart.select_market(0,"")
+	households.visible = tab == 2
+	households.select_region(selected if tab == 2 else 0)
+	industry.select_region(selected if tab == 3 else 0)
+	market.get_parent().visible = tab < 2
+	volume.get_parent().visible = tab < 2
+	balance.visible = tab < 2
+	freight.visible = trade and tab < 2
+	scroll.scroll_vertical = 0
+	render()
+
+func open_market(id: String):
+	if locked: return
+	select_match(id,market)
+	chart.select_metric(1)
+	set_tab(1)
+
+func change_scope(key: String):
+	scope = key
+	update_market(market.selected)
+
+func update_market_view(data: Dictionary):
+	if tab != 1 or data.region != selected or data.scope != scope or data.good != market.get_selected_metadata(): return
+	chart.update_view(data)
+	if scope != "local": show_quote(data.trade)
+
+func show_quote(value: Dictionary):
+	price.text = "ƒ%.2f" % value.price
+	volume.text = "공급 " + UI.number(value.supply)
+	demand.text = "수요 " + UI.number(value.demand)
+	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
+	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
+
+func show_markets(good: String):
+	for i in scopes.get_child_count():
+		scopes.get_child(i).set_pressed_no_signal(scope == ["local","kingdom","world"][i])
+	chart.select_market(selected,good,scope)
+	if compare.get_child_count() != state.regions.size():
+		clear_rows(compare)
+		for r in state.regions:
+			var b := Button.new()
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.custom_minimum_size.y = 48
+			b.add_theme_font_size_override("font_size",12)
+			Art.badge(b,"region-%d" % r.id,36)
+			b.toggle_mode = true
+			var id := int(r.id)
+			b.pressed.connect(func():
+				change_scope("local")
+				b.set_pressed_no_signal(selected == id)
+				action.emit(["pick",id,true]))
+			compare.add_child(b)
+	for i in state.regions.size():
+		var r: Dictionary = state.regions[i]
+		var value: Dictionary = r.market[good]
+		var b: Button = compare.get_child(i)
+		b.text = "%s    ƒ%.2f\n공급 %s  ·  수요 %s" % [locations[int(r.id)-1].name,value.price,UI.number(value.supply),UI.number(value.demand)]
+		b.set_pressed_no_signal(int(r.id) == selected)
+
+func row(parent: Control, left: Control, right: Control):
+	var line := HBoxContainer.new()
+	parent.add_child(line)
+	line.add_child(left)
+	line.add_child(right)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if right is Button:
+		right.custom_minimum_size.x = maxf(right.custom_minimum_size.x,48)
+	line.custom_minimum_size.y = 30
+
+func resize_panel():
+	if not visible: return
+	var area := get_viewport_rect().size / scale
+	var bottom := area.y - (116 if area.x <= 660 else 90)
+	var available := maxf(120,bottom - 124)
+	# On short landscape screens leave room to scroll the entire panel.
+	var pinned := available >= 240
+	var parent: VBoxContainer = frame if pinned else body
+	if header.get_parent() != parent:
+		header.reparent(parent,false)
+		parent.move_child(header,0)
+	var extra := header.get_combined_minimum_size().y + 8 if pinned else 0.0
+	var height := minf(available,body.get_combined_minimum_size().y + extra + 30)
+	if tab == 3: height = minf(available,560)
+	position = Vector2(10,bottom-height) * scale
+	size = Vector2(minf(296,area.x - 76),height)
+
+func set_locked(value: bool):
+	locked = value
+	for search in [goods_search,build_search]:
+		search.input.editable = not locked
+		if locked: search.reset()
+	industry.set_locked(value)
+	for picker in [market,building,law]:
+		picker.disabled = locked
+		if value: picker.get_popup().hide()
+	if selected: render()
+
+func order(cmd: Dictionary):
+	if not locked and domestic.visible and selected:
+		action.emit(["order",JSON.stringify(cmd)])
+
+func clear_rows(container: Control):
+	for child in container.get_children():
+		container.remove_child(child)
+		child.queue_free()
+
+func select_region(id: int, cities: Array, density: float, in_trade: bool):
+	locations = cities
+	trade = in_trade
+	freight.visible = trade and tab < 2 and scope == "local"
+	if scale.x != density:
+		scale = Vector2.ONE * density
+	if selected == id:
+		return
+	selected = id
+	forecast.button_pressed = false
+	goods_search.reset()
+	build_search.reset()
+	quantity = 1
+	if tab == 3: industry.select_region(id)
+	visible = id != 0
+	for picker in [market,building,law]: picker.get_popup().hide()
+	if not id:
+		set_tab(0)
+		return
+	var city: Dictionary = cities[id-1]
+	title.text = city.name
+	portrait.texture = Art.icon("region-%d" % id)
+	kingdom.text = city.kingdom + " 왕국"
+	kingdom.add_theme_color_override("font_color",preload("res://map_controls.gd").REALMS[int(city.realm)])
+	clear_rows(neighbors)
+	clear_rows(borders)
+	var adjacent: Array = city.get("borders",city.neighbors)
+	for id_other in city.neighbors:
+		add_destination(neighbors,int(id_other),"" if id_other in adjacent else " · 비접경")
+	for id_other in adjacent:
+		if id_other not in city.neighbors: add_destination(borders,int(id_other),"")
+	border_title.visible = tab == 0 and borders.get_child_count() > 0
+	borders.visible = border_title.visible
+	scroll.scroll_vertical = 0
+	render()
+	resize_panel()
+
+func add_destination(container: Control, id: int, suffix: String):
+	var b := Button.new()
+	Art.badge(b,"region-%d" % id,25)
+	b.text = locations[id-1].name + suffix
+	b.pressed.connect(action.emit.bind(["pick",id,true]))
+	container.add_child(b)
+
+func select_match(id: String, picker: OptionButton):
+	if locked: return
+	for i in picker.item_count:
+		if picker.get_item_metadata(i) == id:
+			picker.select(i)
+			picker.item_selected.emit(i)
+			return
+
+func populate(picker: OptionButton, items: Array, initial: String):
+	var previous = picker.get_selected_metadata() if picker.selected >= 0 else initial
+	if picker.item_count == items.size():
+		var same := true
+		for i in items.size():
+			if picker.get_item_metadata(i) != items[i].id or picker.get_item_text(i) != items[i].name: same = false
+		if same: return
+	picker.clear()
+	var entries := []
+	for item in items:
+		var terms: String = item.name
+		for tech in item.get("options",[]): terms += " " + tech.name
+		entries.append({"id":item.id,"label":item.name,"text":terms})
+		picker.add_item(item.name)
+		picker.set_item_metadata(picker.item_count-1,item.id)
+		if item.id == previous: picker.select(picker.item_count-1)
+	if picker == building: build_search.configure("건물명·필요 기술 검색",entries)
+	else: goods_search.configure("상품명 검색",entries)
+
+func render():
+	if not selected or state.is_empty(): return
+	for entry in state.regions:
+		if int(entry.id) == selected:
+			region = entry
+			break
+	population.text = UI.number(region.pop) + " 명"
+	levels.text = UI.number(region.levels)
+	populate(market,state.goods,"grain")
+	update_market(market.selected)
+	domestic.visible = tab == 0 and region.realm == state.realm
+	foreign.visible = tab == 0 and region.realm != state.realm
+	if tab == 2: households.select_region(selected)
+	if not domestic.visible: return
+	populate(building,state.buildings,"farm")
+	update_cost(building.selected)
+	update_jobs()
+	update_law()
+
+func update_market(index: int):
+	if index < 0: return
+	commodity.texture = Art.icon(market.get_item_metadata(index))
+	var g: Dictionary = region.market[market.get_item_metadata(index)]
+	if tab == 1: show_markets(market.get_item_metadata(index))
+	freight.visible = trade and tab < 2 and scope == "local"
+	if tab == 1 and scope != "local":
+		if chart.trade.is_empty():
+			price.text = "…"
+			volume.text = ""
+			demand.text = ""
+			balance.modulate.a = 0
+		return
+	show_quote(g)
+	var incoming := 0.0
+	var outgoing := 0.0
+	for route in state.transit.values():
+		var qty: float = route.goods.get(market.get_item_metadata(index),0.0)
+		if route.to == selected: incoming += qty
+		if route.from == selected: outgoing += qty
+	freight.text = "운송 중  ·  도착 예정 %s  /  발송 %s" % [UI.number(incoming),UI.number(outgoing)]
+
+func adjust_count(delta: int):
+	quantity += delta
+	update_cost(building.selected)
+
+func update_cost(index: int):
+	var item: Dictionary = state.buildings[index] if index >= 0 else {}
+	facility_art.texture = Art.icon("b-" + item.get("id",""))
+	var options: Array = item.get("options",[])
+	requirements.visible = not options.is_empty()
+	if requirements.get_meta("options",[]) != options:
+		clear_rows(requirements)
+		requirements.set_meta("options",options)
+		for tech in options:
+			var link := Button.new()
+			link.text = tech.name + " 연구"
+			link.custom_minimum_size.y = 30
+			link.pressed.connect(research.emit.bind(tech.id))
+			requirements.add_child(link)
+	for link in requirements.get_children(): link.disabled = locked
+	var limit: Dictionary = item.get("capacity",{}).get(str(selected),{"max":0,"reason":"건설 불가"})
+	quantity = clampi(quantity,1,maxi(1,int(limit.max)))
+	count_label.text = "%d / %d 레벨" % [quantity,limit.max] if limit.max > 0 else "건설 불가"
+	less.disabled = locked or quantity <= 1
+	more.disabled = locked or quantity >= limit.max
+	build.disabled = locked or limit.max < 1
+	Art.hint(build,item.get("name","건설"),cost_reason(item,limit))
+	if cost.has_meta("hint"): cost.remove_meta("hint")
+	forecast.disabled = build.disabled
+	if limit.max < 1: forecast.button_pressed = false
+	request_forecast()
+	if limit.max < 1:
+		cost.text = limit.reason if options.is_empty() else ("다음 중 한 기술을 연구하세요." if options.size()>1 else "건설에 필요한 기술")
+		return
+	cost.text = "공사비 ƒ" + UI.number(item.cost*quantity) if item.cost != null else "공사비 산정 대기"
+	if item.escrow > 0: cost.text += "\n착공 시 별도 예치 ƒ" + UI.number(item.escrow*quantity)
+	Art.hint(cost,"예상 공사비","레벨당 ƒ%s × %d레벨입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다." % [UI.number(item.cost),quantity] if item.cost != null else "공사비를 산정하고 있습니다.")
+
+func cost_reason(item: Dictionary, limit: Dictionary) -> String:
+	if limit.max < 1:
+		var options: Array = item.get("options",[])
+		if options: return "필요 연구  ·  " + " 또는 ".join(options.map(func(t): return t.name))
+		return limit.reason
+	return "%d레벨을 바로 발주합니다. 진행 중인 공사는 왕실 공사 탭에서 관리하세요." % quantity
+
+func request_forecast():
+	outlook.visible = forecast.button_pressed
+	var key := [selected,building.get_selected_metadata(),quantity] if outlook.visible else []
+	if key == forecast_key: return
+	forecast_key = key
+	forecast_chart.hide()
+	forecast_note.hide()
+	outlook.add_theme_color_override("font_color",Art.SOFT)
+	outlook.text = "계산 중…"
+	action.emit(["forecast_request"] + (key if key else [0,"",0]))
+
+func update_forecast(data: Dictionary):
+	if forecast_key != [int(data.region),data.type,int(data.levels)]: return
+	if data.result == null:
+		forecast_chart.hide()
+		forecast_note.hide()
+		outlook.text = "상품 생산 건물만 수익을 추정합니다."
+		return
+	var f: Dictionary = data.result
+	var days := "%s일" % UI.number(f.payback) if f.payback != null else "산정 불가"
+	outlook.text = "일 이익 ƒ%s  ·  회수 %s" % [UI.number(f.profit),days]
+	outlook.add_theme_color_override("font_color",Art.MINT if f.profit >= 0 else Art.CORAL)
+	forecast_chart.show()
+	forecast_chart.update(f.revenue,f.inputs,f.wages)
+	forecast_note.show()
+	forecast_note.text = "%s %d레벨  ·  주요 상품 가격 %+.1f%%" % [f.method,quantity,f.priceChange*100]
+
+func update_jobs():
+	var ids := []
+	for job in region.jobs: ids.append(job.id)
+	if jobs.get_meta("ids",[]) != ids:
+		clear_rows(jobs)
+		jobs.set_meta("ids",ids)
+		for job in region.jobs:
+			var pause := Button.new()
+			pause.pressed.connect(toggle_job.bind(job.id))
+			row(jobs,Label.new(),pause)
+	for i in ids.size():
+		var line := jobs.get_child(i)
+		var job: Dictionary = region.jobs[i]
+		line.get_child(0).text = "%s %d%%" % [job.name,floori(job.progress*100)]
+		line.get_child(1).text = "재개" if job.paused else "중지"
+		line.get_child(1).disabled = locked
+
+func toggle_job(id: int):
+	for job in region.jobs:
+		if job.id == id:
+			order({"type":"pauseConstruction","constructionId":id,"paused":not job.paused})
+			return
+
+func update_law():
+	var policy: Dictionary = state.invest
+	var target: String = policy.pending.to if policy.has("pending") else policy.current
+	invest_toggle.text = "투자법  ·  " + LAWS[policy.current]
+	if policy.has("pending"): invest_toggle.text += " → " + LAWS[target]
+	var signature := JSON.stringify([target,policy.options])
+	if signature != law_signature:
+		law_signature = signature
+		law.clear()
+		for option in policy.options:
+			law.add_item(LAWS[option.id] + ("" if option.eligible else " (잠김)"))
+			var index := law.item_count-1
+			law.set_item_metadata(index,option.id)
+			law.set_item_disabled(index,not option.eligible)
+			if option.id == target: law.select(index)
+	update_apply(law.selected)
+
+func update_apply(index: int):
+	var policy: Dictionary = state.invest
+	var target: String = policy.pending.to if policy.has("pending") else policy.current
+	apply.text = "취소" if policy.has("pending") and law.get_selected_metadata() == policy.current else "적용"
+	apply.disabled = locked or index < 0 or law.is_item_disabled(index) or law.get_item_metadata(index) == target

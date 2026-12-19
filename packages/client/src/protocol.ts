@@ -11,11 +11,11 @@ export interface WorkerError {
 export type ToWorker =
   | { type: 'runUntil'; tick: number | null }
   | { type: 'new'; seed: number }
-  | { type: 'load'; world: World }
+  | { type: 'load'; world: unknown; manual?: boolean; dayProgress?: number }
   | { type: 'speed'; ticksPerSecond: number }
   | { type: 'command'; cmd: Command }
   | { type: 'stepOnce' }
-  | { type: 'save' };
+  | { type: 'save'; includeClock?: boolean };
 
 /** 시뮬레이션 워커 → 메인 스레드. 히스토리는 새로 생긴 점만 보낸다 */
 export type FromWorker =
@@ -30,4 +30,5 @@ export type FromWorker =
     }
   | { type: 'reached'; reason: 'yearEnd'; tick: number }
   | { type: 'hour'; hour: number }
-  | { type: 'saved'; json: string };
+  | { type: 'loadResult'; ok: boolean; manual: boolean }
+  | { type: 'saved'; json: string; dayProgress?: number };
