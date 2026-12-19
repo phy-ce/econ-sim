@@ -489,6 +489,11 @@ func run():
 	var taxes = office.fields.detail.tax_rows
 	check(taxes.land[0].text.contains("토지세  ƒ120  ·  현행") and taxes.poll[0].text.contains("인두세  ƒ140  ·  +20") and taxes.income[0].text.contains("소득세  ƒ80  ·  -40"),"tax law comparison")
 	check(taxes.poll[1].value == 100 and taxes.land[1].value < 100,"relative tax revenue")
+	check(office.fields.detail.summary.get_meta("hint")[1].contains("행정력"),"tax collection help")
+	for law in taxes:
+		var law_hint = taxes[law][0].get_meta("hint")
+		check(law_hint == taxes[law][1].get_meta("hint") and law_hint[1].contains(office.LAW_EFFECTS[law]),"tax help "+law)
+	check(office.fields.detail.rows.get_child(0).get_meta("hint")[1].contains("납세 인구 30명"),"collapsed taxpayer details")
 	office.fields.detail.expand.button_pressed = true
 	check(office.fields.detail.rows.get_child(0).text.contains("납세 인구"),"tax disclosure")
 	office.fields.detail.rows.get_child(0).pressed.emit()

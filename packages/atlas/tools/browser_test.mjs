@@ -186,6 +186,11 @@ try {
       await sleep(700)
       await capture('pc-'+name,{x:790,y:240,width:576,height:560,scale:1})
     }
+    await press({x:967,y:344})
+    await sleep(500)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1000,y:460})
+    await sleep(750)
+    await capture('pc-tax-law',{x:790,y:240,width:576,height:560,scale:1})
     await keyPress('b',66,'KeyB')
   }
   if(process.argv.includes('--dock')){

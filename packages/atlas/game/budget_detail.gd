@@ -55,7 +55,7 @@ func visit(index: int):
 	if item.has("buildingId"): building.emit(int(item.regionId),int(item.buildingId))
 	elif item.has("regionId"): region.emit(int(item.regionId))
 
-func update_view(data: Dictionary, title: String):
+func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 	if current.get("key") != data.key:
 		expand.set_pressed_no_signal(false)
 		expand.text = "세부 내역 펼치기"
@@ -82,6 +82,9 @@ func update_view(data: Dictionary, title: String):
 					pair[0].text = "%s  ƒ%s  ·  %s" % [TAX_LAWS[item.law],UI.number(item.weekly),note]
 					pair[0].add_theme_color_override("font_color",Art.GOLD if item.law == data.law else UI.TEXT)
 					pair[1].value = 100.0*item.weekly/highest
+					var difference := "현행 세법" if item.law == data.law else "현행 대비 %sƒ%s" % ["+" if delta > 0 else "",UI.full_number(delta)]
+					for control in pair:
+						Art.hint(control,TAX_LAWS[item.law]+"  ·  주간 ƒ"+UI.full_number(item.weekly),law_effects[item.law]+"\n"+difference+"\n현재 세금 단계에서 저축액과 징수율을 반영한 예상치입니다.")
 		"build":
 			if data.share != null: summary.text += "\n왕실 공사 비중 %.1f%%" % (100*data.share)
 	if absf(data.smoothing) >= 0.5:
@@ -117,6 +120,13 @@ func fill_rows():
 		b.flat = b.disabled
 		b.add_theme_color_override("font_disabled_color",UI.TEXT)
 		b.text = item.name + "  ·  ƒ" + UI.number(item.weekly)
+		var detail := "주간 ƒ"+UI.full_number(item.weekly)
+		if item.has("payers"):
+			detail += "\n%s  ·  납세 인구 %s명" % [TAX_LAWS[item.base],UI.full_number(item.payers)]
+			detail += "\n세율 %.2f%%" % (100*item.rate) if item.base == "income" else "\n1인 하루 ƒ%.2f" % item.rate
+		if item.has("buildingId"): detail += "\n누르면 건물을 봅니다."
+		elif item.has("regionId"): detail += "\n누르면 해당 지역으로 이동합니다."
+		Art.hint(b,item.name,detail)
 		if not expand.button_pressed: continue
 		if item.has("jobsBy"):
 			for job in item.jobsBy:

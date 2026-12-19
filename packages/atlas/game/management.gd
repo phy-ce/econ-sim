@@ -31,7 +31,7 @@ const LAW_EFFECTS := {
 	"universal":"소작농, 실업자와 임금 근로자에게 부족한 소득을 보조합니다."}
 const BUDGET := {"tax":"세금","wages":"정부 임금","stateFirms":"국영 사업 손익","build":"왕실 공사","welfare":"복지","tariffs":"관세","mint":"주조","goods":"원료","interest":"국채 이자"}
 const ACCOUNT_HELP := {
-	"tax":"주민에게 거둔 세금과 토지세입니다. 세법과 세금 단계, 실제 징수율에 따라 달라집니다.",
+	"tax":"현재 세법에 따라 주민에게 거두는 돈입니다. 세금 단계와 주민의 저축액, 징수율에 따라 달라집니다.",
 	"wages":"행정청과 학교 직원에게 국고에서 지급하는 임금입니다. 건축사무소 임금은 국영 사업 손익에 포함됩니다.",
 	"stateFirms":"왕실 소유 생산 건물과 건축사무소의 매출에서 원료비와 임금을 뺀 값입니다. 적자는 국고에서 메웁니다.",
 	"build":"왕실이 공사를 맡기며 건축사무소에 내는 수수료입니다. 사무소가 받은 돈은 국영 사업 매출에도 잡힙니다.",
@@ -635,8 +635,11 @@ func budget():
 			fields.detail.building.connect(visit_building)
 			fields.detail.region.connect(jump)
 			body.add_child(fields.detail)
-		fields.detail.update_view(data.detail,BUDGET[data.detail.key])
-		Art.hint(fields.detail.summary,BUDGET[data.detail.key],ACCOUNT_HELP[data.detail.key]+"\n주간 예상 ƒ%s  ·  세부 합계 ƒ%s" % [UI.full_number(data.detail.preview),UI.full_number(data.detail.weekly)])
+		fields.detail.update_view(data.detail,BUDGET[data.detail.key],LAW_EFFECTS)
+		var explanation: String = ACCOUNT_HELP[data.detail.key]
+		if data.detail.key == "tax":
+			explanation = "징수율은 부과한 세금 중 실제로 걷을 수 있는 비율입니다. 인구에 비해 행정력이 높을수록 올라갑니다."
+		Art.hint(fields.detail.summary,BUDGET[data.detail.key],explanation+"\n주간 예상 ƒ%s  ·  세부 합계 ƒ%s" % [UI.full_number(data.detail.preview),UI.full_number(data.detail.weekly)])
 		return
 	if compare_policy:
 		policy_preview()
