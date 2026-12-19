@@ -273,6 +273,15 @@ func run():
 		"day":{"sales":10,"inputs":4,"wages":3,"profit":3}}}
 	panel.industry.update_view(facility,cities)
 	check(panel.industry.method.is_item_disabled(1),"method technology")
+	check(panel.industry.staffing.get_meta("hint")[1].contains("10명 적습니다"),"unfilled jobs")
+	facility.econ.employed = 25
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.staffing.value == 100 and panel.industry.summary.get_meta("hint")[1].contains("5명 많습니다"),"above target employment")
+	facility.econ.jobs = 0
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.staffing.value == 0 and panel.industry.ledger_chart.chart.get_meta("hint")[1].contains("차액 ƒ3"),"zero positions and daily flow")
+	facility.econ.jobs = 20
+	facility.econ.employed = 10
 	facility.econ.owners = [{"owner":"manor","regionId":1,"ownerBuildingId":42,"share":0.5,"levels":1,"dividendWeek":50}]
 	panel.industry.update_view(facility,cities)
 	var owner_link = panel.industry.ownership_links.get_child(0)

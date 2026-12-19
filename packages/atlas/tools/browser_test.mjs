@@ -205,6 +205,11 @@ try {
     await press({x:258,y:217})
     await sleep(750)
     await capture('pc-industry',{x:0,y:110,width:370,height:620,scale:1})
+    for(const [name,x,y] of [['employment',117,341],['profit',235,431]]){
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
+      await sleep(650)
+      await capture('pc-'+name,{x:0,y:200,width:420,height:500,scale:1})
+    }
     await press({x:53,y:217})
   }
   if(process.argv.includes('--politics')){

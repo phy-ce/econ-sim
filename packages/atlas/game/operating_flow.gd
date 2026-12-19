@@ -30,6 +30,10 @@ func update(revenue: float, inputs: float, pay: float):
 	sales.text = "일 매출 ƒ" + UI.number(revenue)
 	materials.text = "원료 ƒ" + UI.number(inputs)
 	wages.text = "임금 ƒ" + UI.number(pay)
+	Art.hint(chart,"하루 매출과 비용","위쪽은 매출, 아래쪽은 원료비와 임금의 합계입니다.\n매출 ƒ%s  ·  비용 ƒ%s\n차액 ƒ%s" % [UI.full_number(revenue),UI.full_number(inputs+pay),UI.full_number(revenue-inputs-pay)])
+	Art.hint(sales,"일 매출  ·  ƒ"+UI.full_number(revenue),"하루 동안 상품이나 서비스를 팔아 얻는 수입입니다.")
+	Art.hint(materials,"원료비  ·  ƒ"+UI.full_number(inputs),"생산에 들어가는 원료의 하루 비용입니다.")
+	Art.hint(wages,"임금  ·  ƒ"+UI.full_number(pay),"종사자에게 하루 동안 지급하는 임금의 합계입니다.")
 	chart.queue_redraw()
 
 func draw_flow():

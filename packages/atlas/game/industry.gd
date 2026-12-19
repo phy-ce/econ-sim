@@ -152,6 +152,7 @@ func update_view(data: Dictionary, cities: Array):
 		report.hide()
 		operations.show()
 		summary.text = "이 지역에는 건물이 없습니다."
+		if summary.has_meta("hint"): summary.remove_meta("hint")
 		for node in [buildings,method,change,toggle,owners,upgrades,ownership_links,shares,share_detail]: node.hide()
 		owner_id = ""
 		list_key = ""
@@ -181,9 +182,20 @@ func update_view(data: Dictionary, cities: Array):
 	var econ: Dictionary = data.econ
 	var ledger: Dictionary = econ.day
 	summary.text = "%s  ·  고용 %s / %s명" % ["가동" if data.active else "중지",UI.number(econ.employed),UI.number(econ.jobs)]
-	staffing.value = 100.0*econ.employed/maxf(econ.jobs,1)
+	var gap := float(econ.employed)-float(econ.jobs)
+	var heading := "고용 %s명  ·  현재 일자리 %s개" % [UI.full_number(econ.employed),UI.full_number(econ.jobs)]
+	var note := "생산 방식과 레벨, 가동률에 따라 필요한 인원이 달라집니다."
+	if gap >= 0.5:
+		note += "\n현재 고용 인원이 필요한 인원보다 %s명 많습니다." % UI.full_number(gap)
+	elif gap <= -0.5:
+		note += "\n고용 인원이 필요한 인원보다 %s명 적습니다." % UI.full_number(-gap)
+	if data.has("utilization"): note += "\n자동 가동률 %.1f%%" % (100*data.utilization)
+	for control in [summary,staffing]: Art.hint(control,heading,note+"\n종사자 탭에서 직종별 내역을 봅니다.")
+	staffing.value = clampf(100.0*econ.employed/econ.jobs,0,100) if econ.jobs > 0 else 0.0
 	daily.text = "ƒ" + UI.number(ledger.profit)
 	weekly.text = "ƒ" + UI.number(econ.profitWeek)
+	Art.hint(daily,"일 이익  ·  ƒ"+UI.full_number(ledger.profit),"하루 매출에서 원료비와 임금을 뺀 금액입니다.\n매출 ƒ%s\n원료 ƒ%s  ·  임금 ƒ%s" % [UI.full_number(ledger.sales),UI.full_number(ledger.inputs),UI.full_number(ledger.wages)])
+	Art.hint(weekly,"주간 추정 이익  ·  ƒ"+UI.full_number(econ.profitWeek),"최근 일 이익의 이동평균을 7일치로 환산합니다. 오늘 흑자여도 최근에 손실이 컸다면 음수로 보일 수 있습니다.")
 	daily.add_theme_color_override("font_color",Art.MINT if ledger.profit >= 0 else Art.CORAL)
 	weekly.add_theme_color_override("font_color",Art.MINT if econ.profitWeek >= 0 else Art.CORAL)
 	ledger_chart.update(ledger.sales,ledger.inputs,ledger.wages)
