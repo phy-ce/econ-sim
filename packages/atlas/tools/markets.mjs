@@ -56,7 +56,7 @@ export function marketView(world, history, region, good, scope) {
   }
   return {...marketSeries(history,region,good,ids),scope,producers,consumers,
     quotes:Object.entries(aggregate).map(([id,m])=>({
-      id,name:GOODS[id].name,price:m.price,ratio:m.ratio,
+      id,name:GOODS[id].name,price:m.price,base:GOODS[id].basePrice,ratio:m.ratio,
       scale:m.price*(m.demandEma+m.supplyEma)/2
     })),
     supply:sources('supply'),demand:sources('demand'),

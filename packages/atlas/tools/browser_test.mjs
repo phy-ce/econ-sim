@@ -218,6 +218,18 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--quotes')){
+    await press({x:122,y:218})
+    await sleep(450)
+    await press({x:260,y:417})
+    await sleep(450)
+    await press({x:244,y:455})
+    await sleep(400)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:152,y:494})
+    await sleep(850)
+    await capture('pc-quotes',{x:0,y:200,width:420,height:590,scale:1})
+    await press({x:54,y:218})
+  }
   if(process.argv.includes('--sources')){
     await press({x:122,y:218})
     await sleep(450)

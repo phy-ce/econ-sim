@@ -23,9 +23,9 @@ func _ready():
 		b.pressed.connect(sort_quotes.bind(key))
 		controls.add_child(b)
 		buttons[key] = b
-	Art.hint(buttons.scale,"시장 규모","(평균 공급 + 평균 수요) ÷ 2 × 현재가")
-	Art.hint(buttons.price,"현재가","상품 한 단위의 가격순으로 정렬합니다.")
-	Art.hint(buttons.ratio,"기준가 대비","100%보다 높으면 기준가보다 비쌉니다.")
+	Art.hint(buttons.scale,"시장 규모","평균 공급량과 평균 수요량의 중간값에 현재가를 곱합니다. 다시 누르면 순서가 바뀝니다.")
+	Art.hint(buttons.price,"현재가","상품 한 단위의 가격순입니다. 자국과 세계 가격은 지역별 거래량에 따라 가중평균합니다. 거래가 없으면 단순평균합니다.")
+	Art.hint(buttons.ratio,"기준가 대비","중앙이 기준가 100%입니다. 왼쪽 민트색은 기준가보다 저렴하고 오른쪽 주황색은 비쌉니다. 다시 누르면 순서가 바뀝니다.")
 	add_child(rows)
 
 func sort_quotes(key: String):
@@ -37,6 +37,14 @@ func update_view(values: Array, good: String):
 	quotes = values.duplicate()
 	selected = good
 	render()
+
+func draw_difference(bar: Control):
+	var middle := bar.size.x/2
+	var length: float = middle*bar.get_meta("fraction",0.0)
+	bar.draw_rect(Rect2(Vector2.ZERO,bar.size),Color("0b1d22"))
+	if length:
+		bar.draw_rect(Rect2(middle+minf(0,length),0,absf(length),bar.size.y),Art.MINT if length < 0 else Art.CORAL)
+	bar.draw_rect(Rect2(middle-1,0,2,bar.size.y),Art.GOLD)
 
 func render():
 	for key in buttons:
@@ -53,6 +61,18 @@ func render():
 		b.custom_minimum_size.y = 42
 		b.pressed.connect(func(): chosen.emit(b.get_meta("good")))
 		rows.add_child(b)
+		var bar := Control.new()
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bar)
+		bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		bar.offset_left = 6
+		bar.offset_right = -6
+		bar.offset_top = -6
+		bar.offset_bottom = -2
+		bar.draw.connect(draw_difference.bind(bar))
+	var peak := 0.001
+	if sort_by == "ratio":
+		for item in quotes: peak = maxf(peak,absf(item.ratio-1.0))
 	for i in rows.get_child_count():
 		var b: Button = rows.get_child(i)
 		b.visible = i < quotes.size()
@@ -65,5 +85,13 @@ func render():
 		if sort_by == "ratio": metric = "%.1f%%" % (item.ratio*100)
 		if sort_by == "scale": metric = "ƒ%s" % UI.number(item.scale)
 		b.text = "%s   %s" % [item.name,metric]
-		Art.hint(b,item.name,"현재가 ƒ%.2f  ·  기준가 대비 %.1f%%\n시장 규모 ƒ%s" % [item.price,item.ratio*100,UI.number(item.scale)])
+		var bar := b.get_child(0)
+		bar.visible = sort_by == "ratio"
+		if bar.visible:
+			bar.set_meta("fraction",(item.ratio-1.0)/peak)
+			bar.queue_redraw()
+		var description := "현재가 ƒ%.2f" % item.price
+		if item.has("base"): description += "  ·  기준가 ƒ%.2f" % item.base
+		description += "\n기준가 대비 %+.1f%%\n시장 규모 ƒ%s" % [(item.ratio-1)*100,UI.full_number(item.scale)]
+		Art.hint(b,item.name,description+"\n누르면 이 상품의 가격 추이를 봅니다.")
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
