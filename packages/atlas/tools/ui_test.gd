@@ -212,6 +212,17 @@ func run():
 	chart.quotes.sort_quotes("scale")
 	panel.restore_navigation(sorted_quotes)
 	check(chart.metric == 5 and chart.quotes.sort_by == "price" and not chart.quotes.descending,"restore quote sort direction")
+	var long_list := []
+	for i in 24: long_list.append({"id":"grain","name":"곡물","price":1+i,"ratio":1,"scale":300})
+	chart.data = {}
+	sorted_quotes.scroll = 240
+	panel.restore_navigation(sorted_quotes)
+	for i in 4: await process_frame
+	check(not panel.pending_quotes.is_empty(),"wait for quote data before restoring scroll")
+	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
+	for i in 4: await process_frame
+	check(panel.scroll.scroll_vertical == 240 and panel.pending_quotes.is_empty(),"restore scroll on late market response")
+	panel.scroll.scroll_vertical = 0
 	chart.select_metric(3)
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
 	chart.update_view({"region":2,"good":"grain","points":[],"supply":supply,"demand":{"total":0,"averaged":false,"rows":[]}})

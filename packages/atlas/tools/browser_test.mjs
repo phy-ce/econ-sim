@@ -218,7 +218,7 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
-  if(process.argv.includes('--quotes') || process.argv.includes('--quote-history')){
+  if(process.argv.includes('--quotes') || process.argv.includes('--quote-history') || process.argv.includes('--quote-scroll')){
     await press({x:122,y:218})
     await sleep(450)
     await press({x:260,y:417})
@@ -228,6 +228,21 @@ try {
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:152,y:494})
     await sleep(850)
     await capture('pc-quotes',{x:0,y:200,width:420,height:590,scale:1})
+    if(process.argv.includes('--quote-scroll')){
+      const clip={x:10,y:242,width:295,height:450,scale:1}
+      await dragPanel(287,270,0,105)
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:444,y:360})
+      await capture('pc-list-before',clip)
+      await press({x:137,y:480})
+      await sleep(650)
+      await navigate('back')
+      await wait('scrolled quote history',()=>evaluate("current===model.cities[3].id && !$('#regions [value=forward]').disabled"),4000)
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:444,y:360})
+      await sleep(900)
+      await capture('pc-list-after',clip)
+      await navigate('forward')
+      await sleep(450)
+    }
     if(process.argv.includes('--quote-history')){
       await press({x:152,y:494})
       await sleep(600)

@@ -15,6 +15,7 @@ var demand := Label.new()
 var invest_toggle := Button.new()
 const LAWS := {"nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지"}
 var scroll := ScrollContainer.new()
+var pending_quotes := {}
 var frame := VBoxContainer.new()
 var header := VBoxContainer.new()
 var body := VBoxContainer.new()
@@ -266,6 +267,7 @@ func _ready():
 	set_tab(0)
 
 func set_tab(index: int):
+	pending_quotes = {}
 	tab = index
 	if tab != 0: forecast.button_pressed = false
 	goods_search.visible = tab == 1
@@ -338,9 +340,16 @@ func restore_navigation(view: Dictionary):
 		3:
 			industry.select_region(selected,view.facility)
 			industry.page = view.page
+	if tab == 1 and view.metric == 5 and view.scroll > 0 and chart.data.is_empty():
+		pending_quotes = view
+		return
+	restore_scroll(view)
+
+func restore_scroll(view: Dictionary):
 	var region_id := selected
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if view.tab == 1 and (chart.metric != view.metric or scope != view.scope or chart.good != view.good): return
 	if selected == region_id and tab == view.tab: scroll.scroll_vertical = view.scroll
 
 func change_scope(key: String):
@@ -351,6 +360,9 @@ func update_market_view(data: Dictionary):
 	if tab != 1 or data.region != selected or data.scope != scope or data.good != market.get_selected_metadata(): return
 	chart.update_view(data)
 	if scope != "local": show_quote(data.trade)
+	if not pending_quotes.is_empty():
+		restore_scroll(pending_quotes)
+		pending_quotes = {}
 
 func show_quote(value: Dictionary):
 	price.text = "ƒ%.2f" % value.price
@@ -446,6 +458,7 @@ func select_region(id: int, cities: Array, density: float, in_trade: bool):
 		scale = Vector2.ONE * density
 	if selected == id:
 		return
+	pending_quotes = {}
 	selected = id
 	forecast.button_pressed = false
 	goods_search.reset()
