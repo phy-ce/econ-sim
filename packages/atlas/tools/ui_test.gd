@@ -205,8 +205,13 @@ func run():
 	check(not top.get_child(0).visible,"clear price difference bar")
 	check(top.get_meta("good") == "tools","descending price")
 	chart.quotes.sort_quotes("price")
+	var sorted_quotes = panel.navigation_state()
 	top.pressed.emit()
 	check(chart.metric == 1 and panel.compare.visible,"ascending price and quote selection")
+	check(sent.pop_back() == ["remember_detail"],"opening a quote creates a history entry")
+	chart.quotes.sort_quotes("scale")
+	panel.restore_navigation(sorted_quotes)
+	check(chart.metric == 5 and chart.quotes.sort_by == "price" and not chart.quotes.descending,"restore quote sort direction")
 	chart.select_metric(3)
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
 	chart.update_view({"region":2,"good":"grain","points":[],"supply":supply,"demand":{"total":0,"averaged":false,"rows":[]}})

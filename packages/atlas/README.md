@@ -101,3 +101,9 @@ node_modules\.bin\vitest.cmd run --dir packages packages/client/test/workerLoad.
 배포 빌드 후 로컬 서버(127.0.0.1:5207)를 켜고 저장소 루트에서 Node.js 22로 `node packages/atlas/tools/browser_test.mjs`를 실행합니다. Windows용 Edge를 기본으로 사용하며 다른 Chromium 실행 파일은 환경 변수 `ATLAS_BROWSER`로 지정합니다. 매번 임시 프로필에서 지명 선택, 영토 전환, 탐색 기록과 배율, 하루 진행, 세금 단계와 행정청 증축, 다른 시드에서 복원 후 저장 내용 비교, 모바일 너비의 시간 조작을 검사합니다. 세금·증축 명령은 Godot 연결 함수를 통해 보냅니다. 개별 관리 버튼과 교역 표시는 별도로 확인합니다.
 
 상단 물음표 또는 F1을 누르고 항목을 선택하면 명령 실행 없이 설명을 볼 수 있습니다. 다시 누르거나 Esc로 닫습니다. 마우스를 잠시 올려도 설명이 표시됩니다. 브라우저 검사에 `--hints`를 붙이면 도움말을 확인하고 `--pages`를 붙이면 공개 주소를 사용합니다.
+
+PC에서 지도 재배치, 수송량, 인구·예산·정치 원그래프, 시세표 탐색과 정렬, 시설 조작, 저장 복원을 함께 검사합니다. 툴팁과 그래프 화면은 `packages/atlas/.cache/pc-*.png`에서 확인합니다.
+
+```powershell
+node packages/atlas/tools/browser_test.mjs --desktop --layout --trade --people --quote-history --sources --capacity --industry --politics --accounts --dock --workspace --facility
+```

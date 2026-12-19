@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-18 공개 검증 완료 · PC-19 로컬 검증 완료**
+**2026-12-20 · PC-19 공개 검증 완료 · PC-20 로컬 검증 완료**
 
-다음 작업은 PC-20 · 시세와 시장 출처를 오갈 때 선택과 정렬을 유지하는지 확인하고 주요 PC 조작을 함께 회귀 검사하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-21 · 지역 상품 시세표에서 스크롤한 상태로 상세 화면을 열고 돌아왔을 때 비동기 데이터 도착 후에도 위치를 유지하는지 검증하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -274,6 +274,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-17 | 6357980 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512832286) 및 공개 Edge --desktop --pages --capacity 통과. game/facility_actions.gd, tools/{browser_test.mjs,ui_test.gd}에 증축 후 레벨·총 공사비·별도 예치금과 제한 사유, 민영화와 철거 설명을 추가했다. Godot UI, Node 20건, 웹 빌드와 Edge --desktop --facility 통과. 동부 삼림 행정청 14레벨에서 5레벨 증축을 가리켜 19레벨과 예상 ƒ2,203,846을 확인했다. |
 | 2026-12-20 | PC-18 | f6c46c7 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50513057213) 및 공개 Edge --desktop --pages --facility 통과. game/market_sources.gd, tools/{markets,markets.test,browser_test}.mjs, tools/ui_test.gd에서 수급 출처의 이동평균·당일·혼합 집계 설명과 기타 구성 내역을 제공한다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --sources 통과. 남부 습지 곡물 수요의 이동평균 59,636과 소작농 소비 64.4%를 확인했다. 기타 상세는 최대 8개까지 표시한다. |
 | 2026-12-20 | PC-19 | 5ad1554 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50513266270) 및 공개 Edge --desktop --pages --sources 통과. game/quotes.gd, tools/{markets,browser_test}.mjs, tools/ui_test.gd에서 기준가 중심의 양방향 가격 막대와 상품별 현재가·기준가·등락률·전체 시장 규모 도움말을 추가했다. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --quotes 통과. 공구의 기준가 ƒ10.00, 현재가 ƒ16.29, +62.9%를 확인했다. |
+| 2026-12-20 | PC-20 | 3671b41 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50513460008) 및 공개 Edge --desktop --pages --quotes 통과. game/region_panel.gd, tools/{browser_test.mjs,ui_test.gd}, README.md에서 시세 선택을 탐색 기록에 넣고 정렬 기준과 방향을 복원한다. 저장 전후 원본 국고 잔액도 비교한다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge PC 통합 검사 통과. 공구 선택 후 뒤로 가기에서 곡물·기준가 대비 내림차순을 확인했다. 긴 목록 중간의 복원은 별도 검증이 필요하다. |
 
 ### 세션을 마칠 때
 

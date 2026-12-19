@@ -170,6 +170,7 @@ func _ready():
 	chart.quotes.chosen.connect(func(id):
 		for i in market.item_count:
 			if market.get_item_metadata(i) == id:
+				action.emit(["remember_detail"])
 				market.select(i)
 				chart.select_metric(1)
 				update_market(i)
@@ -307,6 +308,7 @@ func navigation_state() -> Dictionary:
 	match tab:
 		1:
 			view.merge({"scope":scope,"metric":chart.metric,"weeks":chart.weeks,"side":chart.sources.selected,
+				"sort_by":chart.quotes.sort_by,"descending":chart.quotes.descending,
 				"producers":chart.producer_toggle.button_pressed,"consumers":chart.consumer_toggle.button_pressed})
 		2:
 			view.merge({"page":households.page,"expanded":households.expanded,"goods":households.showing_goods()})
@@ -323,6 +325,8 @@ func restore_navigation(view: Dictionary):
 			change_scope(view.scope)
 			chart.select_period(view.weeks)
 			chart.sources.selected = view.side
+			chart.quotes.sort_by = view.sort_by
+			chart.quotes.descending = view.descending
 			chart.producer_toggle.set_pressed_no_signal(view.producers)
 			chart.consumer_toggle.set_pressed_no_signal(view.consumers)
 			chart.select_metric(view.metric)

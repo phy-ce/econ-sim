@@ -126,7 +126,7 @@ async function saveAndRead() {
           const realm=w.kingdoms.find(k=>k.id===me.kingdomId)
           const office=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
           const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points])
-          resolve({seed:w.seed,tick:w.tick,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs})
+          resolve({seed:w.seed,tick:w.tick,cash:me.cash,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs})
         } catch(error){reject(error)}
       }
       db.close()
@@ -218,7 +218,7 @@ try {
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
     await press({x:54,y:218})
   }
-  if(process.argv.includes('--quotes')){
+  if(process.argv.includes('--quotes') || process.argv.includes('--quote-history')){
     await press({x:122,y:218})
     await sleep(450)
     await press({x:260,y:417})
@@ -228,6 +228,16 @@ try {
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:152,y:494})
     await sleep(850)
     await capture('pc-quotes',{x:0,y:200,width:420,height:590,scale:1})
+    if(process.argv.includes('--quote-history')){
+      await press({x:152,y:494})
+      await sleep(600)
+      await navigate('back')
+      await wait('quote navigation',()=>evaluate("current===model.cities[3].id && !$('#regions [value=forward]').disabled"))
+      await sleep(500)
+      await capture('pc-quotes-back',{x:0,y:200,width:420,height:590,scale:1})
+      await navigate('forward')
+      await sleep(450)
+    }
     await press({x:54,y:218})
   }
   if(process.argv.includes('--sources')){
