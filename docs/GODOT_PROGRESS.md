@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · UI-23·24 및 Godot 전용 Pages 전환 완료 · 터치 수정본 배포 검증 중**
+**2026-12-19 · UI-23·24 및 Godot 전용 Pages 배포·공개 검증 완료 · de78df4**
 
-다음 작업은 `node packages/atlas/tools/browser_test.mjs --pages --hints`로 공개 주소에서 터치 도움말과 저장 복원 확인.
+다음 작업은 UI-25 · 정치 화면의 지지율과 법안 효과를 요약하고 세부 근거를 도움말로 옮긴다.
 
 ### 새 세션에서 시작하기
 
@@ -239,8 +239,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | UI-19·20 | game/management.gd·market_chart.gd·market_sources.gd·industry_report.gd·industry.gd·region_panel.gd 및 tools/workplace.mjs·ui_test.gd·browser_test.mjs. 수급 구성 원형 그래프, 단계별 순수지 막대, 생산품과 종사자 카드, 상품에서 시장 이동을 구현했다. 빌드·Godot UI·Node 18건 통과. Edge 동시 실행 때 시작 시간 초과 후 --panels 단독 통과. 360px에서 다섯 단계와 공급·수요, 공구 투입과 곡물 산출 및 농부 카드 확인. |
 | 2026-12-19 | UI-21·22 | game/operating_flow.gd·facility_actions.gd·industry.gd·region_panel.gd·visuals.gd·politics.gd·household_detail.gd·population.gd 및 tools/population.mjs·management.mjs·ui_test.gd·browser_test.mjs. 매출과 비용 비교, 철거 자재, 가계 수지와 소비 상품 분리, 임금 비교. 빌드·Godot UI·Node 18건 통과. Edge --inspect, --panels를 순차로 실행해 통과했고 360px 가계·상품·임금을 확인했다. |
 | 2026-12-19 | UI-23·24 | game/management.gd의 세법 비교와 장부 펼치기, help.gd와 visuals.gd의 도움말을 시간·지도·건설·시장·연구·예산에 연결했다. quotes.gd는 정렬 지표 하나만 표시한다. Node 18건과 Godot UI 검사, 웹 빌드, Edge --hints 통과. 1366px 첫 툴팁 높이와 360px 도움말 표시를 확인하고 건설 선택과 닫기 후 저장본 발주가 0건임을 검사했다. 실제 터치 기기 미검증. |
-
 | 2026-12-19 | Pages·QA-09 | 0d3d44f로 Godot만 배포하도록 전환했다. 첫 빌드의 템플릿 경로 오류를 b627f55로 고쳐 Actions 50459722633이 성공했다. 커밋에서 추출한 워커 테스트 3건 통과. Edge 터치 에뮬레이션에서 건설 설명을 열고 닫을 때 2건이 발주되어 game/help.gd에서 원본 터치도 소비하도록 수정했다. tools/browser_test.mjs의 --hints에 터치 검사를 추가했다. 로컬 재빌드·UI 검사와 터치 재검사 통과, 저장된 발주 0건 확인. |
+| 2026-12-19 | QA-10 | de78df4 [배포 성공](https://github.com/phy-ce/econ-sim/actions/runs/50459973645). 공개 주소에서 `node packages/atlas/tools/browser_test.mjs --pages --hints` 통과. 지역 탐색, 세금, 증축, 하루 진행, 새 게임, 저장·복원 및 360px 터치 도움말을 검사했다. 도움말에서 건설을 눌러도 발주 0건, 로컬 별도 검사에서 닫은 뒤 정상 터치 1회로 1건 확인. 실제 모바일 기기 미검증. 기존 웹 게임과 Godot 저장 공간은 분리되어 있다. |
 
 ### 세션을 마칠 때
 
