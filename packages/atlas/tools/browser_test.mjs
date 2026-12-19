@@ -126,7 +126,7 @@ async function saveAndRead() {
           const realm=w.kingdoms.find(k=>k.id===me.kingdomId)
           const office=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
           const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points])
-          resolve({seed:w.seed,tick:w.tick,tax:realm.budget.tax,office:office.id,jobs})
+          resolve({seed:w.seed,tick:w.tick,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs})
         } catch(error){reject(error)}
       }
       db.close()
@@ -462,6 +462,16 @@ try {
   await wait('next position', () => evaluate("current===model.cities.at(-1).id && $('output').textContent==='130%'"))
   const base=await saveAndRead()
   const tax=base.tax===4 ? 3 : 4
+  if(process.argv.includes('--facility')){
+    await evaluate(`send('building',${base.officeRegion},${base.office})`)
+    await wait('royal office',()=>evaluate(`current===${base.officeRegion}`))
+    await sleep(650)
+    await press({x:251,y:312})
+    await sleep(500)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:213,y:380})
+    await sleep(700)
+    await capture('pc-expand',{x:0,y:100,width:420,height:640,scale:1})
+  }
   for(const cmd of [{type:'setBudget',item:'tax',value:tax},{type:'expand',buildingId:base.office,levels:2}])
     await evaluate(`send('royal',${JSON.stringify(JSON.stringify(cmd))})`)
   const initial = await evaluate(snapshot)

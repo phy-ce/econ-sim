@@ -323,6 +323,12 @@ func run():
 	var facility_controls = panel.industry.actions
 	check(facility_controls.salvage.get_child(0).get_child(0).texture != null,"salvage icon")
 	check(facility_controls.expansion.get_child(1).disabled and not facility_controls.sale.visible,"facility limits")
+	var five_levels = facility_controls.expansion.get_child(1)
+	check(five_levels.get_meta("hint")[1].contains("최대 2레벨"),"disabled expansion reason")
+	facility.actions.limit.max = 5
+	facility.actions.escrow = 400
+	panel.industry.update_view(facility,cities)
+	check(five_levels.get_meta("hint")[1].contains("4,875") and five_levels.get_meta("hint")[1].contains("2,000"),"five-level price and escrow")
 	facility_controls.remove.pressed.emit()
 	check(facility_controls.confirm and facility_controls.remove.text.contains("마지막"),"last level confirmation")
 	panel.industry.show_page(0)
@@ -335,6 +341,7 @@ func run():
 	facility.actions.limit = {"max":0,"reason":"철거 대기 중"}
 	panel.industry.update_view(facility,cities)
 	check(facility_controls.remove.disabled and facility_controls.cancel.visible,"pending demolition")
+	check(five_levels.get_meta("hint")[1] == "철거 대기 중","expansion while shrinking")
 	facility_controls.cancel.pressed.emit()
 	check(JSON.parse_string(sent.pop_back()[1]).type == "cancelDemolish","cancel demolition")
 	facility.production = {"inputs":[],"outputs":[{"id":"grain","name":"곡물","price":2,"amount":25,"capacity":50}],"points":null}

@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-15 공개 검증 완료 · PC-16 로컬 검증 완료**
+**2026-12-20 · PC-16 공개 검증 완료 · PC-17 로컬 검증 완료**
 
-다음 작업은 PC-17 · 건물 증축에서도 현재 수량 한도와 제한 요인을 확인하도록 돕는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-18 · 시장 출처 탭의 공급·수요 원그래프에 상품별 구성과 평균 기준을 설명하는 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -271,6 +271,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-14 | 9e60445 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512040699) 및 공개 Edge --desktop --pages --industry 통과. game/{industry,operating_flow}.gd, tools/{ui_test.gd,browser_test.mjs}에서 고용 과부족과 가동률·일 이익·주간 이동평균·비용 도움말 추가. Godot UI에서 일자리 0, 정원 초과·미달과 차액 확인. Node 20건, 웹 빌드, Edge --desktop --industry 통과. 남부 습지 농장 450명 고용과 일자리 400개, 주간 추정 ƒ-1,804 확인. |
 | 2026-12-20 | PC-15 | 762a0b2 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512254009) 및 공개 Edge --desktop --pages --industry 통과. game/{atlas,region_panel}.gd, tools/browser_test.mjs에서 마우스 경계 이동 시 셰이더와 도시 버튼만 갱신하고 확대 중심 계산을 통합했다. PC에서 내용 높이 변경마다 창을 재배치하지 않는다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge --desktop --layout --people --workspace 통과. 경계 이동 시 전체 배치 호출 0회, 확대 시 1회, 선택 반영 11.8ms 확인. 실제 모니터 출력 지연은 별도다. |
 | 2026-12-20 | PC-16 | 5ef1448 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512507712) 및 공개 Edge --desktop --pages --layout --people --workspace 통과. 선택 반영 8.4ms, 실제 화면 렌더 시간은 미측정. game/region_panel.gd, tools/{management,management.test,browser_test}.mjs, tools/ui_test.gd, README.md에 발주 한도·제약 요인과 다른 자국 지역의 수량 도움말 추가. Godot UI, Node 20건, 웹 빌드와 Edge --desktop --capacity 통과. 남부 습지와 동부 삼림의 농장 각각 40레벨과 동시 공사 한도를 확인했다. |
+| 2026-12-20 | PC-17 | 6357980 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50512832286) 및 공개 Edge --desktop --pages --capacity 통과. game/facility_actions.gd, tools/{browser_test.mjs,ui_test.gd}에 증축 후 레벨·총 공사비·별도 예치금과 제한 사유, 민영화와 철거 설명을 추가했다. Godot UI, Node 20건, 웹 빌드와 Edge --desktop --facility 통과. 동부 삼림 행정청 14레벨에서 5레벨 증축을 가리켜 19레벨과 예상 ƒ2,203,846을 확인했다. |
 
 ### 세션을 마칠 때
 
