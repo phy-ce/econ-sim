@@ -134,6 +134,7 @@ func _ready():
 	industry.research.connect(research.emit)
 	industry.report.market_requested.connect(open_market)
 	households.market_requested.connect(open_market)
+	households.reveal.connect(reveal_household)
 	industry.visit.connect(func(id,facility): action.emit(["building",id,facility]))
 	body.add_child(scopes)
 	for area in ["local","kingdom","world"]:
@@ -286,6 +287,12 @@ func set_tab(index: int):
 	scroll.scroll_vertical = 0
 	render()
 
+func reveal_household(detail: Control):
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(detail) and detail.is_visible_in_tree():
+		scroll.ensure_control_visible(detail)
+
 func open_market(id: String):
 	if locked: return
 	action.emit(["remember_detail"])
@@ -400,7 +407,9 @@ func resize_panel():
 		parent.move_child(header,0)
 	var extra := header.get_combined_minimum_size().y + 8 if pinned else 0.0
 	var height := minf(available,body.get_combined_minimum_size().y + extra + 30)
-	if tab == 3: height = minf(available,560)
+	# Keep the desktop frame steady while the selected tab populates.
+	if area.x >= 810: height = minf(available,660)
+	elif tab == 3: height = minf(available,560)
 	size = Vector2(minf(296,area.x - 76),height)
 	grip.place(Vector2(10,bottom-height) * scale)
 

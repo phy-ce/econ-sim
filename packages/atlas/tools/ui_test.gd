@@ -229,6 +229,16 @@ func run():
 	people.update_view({"id":2,"households":[family],"tenant":2,"wages":[
 		{"id":"farmer","name":"농부","wage":3,"target":4,"direction":"up","idle":0.2}]})
 	check(people.rows.get_child(0).text.contains("100명"),"households")
+	var ring = people.ring
+	var origin: Vector2 = ring.size/2
+	check(ring.visible and ring.total == 100 and ring.sector(origin) == -1,"population ring center")
+	var minority := family.duplicate()
+	minority.id = "expert"
+	minority.size = 25
+	ring.update_view([family,minority],"")
+	ring.point_at(origin+Vector2(-26,-43))
+	check(ring.hovered == 1 and ring.get_meta("hint")[1].contains("20.0%"),"minority population slice")
+	people.render()
 	people.rows.get_child(0).pressed.emit()
 	var info = people.rows.get_child(1)
 	check(info.ledger.text.contains("기록 없음") and info.ledger.text.contains("ƒ-20"),"old ledger")
@@ -242,6 +252,7 @@ func run():
 	people.update_view(household_data)
 	check(panel.tab == 2 and people.expanded == "farmer" and people.showing_goods(),"restore consumption view")
 	people.change_page(1)
+	check(not ring.visible,"no population shares on wages")
 	people.rows.get_child(1).pressed.emit()
 	check(people.rows.get_child(2).text.contains("상승") and people.rows.get_child(1).text.contains("국영 —"),"regional wages")
 	panel.set_tab(3)

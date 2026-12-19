@@ -155,6 +155,19 @@ try {
   await viewport(1366)
   await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
   await wait('startup', () => evaluate(ready))
+  if(process.argv.includes('--people')){
+    await evaluate(`(()=>{
+      const original=window.atlasFrame
+      document.addEventListener('mouseup',()=>window.releasedAt=performance.now(),{once:true,capture:true})
+      window.atlasFrame=(...args)=>{
+        original(...args)
+        if(args[1] && window.releasedAt){
+          window.selectionMs=performance.now()-window.releasedAt
+          window.atlasFrame=original
+        }
+      }
+    })()`)
+  }
   await click('#labels button:nth-child(4)')
   await wait('region', () => evaluate('current===model.cities[3].id'))
   if(process.argv.includes('--trade')){
@@ -175,6 +188,18 @@ try {
     await sleep(800)
     await capture('pc-money')
     await click('nav [data-mode="0"]')
+  }
+  if(process.argv.includes('--people')){
+    console.log('Release to region selection (ms)',await evaluate('window.selectionMs'))
+    await press({x:189,y:217})
+    await sleep(600)
+    await capture('pc-people',{x:0,y:100,width:360,height:635,scale:1})
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:201,y:355})
+    await sleep(700)
+    await capture('pc-class',{x:0,y:100,width:400,height:635,scale:1})
+    await press({x:201,y:355})
+    await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
+    await press({x:54,y:218})
   }
   if(process.argv.includes('--accounts')){
     await keyPress('b',66,'KeyB')

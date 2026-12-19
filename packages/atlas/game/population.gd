@@ -4,11 +4,13 @@ signal requested(id: int)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 signal market_requested(id: String)
+signal reveal(detail: Control)
 var region := 0
 var data := {}
 var tabs: Array[Button] = []
 var page := 0
 var rows := VBoxContainer.new()
+var ring := preload("res://population_ring.gd").new()
 var expanded := ""
 var restore_goods := false
 var signature := ""
@@ -25,6 +27,8 @@ func _ready():
 		b.pressed.connect(change_page.bind(tabs.size()))
 		tabs.append(b)
 		header.add_child(b)
+	add_child(ring)
+	ring.selected.connect(expand)
 	add_child(rows)
 	rows.add_theme_constant_override("separation",8)
 	change_page(0)
@@ -60,6 +64,10 @@ func update_view(values: Dictionary):
 func expand(id: String):
 	expanded = "" if expanded == id else id
 	render()
+	if page == 0 and expanded:
+		for i in rows.get_child_count()/2:
+			var detail := rows.get_child(2*i+1)
+			if detail.visible: reveal.emit(detail)
 
 func label():
 	var text := Label.new()
@@ -68,6 +76,7 @@ func label():
 
 func render():
 	var entries: Array = data.get("households" if page == 0 else "wages",[])
+	ring.update_view(entries if page == 0 else [],expanded)
 	var key := JSON.stringify([page,entries.map(func(h): return h.name)])
 	if signature != key:
 		signature = key
@@ -79,9 +88,18 @@ func render():
 			var b := Button.new()
 			b.toggle_mode = true
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.custom_minimum_size.y = 59
-			Art.badge(b,h.id,44)
-			Art.bottom_bar(b,Art.MINT if page == 0 else Art.GOLD)
+			b.custom_minimum_size.y = 37 if page == 0 else 59
+			Art.badge(b,h.id,26 if page == 0 else 44)
+			var tint: Color = ring.PALETTE.get(h.id,Art.SOFT)
+			Art.bottom_bar(b,tint if page == 0 else Art.GOLD)
+			if page == 0:
+				var swatch := ColorRect.new()
+				swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				swatch.color = tint
+				b.add_child(swatch)
+				swatch.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+				swatch.position = Vector2(b.size.x-17,b.size.y/2-5)
+				swatch.size = Vector2(8,8)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.pressed.connect(expand.bind(h.id))
 			rows.add_child(b)
@@ -107,13 +125,13 @@ func render():
 			rows.get_child(2+i*2).text = text
 			rows.get_child(2+i*2).visible = w.id == expanded
 		return
-	var total := 0.0
-	for h in entries: total += h.size
+	var total: float = ring.total
 	for i in entries.size():
 		var h: Dictionary = entries[i]
 		var entry: Button = rows.get_child(i*2)
 		var details := rows.get_child(i*2+1)
-		entry.text = "%s   %s명\n생활수준 %.1f   ·   ƒ%.2f / 인" % [h.name,UI.number(h.size),h.sol,h.income]
+		entry.text = "%s   %s명   %.1f%%" % [h.name,UI.number(h.size),100*h.size/maxf(total,1)]
+		Art.hint(entry,h.name,ring.description(i))
 		entry.get_child(0).value = 100*h.size/maxf(total,1)
 		entry.set_pressed_no_signal(h.id == expanded)
 		details.visible = h.id == expanded
