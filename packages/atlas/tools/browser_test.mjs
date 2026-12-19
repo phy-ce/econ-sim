@@ -56,10 +56,10 @@ async function press(point) {
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'])
     await send('Input.dispatchMouseEvent', { ...point, type, button:'left', clickCount:1 })
 }
-async function capture(name) {
+async function capture(name,clip) {
   await mkdir(new URL('../.cache/',import.meta.url),{recursive:true})
   await sleep(450)
-  const {data}=await send('Page.captureScreenshot',{format:'png'})
+  const {data}=await send('Page.captureScreenshot',{format:'png',clip})
   await writeFile(new URL('../.cache/'+name+'.png',import.meta.url),Buffer.from(data,'base64'))
 }
 async function typeText(text) {
@@ -175,6 +175,18 @@ try {
     await sleep(800)
     await capture('pc-money')
     await click('nav [data-mode="0"]')
+  }
+  if(process.argv.includes('--accounts')){
+    await keyPress('b',66,'KeyB')
+    await sleep(600)
+    await dragPanel(1264,410,0,203)
+    await sleep(500)
+    for(const [name,x,y] of [['mint',962,596],['tariff',1180,553]]){
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
+      await sleep(700)
+      await capture('pc-'+name,{x:790,y:240,width:576,height:560,scale:1})
+    }
+    await keyPress('b',66,'KeyB')
   }
   if(process.argv.includes('--dock')){
     const news='[data-page="news"]'

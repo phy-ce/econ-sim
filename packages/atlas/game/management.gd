@@ -30,6 +30,17 @@ const LAW_EFFECTS := {
 	"wage":"임금 일자리에서 일하는 주민에게 부족한 소득을 보조합니다.",
 	"universal":"소작농, 실업자와 임금 근로자에게 부족한 소득을 보조합니다."}
 const BUDGET := {"tax":"세금","wages":"정부 임금","stateFirms":"국영 사업 손익","build":"왕실 공사","welfare":"복지","tariffs":"관세","mint":"주조","goods":"원료","interest":"국채 이자"}
+const ACCOUNT_HELP := {
+	"tax":"주민에게 거둔 세금과 토지세입니다. 세법과 세금 단계, 실제 징수율에 따라 달라집니다.",
+	"wages":"행정청과 학교 직원에게 국고에서 지급하는 임금입니다. 건축사무소 임금은 국영 사업 손익에 포함됩니다.",
+	"stateFirms":"왕실 소유 생산 건물과 건축사무소의 매출에서 원료비와 임금을 뺀 값입니다. 적자는 국고에서 메웁니다.",
+	"build":"왕실이 공사를 맡기며 건축사무소에 내는 수수료입니다. 사무소가 받은 돈은 국영 사업 매출에도 잡힙니다.",
+	"welfare":"복지법에 따라 대상 주민에게 지급하는 지원금입니다. 복지 단계로 지급 규모를 조절합니다.",
+	"tariffs":"상인이 다른 왕국에서 상품을 들여올 때 내는 세금입니다. 매입액에 관세율을 곱한 금액이 수입국 국고로 들어갑니다.",
+	"mint":"왕실이 매주 새 화폐를 발행해 국고에 넣는 수입입니다. 기본 발행액에 왕국의 주간 총생산에 비례한 금액을 더합니다.",
+	"goods":"행정청과 학교가 운영에 필요한 물품을 사는 비용입니다. 국영 생산 건물의 원료비는 국영 사업 손익에 포함됩니다.",
+	"interest":"왕실이 국채로 빌린 돈에 대해 내는 이자입니다. 빚이 많거나 이율이 높을수록 지출이 늘어납니다."
+}
 var page := "research"
 const ACCOUNT_ICONS := {"tax":"coin","wages":"expert","stateFirms":"b-admin","build":"ev-build","welfare":"ev-famine","tariffs":"m-ship","goods":"tools","interest":"ev-seize","mint":"private-purse"}
 var tabs := {}
@@ -586,6 +597,9 @@ func policy_preview():
 			fields["net%d" % i] = bar
 	fields.cash.text = "ƒ" + UI.number(data.cash)
 	fields.debt.text = "ƒ" + UI.number(data.debt)
+	Art.hint(fields.cash,"국고  ·  ƒ"+UI.full_number(data.cash),"현재 왕실이 보유한 현금입니다.")
+	Art.hint(fields.debt,"국채  ·  ƒ"+UI.full_number(data.debt),"왕실이 빌린 돈 중 아직 갚지 않은 금액입니다.")
+	Art.hint(fields.treasury,"순자금  ·  ƒ"+UI.full_number(data.cash-data.debt),"국고에서 국채를 뺀 금액입니다.\n신용 한도 ƒ%s 중 ƒ%s를 더 빌릴 수 있습니다." % [UI.full_number(data.credit),UI.full_number(maxf(0,data.credit-data.debt))])
 	fields.credit_bar.value = 100.0*data.debt/maxf(1,data.credit)
 	fields.treasury.text = "순자금 ƒ%s\n신용 한도 ƒ%s  ·  남은 한도 ƒ%s" % [
 		UI.number(data.cash-data.debt),UI.number(data.credit),UI.number(maxf(0,data.credit-data.debt))]
@@ -622,6 +636,7 @@ func budget():
 			fields.detail.region.connect(jump)
 			body.add_child(fields.detail)
 		fields.detail.update_view(data.detail,BUDGET[data.detail.key])
+		Art.hint(fields.detail.summary,BUDGET[data.detail.key],ACCOUNT_HELP[data.detail.key]+"\n주간 예상 ƒ%s  ·  세부 합계 ƒ%s" % [UI.full_number(data.detail.preview),UI.full_number(data.detail.weekly)])
 		return
 	if compare_policy:
 		policy_preview()
@@ -636,7 +651,6 @@ func budget():
 		fields.total.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		fields.compare = button(net,"단계 비교·한도",compare_budget.bind("tax"))
 		Art.hint(fields.compare,"예산 비교","정책을 바꾸지 않고 5단계 예상 수지와 남은 신용 한도를 봅니다.")
-		Art.hint(fields.total,"주간 예상 순수지","주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다.")
 		var flow := row()
 		fields.income = Art.stat(flow,"주간 수입","coin")
 		fields.expense = Art.stat(flow,"주간 지출","ev-price")
@@ -647,7 +661,7 @@ func budget():
 		line("정책 단계  ·  선택 즉시 적용",12).add_theme_color_override("font_color",Art.SOFT)
 		for key in ["tax","wages","welfare"]:
 			var group := row()
-			cell(group,BUDGET[key])
+			Art.hint(cell(group,BUDGET[key]),BUDGET[key],ACCOUNT_HELP[key])
 			fields[key] = []
 			for n in range(1,6):
 				var b := button(group,str(n),order.bind({"type":"setBudget","item":key,"value":n}))
@@ -657,14 +671,18 @@ func budget():
 		for item in data.lines:
 			var group := row()
 			var link := button(group,BUDGET[item.key],show_budget_detail.bind(item.key))
+			fields["link_"+item.key] = link
 			Art.badge(link,ACCOUNT_ICONS[item.key],24)
 			link.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var amount := button(group,"",show_budget_detail.bind(item.key))
 			amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			amount.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			fields["amount_"+item.key] = amount
 	fields.total.text = "예상 순수지\nƒ" + UI.number(data.net)
+	Art.hint(fields.total,"주간 예상 순수지  ·  ƒ"+UI.full_number(data.net),"주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다.")
+	Art.hint(fields.income,"주간 수입  ·  ƒ"+UI.full_number(data.income),"이번 주에 국고로 들어올 것으로 예상되는 돈입니다.")
+	Art.hint(fields.expense,"주간 지출  ·  ƒ"+UI.full_number(absf(data.expense)),"이번 주에 국고에서 나갈 것으로 예상되는 돈입니다.")
 	fields.total.add_theme_color_override("font_color",Art.MINT if data.net >= 0 else Art.CORAL)
 	fields.income.text = "ƒ" + UI.number(data.income)
 	fields.expense.text = "ƒ" + UI.number(absf(data.expense))
@@ -676,10 +694,12 @@ func budget():
 			var estimate: float = data.netByLevel[key][i]
 			var diff := estimate - float(data.net)
 			Art.hint(b,"%s %d단계" % [BUDGET[key],i+1],"주간 순수지 ƒ%s\n현재 대비 %sƒ%s\n선택하면 바로 적용됩니다." % [
-				UI.number(estimate),"+" if diff>0 else "",UI.number(diff)])
+				UI.full_number(estimate),"+" if diff>0 else "",UI.full_number(diff)])
 	for item in data.lines:
 		var amount: Button = fields["amount_"+item.key]
 		amount.text = "ƒ" + UI.number(item.weekly)
+		for control in [fields["link_"+item.key],amount]:
+			Art.hint(control,BUDGET[item.key]+"  ·  주간 ƒ"+UI.full_number(item.weekly),ACCOUNT_HELP[item.key]+"\n누르면 세부 내역을 봅니다.")
 		amount.add_theme_color_override("font_color",Color("f7af90") if item.weekly < 0 else Color("a6e2bb"))
 
 func toggle_law(key: String):

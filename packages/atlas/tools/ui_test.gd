@@ -503,7 +503,12 @@ func test_budget_comparison(office, sent: Array):
 		"steps":{"tax":2,"wages":3,"welfare":1},"lines":[],
 		"netByLevel":{"tax":[50,100,150,200,250],"wages":[140,120,100,80,60],"welfare":[100,60,20,-20,-60]}}
 	office.open("budget")
+	for key in office.BUDGET: preview.lines.append({"key":key,"weekly":12345})
 	office.update("budget",preview)
+	for item in preview.lines:
+		var hint = office.fields["link_"+item.key].get_meta("hint")
+		check(hint == office.fields["amount_"+item.key].get_meta("hint") and hint[0].contains("12,345"),"budget help "+item.key)
+	check(office.fields.link_mint.get_meta("hint")[1].contains("화폐") and office.fields.amount_tariffs.get_meta("hint")[1].contains("수입국"),"mint and tariffs")
 	office.fields.compare.pressed.emit()
 	check(office.fields.treasury.text.contains("남은 한도 ƒ800"),"available credit")
 	check(office.fields[1].text.contains("현재") and office.fields[4].text.contains("(+150)"),"tax comparison")

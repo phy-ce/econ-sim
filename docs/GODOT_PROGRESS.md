@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-19 · PC-05 공개 검증 완료 · PC-06 로컬 검증 완료**
+**2026-12-19 · PC-06 공개 검증 완료 · PC-07 로컬 검증 완료**
 
-다음 작업은 PC-07 · 주조와 관세를 포함한 예산 항목별 용어 및 전체 금액 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-08 · 세금 세부 화면의 토지세·인두세·소득세와 징수율을 설명하는 도움말이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -273,6 +273,8 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-19 | PC-05 | 7b84f4f [배포](https://github.com/phy-ce/econ-sim/actions/runs/50496242830) 성공. 공개 Edge --desktop --pages --trade 첫 실행 시간 초과 후 단독 재실행 통과. game/region_panel.gd, tools/{browser_test.mjs,ui_test.gd}, README.md에 상품별 운송 상대 지역과 수량 도움말을 추가했다. Godot UI에서 발송·도착·화물 소진, Node 20건, 웹 빌드와 로컬 Edge --desktop --trade 통과. 거래 탭은 아직 텍스트 중심이다. |
 
 | 2026-12-19 | PC-06 | 5ecad2b [배포](https://github.com/phy-ce/econ-sim/actions/runs/50497000226)와 공개 Edge --desktop --pages --trade 통과. game/{market_chart,region_panel,time_controls}.gd와 tools/{browser_test.mjs,ui_test.gd}에서 공통 숫자 표기를 k/M/B/T로 축약하고 인구·수급·공사비·왕실 현금 전체 값과 거래량 비교 막대를 추가했다. Godot UI, Node 20건, 웹 빌드 통과. 로컬 서버 종료로 시간 초과 후 서버 재시작, Edge --desktop --trade 재검사 통과. 국고 ƒ11.1M과 도움말 ƒ11,104,629를 확인했다. |
+
+| 2026-12-19 | PC-07 | 38ece18 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50497851556)와 공개 Edge --desktop --pages --trade 통과. game/management.gd, tools/{ui_test.gd,browser_test.mjs}, README.md에 예산 9개 항목의 정의와 전체 금액, 신용 한도 설명을 추가하고 Button 정렬 오류를 수정했다. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --accounts 통과. 주조 이름과 관세 금액에 올린 도움말을 확인했다. 세법별 설명은 다음 절에 보완한다. |
 
 ### 세션을 마칠 때
 
