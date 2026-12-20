@@ -572,6 +572,16 @@ try {
     await capture('pc-owners',{x:849,y:145,width:454,height:578,scale:1})
     await press({x:1045,y:402})
     await capture('pc-owner-facility',{x:0,y:100,width:390,height:630,scale:1})
+    if(process.argv.includes('--holders')){
+      await press({x:251,y:309})
+      await capture('pc-holders',{x:0,y:100,width:410,height:630,scale:1})
+      await press({x:137,y:521})
+      await sleep(650)
+      await capture('pc-owner-household',{x:0,y:100,width:400,height:630,scale:1})
+      await navigate('back')
+      await sleep(600)
+      await capture('pc-holders-return',{x:0,y:100,width:400,height:630,scale:1})
+    }
   }
   if(process.argv.includes('--charts')){
     const advance=async(days,month)=>{

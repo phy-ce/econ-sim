@@ -3,6 +3,7 @@ extends VBoxContainer
 signal requested(id: int)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
+const CLASS_COLORS := {"unskilled":Color("76ddbd"),"farmer":Color("f7ca71"),"skilled":Color("87b9ff"),"expert":Color("f28f78"),"gentry":Color("c2a0ef"),"peasant":Color("aed575"),"capitalist":Color("ef98c0"),"aristocrat":Color("72cdda")}
 signal market_requested(id: String)
 signal reveal(detail: Control)
 signal content_ready
@@ -28,7 +29,7 @@ func _ready():
 		b.pressed.connect(change_page.bind(tabs.size()))
 		tabs.append(b)
 		header.add_child(b)
-	ring.palette = {"unskilled":Color("76ddbd"),"farmer":Color("f7ca71"),"skilled":Color("87b9ff"),"expert":Color("f28f78"),"gentry":Color("c2a0ef"),"peasant":Color("aed575"),"capitalist":Color("ef98c0"),"aristocrat":Color("72cdda")}
+	ring.palette = CLASS_COLORS
 	ring.caption = "총인구"
 	add_child(ring)
 	ring.selected.connect(expand)
@@ -61,13 +62,18 @@ func showing_goods() -> bool:
 
 func update_view(values: Dictionary):
 	if values.id != region or not region: return
+	var first := data.is_empty()
 	data = values
 	render()
+	if first and expanded and page == 0 and not restore_goods: reveal_selected()
 	content_ready.emit()
 
 func expand(id: String):
 	expanded = "" if expanded == id else id
 	render()
+	reveal_selected()
+
+func reveal_selected():
 	if page == 0 and expanded:
 		for i in rows.get_child_count()/2:
 			var detail := rows.get_child(2*i+1)

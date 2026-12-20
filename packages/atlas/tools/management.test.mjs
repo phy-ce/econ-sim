@@ -106,6 +106,22 @@ test('all budget breakdowns reconcile with weekly lines without issuing commands
   assert.equal(JSON.stringify(w),before)
 })
 
+test('owner groups count units rather than people and separate legacy weights',()=>{
+  const w=createWorld(42)
+  const finance=w.buildings.find(b=>b.typeId==='finance')
+  for(const p of w.pops)delete p.fund
+  const [a,b]=w.pops
+  a.fund={id:[finance.id],u:[3]}
+  b.fund={id:[finance.id],u:[5]}
+  const before=JSON.stringify(w)
+  const result=industry(w,finance.regionId,finance.id)
+  assert.equal(result.holders.stats.units,8)
+  assert.equal(result.holders.rows.reduce((sum,item)=>sum+item.weight,0),8)
+  assert.equal(JSON.stringify(w),before)
+  const other=w.buildings.find(b=>b.typeId==='farm')
+  assert.equal(industry(w,other.regionId,other.id).holders,null)
+})
+
 test('live owner totals exclude rent and work before monthly sampling',()=>{
   const w=createWorld(42)
   const before=JSON.stringify(w)

@@ -32,6 +32,7 @@ var tabs := HBoxContainer.new()
 var operations := VBoxContainer.new()
 var report := preload("res://industry_report.gd").new()
 var actions := preload("res://facility_actions.gd").new()
+var holders := preload("res://owner_groups.gd").new()
 var page := 0
 var region := 0
 var selected := 0
@@ -54,7 +55,7 @@ func _ready():
 	building_header.add_child(buildings)
 	buildings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(tabs)
-	for title in ["운영","생산","종사자","시설"]:
+	for title in ["운영","생산","종사자","시설","지분"]:
 		var tab := Button.new()
 		tab.text = title
 		tab.toggle_mode = true
@@ -99,6 +100,7 @@ func _ready():
 	operations.add_child(ownership_links)
 	add_child(report)
 	add_child(actions)
+	add_child(holders)
 	actions.changed.connect(changed.emit)
 	buildings.item_selected.connect(func(i):
 		selected = int(buildings.get_item_metadata(i))
@@ -147,6 +149,7 @@ func update_view(data: Dictionary, cities: Array):
 	current = data
 	show()
 	if data.list.is_empty():
+		holders.hide()
 		actions.hide()
 		page = 0
 		tabs.hide()
@@ -164,6 +167,9 @@ func update_view(data: Dictionary, cities: Array):
 	buildings.show()
 	tabs.show()
 	tabs.get_child(3).visible = data.get("actions") != null
+	tabs.get_child(4).visible = data.get("holders") != null
+	if not tabs.get_child(4).visible and page == 4: page = 0
+	holders.cities = cities
 	if not tabs.get_child(3).visible and page == 3: page = 0
 	owners.show()
 	var key := JSON.stringify(data.list)
@@ -305,7 +311,11 @@ func show_page(index: int):
 	operations.visible = page == 0
 	report.visible = page in [1,2]
 	actions.visible = page == 3
+	holders.visible = page == 4
 	if page == 0 or current.is_empty(): return
+	if page == 4:
+		holders.update_view(current.id,current.holders)
+		return
 	if page == 3:
 		actions.update_view(int(current.id),current.actions)
 		return

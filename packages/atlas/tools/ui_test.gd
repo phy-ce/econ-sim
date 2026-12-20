@@ -392,6 +392,20 @@ func run():
 	panel.industry.update_view(facility,cities)
 	for i in 4: await process_frame
 	check(panel.scroll.scroll_vertical == 200 and panel.pending_scroll.is_empty(),"restore after late holdings")
+	facility.holders = {"stats":{"nav":2.0,"weekly":0.05,"yield":0.025},"rows":[
+		{"region":1,"prof":"farmer","name":"농부","weight":5},{"region":2,"prof":"farmer","name":"농부","weight":3},
+		{"region":1,"prof":"expert","name":"전문가","weight":2}]}
+	panel.industry.update_view(facility,cities)
+	panel.industry.show_page(4)
+	var holders = panel.industry.holders
+	check(holders.ring.entries.size()==2 and holders.ring.total==10 and holders.ring.entries[0].size==8,"group holders across regions")
+	holders.ring.selected.emit("expert")
+	check(not holders.rows.get_child(0).visible and holders.rows.get_child(2).visible,"filter owner class")
+	holders.rows.get_child(2).pressed.emit()
+	check(sent.pop_back()==["household",1,"expert"],"inspect investor household")
+	facility.holders = null
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.page==0 and not holders.visible,"hide ownership tab on ordinary building")
 	var office := preload("res://management.gd").new()
 	root.add_child(office)
 	office.reset([{"id":"a","name":"연구","cost":100,"requires":[],"unlocks":[]},

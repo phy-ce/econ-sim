@@ -7,6 +7,21 @@ import {interestGroups,VOTING_NAMES,IG_APPROVAL_CAP,IG_NAMES,igChangeShock} from
 import {ownNewsFilter} from '../../client/src/news.ts'
 import {eventDestination} from '../../client/src/eventDestination.ts'
 import {trends} from './trends.mjs'
+import {ownershipPeople,ownerUnitStats,usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
+import {CLASS_DEFS} from '../../sim/src/index.ts'
+
+function ownershipGroups(w,b){
+  const groups=new Map()
+  for(const {p,weight} of ownershipPeople(w,b)){
+    const key=p.regionId+':'+p.prof
+    const row=groups.get(key)??{region:p.regionId,prof:p.prof,name:CLASS_DEFS[p.prof].name,weight:0}
+    row.weight+=weight
+    groups.set(key,row)
+  }
+  const rows=Array.from(groups.values()).sort((x,y)=>y.weight-x.weight)
+  const stats=usesOwnerUnits(b)?ownerUnitStats(w,b):null
+  return {rows,stats}
+}
 import {buildingEcon,isGovernment,knowsTech,TECH_BY_ID} from '../../sim/src/index.ts'
 import {landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,MAX_POINTS_PER_LEVEL_DAY,
   TRADING_POST,tradeEscrowPerLevel,BUILDING_TYPES,canBuildType,constructionEstimate} from '../../sim/src/index.ts'
@@ -97,7 +112,7 @@ export function industry(w,regionId,buildingId,buildings){
   const methods=BUILDING_BY_ID[b.typeId].methods.map(m=>({
     id:m.id,name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
   }))
-  return {regionId,list,id:b.id,holdings,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
+  return {regionId,list,id:b.id,holdings,holders:holdings?ownershipGroups(w,b):null,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
     editable:mine(b),methods,method:b.methodId,econ:buildingEcon(w,b),utilization:b.utilization,
     actions:mine(b)?facilityActions(w,me,b,buildings??catalogue(w,me)):null,
     production:production(w,b),workers:workplace(w,b.id)}

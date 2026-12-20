@@ -139,6 +139,7 @@ func _ready():
 	households.content_ready.connect(content_ready.bind(2))
 	industry.content_ready.connect(content_ready.bind(3))
 	industry.visit.connect(func(id,facility): action.emit(["building",id,facility]))
+	industry.holders.household.connect(func(id,prof): action.emit(["household",id,prof]))
 	body.add_child(scopes)
 	for area in ["local","kingdom","world"]:
 		var b := Button.new()

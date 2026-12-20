@@ -220,6 +220,13 @@ func command(args:Array):
 			details.set_tab(3)
 			details.industry.select_region(chosen,int(args[2]))
 			return
+		"household":
+			if chosen == int(args[1]): remember_detail()
+			command(["pick",args[1],true])
+			details.set_tab(2)
+			details.households.change_page(0)
+			details.households.expand(args[2])
+			return
 		"population":
 			details.households.update_view(JSON.parse_string(args[1]))
 			return
