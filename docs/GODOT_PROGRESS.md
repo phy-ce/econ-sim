@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-28~45 및 MAP-08~15 로컬 검증 완료 · 공개 검증은 아래 작업 기록 참조**
+**2026-12-21 · PC-28~45 및 MAP-08~15 공개 배포 완료 · 3d6392c · 공개 Edge 검증 통과**
 
-다음 작업은 MAP-16 · 여러 시드에서 확장 지도 생성과 교역로 연결, 지명 버튼 겹침을 검증하고 문제 사례를 고친다. 모바일 전용 작업은 보류한다. GitHub 연결로 배포한 경우 로컬 HEAD와 공개 main이 다를 수 있다. 다음 작업 전에 원격 변경과 작업 트리를 대조한다.
+다음 작업은 MAP-16 · 여러 시드에서 확장 지도 생성과 교역로 연결, 지명 버튼 겹침을 검증하고 문제 사례를 고친다. 모바일 전용 작업은 보류한다. GitHub 연결로 원격 main에 직접 반영해 로컬 HEAD는 2f0ad20에 남아 있다. 다음 작업 전 원격과 대조하고 이미 게시한 변경과 기존 클라이언트 미커밋 작업을 구분한다.
 
 ### 새 세션에서 시작하기
 
@@ -309,6 +309,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-45 | game/language.gd, help.gd, map_controls.gd, tools/economy.mjs, web/atlas.js에서 시간·국고·왕실 툴팁, 지도 생성, 저장 및 자동 정지 메시지, 접근성 이름을 영어로 표시. 번역이 없는 과거 사건은 원문 유지. |
 | 2026-12-20 | MAP-13 | game/route_panel.gd, trade_hint.gd, atlas.gd에 양방향 전체 화물 내역과 선택 강조, 운송량·확대 비율에 따른 길 굵기 추가. 게임 날짜·시간으로 화살표 위치를 결정한다. 클릭, Esc 닫기, 언어 전환, 정지·진행·재정지를 Edge --desktop --routes로 검증했다. |
 | 2026-12-20 | MAP-14~15 | game/inland.gd와 inland/에 Twemoji 동물·통나무와 갱구를 추가하고 해안·길·도시와 거리를 검사한다. 지형 화면에만 표시. README, web/index.html에 출처와 라이선스 기재. Node 30건, Godot UI 실패 0, 웹 빌드, Edge --desktop --language --routes --saves --sea와 --legacy-map 통과. |
+| 2026-12-21 | QA-09 | 4fe7448의 Linux 검사에서 실행 환경의 기본 언어 차이로 날짜·교역로 6건 실패. 3d6392c에서 tools/ui_test.gd에 한국어 초기화와 영어 확인 추가. 로컬 --language en 및 ko 실패 0. [Pages 배포](https://github.com/phy-ce/econ-sim/actions/runs/50641096080)와 [공개 게임](https://phy-ce.github.io/econ-sim/) Edge --desktop --pages --language --routes --legacy-map --sea 통과. 한영 전환·새로고침, 기존 7개와 새 10개 지역 간 왕복, 교역로 클릭과 정지·재개·재정지, 세금·증축·저장 복원 확인. 여러 시드의 장기 균형과 번역이 없는 구형 사건은 남아 있다. |
 
 ### 세션을 마칠 때
 
