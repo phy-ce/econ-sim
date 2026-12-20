@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-21 공개 검증 완료 · PC-22 로컬 검증 완료**
+**2026-12-20 · PC-22 공개 검증 완료 · PC-23 로컬 검증 완료**
 
-다음 작업은 PC-23 · 기존 웹판의 자산·지분 조회와 대조하고 왕국별 저택·금융가 보유 시설 탐색을 연결하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-24 · 저택·금융가의 계층별 지분 구성과 자산 단위 정보를 연결하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -19,6 +19,8 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 ```
 
 ## 이식 방향과 코드 위치
+
+이식과 PC 검증을 마치면 월드맵 그래픽을 보강하고 지역 수를 늘린다. 무료 에셋의 출처, 수정 및 재배포 조건과 필요한 저작자 표기를 저장소에 남긴다. 기존 7개 지역 저장본을 유지하고 신규 월드의 지역 수를 늘릴 때 지도 마스크·시드 생성·교역망·경제 초기화와 저장 복원을 함께 검증한다. 모바일 전용 작업은 보류한다.
 
 사용자가 선택한 방식은 **Godot에서 기존 TypeScript 경제 엔진을 호출하는 웹 버전**이다. 기존 React 게임은 동작 비교용으로 남겨 둔다. GDScript나 C++로 경제 계산을 다시 작성하는 작업은 정해지지 않았다.
 
@@ -277,6 +279,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-20 | 3671b41 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50513460008) 및 공개 Edge --desktop --pages --quotes 통과. game/region_panel.gd, tools/{browser_test.mjs,ui_test.gd}, README.md에서 시세 선택을 탐색 기록에 넣고 정렬 기준과 방향을 복원한다. 저장 전후 원본 국고 잔액도 비교한다. Godot UI, Node 20건, 웹 빌드와 로컬 Edge PC 통합 검사 통과. 공구 선택 후 뒤로 가기에서 곡물·기준가 대비 내림차순을 확인했다. 긴 목록 중간의 복원은 별도 검증이 필요하다. |
 | 2026-12-20 | PC-21 | d94bd8d [배포](https://github.com/phy-ce/econ-sim/actions/runs/50513745133) 및 공개 Edge PC 통합 검사 통과. game/region_panel.gd, tools/{ui_test.gd,browser_test.mjs}에서 시세표 데이터가 늦게 도착하면 응답 후 스크롤을 복원한다. Godot UI에서 24개 항목을 늦게 전달하고 240px 복원 확인. Node 20건, 웹 빌드, 로컬 Edge --desktop --quote-scroll 통과. 처음 브라우저 검사는 행 사이를 눌러 선택을 놓쳤으므로 행 중앙을 누르고 선택 지역과 앞으로 가기를 검증하도록 수정했다. 정밀 기기 선택 전후에 같은 목록 위치를 확인했다. |
 | 2026-12-20 | PC-22 | 37227fe [배포](https://github.com/phy-ce/econ-sim/actions/runs/50514031595) 및 공개 Edge --desktop --pages --quote-scroll 통과. game/{region_panel,population,industry}.gd와 tools/ui_test.gd에서 가계·산업 응답이 늦을 때도 목록을 채운 뒤 위치를 복원한다. 이전 지역 응답 무시와 가계 185px·보유 시설 200px 복원 확인. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --quote-scroll --people --industry --facility 통과. 기존 웹판의 세부 자산·상품 조회, 창 배치·언어, 장기 플레이 검증은 남아 있다. |
+| 2026-12-20 | PC-23 | 2a4105b [배포](https://github.com/phy-ce/econ-sim/actions/runs/50543965229) 및 공개 Edge --desktop --pages --quote-scroll --people --industry --facility 통과. game/{trends,management,owner_list}.gd, tools/{trends,management.test,browser_test}.mjs, tools/ui_test.gd에서 왕국별 저택·금융가의 현재 보유 시설과 지대·레벨을 구분하고 산업 창으로 연결한다. Godot UI, Node 21건, 웹 빌드와 로컬 Edge --desktop --owners에서 동부 삼림 저택 3곳·29레벨·지대 1곳 및 산업 창 연결 확인. |
 
 ### 세션을 마칠 때
 

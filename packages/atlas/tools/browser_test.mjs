@@ -563,6 +563,16 @@ try {
   await sleep(500)
   await click('#step')
   await wait('day advance after restore', async () => (await evaluate(snapshot))[1] !== saved[1])
+  if(process.argv.includes('--owners')){
+    await click('[data-page="trends"]')
+    await sleep(500)
+    await evaluate("atlasTrend('royal:assets')")
+    await sleep(550)
+    await press({x:1219,y:306})
+    await capture('pc-owners',{x:849,y:145,width:454,height:578,scale:1})
+    await press({x:1045,y:402})
+    await capture('pc-owner-facility',{x:0,y:100,width:390,height:630,scale:1})
+  }
   if(process.argv.includes('--charts')){
     const advance=async(days,month)=>{
       await evaluate(`for(let i=0;i<${days};i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))`)

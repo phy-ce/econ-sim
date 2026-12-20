@@ -1,4 +1,4 @@
-import {CLASS_DEFS,POP_CLASSES,GOOD_IDS,GOODS,BUILDING_TYPES} from '../../sim/src/index.ts'
+import {CLASS_DEFS,POP_CLASSES,GOOD_IDS,GOODS,BUILDING_TYPES,isOwnerBuilding,holdingsOf,playerCompany} from '../../sim/src/index.ts'
 
 const options=[
   {id:'royal',name:'왕국 종합'},
@@ -60,5 +60,18 @@ export function trends(w,selection='royal'){
     ticks.push(point.tick)
     realms.forEach((realm,i)=>realm.values.push(rows[i]))
   }
-  return {topic,kind,options,labels,units,ticks,realms}
+  const result={topic,kind,options,labels,units,ticks,realms}
+  if(topic==='royal:assets'){
+    result.home=playerCompany(w).kingdomId
+    const regions=new Map(w.regions.map(r=>[r.id,r]))
+    result.owners=w.buildings.filter(b=>isOwnerBuilding(b.typeId)).map(b=>{
+      const r=regions.get(b.regionId)
+      const holdings=holdingsOf(w,b)
+      const rent=holdings.filter(h=>h.kind==='rent').length
+      const levels=holdings.reduce((sum,h)=>h.kind==='rent'?sum:sum+(h.building.owners?.[b.id]??0),0)
+      return {id:b.id,type:b.typeId,realm:r.kingdomId,region:r.id,name:r.name,
+        count:holdings.length-rent,rent,levels}
+    }).sort((a,b)=>b.levels-a.levels||a.id-b.id)
+  }
+  return result
 }

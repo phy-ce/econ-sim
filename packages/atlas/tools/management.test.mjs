@@ -106,6 +106,21 @@ test('all budget breakdowns reconcile with weekly lines without issuing commands
   assert.equal(JSON.stringify(w),before)
 })
 
+test('live owner totals exclude rent and work before monthly sampling',()=>{
+  const w=createWorld(42)
+  const before=JSON.stringify(w)
+  const {owners,home}=trends(w,'royal:assets')
+  assert.equal(home,playerCompany(w).kingdomId)
+  assert.ok(owners.some(b=>b.realm===home && b.type==='manor' && b.rent))
+  for(const owner of owners){
+    const owned=w.buildings.filter(b=>b.owners?.[owner.id]>0 && b.id!==owner.id && b.level>0)
+    assert.equal(owner.count,owned.length)
+    assert.equal(owner.levels,owned.reduce((n,b)=>n+b.owners[owner.id],0))
+  }
+  assert.equal(trends(w,'royal').owners,undefined)
+  assert.equal(JSON.stringify(w),before)
+})
+
 test('monthly trends separate continental goods from kingdom occupations',()=>{
   const w=createWorld(42)
   for(let i=0;i<30;i++)step(w)

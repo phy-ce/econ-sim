@@ -222,6 +222,7 @@ func update(key: String, values: Dictionary):
 				signature = "trends"
 				fields.chart = preload("res://trends.gd").new()
 				fields.chart.requested.connect(func(topic): action.emit(["trend_topic",topic]))
+				fields.chart.visit.connect(visit_building)
 				body.add_child(fields.chart)
 			fields.chart.set_history(data)
 

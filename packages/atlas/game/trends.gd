@@ -5,6 +5,9 @@ const Art = preload("res://visuals.gd")
 var picture := Art.picture("royal-crown",44)
 const COLORS = preload("res://map_controls.gd").REALMS
 signal requested(topic: String)
+signal visit(region: int, facility: int)
+var holdings := Button.new()
+var owners := preload("res://owner_list.gd").new()
 var topics := OptionButton.new()
 const KINDS := {"royal":"왕국","class":"직종","good":"상품","building":"건물","labor":"노동"}
 const ROYAL_ICONS := {"construction":"b-builder","assets":"b-finance","budget":"coin","productivity":"farmer"}
@@ -53,6 +56,14 @@ func _ready():
 	add_child(subject)
 	subject.add_child(picture)
 	subject.add_child(topics)
+	subject.add_child(holdings)
+	holdings.text = "보유 시설"
+	holdings.toggle_mode = true
+	holdings.custom_minimum_size.y = 34
+	holdings.toggled.connect(func(_on): redraw())
+	Art.hint(holdings,"현재 보유 시설","왕국별 저택과 금융가가 지분을 갖거나 지대를 받는 시설을 봅니다. 첫 월말 전에도 확인할 수 있습니다.")
+	add_child(owners)
+	owners.visit.connect(visit.emit)
 	topics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topics.fit_to_longest_item = false
 	topics.clip_text = true
@@ -125,6 +136,8 @@ func set_history(data: Dictionary):
 	Art.hint(selector,KINDS[data.kind]+" 통계",explanation)
 	if history.get("topic") != data.topic: cursor = -1
 	history = data
+	holdings.visible = data.topic == "royal:assets" and data.has("owners")
+	if not holdings.visible: holdings.set_pressed_no_signal(false)
 	if legend.get_child_count() != data.realms.size():
 		for child in legend.get_children():
 			legend.remove_child(child)
@@ -169,6 +182,15 @@ func format_value(value: float) -> String:
 
 func redraw():
 	if history.is_empty(): return
+	owners.visible = holdings.visible and holdings.button_pressed
+	selector.visible = not owners.visible
+	period_buttons[0].get_parent().visible = not owners.visible
+	date.visible = not owners.visible
+	if owners.visible:
+		plot.hide()
+		legend.hide()
+		owners.update_view(history)
+		return
 	for i in period_buttons.size():
 		period_buttons[i].set_pressed_no_signal(i == period)
 	last = history.ticks.size()-1

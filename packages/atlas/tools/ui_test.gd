@@ -459,6 +459,21 @@ func run():
 	var negative = office.fields.chart.legend.get_child(0)
 	check(negative.get_meta("bar") == Vector2(0.25,0) and negative.get_meta("hint")[1].contains("+ƒ2"),"signed bar and previous delta")
 	check(office.fields.chart.selector.item_count == 2,"replace indicators within a category")
+	assets.home = 2
+	assets.owners = [{"id":42,"type":"manor","name":"도시","region":2,"realm":2,"count":3,"levels":7,"rent":1}]
+	office.update("trends",assets)
+	office.fields.chart.holdings.button_pressed = true
+	var owner_list = office.fields.chart.owners
+	check(owner_list.realm.get_selected_id() == 2 and owner_list.rows.get_child(0).text.contains("지대 1곳"),"home owner holdings")
+	owner_list.realm.select(0)
+	owner_list.render()
+	check(owner_list.empty.visible and not owner_list.rows.get_child(0).visible,"empty kingdom clears owners")
+	owner_list.realm.select(1)
+	owner_list.render()
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	owner_list.rows.get_child(0).pressed.emit()
+	check(sent.pop_back() == ["building",2,42],"open owner's industry")
+	office.open("trends")
 	var goods_series := series.duplicate(true)
 	goods_series.merge({"kind":"good","topic":"good:grain","labels":["가격","공급"],"units":["percent","amount"],
 		"realms":[{"id":0,"name":"대륙 전체","values":[[90,120],[110,111]]}]},true)
