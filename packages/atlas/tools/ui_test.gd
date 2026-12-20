@@ -14,6 +14,8 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	# The CI runner and local desktop may have different OS locales.
+	preload("res://language.gd").select("ko")
 	var trade = preload("res://trade_hint.gd")
 	var line := Curve2D.new()
 	line.add_point(Vector2.ZERO)
@@ -81,6 +83,9 @@ func run():
 	check(sent.pop_back() == ["load_slot","manual"],"manual slot")
 	hud.saves.hide()
 	hud.set_language("en")
+	check(clock.set_calendar(360,0) == "Y2 M1 D1  00:00","English year start")
+	check(trade.describe(road,towns,{})[1].contains("No cargo in transit."),"English empty route")
+	check(trade.describe(road,towns,cargo)[1].contains("+1 more"),"English trade summary")
 	var route_panel := preload("res://route_panel.gd").new()
 	root.add_child(route_panel)
 	route_panel.index = 0
