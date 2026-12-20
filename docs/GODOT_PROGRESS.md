@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-23 공개 검증 완료 · PC-24 로컬 검증 완료**
+**2026-12-20 · PC-24 공개 검증 완료 · PC-25 로컬 검증 완료**
 
-다음 작업은 PC-25 · 가계 쪽에서 보유 중인 저택·금융가를 역으로 찾고 0.1% 미만 비율을 구분하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-26 · 시장의 상품별 생산·소비 건물 목록에 소유주·지역 검색과 수량·레벨·가동률·손익 정렬을 옮기는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -281,6 +281,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-22 | 37227fe [배포](https://github.com/phy-ce/econ-sim/actions/runs/50514031595) 및 공개 Edge --desktop --pages --quote-scroll 통과. game/{region_panel,population,industry}.gd와 tools/ui_test.gd에서 가계·산업 응답이 늦을 때도 목록을 채운 뒤 위치를 복원한다. 이전 지역 응답 무시와 가계 185px·보유 시설 200px 복원 확인. Godot UI, Node 20건, 웹 빌드 및 Edge --desktop --quote-scroll --people --industry --facility 통과. 기존 웹판의 세부 자산·상품 조회, 창 배치·언어, 장기 플레이 검증은 남아 있다. |
 | 2026-12-20 | PC-23 | 2a4105b [배포](https://github.com/phy-ce/econ-sim/actions/runs/50543965229) 및 공개 Edge --desktop --pages --quote-scroll --people --industry --facility 통과. game/{trends,management,owner_list}.gd, tools/{trends,management.test,browser_test}.mjs, tools/ui_test.gd에서 왕국별 저택·금융가의 현재 보유 시설과 지대·레벨을 구분하고 산업 창으로 연결한다. Godot UI, Node 21건, 웹 빌드와 로컬 Edge --desktop --owners에서 동부 삼림 저택 3곳·29레벨·지대 1곳 및 산업 창 연결 확인. |
 | 2026-12-20 | PC-24 | 7d114a1 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50585085345)와 공개 Edge --desktop --pages --owners 통과. game/{atlas,industry,population,region_panel,owner_groups}.gd와 tools/{management,management.test,browser_test}.mjs, tools/ui_test.gd, README.md에서 저택·금융가의 지분을 계층별로 합산하고 가계로 연결했다. Godot UI, Node 22건, 웹 빌드와 Edge --desktop --owners --holders에서 동부 삼림 저택 하급 귀족 64.02% 선택, 해당 가계 열기, 뒤로 지분 화면 복원 확인. 가계에서 소수 계층이 0.0%로 표시되는 부분은 다음 절에서 수정한다. |
+| 2026-12-20 | PC-25 | dde5416 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50586665858)와 공개 Edge --desktop --pages --owners --holders 통과. game/{atlas,region_panel,population,household_detail,time_controls,share_ring}.gd, tools/{population,management.test,browser_test}.mjs와 tools/ui_test.gd에서 지역 직종별 보유 지분과 금융가 이동, 뒤로 복원을 추가했다. 전체 지역 좌수를 분모로 계산하며 소수 비중을 <0.1%로 구분한다. Godot UI, Node 23건, 웹 빌드 및 Edge --desktop --owners --holders --portfolio 통과. 동부 삼림 하급 귀족에서 금융가 지분 87.68%와 복원 확인. |
 
 ### 세션을 마칠 때
 

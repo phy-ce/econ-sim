@@ -5,6 +5,7 @@ const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 const CLASS_COLORS := {"unskilled":Color("76ddbd"),"farmer":Color("f7ca71"),"skilled":Color("87b9ff"),"expert":Color("f28f78"),"gentry":Color("c2a0ef"),"peasant":Color("aed575"),"capitalist":Color("ef98c0"),"aristocrat":Color("72cdda")}
 signal market_requested(id: String)
+signal facility_requested(region_id: int, building_id: int)
 signal reveal(detail: Control)
 signal content_ready
 var region := 0
@@ -14,7 +15,7 @@ var page := 0
 var rows := VBoxContainer.new()
 var ring := preload("res://share_ring.gd").new()
 var expanded := ""
-var restore_goods := false
+var restore_section := -1
 var signature := ""
 
 func _ready():
@@ -48,24 +49,24 @@ func select_region(id: int):
 	region = id
 	data = {}
 	expanded = ""
-	restore_goods = false
+	restore_section = -1
 	if not id: page = 0
 	change_page(page)
 	requested.emit(id)
 
-func showing_goods() -> bool:
-	if page != 0 or expanded.is_empty(): return false
+func selected_section() -> int:
+	if page != 0 or expanded.is_empty(): return 0
 	for i in rows.get_child_count()/2:
 		var details = rows.get_child(i*2+1)
-		if details.visible: return details.consumed.visible
-	return false
+		if details.visible: return details.section
+	return 0
 
 func update_view(values: Dictionary):
 	if values.id != region or not region: return
-	var first := data.is_empty()
+	var first := data.is_empty() and restore_section < 0
 	data = values
 	render()
-	if first and expanded and page == 0 and not restore_goods: reveal_selected()
+	if first and expanded and page == 0: reveal_selected()
 	content_ready.emit()
 
 func expand(id: String):
@@ -126,6 +127,7 @@ func render():
 			else:
 				var info := preload("res://household_detail.gd").new()
 				info.market_requested.connect(market_requested.emit)
+				info.facility_requested.connect(facility_requested.emit)
 				rows.add_child(info)
 	if data.is_empty(): return
 	if page == 1:
@@ -148,16 +150,17 @@ func render():
 		var h: Dictionary = entries[i]
 		var entry: Button = rows.get_child(i*2)
 		var details := rows.get_child(i*2+1)
-		entry.text = "%s   %s명   %.1f%%" % [h.name,UI.number(h.size),100*h.size/maxf(total,1)]
+		var share: float = 100*h.size/maxf(total,1)
+		entry.text = "%s   %s명   %s" % [h.name,UI.number(h.size),UI.percent(share)]
 		Art.hint(entry,h.name,ring.description(i))
 		entry.get_child(0).value = 100*h.size/maxf(total,1)
 		entry.set_pressed_no_signal(h.id == expanded)
 		details.visible = h.id == expanded
 		if not details.visible: continue
-		if restore_goods:
-			details.select(1)
-			restore_goods = false
-		details.update_view(h,entry.get_child(0).value)
+		if restore_section >= 0:
+			details.select(restore_section)
+			restore_section = -1
+		details.update_view(h,share)
 
 func money(value) -> String:
 	return "ƒ%.2f" % value if value != null else "—"

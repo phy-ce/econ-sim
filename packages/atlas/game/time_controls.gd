@@ -167,6 +167,11 @@ func set_calendar(tick: int, hour: int) -> String:
 	fit_line(calendar)
 	return calendar.text
 
+static func percent(value: float) -> String:
+	if value > 0 and value < 0.1: return "<0.1%"
+	if value > 99.9 and value < 100: return ">99.9%"
+	return "%.1f%%" % value
+
 static func number(value: float) -> String:
 	if absf(value) < 999.5: return full_number(value)
 	var scaled := absf(value)

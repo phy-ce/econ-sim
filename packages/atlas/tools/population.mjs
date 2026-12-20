@@ -1,5 +1,34 @@
 import {CLASS_DEFS, GOODS, SKILLS, marketWageTargets, regionUnemployment, subsistenceWage} from '../../sim/src/index.ts'
 import {wageDirection} from '../../client/src/wageDirection.ts'
+import {usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
+
+// The denominator includes all investors, even those living in other regions.
+function portfolios(world,regionId){
+  const funds=new Map()
+  for(const pop of world.pops){
+    if(!pop.fund)continue
+    for(const [i,id] of pop.fund.id.entries()){
+      const units=pop.fund.u[i]
+      if(!(units>0))continue
+      const fund=funds.get(id)??{total:0,local:new Map()}
+      funds.set(id,fund)
+      fund.total+=units
+      if(pop.regionId===regionId)fund.local.set(pop.prof,(fund.local.get(pop.prof)??0)+units)
+    }
+  }
+  const result=new Map()
+  for(const b of world.buildings){
+    const fund=funds.get(b.id)
+    if(!fund?.local.size || !usesOwnerUnits(b))continue
+    const region=world.regions.find(r=>r.id===b.regionId)
+    for(const [prof,units] of fund.local){
+      const list=result.get(prof)??[]
+      list.push({id:b.id,region:b.regionId,name:region.name,type:b.typeId,units,share:units/fund.total,nav:b.nav??null})
+      result.set(prof,list)
+    }
+  }
+  return result
+}
 
 // One reader per active world. Sample targets weekly like RegionWages.
 export function populationReader() {
@@ -30,7 +59,9 @@ export function populationReader() {
       for (const [key, value] of Object.entries(p.incomeBreakdown)) totals[key] = (totals[key] ?? 0) + value
       sources.set(p.prof, totals)
     }
+    const assets=portfolios(world,id)
     const households = Object.values(region.households).filter(h => h.population >= 0.5).map(h => ({
+      portfolio:assets.get(h.skill)??[],
       id:h.skill, name:CLASS_DEFS[h.skill].name, size:h.population, sol:h.sol, food:h.food,
       fulfillment:h.fulfillment, income:h.incomeEma/h.population, cash:h.lastIncome,
       spend:h.lastSpend, savings:h.savings, sources:sources.get(h.skill) ?? null,

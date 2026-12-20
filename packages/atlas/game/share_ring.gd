@@ -39,7 +39,7 @@ func sector(point: Vector2) -> int:
 
 func description(i: int) -> String:
 	var item: Dictionary = entries[i]
-	return "%s  ·  %.1f%%\n%s" % [item.value,100.0*item.size/total,item.explanation]
+	return "%s  ·  %s\n%s" % [item.value,UI.percent(100.0*item.size/total),item.explanation]
 
 func point_at(point: Vector2):
 	hovered = sector(point)
@@ -72,6 +72,6 @@ func _draw():
 		draw_arc(center,RADIUS-12,start+gap,start+arc-gap,maxi(4,ceili(arc*24)),color.lightened(0.15) if focus else color,32 if focus else 24,true)
 		start += arc
 	var title: String = entries[hovered].get("short",entries[hovered].name) if hovered >= 0 else caption
-	var value: String = "%.1f%%" % (100*entries[hovered].size/total) if hovered >= 0 else total_text
+	var value: String = UI.percent(100*entries[hovered].size/total) if hovered >= 0 else total_text
 	draw_string(UI.FONT,center+Vector2(-38,-3),title,HORIZONTAL_ALIGNMENT_CENTER,76,12,Art.SOFT)
 	draw_string(UI.FONT,center+Vector2(-38,16),value,HORIZONTAL_ALIGNMENT_CENTER,76,13 if value.length()>6 else 15,Art.GOLD)

@@ -219,6 +219,7 @@ func command(args:Array):
 			command(["pick",args[1],true])
 			details.set_tab(3)
 			details.industry.select_region(chosen,int(args[2]))
+			if args.size() > 3: details.industry.page = int(args[3])
 			return
 		"household":
 			if chosen == int(args[1]): remember_detail()

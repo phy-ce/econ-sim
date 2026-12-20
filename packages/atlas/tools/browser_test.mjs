@@ -578,6 +578,16 @@ try {
       await press({x:137,y:521})
       await sleep(650)
       await capture('pc-owner-household',{x:0,y:100,width:400,height:630,scale:1})
+      if(process.argv.includes('--portfolio')){
+        await press({x:237,y:444})
+        await capture('pc-portfolio',{x:0,y:100,width:400,height:630,scale:1})
+        await press({x:125,y:625})
+        await sleep(550)
+        await capture('pc-finance-holders',{x:0,y:100,width:400,height:630,scale:1})
+        await navigate('back')
+        await sleep(550)
+        await capture('pc-portfolio-return',{x:0,y:100,width:400,height:630,scale:1})
+      }
       await navigate('back')
       await sleep(600)
       await capture('pc-holders-return',{x:0,y:100,width:400,height:630,scale:1})

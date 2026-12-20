@@ -292,7 +292,17 @@ func run():
 	people.update_view(household_data)
 	for i in 4: await process_frame
 	check(panel.scroll.scroll_vertical == 185 and panel.pending_scroll.is_empty(),"restore delayed household scroll")
-	check(panel.tab == 2 and people.expanded == "farmer" and people.showing_goods(),"restore consumption view")
+	check(panel.tab == 2 and people.expanded == "farmer" and people.selected_section()==1,"restore consumption view")
+	var detail = people.rows.get_child(1)
+	var investor = family.duplicate()
+	investor.portfolio = [{"id":59,"region":1,"name":"마을","type":"finance","units":2,"share":0.0003,"nav":1.2}]
+	detail.update_view(investor,0.03)
+	detail.select(2)
+	check(detail.population.text.contains("<0.1%") and detail.portfolio.get_child(0).text.contains("<0.1%"),"small nonzero shares")
+	detail.portfolio.get_child(0).pressed.emit()
+	check(sent.pop_back()==["building",1,59,4] and panel.navigation_state().section==2,"household opens fund shares")
+	detail.update_view(family,5)
+	check(detail.section == 0 and not detail.tabs.get_child(2).visible,"hide empty portfolio")
 	people.change_page(1)
 	check(not ring.visible,"no population shares on wages")
 	people.rows.get_child(1).pressed.emit()

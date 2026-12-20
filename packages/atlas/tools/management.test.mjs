@@ -122,6 +122,22 @@ test('owner groups count units rather than people and separate legacy weights',(
   assert.equal(industry(w,other.regionId,other.id).holders,null)
 })
 
+test('household stakes include the full fund denominator across regions',()=>{
+  const w=createWorld(42)
+  const finance=w.buildings.find(b=>b.typeId==='finance')
+  const a=w.pops.find(p=>p.size>10)
+  const b=w.pops.find(p=>p.regionId!==a.regionId && p.size>10)
+  for(const p of w.pops)delete p.fund
+  a.fund={id:[finance.id],u:[2]}
+  b.fund={id:[finance.id],u:[8]}
+  const read=populationReader()
+  const holding=()=>read(w,a.regionId).households.find(item=>item.id===a.prof).portfolio
+  assert.equal(holding()[0].share,0.2)
+  assert.equal(holding()[0].id,finance.id)
+  delete a.fund
+  assert.deepEqual(holding(),[])
+})
+
 test('live owner totals exclude rent and work before monthly sampling',()=>{
   const w=createWorld(42)
   const before=JSON.stringify(w)

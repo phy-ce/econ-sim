@@ -1,6 +1,9 @@
 extends VBoxContainer
 
 signal market_requested(id: String)
+signal facility_requested(region: int, id: int)
+var portfolio := VBoxContainer.new()
+var section := 0
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 const SOURCES := {"wages":"임금","dividends":"배당","rent":"지대","sales":"판매","welfare":"복지","other":"기타"}
@@ -26,7 +29,7 @@ func _ready():
 	population.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	population.add_theme_font_size_override("font_size",12)
 	add_child(tabs)
-	for title in ["하루 수지","소비 상품"]:
+	for title in ["하루 수지","소비 상품","지분"]:
 		var b := Button.new()
 		b.text = title
 		b.toggle_mode = true
@@ -54,12 +57,39 @@ func _ready():
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_font_size_override("font_size",12)
 	consumed.add_child(items)
+	add_child(portfolio)
+	Art.hint(tabs.get_child(2),"보유 지분","이 지역의 같은 직종 주민이 가진 저택과 금융가 지분을 합산합니다.")
 	select(0)
 
 func select(index: int):
+	section = index
 	cash.visible = index == 0
 	consumed.visible = index == 1
-	for i in 2: tabs.get_child(i).set_pressed_no_signal(i == index)
+	portfolio.visible = index == 2
+	for i in 3: tabs.get_child(i).set_pressed_no_signal(i == index)
+
+func show_portfolio(assets: Array):
+	tabs.get_child(2).visible = not assets.is_empty()
+	if assets.is_empty() and section == 2: select(0)
+	while portfolio.get_child_count() < assets.size():
+		var b := Button.new()
+		b.custom_minimum_size.y = 40
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(func(): facility_requested.emit(b.get_meta("region"),b.get_meta("facility")))
+		portfolio.add_child(b)
+	for i in portfolio.get_child_count():
+		var b: Button = portfolio.get_child(i)
+		b.visible = i < assets.size()
+		if not b.visible: continue
+		var item: Dictionary = assets[i]
+		b.set_meta("region",int(item.region))
+		b.set_meta("facility",int(item.id))
+		Art.badge(b,"b-"+item.type,26)
+		var title: String = item.name + (" 저택" if item.type == "manor" else " 금융가")
+		b.text = title+"  "+UI.percent(item.share*100)
+		var details := "보유 %.3f좌" % item.units
+		if item.get("nav") != null: details += "\n좌당 ƒ%.3f  ·  평가액 ƒ%s" % [item.nav,UI.full_number(item.units*item.nav)]
+		Art.hint(b,title,details+"\n누르면 이 시설의 전체 지분 구성을 봅니다.")
 
 func show_source():
 	breakdown.visible = false
@@ -73,7 +103,8 @@ func show_source():
 	current_source = ""
 
 func update_view(h: Dictionary, share: float):
-	population.text = "비중 %.1f%%  ·  식량 %.0f%%  ·  수요 충족 %.0f%%" % [share,h.food*100,h.fulfillment*100]
+	show_portfolio(h.get("portfolio",[]))
+	population.text = "비중 %s  ·  식량 %.0f%%  ·  수요 충족 %.0f%%" % [UI.percent(share),h.food*100,h.fulfillment*100]
 	income.text = "ƒ" + UI.number(h.cash)
 	costs.text = "ƒ" + UI.number(h.spend)
 	Art.hint(income,"세후 소득  ·  ƒ"+UI.full_number(h.cash),"이 계층이 하루 동안 받은 소득에서 세금을 뺀 금액입니다.")

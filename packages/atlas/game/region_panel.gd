@@ -135,6 +135,7 @@ func _ready():
 	industry.research.connect(research.emit)
 	industry.report.market_requested.connect(open_market)
 	households.market_requested.connect(open_market)
+	households.facility_requested.connect(func(id,facility): action.emit(["building",id,facility,4]))
 	households.reveal.connect(reveal_household)
 	households.content_ready.connect(content_ready.bind(2))
 	industry.content_ready.connect(content_ready.bind(3))
@@ -316,7 +317,7 @@ func navigation_state() -> Dictionary:
 				"sort_by":chart.quotes.sort_by,"descending":chart.quotes.descending,
 				"producers":chart.producer_toggle.button_pressed,"consumers":chart.consumer_toggle.button_pressed})
 		2:
-			view.merge({"page":households.page,"expanded":households.expanded,"goods":households.showing_goods()})
+			view.merge({"page":households.page,"expanded":households.expanded,"section":households.selected_section()})
 		3:
 			view.merge({"facility":industry.selected,"page":industry.page})
 	return view
@@ -338,7 +339,7 @@ func restore_navigation(view: Dictionary):
 		2:
 			households.change_page(view.page)
 			households.expanded = view.expanded
-			households.restore_goods = view.goods
+			households.restore_section = view.section if view.expanded and view.page == 0 else -1
 			households.render()
 		3:
 			industry.select_region(selected,view.facility)
@@ -359,7 +360,7 @@ func restore_scroll(view: Dictionary):
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if view.tab == 1 and (chart.metric != view.metric or scope != view.scope or chart.good != view.good): return
-	if view.tab == 2 and (households.page != view.page or households.expanded != view.expanded or households.showing_goods() != view.goods): return
+	if view.tab == 2 and (households.page != view.page or households.expanded != view.expanded or households.selected_section() != view.section): return
 	if view.tab == 3 and (industry.page != view.page or industry.selected != view.facility): return
 	if selected == region_id and tab == view.tab: scroll.scroll_vertical = view.scroll
 
