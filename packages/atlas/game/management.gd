@@ -47,6 +47,7 @@ const ACCOUNT_HELP := {
 	"interest":"왕실이 국채로 빌린 돈에 대해 내는 이자입니다. 빚이 많거나 이율이 높을수록 지출이 늘어납니다."
 }
 var page := "research"
+var loaded_page := ""
 const ACCOUNT_ICONS := {"tax":"coin","wages":"expert","stateFirms":"b-admin","build":"ev-build","welfare":"ev-famine","tariffs":"m-ship","goods":"tools","interest":"ev-seize","mint":"private-purse"}
 var tabs := {}
 var scroll := ScrollContainer.new()
@@ -108,7 +109,7 @@ func _ready():
 	scroll.add_child(body)
 	body.add_theme_constant_override("separation",10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grip.attach(self)
+	grip.attach(self,"management")
 
 func button(parent: Control, caption: String, callback: Callable) -> Button:
 	var b := Button.new()
@@ -174,6 +175,7 @@ func close():
 
 func open(key: String):
 	if locked: return
+	loaded_page = ""
 	if key != page: expanded_law = ""
 	compare_policy = ""
 	cancel_id = -1
@@ -200,8 +202,21 @@ func clear(keep: Control = null):
 		body.remove_child(child)
 		child.queue_free()
 
+func refresh_language():
+	if not visible or page != loaded_page: return
+	if page == "research":
+		var query: String = fields.search.input.text if fields.has("search") else ""
+		signature = ""
+		research()
+		if not query.is_empty() and fields.has("search"):
+			fields.search.input.text = query
+			fields.search.refresh(query)
+	elif page in ["budget","laws","politics","projects","news","trends"]:
+		update(page,data)
+
 func update(key: String, values: Dictionary):
 	if not visible or page != key: return
+	loaded_page = key
 	data = values
 	match page:
 		"research": research()
@@ -238,7 +253,7 @@ func tech_links(title: String, ids: Array):
 	body.add_child(links)
 	fields[title] = links
 	for id in ids:
-		button(links,techs[id].name + " · " + tech_status(id),choose_tech.bind(id))
+		button(links,tr(techs[id].name) + " · " + tr(tech_status(id)),choose_tech.bind(id))
 
 func filter_tech(key: String):
 	tech_filter = key
@@ -271,10 +286,10 @@ func update_path():
 		var id: String = fields.path[i]
 		var cost := maxf(0,techs[id].cost - data.progress.get(id,0))
 		remaining += cost
-		fields.path_links[id].text = "%d. %s · %s · %s점" % [i+1,techs[id].name,tech_status(id),UI.number(cost)]
-	fields.path_summary.text = "목표까지 남은 연구 %d개 · %s점" % [fields.path.size(),UI.number(remaining)]
+		fields.path_links[id].text = tr("%d. %s · %s · %s점") % [i+1,tr(techs[id].name),tr(tech_status(id)),UI.number(cost)]
+	fields.path_summary.text = tr("목표까지 남은 연구 %d개 · %s점") % [fields.path.size(),UI.number(remaining)]
 	if data.points > 0:
-		fields.path_summary.text += "\n지난주 속도로 약 %d주" % ceili(remaining/data.points)
+		fields.path_summary.text += tr("\n지난주 속도로 약 %d주") % ceili(remaining/data.points)
 
 func graph_detail(id: String):
 	selected_tech = id
@@ -283,10 +298,10 @@ func graph_detail(id: String):
 	collect_path(id,route)
 	var remaining := 0.0
 	for step in route: remaining += maxf(0,techs[step].cost-data.progress.get(step,0))
-	fields.graph_name.text = tech.name + "  ·  " + tech_status(id)
-	fields.graph_cost.text = "목표까지 %s점" % UI.number(remaining)
+	fields.graph_name.text = tr(tech.name) + "  ·  " + tr(tech_status(id))
+	fields.graph_cost.text = tr("목표까지 %s점") % UI.number(remaining)
 	fields.graph_cost.visible = remaining > 0
-	Art.hint(fields.graph_name,tech.name,"\n".join(tech.unlocks) if tech.unlocks else "추가 해금 없음")
+	Art.hint(fields.graph_name,tech.name,"\n".join(tech.unlocks.map(func(t): return tr(t))) if tech.unlocks else tr("추가 해금 없음"))
 
 func show_graph():
 	graph_open = true
@@ -301,15 +316,15 @@ func research_graph():
 		var header := row()
 		fields.graph_name = cell(header,"")
 		fields.graph_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var back := button(header,"상세 보기",func(): choose_tech(selected_tech))
-		Art.hint(back,"기술 상세","선택한 기술의 연구 비용과 해금 효과를 봅니다. 연구는 상세 화면에서 시작합니다.")
+		var back := button(header,tr("상세 보기"),func(): choose_tech(selected_tech))
+		Art.hint(back,tr("기술 상세"),tr("선택한 기술의 연구 비용과 해금 효과를 봅니다. 연구는 상세 화면에서 시작합니다."))
 		fields.graph = preload("res://tech_graph.gd").new()
 		body.add_child(fields.graph)
 		var footer := row()
 		fields.graph_cost = cell(footer,"")
-		var guide := cell(footer,"경로 안내  ?")
+		var guide := cell(footer,tr("경로 안내  ?"))
 		guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		Art.hint(guide,"기술 연결도","위에서 아래로 이어집니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다. 기술을 눌러 경로를 비교하세요.")
+		Art.hint(guide,tr("기술 연결도"),tr("위에서 아래로 이어집니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다. 기술을 눌러 경로를 비교하세요."))
 		fields.graph.selected.connect(graph_detail)
 		fields.graph.configure(techs,data,selected_tech)
 	else:
@@ -332,24 +347,24 @@ func research():
 		signature = JSON.stringify([data.known,data.current,data.available,selected_tech,tech_filter])
 		clear()
 		var stats := row()
-		fields.literacy = Art.stat(stats,"문해력","b-school",Label.new(),"인구수를 반영한 왕국의 평균 문해력입니다.")
-		fields.known = Art.stat(stats,"완료","ev-research",Label.new(),"완료한 기술 수와 전체 기술 수입니다. 완료 필터로 해금한 기술을 확인하세요.")
-		fields.rate = Art.stat(stats,"지난주","expert",Label.new(),"지난주 획득한 연구점입니다. 남은 기간은 이 속도가 유지된다고 가정한 추정치입니다.")
+		fields.literacy = Art.stat(stats,tr("문해력"),"b-school",Label.new(),tr("인구수를 반영한 왕국의 평균 문해력입니다."))
+		fields.known = Art.stat(stats,"완료","ev-research",Label.new(),tr("완료한 기술 수와 전체 기술 수입니다. 완료 필터로 해금한 기술을 확인하세요."))
+		fields.rate = Art.stat(stats,tr("지난주"),"expert",Label.new(),tr("지난주 획득한 연구점입니다. 남은 기간은 이 속도가 유지된다고 가정한 추정치입니다."))
 		if data.current and data.current != selected_tech:
-			fields.active = button(body,"진행 중  ·  " + techs[data.current].name,choose_tech.bind(data.current))
+			fields.active = button(body,tr("진행 중  ·  ") + tr(techs[data.current].name),choose_tech.bind(data.current))
 		fields.search = preload("res://catalog_search.gd").new()
 		body.add_child(fields.search)
 		var entries := []
 		for id in techs:
 			var entry: Dictionary = techs[id]
-			entries.append({"id":id,"label":entry.name + " · " + tech_status(id),
-				"text":entry.name + " " + " ".join(entry.unlocks)})
-		fields.search.configure("전체 기술명·연구 효과 검색",entries)
+			entries.append({"id":id,"label":tr(entry.name) + " · " + tr(tech_status(id)),
+				"text":entry.name+" "+preload("res://language.gd").translated(entry.name)+" "+" ".join(entry.unlocks+entry.get("unlocksEn",[]))})
+		fields.search.configure(tr("전체 기술명·연구 효과 검색"),entries)
 		fields.search.picked.connect(choose_tech)
 		var filters := row()
 		fields.filters = {}
 		for key in groups:
-			var b := button(filters,"%s %d" % [key,groups[key].size()],filter_tech.bind(key))
+			var b := button(filters,"%s %d" % [tr(key),groups[key].size()],filter_tech.bind(key))
 			b.add_theme_font_size_override("font_size",12)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.toggle_mode = true
@@ -366,17 +381,17 @@ func research():
 		var picker := row()
 		picker.add_child(list)
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		fields.graph_button = button(picker,"연결도",show_graph)
-		Art.hint(fields.graph_button,"기술 연결도","전체 기술의 선행 조건과 후속 기술을 한눈에 확인합니다. 기술 선택만으로는 연구가 바뀌지 않습니다.")
+		fields.graph_button = button(picker,tr("연결도"),show_graph)
+		Art.hint(fields.graph_button,tr("기술 연결도"),tr("전체 기술의 선행 조건과 후속 기술을 한눈에 확인합니다. 기술 선택만으로는 연구가 바뀌지 않습니다."))
 		for id in groups[tech_filter]:
-			list.add_item(techs[id].name + "  ·  " + tech_status(id))
+			list.add_item(tr(techs[id].name) + "  ·  " + tr(tech_status(id)))
 			list.set_item_metadata(list.item_count-1,id)
 			if id == selected_tech: list.select(list.item_count-1)
 		list.item_selected.connect(func(i):
 			selected_tech = list.get_item_metadata(i)
 			open("research"))
 		var tech: Dictionary = techs[selected_tech]
-		Art.hint(list,tech.name,"연구 효과\n" + "\n".join(tech.unlocks) if tech.unlocks else "필요 연구점 %s점" % UI.number(tech.cost))
+		Art.hint(list,tech.name,tr("연구 효과\n") + "\n".join(tech.unlocks.map(func(t): return tr(t))) if tech.unlocks else tr("필요 연구점 %s점") % UI.number(tech.cost))
 		fields.progress = Art.meter(Art.MINT)
 		fields.progress.max_value = tech.cost
 		body.add_child(fields.progress)
@@ -384,13 +399,13 @@ func research():
 		fields.points = cell(controls,"")
 		fields.points.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var active: bool = data.current == selected_tech
-		var title := "연구 중단" if active else ("연구 변경" if data.current else "연구 시작")
+		var title := tr("연구 중단") if active else (tr("연구 변경") if data.current else tr("연구 시작"))
 		var start := button(controls,title,change_research.bind(null if active else selected_tech))
 		start.custom_minimum_size.x = 94
 		if not active: Art.primary(start)
 		start.disabled = not active and selected_tech not in data.available
 		if start.disabled: start.text = tech_status(selected_tech)
-		Art.hint(start,tech.name,"현재까지 쌓은 연구점은 유지됩니다." if active else ("선행 기술을 먼저 완료하세요." if start.disabled and selected_tech not in data.known else title))
+		Art.hint(start,tech.name,tr("현재까지 쌓은 연구점은 유지됩니다.") if active else (tr("선행 기술을 먼저 완료하세요.") if start.disabled and selected_tech not in data.known else title))
 		if tech.unlocks.size():
 			var rewards := HFlowContainer.new()
 			body.add_child(rewards)
@@ -408,13 +423,13 @@ func research():
 	update_path()
 	fields.literacy.text = "%.1f%%" % (data.literacy*100)
 	fields.known.text = "%d / %d" % [data.known.size(),techs.size()]
-	fields.rate.text = "%.1f점" % data.points
+	fields.rate.text = tr("%.1f점") % data.points
 	var total: float = techs[selected_tech].cost
 	var done: float = total if selected_tech in data.known else data.progress.get(selected_tech,0)
 	fields.progress.value = done
-	fields.points.text = UI.number(done) + " / " + UI.number(total) + "점"
+	fields.points.text = UI.number(done) + " / " + UI.number(total) + tr("점")
 	if data.current == selected_tech and data.points > 0:
-		fields.points.text += "    ·    약 %d주 남음" % ceili((total-done)/data.points)
+		fields.points.text += tr("    ·    약 %d주 남음") % ceili((total-done)/data.points)
 
 func change_research(id):
 	tech_filter = "전체"
@@ -476,7 +491,7 @@ func projects():
 	var jobs := project_list()
 	var ids := []
 	for j in jobs: ids.append([j.id,j.paused,j.target])
-	var next := JSON.stringify([ids,cancel_id,private_projects,project_filter,project_sort])
+	var next := JSON.stringify([TranslationServer.get_locale(),ids,cancel_id,private_projects,project_filter,project_sort])
 	if signature != next:
 		signature = next
 		clear()
@@ -489,24 +504,24 @@ func projects():
 			b.set_pressed_no_signal(lane == private_projects)
 			fields.lanes.append(b)
 		var menus := row()
-		project_menu(menus,["전체 공사","신축","증축","중지","배정 대기"],project_filter,false)
-		project_menu(menus,["배정순","진행률순","비용순","기간순"],project_sort,true)
+		project_menu(menus,[tr("전체 공사"),tr("신축"),tr("증축"),"중지",tr("배정 대기")],project_filter,false)
+		project_menu(menus,[tr("배정순"),tr("진행률순"),tr("비용순"),tr("기간순")],project_sort,true)
 		fields.received = line("",13)
-		Art.hint(fields.received,"오늘 배정한 건설점","선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다.")
+		Art.hint(fields.received,tr("오늘 배정한 건설점"),tr("선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다."))
 		if ids.is_empty():
-			if project_filter: line("조건에 맞는 공사가 없습니다.")
-			else: line("진행 중인 민간 공사가 없습니다." if private_projects else "자국 지역을 선택해 공사를 시작하세요.")
+			if project_filter: line(tr("조건에 맞는 공사가 없습니다."))
+			else: line(tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요."))
 		for i in ids.size():
 			var j: Dictionary = jobs[i]
 			body.add_child(HSeparator.new())
 			var head := row()
 			fields["head%d" % i] = head
 			head.add_child(Art.picture("b-"+j.type,42))
-			var name_label := cell(head,"%s  %d레벨\n%s · %s" % [j.name,j.levels,cities[int(j.region)-1].name,"증축" if j.target else "신축"])
+			var name_label := cell(head,tr("%s  %d레벨\n%s · %s") % [tr(j.name),j.levels,tr(cities[int(j.region)-1].name),tr("증축") if j.target else tr("신축")])
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields["pct%d" % i] = Label.new()
 			head.add_child(fields["pct%d" % i])
-			var details := button(head,"상세",toggle_project.bind(i,j.id))
+			var details := button(head,tr("상세"),toggle_project.bind(i,j.id))
 			details.toggle_mode = true
 			details.set_pressed_no_signal(project_details.has(j.id))
 			details.visible = cancel_id != j.id
@@ -518,46 +533,46 @@ func projects():
 			fields[i].add_theme_color_override("font_color",Art.CORAL if cancel_id == j.id else Art.SOFT)
 			var group := row()
 			if private_projects:
-				button(group,"지역 보기",jump.bind(int(j.region)))
-				if j.target: button(group,"건물 보기",visit_building.bind(int(j.region),int(j.target)))
+				button(group,tr("지역 보기"),jump.bind(int(j.region)))
+				if j.target: button(group,tr("건물 보기"),visit_building.bind(int(j.region),int(j.target)))
 				continue
 			if cancel_id == j.id:
-				button(group,"유지",confirm_project.bind(-1))
-				button(group,"공사 취소 확정",cancel_project.bind(int(j.id)))
+				button(group,tr("공사 유지"),confirm_project.bind(-1))
+				button(group,tr("공사 취소 확정"),cancel_project.bind(int(j.id)))
 				continue
 			if project_sort == 0 and project_filter == 0:
 				for offset in [-1,1]:
 					var move := button(group,"↑" if offset < 0 else "↓",order.bind({"type":"moveConstruction","constructionId":j.id,"index":i+offset}))
 					move.disabled = i+offset < 0 or i+offset >= ids.size()
-					Art.hint(move,"배정 순서 변경","앞쪽 공사부터 일일 한도까지 건설점을 배정합니다. 중지한 공사는 건너뜁니다.")
+					Art.hint(move,tr("배정 순서 변경"),tr("앞쪽 공사부터 일일 한도까지 건설점을 배정합니다. 중지한 공사는 건너뜁니다."))
 			button(group,"재개" if j.paused else "중지",order.bind({"type":"pauseConstruction","constructionId":j.id,"paused":not j.paused}))
-			if j.target: button(group,"건물",visit_building.bind(int(j.region),int(j.target)))
+			if j.target: button(group,tr("건물"),visit_building.bind(int(j.region),int(j.target)))
 			else: button(group,"지역",jump.bind(int(j.region)))
 			button(group,"취소",confirm_project.bind(int(j.id)))
 			for control in group.get_children(): control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fields.lanes[0].text = "왕실 %d / %d" % [data.jobs.size(),data.limit]
-	fields.lanes[1].text = "민간 %d건" % data.privateJobs.size()
+	fields.lanes[0].text = tr("왕실 %d / %d") % [data.jobs.size(),data.limit]
+	fields.lanes[1].text = tr("민간 %d건") % data.privateJobs.size()
 	var received = data.privatePoints if private_projects else data.royalPoints
-	fields.received.text = "전체 배정  ·  기록 없음" if received == null else "오늘 전체 배정 %.1f점" % received
-	if project_filter: fields.received.text += "    ·    표시 %d건" % jobs.size()
+	fields.received.text = tr("전체 배정  ·  기록 없음") if received == null else tr("오늘 전체 배정 %.1f점") % received
+	if project_filter: fields.received.text += tr("    ·    표시 %d건") % jobs.size()
 	for i in ids.size():
 		var j: Dictionary = jobs[i]
-		var status := "중지" if j.paused else ("한도 도달" if j.capped else ("대기" if j.today == 0 else ""))
+		var status := tr("중지") if j.paused else (tr("한도 도달") if j.capped else (tr("대기") if j.today == 0 else ""))
 		fields["bar%d" % i].value = j.progress*100
 		fields["pct%d" % i].text = "%d%%" % floori(j.progress*100)
 		if status: fields["pct%d" % i].text += "\n" + status
-		fields[i].text = "%d일째  ·  ƒ%s  ·  %.1f / %.1f점" % [j.days,UI.number(j.spent),j.points,j.required]
-		if j.today != null: fields[i].text += "  ·  오늘 +%.1f점" % j.today
-		var hint: String = fields[i].text + "\n일일 한도 %.1f점  ·  남은 작업 %.1f점" % [j.dailyLimit,maxf(0,j.required-j.points)]
-		if j.paused: hint += "\n재개할 때까지 새 건설점을 받지 않습니다."
-		elif j.capped: hint += "\n오늘 받을 수 있는 건설점을 모두 받았습니다."
-		elif j.today == null: hint += "\n오늘 배정 기록이 없습니다."
-		elif j.today == 0: hint += "\n오늘 받은 건설점이 없습니다. 공사 순서와 가용 건설점을 확인하세요."
+		fields[i].text = tr("%d일째  ·  ƒ%s  ·  %.1f / %.1f점") % [j.days,UI.number(j.spent),j.points,j.required]
+		if j.today != null: fields[i].text += tr("  ·  오늘 +%.1f점") % j.today
+		var hint: String = fields[i].text + tr("\n일일 한도 %.1f점  ·  남은 작업 %.1f점") % [j.dailyLimit,maxf(0,j.required-j.points)]
+		if j.paused: hint += tr("\n재개할 때까지 새 건설점을 받지 않습니다.")
+		elif j.capped: hint += tr("\n오늘 받을 수 있는 건설점을 모두 받았습니다.")
+		elif j.today == null: hint += tr("\n오늘 배정 기록이 없습니다.")
+		elif j.today == 0: hint += tr("\n오늘 받은 건설점이 없습니다. 공사 순서와 가용 건설점을 확인하세요.")
 		for node in [fields["head%d" % i],fields["details%d" % i],fields["bar%d" % i]]:
 			Art.hint(node,j.name,hint)
 		if cancel_id == j.id:
-			fields[i].text = "취소하면 투입한 ƒ%s를 잃습니다." % UI.number(j.spent)
-			if j.escrow > 0: fields[i].text += " 예치금 ƒ%s는 반환됩니다." % UI.number(j.escrow)
+			fields[i].text = tr("취소하면 투입한 ƒ%s를 잃습니다.") % UI.number(j.spent)
+			if j.escrow > 0: fields[i].text += tr(" 예치금 ƒ%s는 반환됩니다.") % UI.number(j.escrow)
 
 func toggle_project(index: int, id: int):
 	fields[index].visible = fields["details%d" % index].button_pressed
@@ -593,7 +608,7 @@ func policy_preview():
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.toggle_mode = true
 			fields[key] = b
-		line("주간 순수지  ·  현재 대비 증감  ·  비교 전용",12).add_theme_color_override("font_color",Art.SOFT)
+		line(tr("주간 순수지  ·  현재 대비 증감  ·  비교 전용"),12).add_theme_color_override("font_color",Art.SOFT)
 		for i in 5:
 			fields[i] = line("")
 			var bar := Control.new()
@@ -603,19 +618,19 @@ func policy_preview():
 			fields["net%d" % i] = bar
 	fields.cash.text = "ƒ" + UI.number(data.cash)
 	fields.debt.text = "ƒ" + UI.number(data.debt)
-	Art.hint(fields.cash,"국고  ·  ƒ"+UI.full_number(data.cash),"현재 왕실이 보유한 현금입니다.")
-	Art.hint(fields.debt,"국채  ·  ƒ"+UI.full_number(data.debt),"왕실이 빌린 돈 중 아직 갚지 않은 금액입니다.")
-	Art.hint(fields.treasury,"순자금  ·  ƒ"+UI.full_number(data.cash-data.debt),"국고에서 국채를 뺀 금액입니다.\n신용 한도 ƒ%s 중 ƒ%s를 더 빌릴 수 있습니다." % [UI.full_number(data.credit),UI.full_number(maxf(0,data.credit-data.debt))])
+	Art.hint(fields.cash,tr("국고  ·  ƒ")+UI.full_number(data.cash),tr("현재 왕실이 보유한 현금입니다."))
+	Art.hint(fields.debt,tr("국채  ·  ƒ")+UI.full_number(data.debt),tr("왕실이 빌린 돈 중 아직 갚지 않은 금액입니다."))
+	Art.hint(fields.treasury,tr("순자금  ·  ƒ")+UI.full_number(data.cash-data.debt),tr("국고에서 국채를 뺀 금액입니다.\n신용 한도 ƒ%s 중 ƒ%s를 더 빌릴 수 있습니다.") % [UI.full_number(data.credit),UI.full_number(maxf(0,data.credit-data.debt))])
 	fields.credit_bar.value = 100.0*data.debt/maxf(1,data.credit)
-	fields.treasury.text = "순자금 ƒ%s\n신용 한도 ƒ%s  ·  남은 한도 ƒ%s" % [
+	fields.treasury.text = tr("순자금 ƒ%s\n신용 한도 ƒ%s  ·  남은 한도 ƒ%s") % [
 		UI.number(data.cash-data.debt),UI.number(data.credit),UI.number(maxf(0,data.credit-data.debt))]
 	for key in ["tax","wages","welfare"]: fields[key].set_pressed_no_signal(key == compare_policy)
 	for i in 5:
 		var net: float = data.netByLevel[compare_policy][i]
 		var change: float = net - data.net
 		var active: bool = int(data.steps[compare_policy]) == i+1
-		fields[i].text = "%d단계  ·  ƒ%s" % [i+1,UI.number(net)]
-		fields[i].text += "  ·  현재" if active else "  (%s%s)" % ["+" if change>0 else "",UI.number(change)]
+		fields[i].text = tr("%d단계  ·  ƒ%s") % [i+1,UI.number(net)]
+		fields[i].text += tr("  ·  현재") if active else "  (%s%s)" % ["+" if change>0 else "",UI.number(change)]
 		fields[i].add_theme_color_override("font_color",UI.GOLD if active else UI.TEXT)
 		fields["net%d" % i].queue_redraw()
 
@@ -641,11 +656,11 @@ func budget():
 			fields.detail.building.connect(visit_building)
 			fields.detail.region.connect(jump)
 			body.add_child(fields.detail)
-		fields.detail.update_view(data.detail,BUDGET[data.detail.key],LAW_EFFECTS)
-		var explanation: String = ACCOUNT_HELP[data.detail.key]
+		fields.detail.update_view(data.detail,tr(BUDGET[data.detail.key]),LAW_EFFECTS)
+		var explanation: String = tr(ACCOUNT_HELP[data.detail.key])
 		if data.detail.key == "tax":
-			explanation = "징수율은 부과한 세금 중 실제로 걷을 수 있는 비율입니다. 인구에 비해 행정력이 높을수록 올라갑니다."
-		Art.hint(fields.detail.summary,BUDGET[data.detail.key],explanation+"\n주간 예상 ƒ%s  ·  세부 합계 ƒ%s" % [UI.full_number(data.detail.preview),UI.full_number(data.detail.weekly)])
+			explanation = tr("징수율은 부과한 세금 중 실제로 걷을 수 있는 비율입니다. 인구에 비해 행정력이 높을수록 올라갑니다.")
+		Art.hint(fields.detail.summary,tr(BUDGET[data.detail.key]),explanation+tr("\n주간 예상 ƒ%s  ·  세부 합계 ƒ%s") % [UI.full_number(data.detail.preview),UI.full_number(data.detail.weekly)])
 		return
 	if compare_policy:
 		policy_preview()
@@ -658,8 +673,8 @@ func budget():
 		fields.total = cell(net,"")
 		fields.total.add_theme_font_size_override("font_size",17)
 		fields.total.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		fields.compare = button(net,"단계 비교·한도",compare_budget.bind("tax"))
-		Art.hint(fields.compare,"예산 비교","정책을 바꾸지 않고 5단계 예상 수지와 남은 신용 한도를 봅니다.")
+		fields.compare = button(net,tr("단계 비교·한도"),compare_budget.bind("tax"))
+		Art.hint(fields.compare,tr("예산 비교"),tr("정책을 바꾸지 않고 5단계 예상 수지와 남은 신용 한도를 봅니다."))
 		var flow := row()
 		for side in ["income","expense"]:
 			var ring := preload("res://share_ring.gd").new()
@@ -670,7 +685,7 @@ func budget():
 			fields[side] = ring
 		fields.balance = Art.meter(Art.MINT,Art.CORAL)
 		body.add_child(fields.balance)
-		line("정책 단계  ·  선택 즉시 적용",12).add_theme_color_override("font_color",Art.SOFT)
+		line(tr("정책 단계  ·  선택 즉시 적용"),12).add_theme_color_override("font_color",Art.SOFT)
 		for key in ["tax","wages","welfare"]:
 			var group := row()
 			Art.hint(cell(group,BUDGET[key]),BUDGET[key],ACCOUNT_HELP[key])
@@ -697,21 +712,21 @@ func budget():
 			amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			amount.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			fields["amount_"+item.key] = amount
-	fields.total.text = "예상 순수지\nƒ" + UI.number(data.net)
-	Art.hint(fields.total,"주간 예상 순수지  ·  ƒ"+UI.full_number(data.net),"주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다.")
+	fields.total.text = tr("예상 순수지\nƒ") + UI.number(data.net)
+	Art.hint(fields.total,tr("주간 예상 순수지  ·  ƒ")+UI.full_number(data.net),tr("주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다."))
 	fields.total.add_theme_color_override("font_color",Art.MINT if data.net >= 0 else Art.CORAL)
 	var slices := {"income":[],"expense":[]}
 	for item in data.lines:
 		if item.weekly == 0: continue
 		var side := "income" if item.weekly > 0 else "expense"
-		slices[side].append({"id":item.key,"name":BUDGET[item.key],"size":absf(item.weekly),
-			"short":"국영 손익" if item.key == "stateFirms" else BUDGET[item.key],
-			"value":"ƒ"+UI.full_number(item.weekly),"explanation":ACCOUNT_HELP[item.key]})
+		slices[side].append({"id":item.key,"name":tr(BUDGET[item.key]),"size":absf(item.weekly),
+			"short":tr("국영 손익") if item.key == "stateFirms" else tr(BUDGET[item.key]),
+			"value":"ƒ"+UI.full_number(item.weekly),"explanation":tr(ACCOUNT_HELP[item.key])})
 	for side in slices:
 		var amount := absf(data[side])
 		var ring = fields[side]
 		ring.total_text = "ƒ"+UI.number(amount)
-		ring.summary = "ƒ"+UI.full_number(amount)+"\n"+("이번 주에 국고로 들어올 예상 금액입니다." if side == "income" else "이번 주에 국고에서 나갈 예상 금액입니다.")
+		ring.summary = "ƒ"+UI.full_number(amount)+"\n"+(tr("이번 주에 국고로 들어올 예상 금액입니다.") if side == "income" else tr("이번 주에 국고에서 나갈 예상 금액입니다."))
 		ring.update_view(slices[side],"")
 	fields.balance.value = 100.0*data.income/maxf(0.001,data.income+absf(data.expense))
 	for key in data.steps:
@@ -720,14 +735,14 @@ func budget():
 			b.set_pressed_no_signal(i+1 == int(data.steps[key]))
 			var estimate: float = data.netByLevel[key][i]
 			var diff := estimate - float(data.net)
-			Art.hint(b,"%s %d단계" % [BUDGET[key],i+1],"주간 순수지 ƒ%s\n현재 대비 %sƒ%s\n선택하면 바로 적용됩니다." % [
+			Art.hint(b,tr("%s %d단계") % [tr(BUDGET[key]),i+1],tr("주간 순수지 ƒ%s\n현재 대비 %sƒ%s\n선택하면 바로 적용됩니다.") % [
 				UI.full_number(estimate),"+" if diff>0 else "",UI.full_number(diff)])
 	for item in data.lines:
 		var amount: Button = fields["amount_"+item.key]
 		fields["swatch_"+item.key].modulate.a = 0.2 if item.weekly == 0 else 1.0
 		amount.text = "ƒ" + UI.number(item.weekly)
 		for control in [fields["link_"+item.key],amount]:
-			Art.hint(control,BUDGET[item.key]+"  ·  주간 ƒ"+UI.full_number(item.weekly),ACCOUNT_HELP[item.key]+"\n누르면 세부 내역을 봅니다.")
+			Art.hint(control,tr(BUDGET[item.key])+tr("  ·  주간 ƒ")+UI.full_number(item.weekly),tr(ACCOUNT_HELP[item.key])+tr("\n누르면 세부 내역을 봅니다."))
 		amount.add_theme_color_override("font_color",Color("f7af90") if item.weekly < 0 else Color("a6e2bb"))
 
 func toggle_law(key: String):
@@ -737,32 +752,32 @@ func toggle_law(key: String):
 		fields["law_"+id].set_pressed_no_signal(expanded_law == id)
 
 func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
-	var text: String = LAW_EFFECTS[opt.id]
+	var text: String = tr(LAW_EFFECTS[opt.id])
 	if key == "welfare" and opt.id != "none":
-		text += " 귀족과 자본가는 제외됩니다."
+		text += tr(" 귀족과 자본가는 제외됩니다.")
 	var pending = policy.get("pending")
 	if policy.current == opt.id:
-		return text + ("\n취소하면 심의 중인 개정안을 철회합니다." if pending else "")
+		return text + (tr("\n취소하면 심의 중인 개정안을 철회합니다.") if pending else "")
 	var active: bool = pending != null and pending.to == opt.id
 	if not active:
-		text += "\n심의 기간 %d일" % data.lawDays
-		if pending: text += " · 기존 안건을 교체합니다."
-	if opt.get("tech") and not opt.unlocked: text += "\n필요 기술 · " + techs[opt.tech].name
+		text += tr("\n심의 기간 %d일") % data.lawDays
+		if pending: text += tr(" · 기존 안건을 교체합니다.")
+	if opt.get("tech") and not opt.unlocked: text += tr("\n필요 기술 · ") + tr(techs[opt.tech].name)
 	if opt.threshold != null:
-		text += "\n금융가 자산 비율 %.0f%% 이상 필요" % (opt.threshold*100)
+		text += tr("\n금융가 자산 비율 %.0f%% 이상 필요") % (opt.threshold*100)
 	var groups := {}
 	for reaction in opt.reactions:
 		var points: int = reaction.points
 		if not groups.has(points): groups[points] = []
-		groups[points].append(reaction.name)
+		groups[points].append(tr(reaction.name))
 	if not groups.is_empty():
-		text += "\n\n심의 중인 안의 승인도 영향" if active else "\n\n제안 시 승인도 영향"
+		text += tr("\n\n심의 중인 안의 승인도 영향") if active else tr("\n\n제안 시 승인도 영향")
 		for points in groups:
-			text += "\n%+d점   %s" % [points," · ".join(groups[points])]
+			text += tr("\n%+d점   %s") % [points," · ".join(groups[points])]
 	return text
 
 func laws():
-	var states := []
+	var states := [TranslationServer.get_locale()]
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		states.append([policy.current,policy.get("pending")])
@@ -775,18 +790,18 @@ func laws():
 		var assets := row()
 		assets.add_child(Art.picture("b-finance",38))
 		fields.ratio = cell(assets,"")
-		Art.hint(fields.ratio,"금융가 자산 비율","저택과 금융가의 자산 합계 중 금융가의 몫입니다. 세법 변경과 투자 대상 확대 시 심의가 끝나는 날에도 조건을 충족해야 합니다.")
+		Art.hint(fields.ratio,tr("금융가 자산 비율"),tr("저택과 금융가의 자산 합계 중 금융가의 몫입니다. 세법 변경과 투자 대상 확대 시 심의가 끝나는 날에도 조건을 충족해야 합니다."))
 		fields.asset_bar = Art.meter(Art.GOLD)
 		body.add_child(fields.asset_bar)
 		for key in LAW_TYPES:
 			var policy: Dictionary = data[key]
 			var pending = policy.get("pending")
-			var header := button(body,LAW_TYPES[key][0] + "    ·    " + LAW_NAMES[policy.current],toggle_law.bind(key))
+			var header := button(body,tr(LAW_TYPES[key][0]) + "    ·    " + tr(LAW_NAMES[policy.current]),toggle_law.bind(key))
 			Art.badge(header,{"tax":"coin","invest":"private-purse","welfare":"ev-famine"}[key],36)
 			header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			header.toggle_mode = true
 			header.set_pressed_no_signal(key == expanded_law)
-			Art.hint(header,LAW_NAMES[policy.current],LAW_EFFECTS[policy.current] + "\n누르면 개정안을 비교할 수 있습니다.")
+			Art.hint(header,tr(LAW_NAMES[policy.current]),tr(LAW_EFFECTS[policy.current]) + tr("\n누르면 개정안을 비교할 수 있습니다."))
 			fields["law_"+key] = header
 			if pending: fields[key] = line("")
 			var options := VBoxContainer.new()
@@ -799,28 +814,28 @@ func laws():
 				var id: String = opt.id
 				var current: bool = id == policy.current
 				var active: bool = pending != null and pending.to == id
-				var caption: String = LAW_NAMES[id]
+				var caption: String = tr(LAW_NAMES[id])
 				fields[id] = cell(group,caption)
 				fields[id].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				var explanation := law_hint(key,policy,opt)
 				Art.hint(fields[id],caption,explanation)
 				if opt.get("tech") and not opt.unlocked:
 					var tech_button := button(group,techs[opt.tech].name,choose_tech.bind(opt.tech))
-					Art.hint(tech_button,caption,explanation + "\n누르면 연구 화면으로 이동합니다.")
+					Art.hint(tech_button,caption,explanation + tr("\n누르면 연구 화면으로 이동합니다."))
 				else:
-					var title := "개정 중" if active else ("취소" if current and pending else ("현행" if current else ("개정" if opt.eligible else "잠김")))
+					var title := tr("개정 중") if active else ("취소" if current and pending else ("현행" if current else (tr("개정") if opt.eligible else "잠김")))
 					var b := button(group,title,order.bind({"type":LAW_TYPES[key][1],"law":id}))
 					Art.hint(b,caption,explanation)
 					b.disabled = active or (current and not pending) or not opt.eligible
-	fields.ratio.text = "금융가 자산 비율 %.1f%%" % (data.financeRatio*100)
+	fields.ratio.text = tr("금융가 자산 비율 %.1f%%") % (data.financeRatio*100)
 	fields.asset_bar.value = data.financeRatio*100
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		if policy.has("pending"):
 			var remaining := maxi(0,int(policy.pending.endTick - data.tick))
-			fields[key].text = "%s 개정까지 %d일%s" % [LAW_NAMES[policy.pending.to],remaining,"" if policy.get("pendingOk",true) else " · 조건 미달"]
+			fields[key].text = tr("%s 개정까지 %d일%s") % [tr(LAW_NAMES[policy.pending.to]),remaining,"" if policy.get("pendingOk",true) else tr(" · 조건 미달")]
 	for opt in data.welfare.options:
-		fields[opt.id].text = LAW_NAMES[opt.id] + "  ·  주 ƒ" + UI.number(absf(opt.weekly))
+		fields[opt.id].text = tr(LAW_NAMES[opt.id]) + tr("  ·  주 ƒ") + UI.number(absf(opt.weekly))
 
 const NEWS_TYPES := {"all":"모든 유형","research":"연구","laws":"법률","budget":"예산","building":"건물","region":"지역","company":"회사","other":"기타"}
 
@@ -853,26 +868,26 @@ func show_company(id):
 	action.emit(["news_company",id])
 
 func company_view(company):
-	var next := "company:" + JSON.stringify(company.facilities if company else null)
+	var next := "company:" + TranslationServer.get_locale() + JSON.stringify(company.facilities if company else null)
 	if signature != next:
 		signature = next
 		clear()
-		fields.back = button(body,"소식 목록으로",show_company.bind(null))
+		fields.back = button(body,tr("소식 목록으로"),show_company.bind(null))
 		if not company:
-			line("이 회사의 현재 정보를 찾을 수 없습니다.")
+			line(tr("이 회사의 현재 정보를 찾을 수 없습니다."))
 			return
 		fields.company = line("",16)
 		fields.finance = line("")
-		line("운영 시설 %d곳" % company.facilities.size())
+		line(tr("운영 시설 %d곳") % company.facilities.size())
 		fields.facilities = []
 		for item in company.facilities:
-			var b := button(body,"%s #%d  ·  %d레벨%s" % [item.name,item.id,item.level,"" if item.active else "  ·  중지"],
+			var b := button(body,tr("%s #%d  ·  %d레벨%s") % [preload("res://language.gd").compound(item.name),item.id,item.level,"" if item.active else tr("  ·  중지")],
 				visit_building.bind(int(item.region),int(item.id)))
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields.facilities.append(b)
 	if company:
-		fields.company.text = "%s  ·  %s 왕국 %s" % [company.name,company.kingdom,"국영" if company.state else "민간"]
-		fields.finance.text = "현금 ƒ%s  ·  부채 ƒ%s\n순자금 ƒ%s  ·  지난주 손익 ƒ%s" % [
+		fields.company.text = tr("%s  ·  %s 왕국 %s") % [company.get("nameEn",company.name) if TranslationServer.get_locale() == "en" else company.name,tr(company.kingdom),tr("국영") if company.state else tr("민간")]
+		fields.finance.text = tr("현금 ƒ%s  ·  부채 ƒ%s\n순자금 ƒ%s  ·  지난주 손익 ƒ%s") % [
 			UI.number(company.cash),UI.number(company.debt),UI.number(company.cash-company.debt),UI.number(company.profit)]
 
 func news():
@@ -880,7 +895,7 @@ func news():
 		company_view(data.company)
 		return
 	var category: String = data.get("category","all")
-	var next := JSON.stringify([data.filter,category,data.query,data.unread,data.total,data.events,data.pauseOnDanger])
+	var next := JSON.stringify([TranslationServer.get_locale(),data.filter,category,data.query,data.unread,data.total,data.events,data.pauseOnDanger])
 	if signature == next: return
 	var search_bar: HBoxContainer
 	if fields.has("news_input"):
@@ -903,16 +918,16 @@ func news():
 	fields.news_input = search_bar.get_child(0)
 	fields.applied = data.query
 	var head := row()
-	var pause := button(head,"위험 시 정지",toggle_danger_pause)
+	var pause := button(head,tr("위험 시 정지"),toggle_danger_pause)
 	Art.badge(pause,"bell",20)
 	pause.toggle_mode = true
 	pause.set_pressed_no_signal(data.pauseOnDanger)
-	cell(head,"미확인 %d" % data.unread)
-	var mark := button(head,"모두 읽음",mark_read)
+	cell(head,tr("미확인 %d") % data.unread)
+	var mark := button(head,tr("모두 읽음"),mark_read)
 	mark.disabled = data.unread == 0
-	Art.hint(mark,"자국 소식 모두 읽음","검색과 분류로 숨겨진 자국 소식까지 현재 날짜를 기준으로 읽음 처리합니다.")
-	Art.hint(pause,"왕실 위험 시 자동 정지","왕실에 위험 소식이 오면 시간을 멈춥니다. 연구 완료 시에는 항상 정지합니다.")
-	var filters := {"mine":"자국","unread":"안 읽음","alerts":"경보","all":"전체"}
+	Art.hint(mark,tr("자국 소식 모두 읽음"),tr("검색과 분류로 숨겨진 자국 소식까지 현재 날짜를 기준으로 읽음 처리합니다."))
+	Art.hint(pause,tr("왕실 위험 시 자동 정지"),tr("왕실에 위험 소식이 오면 시간을 멈춥니다. 연구 완료 시에는 항상 정지합니다."))
+	var filters := {"mine":"자국","unread":tr("안 읽음"),"alerts":tr("경보"),"all":"전체"}
 	var bar := row()
 	for key in filters:
 		var b := button(bar,filters[key],filter_news.bind(key))
@@ -929,33 +944,33 @@ func news():
 	menu.item_selected.connect(func(index): request_news({"category":NEWS_TYPES.keys()[index]}))
 	types.add_child(menu)
 	fields.category = menu
-	Art.hint(menu,"소식 유형","소식에서 이동할 수 있는 화면을 기준으로 분류합니다. 이동할 화면이 없는 소식은 기타에서 볼 수 있습니다.")
-	var count := cell(types,"%d건" % data.total)
+	Art.hint(menu,tr("소식 유형"),tr("소식에서 이동할 수 있는 화면을 기준으로 분류합니다. 이동할 화면이 없는 소식은 기타에서 볼 수 있습니다."))
+	var count := cell(types,tr("%d건") % data.total)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if data.query: Art.hint(count,"검색 결과","‘%s’에 해당하는 소식입니다." % data.query)
-	if data.events.is_empty(): line("해당하는 소식이 없습니다.")
+	if data.query: Art.hint(count,tr("검색 결과"),tr("‘%s’에 해당하는 소식입니다.") % data.query)
+	if data.events.is_empty(): line(tr("해당하는 소식이 없습니다."))
 	for event in data.events:
 		body.add_child(HSeparator.new())
 		var tick := int(event.tick)
-		var stamp := "%d년 %d월 %d일" % [1+floori(tick/360.0),1+floori(tick%360/30.0),1+tick%30]
+		var stamp := tr("%d년 %d월 %d일") % [1+floori(tick/360.0),1+floori(tick%360/30.0),1+tick%30]
 		var group := row()
 		var link = event.destination
 		var symbol: String = {"building":"ev-build","research":"ev-research","company":"private-purse","state":"ev-seize"}.get(link.kind if link else "","bell")
 		group.add_child(Art.picture(symbol,26))
-		var date := cell(group,stamp + ("  ·  새 소식" if event.unread else ""))
+		var date := cell(group,stamp + (tr("  ·  새 소식") if event.unread else ""))
 		date.add_theme_color_override("font_color",Art.GOLD if event.unread else Art.SOFT)
 		date.add_theme_font_size_override("font_size",12)
 		if link:
 			match link.kind:
-				"company": button(group,"회사 보기",show_company.bind(int(link.id)))
+				"company": button(group,tr("회사 보기"),show_company.bind(int(link.id)))
 				"region": button(group,"지역 보기",jump.bind(int(link.id)))
 				"building": button(group,"건물 보기",visit_building.bind(int(link.regionId),int(link.id)))
 				"research": button(group,"연구",open.bind("research"))
 				"state": button(group,PAGES[link.tab],open.bind(link.tab))
-		var message := line(event.text)
+		var message := line(event.get("textEn",event.text) if TranslationServer.get_locale() == "en" else event.text)
 		if event.kind != "info": message.add_theme_color_override("font_color",Color("f7af90"))
 	if data.events.size() < data.total:
-		button(body,"더 보기  ·  %d / %d" % [data.events.size(),data.total],more_news)
+		button(body,tr("더 보기  ·  %d / %d") % [data.events.size(),data.total],more_news)
 
 func toggle_danger_pause():
 	action.emit(["danger_pause",not data.pauseOnDanger])

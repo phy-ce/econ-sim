@@ -71,8 +71,10 @@ func present(title: String, text: String, at: Vector2):
 	card.scale = Vector2.ONE*density
 	var width := minf(292,viewport.x/density-20)
 	for label in [heading,copy]: label.size.x = width-26
-	heading.text = title
-	copy.text = text
+	var parts := title.split("  ·  ")
+	for i in parts.size(): parts[i] = tr(parts[i])
+	heading.text = "  ·  ".join(parts)
+	copy.text = tr(text)
 	card.size = Vector2(width,0)
 	card.show()
 	anchor = at

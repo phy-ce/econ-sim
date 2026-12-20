@@ -92,10 +92,10 @@ func render():
 	if page == 0:
 		for h in entries:
 			total += h.size
-			slices.append({"id":h.id,"name":h.name,"size":h.size,"value":UI.full_number(h.size)+"명",
-				"explanation":"생활수준 %.1f  ·  1인 소득 ƒ%.2f" % [h.sol,h.income]})
+			slices.append({"id":h.id,"name":tr(h.name),"size":h.size,"value":UI.full_number(h.size)+tr("명"),
+				"explanation":tr("생활수준 %.1f  ·  1인 소득 ƒ%.2f") % [h.sol,h.income]})
 	ring.total_text = UI.number(total) if total > 0 else ""
-	ring.summary = UI.full_number(total)+"명  ·  아래 목록에서도 계층을 선택할 수 있습니다."
+	ring.summary = UI.full_number(total)+tr("명  ·  아래 목록에서도 계층을 선택할 수 있습니다.")
 	ring.update_view(slices,expanded)
 	var key := JSON.stringify([page,entries.map(func(h): return h.name)])
 	if signature != key:
@@ -131,18 +131,18 @@ func render():
 				rows.add_child(info)
 	if data.is_empty(): return
 	if page == 1:
-		rows.get_child(0).text = "소작 1인 소득  " + money(data.tenant) if entries else "임금 기록 없음"
+		rows.get_child(0).text = tr("소작 1인 소득  ") + money(data.tenant) if entries else tr("임금 기록 없음")
 		var highest := 0.001
 		for w in entries: highest = maxf(highest,w.wage)
 		for i in entries.size():
 			var w: Dictionary = entries[i]
-			var direction := "상승" if w.direction == "up" else ("하락" if w.direction == "down" else "유지")
+			var direction := tr("상승") if w.direction == "up" else (tr("하락") if w.direction == "down" else tr("유지"))
 			var button: Button = rows.get_child(1+i*2)
-			button.text = "%s   ·   실업 %.1f%%\n시장 %s  ·  국영 %s" % [w.name,w.idle*100,money(w.wage),money(w.get("state"))]
+			button.text = tr("%s   ·   실업 %.1f%%\n시장 %s  ·  국영 %s") % [tr(w.name),w.idle*100,money(w.wage),money(w.get("state"))]
 			button.get_child(0).value = 100.0*w.wage/highest
 			button.set_pressed_no_signal(w.id == expanded)
-			var text := "52주 평균 " + money(w.get("average"))
-			if w.has("target"): text += "\n목표 %s  ·  %s" % [money(w.target),direction]
+			var text := tr("52주 평균 ") + money(w.get("average"))
+			if w.has("target"): text += tr("\n목표 %s  ·  %s") % [money(w.target),direction]
 			rows.get_child(2+i*2).text = text
 			rows.get_child(2+i*2).visible = w.id == expanded
 		return
@@ -151,8 +151,8 @@ func render():
 		var entry: Button = rows.get_child(i*2)
 		var details := rows.get_child(i*2+1)
 		var share: float = 100*h.size/maxf(total,1)
-		entry.text = "%s   %s명   %s" % [h.name,UI.number(h.size),UI.percent(share)]
-		Art.hint(entry,h.name,ring.description(i))
+		entry.text = tr("%s   %s명   %s") % [tr(h.name),UI.number(h.size),UI.percent(share)]
+		Art.hint(entry,tr(h.name),ring.description(i))
 		entry.get_child(0).value = 100*h.size/maxf(total,1)
 		entry.set_pressed_no_signal(h.id == expanded)
 		details.visible = h.id == expanded

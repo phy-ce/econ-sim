@@ -11,7 +11,7 @@
 import {
   BUILDING_BY_ID, BUILDING_TYPES, CLASS_DEFS, CONSUMPTION_PER_CAPITA, DEPENDENT_CONSUMPTION, EDUCATION_FLOOR, EDUCATION_RANGE, GOODS, GOOD_IDS,
   HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, MAX_POINTS_PER_LEVEL_DAY, NEEDS, OWNERSHIP_SEATS,
-  OWNER_SEATS_PER_LEVEL, REGIONS, STEP_PROFIT_MULT, BUILD_POINT_FACTOR, INDUSTRIES, INDUSTRY_SKILL_TOL, INDUSTRY_UPPER_INPUT_TOL, industryOf, SKILL_DEFS, SUBSISTENCE, tenantIncomeAtBase, tenantYield, TAX_PEOPLE_PER_LEVEL, TECHS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR,
+  OWNER_SEATS_PER_LEVEL, REGIONS, EXPANDED_REGIONS, STEP_PROFIT_MULT, BUILD_POINT_FACTOR, INDUSTRIES, INDUSTRY_SKILL_TOL, INDUSTRY_UPPER_INPUT_TOL, industryOf, SKILL_DEFS, SUBSISTENCE, tenantIncomeAtBase, tenantYield, TAX_PEOPLE_PER_LEVEL, TECHS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR,
   GATED_GOODS, NEED_LUXURY_FROM, NEED_STANDARD_FROM, PLOT_JITTER, TIER_JITTER, TUNE, WORKFORCE_RATIO, getMethod, goodTechs, needsAt, rawMax, regionPerk, scaleBonus,
   buildPointsOf, TRADING_POST, TRADE_STEP_MULT, TRADE_ESCROW_SHARE, tradeReserveOf,
 } from './data';
@@ -238,8 +238,8 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'regions-kingdoms', category: 'basics', title: t('지역과 왕국', 'Regions and kingdoms'),
-    rule: t('{0}개 지역을 {1}개 왕국이 나눠 갖는다. 지역마다 시장이 하나다. 왕국 분할은 시드로 정한다.', '{1} kingdoms share {0} regions. Each region has one market. The split depends on the seed.'),
-    params: [p('지역 수', 'Regions', () => REGIONS.length), p('왕국 수', 'Kingdoms', () => exampleWorld().kingdoms.length)],
+    rule: t('기존 지도는 {0}개, 확장 지도는 {2}개 지역을 {1}개 왕국이 나눠 갖는다. 지역마다 시장이 하나다. 왕국 분할은 시드로 정한다.', '{1} kingdoms share {0} regions on the classic map or {2} on the expanded map. Each region has one market. The split depends on the seed.'),
+    params: [p('기존 지역 수', 'Classic regions', () => REGIONS.length), p('왕국 수', 'Kingdoms', () => exampleWorld().kingdoms.length), p('확장 지역 수', 'Expanded regions', () => EXPANDED_REGIONS.length)],
     live: {
       pick: [], run: (w) => ({
         bars: w.regions.map((r) => bar(t(`${r.name} · ${kingdomById(w, r.kingdomId).name}`, `${regionNameEn(r.id)} · ${kingdomById(w, r.kingdomId).nameEn}`), Math.round(regionPeople(w, r.id)), 'people')),
@@ -601,7 +601,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     },
     live: {
       pick: ['region'], run: (w, ctx) => {
-        const r = regionOf(w, ctx), def = REGIONS.find((d) => d.id === r.id)!;
+        const r = regionOf(w, ctx), def = EXPANDED_REGIONS.find((d) => d.id === r.id)!;
         return { bars: [bar(t('철 찾음', 'Iron found'), r.deposits.iron, 'level', Math.max(1, def.veins.iron)), bar(t('석탄 찾음', 'Coal found'), r.deposits.coal, 'level', Math.max(1, def.veins.coal)), bar(t('산림', 'Forest'), r.land.forest, 'level')] };
       },
     },

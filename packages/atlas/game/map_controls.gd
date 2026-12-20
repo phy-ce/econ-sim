@@ -4,6 +4,7 @@ extends CanvasLayer
 signal action(args: Array)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
+const Language = preload("res://language.gd")
 const INK := UI.INK
 const GOLD := UI.GOLD
 const TEXT := UI.TEXT
@@ -99,10 +100,12 @@ func _ready():
 	slots.manage.toggle_mode = true
 	locked.append(button("newGame","새 게임",["newGame"],13))
 	button("help","?",["help"],18).toggle_mode = true
+	button("language","EN",["language"],13)
+	set_language(JavaScriptBridge.get_interface("window").atlasLanguage() if OS.has_feature("web") else "ko")
 	Art.hint(slots.help,"도움말","마우스를 항목 위에 잠시 두세요. 터치 화면에서는 ?를 누르고 항목을 선택하세요. 다시 누르면 닫힙니다.")
 	Art.hint(slots.mode0,"지형","숲과 산, 도시와 도로를 봅니다. 지도를 끌어 이동하고 휠로 확대하세요.")
 	Art.hint(slots.mode1,"영토","왕국별 색으로 영토를 구분합니다. 도시의 방패 색은 소속 왕국을 뜻합니다.")
-	Art.hint(slots.mode2,"교역","화살표는 운송 방향과 상대 물량입니다. 지역 선택 후 상품별 발송량과 도착 예정량을 확인하세요.")
+	Art.hint(slots.mode2,"교역","화살표는 운송 방향을, 길 굵기는 양방향 운송량을 나타냅니다. 교역로를 클릭하면 상품별 내역을 볼 수 있습니다.")
 	Art.hint(slots.manage,"왕실 단축키","R 연구    C 공사    B 예산    L 법률\nP 정치    N 소식    T 통계\n같은 키를 다시 누르면 닫힙니다.")
 	Art.hint(slots.regions,"지역 이동","도시로 이동하거나 이전 지도 위치로 돌아갑니다.")
 	Art.hint(slots.reset,"전체 지도","선택을 해제하고 처음 위치와 배율로 돌아갑니다.")
@@ -113,6 +116,15 @@ func _ready():
 	set_locked(true)
 	label("notice",13)
 	label("status",14)
+
+func set_language(code: String):
+	Language.select(code)
+	if pending_news >= 0:
+		var unread := pending_news
+		pending_news = -1
+		update_unread(unread)
+	slots.language.text = "한" if code == "en" else "EN"
+	Art.hint(slots.language,"한국어" if code == "en" else "English","한국어로 전환합니다." if code == "en" else "Switch to English. Some details are still in Korean.")
 
 func set_locked(value: bool):
 	if value:
@@ -149,7 +161,7 @@ func update_unread(count: int):
 	pending_news = count
 	unread_badge.visible = count > 0
 	unread_badge.text = "99+" if count > 99 else str(count)
-	Art.hint(shortcuts.news,"소식  ·  N","미확인 자국 소식 %d건\n왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다." % count)
+	Art.hint(shortcuts.news,"소식  ·  N",tr("미확인 자국 소식 %d건") % count + "\n" + tr("왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다."))
 
 func layout_shortcuts(area: Vector2, x: float, bottom: float, result: Dictionary):
 	if shortcuts.is_empty(): return
@@ -180,8 +192,9 @@ func open_saves(data: Dictionary):
 		if snapshot and snapshot.get("error",false): stamp = "읽기 실패"
 		elif snapshot:
 			var tick := int(snapshot.tick)
-			stamp = "%d년 %d월 %d일" % [1+floori(tick/360.0),1+floori(tick%360/30.0),1+tick%30]
-		saves.add_item(titles[i]+"   ·   "+stamp,i)
+			var pattern := "Y%d M%d D%d" if TranslationServer.get_locale() == "en" else "%d년 %d월 %d일"
+			stamp = pattern % [1+floori(tick/360.0),1+floori(tick%360/30.0),1+tick%30]
+		saves.add_item(tr(titles[i])+"   ·   "+tr(stamp),i)
 		saves.set_item_disabled(i,not snapshot or snapshot.get("error",false))
 	saves.add_separator()
 	saves.add_check_item("매달 별도 슬롯에 자동 저장",3)
@@ -207,7 +220,7 @@ func sync(mode: int, factor: float, seed_value: int):
 	for i in modes.size():
 		modes[i].set_pressed_no_signal(i == mode)
 	slots.zoom.text = "%d%%" % roundi(factor * 100)
-	Art.hint(slots.newGame,"새 게임 · 시드 %d" % seed_value,"새 지도를 생성합니다. 저장하지 않은 진행 상황은 사라집니다.")
+	Art.hint(slots.newGame,tr("새 게임 · 시드 %d") % seed_value,"새 지도를 생성합니다. 저장하지 않은 진행 상황은 사라집니다.")
 
 func show_message(key: String, message: String):
 	slots[key].text = message
@@ -234,8 +247,8 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 	var zoom_y := maxf(104,area.y - (263 if narrow else (240 if area.x <= 1000 else 174)))
 	var text_w := minf(360,area.x-16)
 	var rects := {
-		"newGame":Rect2(area.x-(244 if area.x > 1000 else 116),top,66,40),
-		"help":Rect2(area.x-(174 if area.x > 1000 else 46),top,36,40),
+		"newGame":Rect2(area.x-(260 if area.x > 1000 else 116),top,66,40),
+		"help":Rect2(area.x-(190 if area.x > 1000 else 46),top,36,40),
 		"save":Rect2(save_x,row_y,46,row_h),
 		"restore":Rect2(save_x+50,row_y,70,row_h),
 		"plus":Rect2(zoom_x,zoom_y,42,38),
@@ -255,6 +268,8 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 		tab.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if nav_w < 68 else VERTICAL_ALIGNMENT_CENTER
 		tab.set_meta("px",12 if nav_w < 68 else 14)
 	var result := {}
+	slots.language.visible = area.x > 1000
+	if slots.language.visible: rects.language = Rect2(area.x-150,top,42,40)
 	layout_shortcuts(area,zoom_x,zoom_y-42,result)
 	for key in rects:
 		var node: Control = slots[key]
@@ -270,9 +285,12 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 	return result
 
 func install_cities(cities: Array):
+	var en := TranslationServer.get_locale() == "en"
+	for key in slots:
+		if str(key).begins_with("city"): slots[key].hide()
 	destinations.clear()
 	for city in cities:
-		destinations.add_item("%s  ·  %s 왕국" % [city.name,city.kingdom],int(city.id))
+		destinations.add_item(("%s  ·  %s" if en else "%s  ·  %s 왕국") % [tr(city.name),tr(city.kingdom)],int(city.id))
 	destinations.add_separator()
 	destinations.add_item("이전 위치",100)
 	destinations.add_item("다음 위치",101)
@@ -289,8 +307,16 @@ func install_cities(cities: Array):
 			b.add_theme_color_override("font_pressed_color",TEXT)
 			b.add_theme_color_override("font_hover_pressed_color",TEXT)
 			b.draw.connect(draw_shield.bind(b))
-		b.text = "      " + str(city.name)
-		Art.hint(b,city.name,city.kingdom + " 왕국 · 선택하면 지역의 시장, 인구, 산업을 확인할 수 있습니다.")
+		b.text = "      " + tr(city.name)
+		b.show()
+		var lines := PackedStringArray()
+		for bonus in city.get("bonuses",[]):
+			lines.append("%s  +%d%%" % [bonus.nameEn if en else bonus.name,int(bonus.percent)])
+		var title := "%s  ·  %s" % [tr(city.name),tr(city.kingdom)]
+		if not lines.is_empty():
+			lines.insert(0,"Local output bonus" if en else "지역 생산량 보너스")
+		lines.append("Click to inspect region" if en else "클릭하여 지역 보기")
+		Art.hint(b,title,"\n".join(lines))
 		b.set_meta("realm",int(city.realm))
 		b.queue_redraw()
 
@@ -311,7 +337,7 @@ func place_cities(cities: Array, origin: Vector2, zoom: float, viewport: Vector2
 		var point := origin + Vector2(city.x,city.y) * zoom
 		var px := roundi((12 if narrow else 14) * density)
 		b.add_theme_font_size_override("font_size",px)
-		var width := UI.FONT.get_string_size(city.name,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x + 42*density
+		var width := UI.FONT.get_string_size(tr(city.name),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x + 42*density
 		var extent := Vector2(width,(29 if narrow else 36)*density).ceil()
 		var right := viewport.x - 5*density
 		if point.y + 20*density + extent.y > slots.regions.position.y:

@@ -6,7 +6,7 @@ self.onmessage=({data})=>{
     let seed
     do {
       seed=1+crypto.getRandomValues(new Uint32Array(1))[0]%999999999
-    } while(seed===data.previous || Object.values(splitKingdoms(seed)).join()===data.owners)
+    } while(seed===data.previous || Object.values(splitKingdoms(seed,undefined,true)).join()===data.owners)
     postMessage({seed})
     return
   }

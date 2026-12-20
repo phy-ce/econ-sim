@@ -15,13 +15,17 @@ func _ready():
 	realm.item_selected.connect(func(_index): render())
 	add_child(rows)
 	add_child(empty)
-	empty.text = "이 왕국에 저택이나 금융가가 없습니다."
+	empty.text = tr("이 왕국에 저택이나 금융가가 없습니다.")
 
 func update_view(history: Dictionary):
 	if realm.item_count == 0:
 		for item in history.realms:
 			realm.add_item(item.name,int(item.id))
 			if item.id == history.home: realm.select(realm.item_count-1)
+	for i in history.realms.size():
+		var title: String = history.realms[i].name
+		if TranslationServer.get_locale() == "en": title = tr(title.trim_suffix(" 왕국"))
+		if realm.get_item_text(i) != title: realm.set_item_text(i,title)
 	entries = history.owners
 	render()
 
@@ -40,10 +44,10 @@ func render():
 		b.set_meta("region",int(item.region))
 		b.set_meta("facility",int(item.id))
 		Art.badge(b,"b-"+item.type,34)
-		var title: String = item.name + (" 저택" if item.type == "manor" else " 금융가")
-		b.text = "%s\n시설 %s곳  ·  보유 %s레벨" % [title,UI.number(item.count),UI.number(item.levels)]
-		if item.rent: b.text += "  ·  지대 %d곳" % item.rent
-		Art.hint(b,"%s #%d" % [title,item.id],"보유 레벨은 각 시설에서 실제로 소유한 지분의 합입니다. 지대만 받는 소작지는 따로 셉니다.\n누르면 소유주의 산업 화면으로 이동합니다.")
+		var title: String = tr(item.name) + (tr(" 저택") if item.type == "manor" else tr(" 금융가"))
+		b.text = tr("%s\n시설 %s곳  ·  보유 %s레벨") % [title,UI.number(item.count),UI.number(item.levels)]
+		if item.rent: b.text += tr("  ·  지대 %d곳") % item.rent
+		Art.hint(b,"%s #%d" % [title,item.id],tr("보유 레벨은 각 시설에서 실제로 소유한 지분의 합입니다. 지대만 받는 소작지는 따로 셉니다.\n누르면 소유주의 산업 화면으로 이동합니다."))
 		index += 1
 	empty.visible = index == 0
 	for i in range(index,rows.get_child_count()): rows.get_child(i).hide()

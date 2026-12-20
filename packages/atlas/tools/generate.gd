@@ -4,7 +4,7 @@ func _initialize():
 	var args := OS.get_cmdline_user_args()
 	var edges = JSON.parse_string(FileAccess.get_file_as_string("res://../.cache/edges.json"))
 	var generator = preload("res://geography.gd").new()
-	var result = generator.generate(int(args[0]) if args.size() else 42,edges)
+	var result = generator.generate(int(args[0]) if args.size() else 52,edges,true)
 	if result.is_empty():
 		push_error("No connected settlements, try another seed")
 		quit(1)

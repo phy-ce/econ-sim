@@ -1,12 +1,13 @@
 shader_type canvas_item;
 uniform sampler2D areas : filter_nearest, repeat_disable;
 uniform int mode;
-uniform int realms[7];
+uniform int realms[10];
+uniform float region_scale = 8.5;
 uniform float chosen;
 uniform float hover;
 uniform vec2 step_uv;
 float area(vec2 p) {
-	return floor(texture(areas,p).r*8.5+0.5);
+	return floor(texture(areas,p).r*region_scale+0.5);
 }
 void fragment(){
 	vec3 c=texture(TEXTURE,UV).rgb;
@@ -15,7 +16,7 @@ void fragment(){
 		vec2 p=UV*vec2(2400.,1440.);
 		float waves=sin(p.y*0.7+TIME+sin(p.x*.053+TIME))*sin(p.x*.09+p.y*.34-TIME*.7);
 		c+=smoothstep(.83,1.,waves)*.065;
-	}else if(a<8.){
+	}else if(a<=10.){
 		float lum=dot(c,vec3(.299,.587,.114));
 		if(mode==1){
 			int realm=realms[int(a)-1];

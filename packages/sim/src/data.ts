@@ -862,7 +862,7 @@ export const VEIN_NAMES: Record<DepositId, string> = { iron: '철광맥', coal: 
 export const VEIN_NAMES_EN: Record<DepositId, string> = { iron: 'iron veins', coal: 'coal seams' };
 
 export function regionPerk(regionId: number, typeId: string): number {
-  return REGIONS.find((r) => r.id === regionId)?.perks[typeId] ?? 0;
+  return EXPANDED_REGIONS.find((r) => r.id === regionId)?.perks[typeId] ?? 0;
 }
 
 // ---------------------------------------------------------------- 지역
@@ -925,6 +925,30 @@ export const REGIONS: RegionDef[] = [
     forest: cells(50), veins: { iron: cells(150), coal: cells(100) }, plot: 800,
   },
 ];
+
+// Keep the original seven-region graph intact for existing saves and scenarios.
+const FRONTIER: RegionDef[] = [
+  {
+    id: 8, name: '백송 산맥', nameEn: 'Whitepine Range', spaceport: false, neighbors: [1, 3, 6],
+    perks: { lumber: 0.1, coal_mine: 0.1 }, description: '소나무 숲 아래로 탄맥이 이어지는 북쪽 산지.',
+    forest: cells(150), veins: { iron: cells(40), coal: cells(130) }, plot: 850,
+  },
+  {
+    id: 9, name: '황금 들녘', nameEn: 'Golden Fields', spaceport: false, neighbors: [2, 3, 4],
+    perks: { farm: 0.1, foodplant: 0.1 }, description: '강변과 고원 사이의 곡창 지대.',
+    forest: cells(45), veins: { iron: 0, coal: 0 }, plot: 1200,
+  },
+  {
+    id: 10, name: '붉은 절벽', nameEn: 'Red Cliffs', spaceport: false, neighbors: [5, 7],
+    perks: { mine: 0.1, smelter: 0.1 }, description: '철광석이 드러난 동남쪽 구릉.',
+    forest: cells(70), veins: { iron: cells(170), coal: cells(40) }, plot: 1100,
+  },
+];
+export const EXPANDED_REGIONS: RegionDef[] = [
+  ...REGIONS.map(r => ({...r, neighbors: [...r.neighbors, ...FRONTIER.filter(f => f.neighbors.includes(r.id)).map(f => f.id)]})),
+  ...FRONTIER,
+];
+export const EXPANDED_TIER_COUNTS = [1, 3, 4, 2];
 
 // ---------------------------------------------------------------- 필요
 

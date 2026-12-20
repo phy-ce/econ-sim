@@ -46,7 +46,7 @@ func _ready():
 		tab.custom_minimum_size.y = 30
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.pressed.connect(select_category.bind(kind))
-		Art.hint(tab,KINDS[kind]+" 통계",HELP[kind])
+		Art.hint(tab,tr("%s 통계") % tr(KINDS[kind]),tr(HELP[kind]))
 		categories.add_child(tab)
 	topics.get_popup().add_theme_font_override("font",UI.FONT)
 	topics.get_popup().max_size = Vector2i(330,320)
@@ -119,6 +119,8 @@ func set_history(data: Dictionary):
 	picture.texture = Art.icon(key)
 	previous_topics[data.kind] = data.topic
 	for i in categories.get_child_count():
+		var kind: String = KINDS.keys()[i]
+		Art.hint(categories.get_child(i),tr("%s 통계") % tr(KINDS[kind]),tr(HELP[kind]))
 		categories.get_child(i).set_pressed_no_signal(KINDS.keys()[i] == data.kind)
 	if history.get("kind") != data.kind:
 		topics.clear()
@@ -133,7 +135,7 @@ func set_history(data: Dictionary):
 		selector.clear()
 		for title in data.labels: selector.add_item(title)
 	var explanation: String = ROYAL_HELP.get(data.topic.get_slice(":",1),HELP.royal) if data.kind == "royal" else HELP[data.kind]
-	Art.hint(selector,KINDS[data.kind]+" 통계",explanation)
+	Art.hint(selector,tr("%s 통계") % tr(KINDS[data.kind]),tr(explanation))
 	if history.get("topic") != data.topic: cursor = -1
 	history = data
 	holdings.visible = data.topic == "royal:assets" and data.has("owners")
@@ -169,15 +171,15 @@ func point_at(e: InputEvent):
 
 func format_value(value: float) -> String:
 	match history.units[selector.selected]:
-		"people": return UI.number(value) + "명"
+		"people": return UI.number(value) + tr("명")
 		"percent": return "%.1f%%" % value
 		"decimal": return "%.2f" % value
 		"amount": return UI.number(value)
 		"wage": return "ƒ%.2f" % value
-		"levels": return UI.number(value) + "레벨"
-		"slots": return UI.number(value) + "자리"
-		"count": return UI.number(value) + "건"
-		"points": return "%.2f점" % value
+		"levels": return UI.number(value) + (" levels" if TranslationServer.get_locale()=="en" else "레벨")
+		"slots": return UI.number(value) + tr("자리")
+		"count": return UI.number(value) + tr("건")
+		"points": return tr("%.2f점") % value
 		_: return "ƒ" + UI.number(value)
 
 func redraw():
@@ -198,12 +200,12 @@ func redraw():
 	plot.visible = last > 0
 	legend.visible = last >= 0
 	if last < 0:
-		date.text = "통계는 30일마다 기록됩니다. 아직 이 항목의 기록이 없습니다."
+		date.text = tr("통계는 30일마다 기록됩니다. 아직 이 항목의 기록이 없습니다.")
 		return
 	var index := last if cursor < 0 else clampi(cursor,first,last)
 	var tick := int(history.ticks[index])
-	date.text = "%d년 %d월 말  ·  %d개월 기록" % [1+floori((tick-1)/360.0),1+floori((tick-1)%360/30.0),last-first+1]
-	if last == 0: Art.hint(date,"첫 월말 기록","두 번째 월말부터 시간에 따른 변화가 선으로 표시됩니다.")
+	date.text = tr("%d년 %d월 말  ·  %d개월 기록") % [1+floori((tick-1)/360.0),1+floori((tick-1)%360/30.0),last-first+1]
+	if last == 0: Art.hint(date,tr("첫 월말 기록"),tr("두 번째 월말부터 시간에 따른 변화가 선으로 표시됩니다."))
 	elif date.has_meta("hint"): date.remove_meta("hint")
 	var lo := 0.0
 	var hi := 0.0
@@ -216,14 +218,15 @@ func redraw():
 		var label: Label = legend.get_child(i)
 		var value: float = realm.values[index][selector.selected]
 		label.add_theme_color_override("font_color",COLORS[int(realm.id)])
-		label.text = "%s     %s" % [realm.name,format_value(value)]
+		var realm_label := tr(str(realm.name).trim_suffix(" 왕국")) if TranslationServer.get_locale() == "en" else str(realm.name)
+		label.text = "%s     %s" % [realm_label,format_value(value)]
 		label.set_meta("bar",Vector2(-lo/span,(value-lo)/span))
-		var info := "기간 시작  "+format_value(realm.values[first][selector.selected])
+		var info := tr("기간 시작  ")+format_value(realm.values[first][selector.selected])
 		if index > first:
 			var delta: float = value-realm.values[index-1][selector.selected]
 			var change := "%.2f%%p" % absf(delta) if history.units[selector.selected] == "percent" else format_value(absf(delta))
-			info += "\n직전 기록 대비  " + ("+" if delta > 0 else ("-" if delta < 0 else "")) + change
-		Art.hint(label,realm.name+" · "+selector.text,info)
+			info += tr("\n직전 기록 대비  ") + ("+" if delta > 0 else ("-" if delta < 0 else "")) + change
+		Art.hint(label,realm_label+" · "+tr(selector.text),info)
 		label.queue_redraw()
 	plot.queue_redraw()
 

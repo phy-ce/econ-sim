@@ -26,6 +26,8 @@ func run():
 		"1:2":{"quantity":17,"goods":{"a":1,"b":2,"c":3,"grain":11}},
 		"2:1":{"quantity":0.2,"goods":{"grain":0.2}}}}
 	var tip: String = trade.describe(road,towns,cargo)[1]
+	var volume: float = trade.volume(trade.cargo(road,cargo))
+	check(is_equal_approx(volume,17.2) and trade.width(volume,1)>trade.width(0,1) and trade.width(volume,4)>trade.width(volume,1),"route width tracks both directions and zoom")
 	check(tip.contains("서행  ·  17\n곡물 11") and tip.contains("외 1종") and tip.contains("동행  ·  <1"),"both trade directions and top goods")
 	var controller: Script = load("res://atlas.gd")
 	check(controller != null and controller.can_instantiate(),"map controller compiles")
@@ -78,6 +80,24 @@ func run():
 	hud.saves.id_pressed.emit(0)
 	check(sent.pop_back() == ["load_slot","manual"],"manual slot")
 	hud.saves.hide()
+	hud.set_language("en")
+	var route_panel := preload("res://route_panel.gd").new()
+	root.add_child(route_panel)
+	route_panel.index = 0
+	var route_sample := {"cities":[{"name":"West"},{"name":"East"}],"routes":[road]}
+	route_panel.render(route_sample,cargo,1)
+	check(route_panel.title.text == "West ↔ East" and route_panel.total.text.contains("In transit") and route_panel.rows.get_child_count()==9,"English route details include minor goods in both directions")
+	route_panel.render(route_sample,{},1)
+	check(route_panel.total.text.ends_with("0") and route_panel.rows.get_child_count()==6,"delivered cargo disappears while route stays open")
+	route_panel.dismiss()
+	check(not route_panel.visible and route_panel.index == -1,"dismiss route")
+	route_panel.queue_free()
+	check(hud.tr("저장") == "Save" and hud.slots.language.text == "한","English HUD")
+	hud.open_saves({"monthly":false,"slots":[{"tick":30,"seed":42},null,null]})
+	check(hud.saves.get_item_text(0).contains("Manual save   ·   Y1 M2 D1"),"English save calendar")
+	hud.saves.hide()
+	hud.set_language("ko")
+	check(hud.tr("저장") == "저장","return to Korean without English fallback")
 	hud.queue_free()
 
 	var panel := PanelUI.new()
@@ -95,6 +115,13 @@ func run():
 		"transit":{"1:2":{"from":1,"to":2,"goods":{"grain":4}}},
 		"invest":{"current":"nobles","options":[{"id":"nobles","eligible":true},{"id":"upper","eligible":false}]}}
 	panel.select_region(1,cities,1,true)
+	for invalid in [null,{},[0],["0",0],[0,2],[NAN,0]]:
+		panel.grip.restore(invalid)
+		check(not panel.grip.custom,"ignore corrupt window coordinates")
+	panel.grip.restore([0.25,0.75])
+	check(panel.grip.custom and panel.grip.relative == Vector2(0.25,0.75),"restore saved window position")
+	panel.grip.reset_position()
+	check(not panel.grip.custom and panel.position == panel.grip.default_position,"reset saved window position")
 	check(panel.population.text == "2.3k 명" and panel.price.text == "ƒ1.25","population and price")
 	check(panel.portrait.texture != null and panel.commodity.texture != null and panel.facility_art.texture != null,"region artwork")
 	check(absf(panel.balance.value - 12000.0/210) < 0.01,"supply share")
@@ -257,6 +284,17 @@ func run():
 	chart.query.text = "국가"
 	chart.refresh_facilities()
 	check(consumer.text.contains("동부") and not chart.facilities.get_child(1).visible,"ownership search")
+	var selected_good: String = chart.good
+	preload("res://language.gd").select("en")
+	chart.refresh_facilities()
+	check(chart.query.text == "국가" and consumer.text.contains("Lv.3") and not chart.facilities.get_child(1).visible,"retain Korean filter in English")
+	chart.query.text = "Manor"
+	chart.refresh_facilities()
+	check(consumer.text.contains("서부") and consumer.get_meta("hint")[1].contains("Manor"),"English owner search")
+	check(preload("res://quotes.gd").demand_help({"gate":{"places":["동부"],"total":2,"techs":["농업"]}}).contains("Households in 동부"),"translated demand gate")
+	preload("res://language.gd").select("ko")
+	chart.refresh_facilities()
+	check(chart.good == selected_good and consumer.text.contains("서부"),"retain English filter in Korean")
 	chart.query.text = "누락"
 	chart.refresh_facilities()
 	check(not consumer.visible and chart.no_results.visible,"empty facility search")
@@ -291,6 +329,11 @@ func run():
 	check(info.sources.total == 120 and info.sources.entries.size() == 2 and info.ledger.text.contains("납세 ƒ20"),"tax excluded from gross shares")
 	info.sources.selected.emit("rent")
 	check(info.breakdown.visible and info.breakdown.text.contains("지대"),"income source explanation")
+	preload("res://language.gd").select("en")
+	info.update_view(mixed,100)
+	check(info.breakdown.visible and info.breakdown.text.contains("Rent") and info.breakdown.text.contains("leasing land"),"selected income explanation changes language")
+	check(info.sources.total == 120 and info.ledger.text.contains("Tax ƒ20"),"income translation preserves gross and tax")
+	preload("res://language.gd").select("ko")
 	mixed.sources = {"wages":120,"tax":20}
 	info.update_view(mixed,100)
 	check(not info.sources.visible and not info.breakdown.visible and info.ledger.text.contains("임금 ƒ120"),"single source compact")
@@ -388,6 +431,12 @@ func run():
 	check(five_levels.get_meta("hint")[1].contains("4,875") and five_levels.get_meta("hint")[1].contains("2,000"),"five-level price and escrow")
 	facility_controls.remove.pressed.emit()
 	check(facility_controls.confirm and facility_controls.remove.text.contains("마지막"),"last level confirmation")
+	var before_language := sent.duplicate(true)
+	preload("res://language.gd").select("en")
+	panel.industry.update_view(facility,cities)
+	check(facility_controls.confirm and facility_controls.remove.text.contains("last level") and five_levels.text == "Add 5" and sent == before_language,"translate facility confirmation without submitting demolition")
+	preload("res://language.gd").select("ko")
+	panel.industry.update_view(facility,cities)
 	panel.industry.show_page(0)
 	check(not facility_controls.confirm,"discard confirmation on leaving facilities")
 	panel.industry.show_page(3)
@@ -455,7 +504,14 @@ func run():
 	office.fields.active.pressed.emit()
 	office.update("research",office.data)
 	check(office.selected_tech == "a","return to current research")
+	office.fields.search.input.text = "제지소"
+	preload("res://language.gd").select("en")
+	office.refresh_language()
+	check(office.fields.search.input.text == "제지소" and office.fields.search.results.get_child_count() == 1 and office.fields.points.text.contains("8 weeks"),"research search and progress after translation")
+	preload("res://language.gd").select("ko")
+	office.refresh_language()
 	var search = office.fields.search
+	search.reset()
 	search.refresh("없는 기술")
 	check(search.results.get_child(0) is Label,"empty tech search")
 	search.refresh("제지소건설")
@@ -524,6 +580,12 @@ func run():
 	office.fields.chart.selector.select(1)
 	office.fields.chart.redraw()
 	check(office.fields.chart.legend.get_child(0).text.ends_with("111"),"goods supply")
+	office.fields.chart.set_period(1)
+	preload("res://language.gd").select("en")
+	office.refresh_language()
+	check(office.fields.chart.period == 1 and office.fields.chart.selector.selected == 1 and office.fields.chart.legend.get_child(0).text.contains("Continent"),"trend indicator and period survive translation")
+	preload("res://language.gd").select("ko")
+	office.refresh_language()
 	var labor := series.duplicate(true)
 	labor.merge({"kind":"labor","topic":"labor:farmer","labels":["평균 일당"],"units":["wage"],
 		"realms":[{"id":1,"name":"왕국","values":[[0.5],[0.75]]}]},true)
@@ -561,6 +623,12 @@ func run():
 	var hint: String = office.fields.poll.get_meta("hint")[1]
 	check(office.fields.poll.text == "인두세" and hint.contains("35%") and hint.contains("+5점   농민"),"law conditions and reactions on demand")
 	check(office.fields.options_tax.visible and not office.fields.options_invest.visible,"law drawer")
+	preload("res://language.gd").select("en")
+	office.laws()
+	var translated_hint: String = office.fields.poll.get_meta("hint")[1]
+	check(office.fields.options_tax.visible and translated_hint.contains("35%") and translated_hint.contains("+5 pts") and translated_hint.contains("180 days"),"English law review keeps open section and thresholds")
+	preload("res://language.gd").select("ko")
+	office.laws()
 	office.fields.law_invest.pressed.emit()
 	check(not office.fields.options_tax.visible and office.fields.options_invest.visible,"switch law drawer")
 	office.open("projects")
@@ -665,6 +733,13 @@ func test_budget_comparison(office, sent: Array):
 		var hint = office.fields["link_"+item.key].get_meta("hint")
 		check(hint == office.fields["amount_"+item.key].get_meta("hint") and hint[0].contains("12,345"),"budget help "+item.key)
 	check(office.fields.link_mint.get_meta("hint")[1].contains("화폐") and office.fields.amount_tariffs.get_meta("hint")[1].contains("수입국"),"mint and tariffs")
+	var earlier_commands := sent.duplicate(true)
+	preload("res://language.gd").select("en")
+	office.budget()
+	check(office.fields.link_mint.get_meta("hint")[1].contains("new money") and office.fields.amount_tariffs.get_meta("hint")[1].contains("importing treasury"),"English minting and tariff help")
+	check(office.fields.income.total == 9*12345 and sent == earlier_commands,"language preserves budget without commands")
+	preload("res://language.gd").select("ko")
+	office.budget()
 	office.fields.compare.pressed.emit()
 	check(office.fields.treasury.text.contains("남은 한도 ƒ800"),"available credit")
 	check(office.fields[1].text.contains("현재") and office.fields[4].text.contains("(+150)"),"tax comparison")

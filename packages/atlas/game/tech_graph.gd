@@ -5,6 +5,7 @@ const Art = preload("res://visuals.gd")
 const UI = preload("res://time_controls.gd")
 const SHORT := {"milling":"제분","guilds":"길드","ironworking":"철가공","scaffolding":"비계","coking":"코크스","iron_tools":"농기구","steam_engine":"증기기관","steam_pump":"양수기","power_loom":"직기","food_machinery":"식품","agri_mech":"기계화","steam_rail":"철도","steel_frame":"철골"}
 const STEP := 78
+const SHORT_EN := {"milling":"Milling","spinning":"Spin","bloomery":"Bloom","guilds":"Guilds","printing":"Print","wagonway":"Roads","ironworking":"Iron","scaffolding":"Scaffold","coking":"Coke","iron_tools":"Tools","steam_engine":"Steam","steam_pump":"Pumps","power_loom":"Loom","food_machinery":"Food","agri_mech":"Farms","steam_rail":"Rail","steel_frame":"Frames"}
 const HEIGHT := 52
 var techs := {}
 var nodes := {}
@@ -31,7 +32,7 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 		var tech: Dictionary = techs[id]
 		var b := Button.new()
 		b.toggle_mode = true
-		b.text = SHORT.get(id,tech.name)
+		b.text = SHORT_EN.get(id,tr(tech.name)) if TranslationServer.get_locale() == "en" else SHORT.get(id,tech.name)
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size",11)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -46,12 +47,12 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 		border.set_border_width_all(2 if status == "연구 중" else 1)
 		b.add_theme_stylebox_override("normal",border)
 		b.add_theme_color_override("font_color",tint)
-		var hint := "연구 비용 %s점" % UI.number(tech.cost)
+		var hint := tr("연구 비용 %s점") % UI.number(tech.cost)
 		if tech.requires:
-			var names: Array = tech.requires.map(func(p): return techs[p].name)
-			hint += "\n선행 기술  ·  " + ", ".join(names)
-		if tech.unlocks: hint += "\n\n" + "\n".join(tech.unlocks)
-		Art.hint(b,tech.name+"  ·  "+status,hint)
+			var names: Array = tech.requires.map(func(p): return tr(techs[p].name))
+			hint += tr("\n선행 기술  ·  ") + ", ".join(names)
+		if tech.unlocks: hint += "\n\n" + "\n".join(tech.unlocks.map(func(t): return tr(t)))
+		Art.hint(b,tr(tech.name)+"  ·  "+tr(status),hint)
 		b.pressed.connect(select_node.bind(id))
 		add_child(b)
 		nodes[id] = b

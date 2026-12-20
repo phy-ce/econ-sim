@@ -26,6 +26,13 @@ test('law previews use the current law, without applying a proposal',()=>{
   assert.equal(k.lawChange?.invest,undefined)
 })
 
+test('research rewards have matching English labels',()=>{
+  for(const t of technologies){
+    assert.equal(t.unlocksEn.length,t.unlocks.length)
+    for(const text of t.unlocksEn)assert.ok(text && !/undefined|[가-힣]/.test(text))
+  }
+})
+
 test('daily construction points include completed jobs and exclude stale activity',()=>{
   const w=createWorld(42)
   const me=playerCompany(w)
@@ -232,7 +239,13 @@ test('news searches the whole filtered history before pagination',()=>{
   const companyId=playerCompany(w).id
   w.events=Array.from({length:50},(_,tick)=>({companyId,tick,kind:tick===1?'danger':'info',text:tick<3?'곡물 농장':'일반'}))
   const options={filter:'all',query:' 곡물농장 ',read:-1,limit:1}
+  w.events[1].textEn='Grain farm'
+  const english=management(w,'news',{...options,query:'GRAINfarm'})
+  assert.equal(english.total,1)
+  assert.equal(english.events[0].textEn,'Grain farm')
+  assert.equal(english.events[0].text,'곡물 농장')
   const view=management(w,'news',options)
+  assert.equal(view.events[0].textEn,'곡물 농장')
   assert.equal(view.total,3)
   assert.deepEqual(view.events.map(e=>e.tick),[2])
   assert.equal(view.unread,50)

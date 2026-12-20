@@ -1,4 +1,4 @@
-import {createWorld,REGIONS} from '../../sim/src/index.ts'
+import {createWorld,EXPANDED_REGIONS,BUILDING_BY_ID} from '../../sim/src/index.ts'
 import {landBorders,cityBorders} from './borders.mjs'
 export function paint(map, fields, createCanvas, Path2D, S=1.6){
 function value(x,y,channel){
@@ -25,11 +25,17 @@ function trace(points){
  for(const p of points.slice(1))path.lineTo(...p)
  return path
 }
-const world=createWorld(map.seed)
+const expanded=map.cities.length===EXPANDED_REGIONS.length
+const maskStep=expanded?20:30
+const world=createWorld(map.seed,{expanded})
 const cities=map.cities.map(([x,y],i)=>{
  const id=i+1
  const r=world.regions.find(v=>v.id===id),k=world.kingdoms.find(v=>v.id===r.kingdomId)
- return {id,x,y,name:r.name,kingdom:k.name,realm:k.id,pop:Math.round(world.pops.reduce((n,p)=>p.regionId===id?n+p.size:n,0)),neighbors:REGIONS.find(r=>r.id===id).neighbors}
+ const bonuses=Object.entries(EXPANDED_REGIONS.find(def=>def.id===id).perks).map(([type,rate])=>{
+  const {name,nameEn}=BUILDING_BY_ID[type]
+  return {name,nameEn,percent:Math.round(rate*100)}
+ })
+ return {id,x,y,name:r.name,kingdom:k.name,realm:k.id,bonuses,pop:Math.round(world.pops.reduce((n,p)=>p.regionId===id?n+p.size:n,0)),neighbors:r.neighbors}
 })
 const X=400,Y=220,W=2400,H=1440
 let seed=map.seed
@@ -60,7 +66,7 @@ for(let i=0;i<land.length;i++){
    if(dist<best){best=dist;land[i]=c.id}
   }
  }
- data[i*4]=land[i]*30;data[i*4+3]=255
+ data[i*4]=land[i]*maskStep;data[i*4+3]=255
  coast[i]=100
 }
 m.putImageData(pixels,0,0)
@@ -100,11 +106,12 @@ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
  }else{
  const slope=(heights[n-1]-heights[n+1])*.24+(heights[n-w]-heights[n+w])*.36
  const l=1+Math.tanh(slope)*.43+Math.tanh((heights[n-7]-heights[n+7]+heights[n-w*6]-heights[n+w*6])/18)*.21
- const dry=clamp(cloud*1.55-.29-value(x,y,2)*.53+(land[k]===2?.22:land[k]===5?-.3:0))
- const rock=clamp((z-16)/26),snow=clamp((z-57+cloud*12)/22),beach=clamp((5-d)/4)
+ const dry=clamp(cloud*1.55-.29-value(x,y,2)*.53+(land[k]===2?.22:land[k]===5?-.3:land[k]===9?.36:0))
+ const rock=clamp((z-16)/26),snow=clamp((z-(land[k]===8?42:57)+cloud*12)/22),beach=clamp((5-d)/4)
  r=mix(mix(mix(80,183,dry),133,rock),228,snow)
  g=mix(mix(mix(116,166,dry),123,rock),231,snow)
  b=mix(mix(mix(73,92,dry),107,rock),213,snow)
+ if(land[k]===10){r+=38*rock*(1-snow);g-=27*rock*(1-snow);b-=34*rock*(1-snow)}
  r=mix(r,221,beach)*l+grain;g=mix(g,200,beach)*l+grain;b=mix(b,144,beach)*l+grain
  }
  rgb[n*4]=r;rgb[n*4+1]=g;rgb[n*4+2]=b;rgb[n*4+3]=255
@@ -124,7 +131,7 @@ function tree(x,y,s){
 const fieldColors=['#c4ae5a','#a49c45','#cbb55f','#a67a3f','#806f39','#a9ac5f','#d2bb6c']
 for(let i=0;i<4500;i++){
  const x=rand()*W-X,y=rand()*H-Y,k=index(x,y)
- if(!land[k]||coast[k]<22||height(x,y)>12||noise(x/61,y/61)>.43)continue
+ if(!land[k]||coast[k]<22||height(x,y)>(land[k]===9?19:12)||noise(x/61,y/61)>(land[k]===9?.74:.43))continue
  c.save();c.translate(x,y);c.scale(1,.58);c.rotate(noise(x/123,y/123)*3);c.globalAlpha=.72
  for(let n=-1;n<=1;n++){
  c.fillStyle=pick(fieldColors);c.fillRect(n*10,-10,9,20)
@@ -135,7 +142,7 @@ const forest=[]
 for(let i=0;i<145000;i++){
  const x=rand()*W-X,y=rand()*H-Y,k=index(x,y)
  if(!land[k]||coast[k]<7||height(x,y)>29)continue
- if(noise(x/71,y/71)*.62+noise(x/25,y/25)*.38+value(x,y,2)*.36>(land[k]===5?.36:land[k]===2?.65:.53))forest.push([x,y,6+rand()*8])
+ if(noise(x/71,y/71)*.62+noise(x/25,y/25)*.38+value(x,y,2)*.36>(land[k]===5?.36:land[k]===8?.44:land[k]===9?.76:land[k]===2?.65:.53))forest.push([x,y,6+rand()*8])
 }
 forest.sort((a,b)=>a[1]-b[1]).forEach(t=>tree(...t))
 c.lineJoin=c.lineCap='round'
@@ -162,6 +169,38 @@ function house(x,y,s,tower=false){
  if(tower){c.fillRect(0,tip-5,.6,6);poly([0,tip-5,6,tip-4,0,tip-2],'#d94328')}
  c.restore()
 }
+function mill(x,y,s){
+ c.save();c.translate(x,y);c.scale(s,s)
+ ellipse(6,1,16,4,'#392a2277')
+ poly([-9,0,-6,-25,6,-25,10,0,0,4],'#f6e8bf')
+ poly([1,-24,6,-25,10,0,1,4],'#ad8262')
+ poly([-9,-24,0,-34,9,-24,0,-21],'#913c26')
+ c.fillStyle='#51342a';c.fillRect(-4,-5,4,7);c.fillRect(4,-13,2,4)
+ c.translate(0,-21);c.rotate(.57)
+ for(let i=0;i<4;i++){
+  c.rotate(Math.PI/2)
+  c.fillStyle='#563824';c.fillRect(-.85,-22,1.7,22)
+  c.fillStyle='#ffe7b0';c.fillRect(1,-21,4.5,14)
+  for(let n=0;n<4;n++){c.fillStyle='#935436';c.fillRect(0,-21+n*4,5.5,.7)}
+ }
+ ellipse(0,0,2.4,2.4,'#60372a')
+ c.restore()
+}
+function foundry(x,y){
+ c.save();c.translate(x,y)
+ for(const [u,h] of [[-9,28],[1,42],[11,32]]){
+  poly([u-4,0,u-2,-h,u+3,-h,u+5,0],'#6a3b2d')
+  poly([u-4,0,u-2,-h,u,-h,u,0],'#cf8054')
+  c.fillStyle='#412e2a';c.fillRect(u-3,-h-1,7,3)
+  c.fillStyle='#e5bf90';c.fillRect(u-2,-h+4,5,2)
+  for(let p=0;p<5;p++)ellipse(u+p*2,-h-4-p*3,2+p,2+p,'#dad1bd59')
+ }
+ poly([-21,-3,-21,-14,0,-9,0,5],'#c68156')
+ poly([0,-9,18,-16,18,-2,0,5],'#613d37')
+ poly([-21,-14,-4,-21,18,-16,0,-9],'#394555')
+ for(let j=0;j<4;j++){c.fillStyle='#ffd175';c.fillRect(-18+j*5,-10+j,2,4)}
+ c.restore()
+}
 for(const {x,y,id} of cities){
  for(let i=0;i<7;i++){
  const a=rand()*6.28,r=65+rand()*75,xx=x+Math.cos(a)*r,yy=y+Math.sin(a)*r*.7
@@ -172,6 +211,9 @@ for(const {x,y,id} of cities){
  for(let i=0;i<54;i++){const a=rand()*6.28,r=Math.sqrt(rand());town.push([x+40*r*Math.cos(a),y-5+18*r*Math.sin(a),.75+rand()*.6])}
  town.sort((a,b)=>a[1]-b[1]).forEach(p=>house(...p))
  for(const [dx,dy,s] of [[-15,-4,1.15],[9,-6,1.4],[0,-1,1.8],[-9,5,1],[12,5,1]])house(x+dx,y+dy,s,true)
+ if(id===9||id===2)mill(x+24,y+7,id===9?1.2:.9)
+ if(id===6||id===10)foundry(x-19,y+6)
+ if(id===8)for(let i=0;i<9;i++)tree(x-35+i*7,y+8+Math.sin(i)*4,12+(i%4)*3)
 }
-return {canvas,mask,atlas:{seed:map.seed,cities,routes:map.routes,origin:[X,Y],size:[W,H]}}
+return {canvas,mask,atlas:{seed:map.seed,cities,routes:map.routes,maskStep,origin:[X,Y],size:[W,H]}}
 }

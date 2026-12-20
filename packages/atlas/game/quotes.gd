@@ -3,6 +3,12 @@ extends VBoxContainer
 static func demand_help(item: Dictionary) -> String:
 	if not item.has("gate"): return ""
 	var gate: Dictionary = item.gate
+	if TranslationServer.get_locale() == "en":
+		var names = preload("res://language.gd")
+		var regions := "this region"
+		if gate.total > 1:
+			regions = "all regions" if gate.places.size() == gate.total else ", ".join(gate.places.map(names.translated))
+		return "\nHouseholds in %s cannot buy this yet. Their kingdom must research %s. Buildings and trade can still order it." % [regions," or ".join(gate.techs.map(names.translated))]
 	var places := "이 지역"
 	if gate.total > 1:
 		places = "전체 지역" if gate.places.size() == gate.total else ", ".join(gate.places)
@@ -31,9 +37,9 @@ func _ready():
 		b.pressed.connect(sort_quotes.bind(key))
 		controls.add_child(b)
 		buttons[key] = b
-	Art.hint(buttons.scale,"시장 규모","평균 공급량과 평균 수요량의 중간값에 현재가를 곱합니다. 다시 누르면 순서가 바뀝니다.")
-	Art.hint(buttons.price,"현재가","상품 한 단위의 가격순입니다. 자국과 세계 가격은 지역별 거래량에 따라 가중평균합니다. 거래가 없으면 단순평균합니다.")
-	Art.hint(buttons.ratio,"기준가 대비","중앙이 기준가 100%입니다. 왼쪽 민트색은 기준가보다 저렴하고 오른쪽 주황색은 비쌉니다. 다시 누르면 순서가 바뀝니다.")
+	Art.hint(buttons.scale,tr("시장 규모"),"평균 공급량과 평균 수요량의 중간값에 현재가를 곱합니다. 다시 누르면 순서가 바뀝니다.")
+	Art.hint(buttons.price,tr("현재가"),"상품 한 단위의 가격순입니다. 자국과 세계 가격은 지역별 거래량에 따라 가중평균합니다. 거래가 없으면 단순평균합니다.")
+	Art.hint(buttons.ratio,tr("기준가 대비"),"중앙이 기준가 100%입니다. 왼쪽 민트색은 기준가보다 저렴하고 오른쪽 주황색은 비쌉니다. 다시 누르면 순서가 바뀝니다.")
 	add_child(rows)
 
 func sort_quotes(key: String):
@@ -58,7 +64,7 @@ func render():
 	for key in buttons:
 		var b: Button = buttons[key]
 		b.set_pressed_no_signal(sort_by == key)
-		b.text = SORT[key] + ((" ↓" if descending else " ↑") if key == sort_by else "")
+		b.text = tr(SORT[key]) + ((" ↓" if descending else " ↑") if key == sort_by else "")
 	quotes.sort_custom(func(a,b):
 		if a[sort_by] == b[sort_by]: return a.id < b.id
 		return a[sort_by] > b[sort_by] if descending else a[sort_by] < b[sort_by])
@@ -92,15 +98,15 @@ func render():
 		var metric := "ƒ%.2f" % item.price
 		if sort_by == "ratio": metric = "%.1f%%" % (item.ratio*100)
 		if sort_by == "scale": metric = "ƒ%s" % UI.number(item.scale)
-		b.text = "%s   %s" % [item.name,metric]
+		b.text = "%s   %s" % [tr(item.name),metric]
 		if item.has("gate"): b.text += "  *"
 		var bar := b.get_child(0)
 		bar.visible = sort_by == "ratio"
 		if bar.visible:
 			bar.set_meta("fraction",(item.ratio-1.0)/peak)
 			bar.queue_redraw()
-		var description := "현재가 ƒ%.2f" % item.price
-		if item.has("base"): description += "  ·  기준가 ƒ%.2f" % item.base
-		description += "\n기준가 대비 %+.1f%%\n시장 규모 ƒ%s" % [(item.ratio-1)*100,UI.full_number(item.scale)]
-		Art.hint(b,item.name,description+demand_help(item)+"\n누르면 이 상품의 가격 추이를 봅니다.")
+		var description := tr("현재가 ƒ%.2f") % item.price
+		if item.has("base"): description += tr("  ·  기준가 ƒ%.2f") % item.base
+		description += tr("\n기준가 대비 %+.1f%%\n시장 규모 ƒ%s") % [(item.ratio-1)*100,UI.full_number(item.scale)]
+		Art.hint(b,tr(item.name),description+demand_help(item)+tr("\n누르면 이 상품의 가격 추이를 봅니다."))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

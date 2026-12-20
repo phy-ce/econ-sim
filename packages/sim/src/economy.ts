@@ -1,6 +1,6 @@
 import {
   ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOOD_IDS, GOODS, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, LAND_NAMES, LAND_NAMES_EN,
-  MAX_POINTS_PER_LEVEL_DAY, REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, regionPerk, scaleBonus, TUNE,
+  MAX_POINTS_PER_LEVEL_DAY, EXPANDED_REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, regionPerk, scaleBonus, TUNE,
   buildPointsOf, TRADING_POST, TICKS_PER_YEAR, lockedGoodsFor,
 } from './data';
 import { regionNameEn } from './i18n';
@@ -265,7 +265,7 @@ export function knownVeins(veins: Record<DepositId, number>): Record<DepositId, 
 
 /** 남은 (아직 못 찾은) 광맥 잠재량 */
 export function veinsLeft(w: World, regionId: number, dep: DepositId): number {
-  const def = REGIONS.find((d) => d.id === regionId);
+  const def = EXPANDED_REGIONS.find((d) => d.id === regionId);
   return Math.max(0, (def?.veins[dep] ?? 0) - regionById(w, regionId).deposits[dep]);
 }
 
@@ -274,7 +274,7 @@ export function prospect(w: World) {
   if (w.tick <= 0 || w.tick % HARVEST_SEASON_DAYS !== 0 || !(TUNE.prospectChance > 0)) return;
   const s = w.tick / HARVEST_SEASON_DAYS;
   for (const r of w.regions) {
-    const def = REGIONS.find((d) => d.id === r.id);
+    const def = EXPANDED_REGIONS.find((d) => d.id === r.id);
     if (!def) continue;
     DEPOSITS.forEach((dep, i) => {
       const left = veinsLeft(w, r.id, dep);

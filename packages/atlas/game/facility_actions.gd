@@ -32,7 +32,7 @@ func _ready():
 	recovery.add_theme_color_override("font_color",Art.SOFT)
 	for count in [1,5]:
 		var b := Button.new()
-		b.text = "%d레벨 증축" % count
+		b.text = tr("%d레벨 증축") % count
 		Art.badge(b,"ev-build",24)
 		b.custom_minimum_size.y = 32
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,38 +85,39 @@ func update_view(id: int, values: Dictionary):
 
 func render():
 	if data.is_empty(): return
-	status.text = "현재 %d레벨" % data.level
-	if data.queued: status.text += "  ·  증축 %d" % data.queued
-	if data.shrinking: status.text += "  ·  철거 대기 %d" % data.shrinking
-	var limit: String = data.limit.reason
+	status.text = tr("현재 %d레벨") % data.level
+	if data.queued: status.text += tr("  ·  증축 %d") % data.queued
+	if data.shrinking: status.text += tr("  ·  철거 대기 %d") % data.shrinking
+	var limit: String = tr(data.limit.reason)
 	if data.limit.max > 0:
-		limit = "최대 %d레벨" % data.limit.max
-		if data.limit.get("binding",""): limit += "  ·  "+data.limit.binding
-	Art.hint(status,"증축 한도",limit+"\n현재 %d레벨  ·  증축 대기 %d레벨" % [data.level,data.queued])
+		limit = tr("최대 %d레벨") % data.limit.max
+		if data.limit.get("binding",""): limit += "  ·  "+tr(data.limit.binding)
+	Art.hint(status,tr("증축 한도"),limit+tr("\n현재 %d레벨  ·  증축 대기 %d레벨") % [data.level,data.queued])
 	for i in 2:
 		var count := 1 if i == 0 else 5
 		var button := expansion.get_child(i)
+		button.text = tr("%d레벨 증축") % count
 		button.disabled = locked or data.limit.max < count
 		var info := limit
 		if data.limit.max >= count:
-			info += "\n완공 후 %d레벨" % (data.level+data.queued+count)
-			if data.get("cost") != null: info += "\n예상 공사비 ƒ"+UI.full_number(data.cost*count)
-			if data.escrow: info += "\n별도 예치금 ƒ"+UI.full_number(data.escrow*count)
-			info += "\n누르면 바로 발주합니다."
+			info += tr("\n완공 후 %d레벨") % (data.level+data.queued+count)
+			if data.get("cost") != null: info += tr("\n예상 공사비 ƒ")+UI.full_number(data.cost*count)
+			if data.escrow: info += tr("\n별도 예치금 ƒ")+UI.full_number(data.escrow*count)
+			info += tr("\n누르면 바로 발주합니다.")
 		Art.hint(button,button.text,info)
-	estimate.text = data.limit.reason
+	estimate.text = tr(data.limit.reason)
 	if data.limit.max > 0:
-		estimate.text = "레벨당 예상 공사비 ƒ" + UI.number(data.cost) if data.get("cost") != null else "공사비 산정 대기"
-		if data.escrow: estimate.text += "\n별도 예치금 ƒ" + UI.number(data.escrow)
+		estimate.text = tr("레벨당 예상 공사비 ƒ") + UI.number(data.cost) if data.get("cost") != null else "공사비 산정 대기"
+		if data.escrow: estimate.text += tr("\n별도 예치금 ƒ") + UI.number(data.escrow)
 	sale.visible = data.sale != null
 	sale_note.visible = sale.visible
 	sale.disabled = locked or not sale.visible
 	if data.sale:
-		sale.text = "민영화 중단" if data.sale.on else "민영화 허용"
-		sale_note.text = "레벨당 매각가 ƒ%s" % UI.number(data.sale.price)
+		sale.text = tr("민영화 중단") if data.sale.on else tr("민영화 허용")
+		sale_note.text = tr("레벨당 매각가 ƒ%s") % UI.number(data.sale.price)
 		for control in [sale,sale_note]:
-			Art.hint(control,"민영화  ·  레벨당 ƒ"+UI.full_number(data.sale.price),"왕실 지분을 민간에 팔 수 있도록 허용합니다. 매주 최대 1레벨씩 매각될 수 있습니다. 중단해도 이미 팔린 지분은 돌아오지 않습니다.")
-	recovery.text = "매주 1레벨 철거  ·  회수 자재 %d일간 판매" % data.days
+			Art.hint(control,tr("민영화  ·  레벨당 ƒ")+UI.full_number(data.sale.price),tr("왕실 지분을 민간에 팔 수 있도록 허용합니다. 매주 최대 1레벨씩 매각될 수 있습니다. 중단해도 이미 팔린 지분은 돌아오지 않습니다."))
+	recovery.text = tr("매주 1레벨 철거  ·  회수 자재 %d일간 판매") % data.days
 	while salvage.get_child_count() < data.salvage.size():
 		var chip := HBoxContainer.new()
 		chip.add_child(Art.picture("",28))
@@ -128,15 +129,15 @@ func render():
 		if chip.visible:
 			var item: Dictionary = data.salvage[i]
 			chip.get_child(0).texture = Art.icon(item.get("id",""))
-			chip.get_child(1).text = "%s %s" % [item.name,UI.number(item.quantity)]
+			chip.get_child(1).text = "%s %s" % [tr(item.name),UI.number(item.quantity)]
 	remove.disabled = locked or data.queued > 0 or data.shrinking >= data.level
-	remove.text = "증축 중 철거 불가" if data.queued else "1레벨 철거 예약"
+	remove.text = tr("증축 중 철거 불가") if data.queued else tr("1레벨 철거 예약")
 	if confirm:
-		remove.text = "마지막 레벨 철거 확정" if data.shrinking+1 == data.level else "1레벨 철거 확정"
-	var warning := "예약 후 매주 1레벨씩 철거합니다. 이미 철거한 레벨은 되돌릴 수 없습니다."
-	if data.queued: warning = "증축 공사가 끝나거나 취소된 뒤 철거할 수 있습니다."
-	elif data.shrinking >= data.level: warning = "남은 레벨이 모두 철거 대기 중입니다."
-	elif data.shrinking+1 == data.level: warning = "마지막 레벨을 철거하면 건물이 사라집니다.\n"+warning
+		remove.text = tr("마지막 레벨 철거 확정") if data.shrinking+1 == data.level else tr("1레벨 철거 확정")
+	var warning := tr("예약 후 매주 1레벨씩 철거합니다. 이미 철거한 레벨은 되돌릴 수 없습니다.")
+	if data.queued: warning = tr("증축 공사가 끝나거나 취소된 뒤 철거할 수 있습니다.")
+	elif data.shrinking >= data.level: warning = tr("남은 레벨이 모두 철거 대기 중입니다.")
+	elif data.shrinking+1 == data.level: warning = tr("마지막 레벨을 철거하면 건물이 사라집니다.\n")+warning
 	Art.hint(remove,remove.text,warning)
 	keep.visible = confirm
 	cancel.visible = data.shrinking > 0

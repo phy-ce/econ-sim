@@ -45,7 +45,7 @@ func point_at(point: Vector2):
 	hovered = sector(point)
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND if hovered >= 0 else CURSOR_ARROW
 	if hovered >= 0:
-		Art.hint(self,entries[hovered].name,description(hovered)+"\n누르면 세부 내역을 엽니다.")
+		Art.hint(self,entries[hovered].name,description(hovered)+tr("\n누르면 세부 내역을 엽니다."))
 	else:
 		Art.hint(self,caption,summary)
 	queue_redraw()
@@ -73,5 +73,8 @@ func _draw():
 		start += arc
 	var title: String = entries[hovered].get("short",entries[hovered].name) if hovered >= 0 else caption
 	var value: String = UI.percent(100*entries[hovered].size/total) if hovered >= 0 else total_text
-	draw_string(UI.FONT,center+Vector2(-38,-3),title,HORIZONTAL_ALIGNMENT_CENTER,76,12,Art.SOFT)
+	title = tr(title)
+	var px := 12
+	while px > 9 and UI.FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > 76: px -= 1
+	draw_string(UI.FONT,center+Vector2(-38,-3),title,HORIZONTAL_ALIGNMENT_CENTER,76,px,Art.SOFT)
 	draw_string(UI.FONT,center+Vector2(-38,16),value,HORIZONTAL_ALIGNMENT_CENTER,76,13 if value.length()>6 else 15,Art.GOLD)

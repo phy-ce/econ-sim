@@ -14,6 +14,7 @@ static func hint(control: Control, title: String, text: String):
 	control.set_meta("hint",[title,text])
 
 static func icon(key: String) -> Texture2D:
+	key = {"region-8":"b-lumber","region-9":"b-farm","region-10":"b-smelter"}.get(key,key)
 	if not slots.has(key): return null
 	if not cache.has(key):
 		var sprite := AtlasTexture.new()

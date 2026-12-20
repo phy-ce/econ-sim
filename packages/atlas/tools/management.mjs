@@ -1,4 +1,4 @@
-import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus} from '../../sim/src/index.ts'
+import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus,companyNameEn} from '../../sim/src/index.ts'
 import {kingdomLiteracy} from '../../sim/src/finance.ts'
 import {production,workplace} from './workplace.mjs'
 import {materialsPerLevel} from '../../sim/src/production.ts'
@@ -125,7 +125,10 @@ export const technologies=TECHS.map(({id,name,cost,requires})=>{
     ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].name+' · '+getMethod(m.typeId,m.methodId).name),
     ...u.policies.map(p=>laws[p]??p)]
   const icons=[...u.buildings.map(b=>'b-'+b),...u.methods.map(m=>'b-'+m.typeId),...u.policies.map(()=>'ev-seize')]
-  return {id,name,cost,requires,unlocks,icons}
+  const unlocksEn=[...u.buildings.map(b=>'Build '+BUILDING_BY_ID[b].nameEn),
+    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].nameEn+' · '+getMethod(m.typeId,m.methodId).nameEn),
+    ...u.policies.map(p=>({poll:'Poll tax',income:'Income tax',upper:'Investment · Professionals',middle:'Investment · Technicians',lower:'Investment · All workers'})[p]??p)]
+  return {id,name,cost,requires,unlocks,unlocksEn,icons}
 })
 
 // Only compute the open page, especially the five-level budget preview.
@@ -182,7 +185,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
           id:b.id,region:b.regionId,level:b.level,active:b.active,
           name:w.regions.find(r=>r.id===b.regionId).name+' · '+BUILDING_BY_ID[b.typeId].name
         }))
-        return {company:{id:c.id,name:c.name,kingdom:w.kingdoms.find(k=>k.id===c.kingdomId).name,
+        return {company:{id:c.id,name:c.name,nameEn:companyNameEn(c),kingdom:w.kingdoms.find(k=>k.id===c.kingdomId).name,
           state:c.state,cash:c.cash,debt:c.debt,profit:c.lastWeekProfit,facilities}}
       }
       const mine=ownNewsFilter(w)
@@ -194,7 +197,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const category=news.category||'all'
       const matching=[]
       for(const e of w.events){
-        if(!filters[news.filter](e)||(term&&!normalize(e.text).includes(term)))continue
+        if(!filters[news.filter](e)||(term&&!normalize(e.text).includes(term)&&!normalize(e.textEn??'').includes(term)))continue
         if(category!=='all'){
           const link=eventDestination(w,e)
           const key=link?.tab??link?.kind??'other'
@@ -204,7 +207,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       }
       return {tick:w.tick,filter:news.filter,category,query,total:matching.length,unread:w.events.filter(unread).length,
         events:matching.slice(-news.limit).reverse().map(e=>({
-          tick:e.tick,text:e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
+          tick:e.tick,text:e.text,textEn:e.textEn||e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
         }))}
     }
   }
