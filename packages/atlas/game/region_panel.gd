@@ -315,6 +315,7 @@ func navigation_state() -> Dictionary:
 		1:
 			view.merge({"scope":scope,"metric":chart.metric,"weeks":chart.weeks,"side":chart.sources.selected,
 				"sort_by":chart.quotes.sort_by,"descending":chart.quotes.descending,
+				"query":chart.query.text,"field":chart.sort_field.selected,"ascending":chart.direction.button_pressed,
 				"producers":chart.producer_toggle.button_pressed,"consumers":chart.consumer_toggle.button_pressed})
 		2:
 			view.merge({"page":households.page,"expanded":households.expanded,"section":households.selected_section()})
@@ -333,6 +334,9 @@ func restore_navigation(view: Dictionary):
 			chart.sources.selected = view.side
 			chart.quotes.sort_by = view.sort_by
 			chart.quotes.descending = view.descending
+			chart.query.text = view.query
+			chart.sort_field.select(view.field)
+			chart.direction.set_pressed_no_signal(view.ascending)
 			chart.producer_toggle.set_pressed_no_signal(view.producers)
 			chart.consumer_toggle.set_pressed_no_signal(view.consumers)
 			chart.select_metric(view.metric)

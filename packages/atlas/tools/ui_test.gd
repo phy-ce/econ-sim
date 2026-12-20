@@ -243,6 +243,22 @@ func run():
 	check(not chart.producer_toggle.button_pressed and consumer.text.contains("약 3.50") and consumer.get_meta("hint")[1].contains("7.00"),"input estimate")
 	consumer.pressed.emit()
 	check(sent.pop_back() == ["building",3,11],"open market consumer")
+	var production_rows := [{"id":26,"name":"서부 · 농장","title":"농장","owner":"저택","level":1,"profit":35,"utilization":0.7,"region":2,"amount":90},
+		{"id":27,"name":"동부 · 농장","title":"농장","owner":"국가","level":3,"profit":-200,"utilization":0.8,"region":3,"amount":12}]
+	chart.update_view({"region":2,"good":"grain","points":[],"producers":production_rows})
+	chart.producer_toggle.button_pressed = true
+	chart.sort_field.select(1)
+	chart.refresh_facilities()
+	check(consumer.text.contains("동부") and consumer.text.contains("3레벨"),"facility level sort")
+	chart.direction.button_pressed = true
+	check(consumer.text.contains("서부"),"reverse facility sort")
+	chart.query.text = "국가"
+	chart.refresh_facilities()
+	check(consumer.text.contains("동부") and not chart.facilities.get_child(1).visible,"ownership search")
+	chart.query.text = "누락"
+	chart.refresh_facilities()
+	check(not consumer.visible and chart.no_results.visible,"empty facility search")
+	chart.query.clear()
 	chart.update_view({"region":2,"good":"grain","points":[],"producers":[]})
 	check(chart.producer_toggle.disabled and chart.consumer_toggle.disabled and not consumer.visible,"clear stale facilities")
 	await process_frame

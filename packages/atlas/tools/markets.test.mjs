@@ -18,7 +18,12 @@ test('facilities consuming a good match active recipes, market scope and the ind
       w.regions.find(r=>r.id===b.regionId).kingdomId===own))
     assert.deepEqual(new Set(consumers.map(c=>c.id)),new Set(expected.map(b=>b.id)))
     for(const [i,c] of consumers.entries()){
-      const flow=production(w,users.find(b=>b.id===c.id)).inputs.find(g=>g.id==='tools')
+      const building=users.find(b=>b.id===c.id)
+      assert.equal(c.level,building.level)
+      assert.equal(c.profit,building.profitEma)
+      assert.ok(c.owner.length>0)
+      if(c.id===paused.id)assert.equal(c.utilization,0)
+      const flow=production(w,building).inputs.find(g=>g.id==='tools')
       assert.deepEqual([c.amount,c.capacity],[flow.amount,flow.capacity])
       if(i)assert.ok(consumers[i-1].amount>=c.amount)
     }

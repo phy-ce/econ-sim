@@ -255,6 +255,28 @@ try {
     }
     await press({x:54,y:218})
   }
+  if(process.argv.includes('--facilities')){
+    await press({x:122,y:218})
+    await sleep(450)
+    await press({x:237,y:255})
+    await sleep(500)
+    await press({x:145,y:417})
+    await sleep(500)
+    await press({x:80,y:449})
+    await capture('pc-facilities',{x:0,y:160,width:390,height:560,scale:1})
+    await press({x:82,y:488})
+    await sleep(350)
+    await typeText('동부')
+    await capture('pc-filtered',{x:0,y:160,width:390,height:560,scale:1})
+    await keyPress('Escape',27)
+    await press({x:135,y:524})
+    await sleep(650)
+    await capture('pc-producer',{x:0,y:110,width:390,height:600,scale:1})
+    await navigate('back')
+    await sleep(700)
+    await capture('pc-filter-return',{x:0,y:160,width:390,height:560,scale:1})
+    await press({x:54,y:218})
+  }
   if(process.argv.includes('--sources')){
     await press({x:122,y:218})
     await sleep(450)

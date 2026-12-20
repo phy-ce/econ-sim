@@ -8,6 +8,12 @@ var facility_controls := HBoxContainer.new()
 var producer_toggle := Button.new()
 var consumer_toggle := Button.new()
 var facilities := VBoxContainer.new()
+var filters := HBoxContainer.new()
+var query := LineEdit.new()
+var sort_field := OptionButton.new()
+var direction := Button.new()
+var no_results := Label.new()
+const SORTS := {"amount":"수량","level":"레벨","utilization":"가동률","profit":"손익","title":"이름","owner":"소유주"}
 var scope := "local"
 const UI = preload("res://time_controls.gd")
 var region := 0
@@ -91,6 +97,26 @@ func _ready():
 		facility_controls.add_child(toggle)
 	Art.hint(producer_toggle,"생산 건물","현재 생산 방식으로 이 상품을 만드는 건물을 최근 생산량순으로 봅니다.")
 	Art.hint(consumer_toggle,"소비 건물","이 상품을 원료로 쓰는 건물을 예상 투입량순으로 봅니다. 가계 소비와 거래 주문은 제외됩니다.")
+	add_child(filters)
+	filters.add_child(query)
+	query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	query.placeholder_text = "건물·지역·소유주"
+	query.clear_button_enabled = true
+	query.text_changed.connect(func(_value): refresh_facilities())
+	filters.add_child(sort_field)
+	sort_field.get_popup().add_theme_font_override("font",UI.FONT)
+	for key in SORTS:
+		sort_field.add_item(SORTS[key])
+		sort_field.set_item_metadata(sort_field.item_count-1,key)
+	sort_field.item_selected.connect(func(_index): refresh_facilities())
+	filters.add_child(direction)
+	direction.toggle_mode = true
+	direction.custom_minimum_size = Vector2(32,30)
+	direction.toggled.connect(func(_on): refresh_facilities())
+	Art.hint(query,"관련 건물 검색","지역, 건물명, 번호 또는 국가·저택·금융가 등 소유주로 검색합니다.")
+	Art.hint(sort_field,"정렬 기준","손익은 일 이익의 이동평균입니다. 소비 건물 수량은 예상 투입량입니다.")
+	add_child(no_results)
+	no_results.text = "검색 결과가 없습니다."
 	add_child(facilities)
 	add_child(sources)
 	add_child(quotes)
@@ -152,9 +178,12 @@ func visit_facility(link: Button):
 	facility_selected.emit(int(item.region),int(item.id))
 
 func refresh_facilities():
+	no_results.hide()
 	facility_controls.visible = metric == 3 and data.has("producers")
 	facilities.visible = facility_controls.visible and (producer_toggle.button_pressed or consumer_toggle.button_pressed)
-	if not facility_controls.visible: return
+	if not facility_controls.visible:
+		filters.hide()
+		return
 	var consumers: Array = data.get("consumers",[])
 	producer_toggle.text = "생산 %d곳" % data.producers.size()
 	consumer_toggle.text = "소비 %d곳" % consumers.size()
@@ -164,10 +193,24 @@ func refresh_facilities():
 	if consumer_toggle.disabled: consumer_toggle.set_pressed_no_signal(false)
 	facilities.visible = producer_toggle.button_pressed or consumer_toggle.button_pressed
 	if not facilities.visible:
+		filters.hide()
 		for link in facilities.get_children(): link.hide()
 		return
 	var inputs := consumer_toggle.button_pressed
-	var entries: Array = consumers if inputs else data.producers
+	filters.show()
+	var key: String = sort_field.get_selected_metadata()
+	var ascending := direction.button_pressed
+	direction.text = "↑" if ascending else "↓"
+	Art.hint(direction,"오름차순" if ascending else "내림차순","누르면 정렬 방향을 바꿉니다.")
+	var all: Array = consumers if inputs else data.producers
+	var needle := query.text.strip_edges()
+	var entries := all.filter(func(item): return needle.is_empty() or ("%s #%d %s" % [item.name,item.id,item.get("owner","")]).containsn(needle))
+	entries.sort_custom(func(a,b):
+		var left = a.get(key,0)
+		var right = b.get(key,0)
+		if left == right: return a.id < b.id
+		return left < right if ascending else left > right)
+	no_results.visible = entries.is_empty()
 	while facilities.get_child_count() < entries.size():
 		var link := Button.new()
 		link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -181,10 +224,19 @@ func refresh_facilities():
 			var item: Dictionary = entries[i]
 			link.set_meta("facility",item)
 			Art.badge(link,"b-"+item.get("type",""),28)
-			link.text = "%s  ·  %s%.2f" % [item.name,"약 " if inputs else "",item.amount]
+			var value := "%s%.2f" % ["약 " if inputs else "",item.amount]
+			if absf(item.amount) >= 1000: value = ("약 " if inputs else "")+UI.number(item.amount)
+			match key:
+				"level": value = "%d레벨" % item.level
+				"utilization": value = UI.percent(100*item.utilization)
+				"profit": value = "ƒ"+UI.number(item.profit)
+				"owner": value = item.owner
+			link.text = "%s  ·  %s" % [item.name,value]
 			var detail := "최근 생산량 %.2f" % item.amount
 			if inputs:
 				detail = "필요량 %.2f  ·  예상 투입량 %.2f\n가동 규모와 원료 충족률로 계산한 추정치입니다." % [item.capacity,item.amount]
+			if item.has("owner"):
+				detail += "\n%s  ·  %d레벨  ·  가동률 %s\n일평균 손익 ƒ%s" % [item.owner,item.level,UI.percent(100*item.utilization),UI.full_number(item.profit)]
 			Art.hint(link,"%s #%d" % [item.name,item.id],detail+"\n누르면 해당 건물로 이동합니다.")
 
 func refresh():

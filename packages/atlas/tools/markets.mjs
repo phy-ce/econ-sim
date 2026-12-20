@@ -1,6 +1,15 @@
 import {BUILDING_BY_ID,CLASS_DEFS,GOODS,getMethod} from '../../sim/src/index.ts'
 import {marketOf,marketPriceHistory,scopeRegions} from '../../client/src/marketScope.ts'
 import {production} from './workplace.mjs'
+import {levelOwnersOf} from '../../sim/src/economy.ts'
+
+function ownerLabel(world,b){
+  if(b.typeId==='subsistence')return '저택'
+  if(b.typeId==='manor'||b.typeId==='finance')return BUILDING_BY_ID[b.typeId].name
+  const owners=new Set(levelOwnersOf(world,b).map(o=>o.owner))
+  return Object.entries({state:'국가',manor:'저택',finance:'금융가'})
+    .filter(([key])=>owners.has(key)).map(([,label])=>label).join(' · ')||'없음'
+}
 
 // The simulation posts weekly samples, including a full reset after loading.
 export function recentMarkets(previous, {history, resetHistory}) {
@@ -34,7 +43,9 @@ export function marketView(world, history, region, good, scope) {
     if(!locations.has(b.regionId))continue
     const method=getMethod(b.typeId,b.methodId)
     if(!method.outputs[good]&&!method.inputs[good])continue
-    const info={id:b.id,region:b.regionId,type:b.typeId,name:locations.get(b.regionId)+' · '+BUILDING_BY_ID[b.typeId].name}
+    const info={id:b.id,region:b.regionId,type:b.typeId,name:locations.get(b.regionId)+' · '+BUILDING_BY_ID[b.typeId].name,
+      title:BUILDING_BY_ID[b.typeId].name,owner:ownerLabel(world,b),level:b.level,
+      utilization:b.active&&!b.idle?b.utilization:0,profit:b.profitEma}
     if(method.outputs[good])producers.push({...info,amount:b.active&&!b.idle ? b.last.output[good]??0 : 0})
     if(method.inputs[good]){
       const input=production(world,b).inputs.find(item=>item.id===good)
