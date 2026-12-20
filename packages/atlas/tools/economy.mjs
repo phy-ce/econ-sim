@@ -218,7 +218,7 @@ function snapshot(w){
   const me=playerCompany(w)
   const buildings=catalogue(w,me)
   const regions=w.regions.map(r=>({
-    id:r.id,realm:r.kingdomId,market:marketSummary(r.market),
+    id:r.id,realm:r.kingdomId,market:marketSummary(r.market,r),
     pop:w.pops.reduce((n,p)=>p.regionId===r.id?n+p.size:n,0),
     levels:w.buildings.reduce((n,b)=>b.regionId===r.id?n+b.level:n,0),
     jobs:w.constructions.filter(j=>j.regionId===r.id&&j.companyId===me.id).map(j=>({

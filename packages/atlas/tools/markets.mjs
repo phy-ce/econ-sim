@@ -1,4 +1,4 @@
-import {BUILDING_BY_ID,CLASS_DEFS,GOODS,getMethod} from '../../sim/src/index.ts'
+import {BUILDING_BY_ID,CLASS_DEFS,GOODS,getMethod,goodTechs,TECH_BY_ID} from '../../sim/src/index.ts'
 import {marketOf,marketPriceHistory,scopeRegions} from '../../client/src/marketScope.ts'
 import {production} from './workplace.mjs'
 import {levelOwnersOf} from '../../sim/src/economy.ts'
@@ -27,6 +27,13 @@ export function marketSeries(history, region, good, ids=[region]) {
     if (Number.isFinite(price) && Number.isFinite(stock)) points.push([tick, price, stock])
   }
   return {region, good, points}
+}
+
+function demandGate(regions,good) {
+  const locked=regions.filter(r=>r.lockedGoods?.includes(good))
+  if(!locked.length)return {}
+  return {gate:{places:locked.map(r=>r.name),total:regions.length,
+    techs:goodTechs(good).map(id=>TECH_BY_ID[id].name)}}
 }
 
 export function marketView(world, history, region, good, scope) {
@@ -68,10 +75,10 @@ export function marketView(world, history, region, good, scope) {
   return {...marketSeries(history,region,good,ids),scope,producers,consumers,
     quotes:Object.entries(aggregate).map(([id,m])=>({
       id,name:GOODS[id].name,price:m.price,base:GOODS[id].basePrice,ratio:m.ratio,
-      scale:m.price*(m.demandEma+m.supplyEma)/2
+      scale:m.price*(m.demandEma+m.supplyEma)/2,...demandGate(regions,id)
     })),
     supply:sources('supply'),demand:sources('demand'),
-    trade:{price:item.price,supply:sum('supply'),demand:sum('demand'),sold:sum('sold'),
+    trade:{...demandGate(regions,good),price:item.price,supply:sum('supply'),demand:sum('demand'),sold:sum('sold'),
       inventory:item.inventory,volume:item.volumeEma,inbound:sum('shippedIn'),outbound:sum('shippedOut')}}
 }
 
@@ -100,8 +107,8 @@ export function breakdown(market, side) {
   return {total,rows,averaged:average != null}
 }
 
-export function marketSummary(market) {
+export function marketSummary(market,region={}) {
   return Object.fromEntries(Object.entries(market).map(([id,m]) => [id,{
-    price:m.price, demand:m.demand, supply:m.supply
+    price:m.price, demand:m.demand, supply:m.supply,...demandGate([region],id)
   }]))
 }

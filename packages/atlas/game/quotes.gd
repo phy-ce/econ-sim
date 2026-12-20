@@ -1,5 +1,13 @@
 extends VBoxContainer
 
+static func demand_help(item: Dictionary) -> String:
+	if not item.has("gate"): return ""
+	var gate: Dictionary = item.gate
+	var places := "이 지역"
+	if gate.total > 1:
+		places = "전체 지역" if gate.places.size() == gate.total else ", ".join(gate.places)
+	return "\n%s 주민은 아직 구매할 수 없습니다. 해당 왕국이 %s 기술을 연구하면 주민 수요가 열립니다. 건물 주문과 교역은 별도입니다." % [places," 또는 ".join(gate.techs)]
+
 signal chosen(id: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
@@ -85,6 +93,7 @@ func render():
 		if sort_by == "ratio": metric = "%.1f%%" % (item.ratio*100)
 		if sort_by == "scale": metric = "ƒ%s" % UI.number(item.scale)
 		b.text = "%s   %s" % [item.name,metric]
+		if item.has("gate"): b.text += "  *"
 		var bar := b.get_child(0)
 		bar.visible = sort_by == "ratio"
 		if bar.visible:
@@ -93,5 +102,5 @@ func render():
 		var description := "현재가 ƒ%.2f" % item.price
 		if item.has("base"): description += "  ·  기준가 ƒ%.2f" % item.base
 		description += "\n기준가 대비 %+.1f%%\n시장 규모 ƒ%s" % [(item.ratio-1)*100,UI.full_number(item.scale)]
-		Art.hint(b,item.name,description+"\n누르면 이 상품의 가격 추이를 봅니다.")
+		Art.hint(b,item.name,description+demand_help(item)+"\n누르면 이 상품의 가격 추이를 봅니다.")
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

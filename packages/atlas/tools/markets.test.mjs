@@ -49,6 +49,23 @@ test('regional source averages, daily fallback and distinct sales and cargo', ()
   assert.equal(summary.demandByEma,undefined)
 })
 
+test('household demand gates follow the selected scope and clear after research',()=>{
+  const world=createWorld(42)
+  const home=playerCompany(world).kingdomId
+  const foreign=world.regions.find(r=>r.kingdomId!==home)
+  for(const r of world.regions)if(r.kingdomId===home)r.lockedGoods=[]
+  const local=marketSummary(foreign.market,foreign)
+  assert.deepEqual(local.paper.gate.places,[foreign.name])
+  assert.ok(local.paper.gate.techs.length)
+  assert.equal(local.grain.gate,undefined)
+  const view=scope=>marketView(world,[],foreign.id,'paper',scope)
+  assert.deepEqual(view('local').trade.gate,local.paper.gate)
+  assert.equal(view('kingdom').trade.gate,undefined)
+  const global=view('world')
+  assert.deepEqual(global.trade.gate.places,world.regions.filter(r=>r.kingdomId!==home).map(r=>r.name))
+  assert.deepEqual(global.quotes.find(q=>q.id==='paper').gate,global.trade.gate)
+})
+
 test('world and home kingdom use weighted quotes, simple history and total inventory',()=>{
   const world=createWorld(42)
   step(world)

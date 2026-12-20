@@ -2,9 +2,9 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-25 공개 검증 완료 · PC-26 로컬 검증 완료**
+**2026-12-20 · PC-26 공개 검증 완료 · PC-27 로컬 검증 완료**
 
-다음 작업은 PC-27 · 시장 상품별 가계 수요 잠금 조건을 확인하고 툴팁에 연결하는 작업이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+다음 작업은 PC-28 · 장기 진행 중 법률 개정·저장 복원·월간 통계 검증이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
 
 ### 새 세션에서 시작하기
 
@@ -283,6 +283,7 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-24 | 7d114a1 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50585085345)와 공개 Edge --desktop --pages --owners 통과. game/{atlas,industry,population,region_panel,owner_groups}.gd와 tools/{management,management.test,browser_test}.mjs, tools/ui_test.gd, README.md에서 저택·금융가의 지분을 계층별로 합산하고 가계로 연결했다. Godot UI, Node 22건, 웹 빌드와 Edge --desktop --owners --holders에서 동부 삼림 저택 하급 귀족 64.02% 선택, 해당 가계 열기, 뒤로 지분 화면 복원 확인. 가계에서 소수 계층이 0.0%로 표시되는 부분은 다음 절에서 수정한다. |
 | 2026-12-20 | PC-25 | dde5416 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50586665858)와 공개 Edge --desktop --pages --owners --holders 통과. game/{atlas,region_panel,population,household_detail,time_controls,share_ring}.gd, tools/{population,management.test,browser_test}.mjs와 tools/ui_test.gd에서 지역 직종별 보유 지분과 금융가 이동, 뒤로 복원을 추가했다. 전체 지역 좌수를 분모로 계산하며 소수 비중을 <0.1%로 구분한다. Godot UI, Node 23건, 웹 빌드 및 Edge --desktop --owners --holders --portfolio 통과. 동부 삼림 하급 귀족에서 금융가 지분 87.68%와 복원 확인. |
 | 2026-12-20 | PC-26 | f83c771 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50588426904) 및 공개 Edge --desktop --pages --owners --holders --portfolio 통과. 시장 생산·소비 건물에 지역·건물·소유주 검색, 수량·레벨·가동률·손익·이름·소유주 정렬과 뒤로 가기 복원 추가. Node 23건, Godot UI, 웹 빌드, 로컬 Edge --desktop --facilities 통과. 세계 곡물 생산 6곳 중 동부 1곳 필터와 상세 복귀 확인. 공개 검증 대기. |
+| 2026-12-20 | PC-27 | af3d3d4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50596751531) 및 공개 Edge --desktop --pages --facilities 통과. 시장 수요와 상품 시세에 주민 구매 제한 표시와 지역별 필요 기술 툴팁 추가. Node 24건, Godot UI, 웹 빌드, 로컬 Edge --desktop --quote-history --facilities 통과. 공개 검증 대기. |
 
 ### 세션을 마칠 때
 

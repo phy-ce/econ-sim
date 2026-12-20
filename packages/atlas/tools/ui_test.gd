@@ -194,12 +194,14 @@ func run():
 	chart.refresh()
 	check(chart.meters[0].value == 0 and chart.meters[1].value == 0,"no transactions")
 	chart.update_view({"region":2,"good":"grain","points":[],"quotes":[
-		{"id":"grain","name":"곡물","price":1,"ratio":1,"scale":300},
+		{"id":"grain","name":"곡물","price":1,"ratio":1,"scale":300,"gate":{"places":["동부"],"total":2,"techs":["농업"]}},
 		{"id":"tools","name":"공구","price":5,"base":2.5,"ratio":2,"scale":150}]})
 	chart.select_metric(5)
 	var top = chart.quotes.rows.get_child(0)
 	check(top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
+	check(top.text.ends_with("*") and top.get_meta("hint")[1].contains("동부 주민") and top.get_meta("hint")[1].contains("농업"),"partial demand gate")
 	chart.quotes.sort_quotes("ratio")
+	check(not top.text.ends_with("*") and not top.get_meta("hint")[1].contains("농업"),"clear demand gate on row reuse")
 	check(top.get_child(0).visible and top.get_child(0).get_meta("fraction")==1 and top.get_meta("hint")[1].contains("기준가 ƒ2.50"),"relative price and base")
 	chart.quotes.sort_quotes("price")
 	check(not top.get_child(0).visible,"clear price difference bar")
