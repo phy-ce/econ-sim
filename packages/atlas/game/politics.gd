@@ -79,9 +79,12 @@ func toggle(id: String):
 	refresh()
 
 func refresh():
+	for i in data.realms.size():
+		var label := tr("%s 왕국") % tr(data.realms[i].name)
+		if selector.get_item_text(i) != label: selector.set_item_text(i,label)
 	var realm: Dictionary = data.realms[selector.selected]
-	law.text = "투표법  ·  %s" % realm.voting
-	Art.hint(law,"영향력과 승인도","구성원의 재산과 투표법에 따라 정치적 영향력이 달라집니다. 오른쪽 점수는 정부에 대한 승인도이며 범위는 ±%d점입니다." % data.cap)
+	law.text = tr("투표법  ·  %s") % tr(realm.voting)
+	Art.hint(law,tr("영향력과 승인도"),tr("구성원의 재산과 투표법에 따라 정치적 영향력이 달라집니다. 오른쪽 점수는 정부에 대한 승인도이며 범위는 ±%d점입니다.") % data.cap)
 	var people := []
 	var shares := []
 	var population := 0.0
@@ -90,38 +93,38 @@ func refresh():
 	for g in realm.groups:
 		population += g.members
 		power += g.clout
-		var count := UI.full_number(g.members)+"명"
-		var score_text := "승인도 %+.1f  ·  %s" % [g.approval,MOOD[g.mood]]
+		var count := UI.full_number(g.members)+tr("명")
+		var score_text := tr("승인도 %+.1f  ·  %s") % [g.approval,tr(MOOD[g.mood])]
 		if g.members > 0:
-			people.append({"id":g.id,"name":g.name,"size":g.members,"value":count,
-				"explanation":"영향력 %.1f%%\n%s" % [100*g.clout,score_text]})
+			people.append({"id":g.id,"name":tr(g.name),"size":g.members,"value":count,
+				"explanation":tr("영향력 %.1f%%\n%s") % [100*g.clout,score_text]})
 		if g.clout > 0:
-			shares.append({"id":g.id,"name":g.name,"size":g.clout,"value":"영향력",
-				"explanation":"구성원 %s\n%s" % [count,score_text]})
+			shares.append({"id":g.id,"name":tr(g.name),"size":g.clout,"value":tr("영향력"),
+				"explanation":tr("구성원 %s\n%s") % [count,score_text]})
 		var entry: Button = rows[g.id][0]
 		var details: Label = rows[g.id][1]
 		var active: bool = expanded == g.id
 		entry.set_pressed_no_signal(active)
-		entry.text = "%s    %.1f%%" % [g.name,100*g.clout]
+		entry.text = "%s    %.1f%%" % [tr(g.name),100*g.clout]
 		var score: Label = rows[g.id][3]
-		score.text = "%s  %+.1f" % [MOOD[g.mood],g.approval]
+		score.text = "%s  %+.1f" % [tr(MOOD[g.mood]),g.approval]
 		var tint := Art.SOFT if g.mood == "neutral" else (Art.CORAL if g.approval < 0 else Art.MINT)
 		score.add_theme_color_override("font_color",UI.INK if active else tint)
 		rows[g.id][2].value = 100*g.clout
 		details.visible = active
 		if active:
-			selected_summary.text = "%s  ·  %s  ·  %s" % [g.name,count,score_text]
+			selected_summary.text = "%s  ·  %s  ·  %s" % [tr(g.name),count,score_text]
 			selected_summary.add_theme_color_override("font_color",COLORS[g.id])
-		details.text = "현행법 %+.1f    개정 %+.1f    생활수준 %+.1f" % [g.parts.stances,g.parts.change,g.parts.sol]
+		details.text = tr("현행법 %+.1f    개정 %+.1f    생활수준 %+.1f") % [g.parts.stances,g.parts.change,g.parts.sol]
 		if g.pending != 0:
-			details.text += "\n개정 점수에 반영된 심의안 %+.1f" % g.pending
-		var title := "%s  ·  %s  ·  %s" % [g.name,STATUS[g.status],count]
-		var reason := "영향력 %.1f%%    승인도 %+.1f / ±%d\n%s\n\n현행법별 점수\n세법 %+.1f    투자법 %+.1f\n복지법 %+.1f    투표법 %+.1f" % [100*g.clout,g.approval,data.cap,details.text,g.stance.tax,g.stance.invest,g.stance.welfare,g.stance.voting]
+			details.text += tr("\n개정 점수에 반영된 심의안 %+.1f") % g.pending
+		var title := "%s  ·  %s  ·  %s" % [tr(g.name),tr(STATUS[g.status]),count]
+		var reason := tr("영향력 %.1f%%    승인도 %+.1f / ±%d\n%s\n\n현행법별 점수\n세법 %+.1f    투자법 %+.1f\n복지법 %+.1f    투표법 %+.1f") % [100*g.clout,g.approval,data.cap,details.text,g.stance.tax,g.stance.invest,g.stance.welfare,g.stance.voting]
 		Art.hint(entry,title,reason)
 		Art.hint(details,title,reason)
 	members.total_text = UI.number(population)
-	members.summary = "이해집단별 구성원 수입니다. 전체 %s명입니다." % UI.full_number(population)
+	members.summary = tr("이해집단별 구성원 수입니다. 전체 %s명입니다.") % UI.full_number(population)
 	influence.total_text = "%.0f%%" % (100*power)
-	influence.summary = "재산과 투표법을 반영한 정치적 영향력입니다. 같은 색의 조각을 비교해 보세요."
+	influence.summary = tr("재산과 투표법을 반영한 정치적 영향력입니다. 같은 색의 조각을 비교해 보세요.")
 	members.update_view(people,expanded)
 	influence.update_view(shares,expanded)

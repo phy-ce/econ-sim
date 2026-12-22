@@ -25,12 +25,18 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
+  width: max-content;
+  margin-inline: auto;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--gu-ink);
+  background: color-mix(in srgb, var(--gu-paper) 92%, transparent);
   height: 100%;
-  font: 22px var(--sans);
+  font: 600 22px/1 var(--sans);
   white-space: nowrap;
-  text-shadow:
-    -1px -1px 0 #18232c,
-    1px -1px 0 #18232c,
-    -1px 1px 0 #18232c,
-    1px 1px 0 #18232c;
+}
+.atlas-kingdom-label .lucide-star {
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: baseline;
 }

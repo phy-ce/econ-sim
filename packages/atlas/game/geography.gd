@@ -29,7 +29,7 @@ func coordinates(path:Array[Vector2i])->Array:
 		result.append([v.x,v.y])
 	return result
 
-func generate(world_seed:int, edges:Array)->Dictionary:
+func generate(world_seed:int, expanded := false)->Dictionary:
 	rng.seed = world_seed
 	var continent := field(.0038)
 	continent.domain_warp_enabled = true
@@ -55,6 +55,8 @@ func generate(world_seed:int, edges:Array)->Dictionary:
 			grid.set_point_weight_scale(p,1.+rock*rock*8.)
 	# Locate settlements within sectors so the economic graph stays legible.
 	var sectors := [Vector2(-.58,-.50),Vector2(-.59,.09),Vector2(-.08,-.17),Vector2(-.32,.55),Vector2(.22,.51),Vector2(.50,-.52),Vector2(.61,.13)]
+	if expanded:
+		sectors.append_array([Vector2(.02,-.69),Vector2(-.32,.04),Vector2(.56,.57)])
 	for i in sectors.size():
 		var target:Vector2 = Vector2(800,500)+sectors[i]*Vector2(788,482)+Vector2(rng.randf_range(-45,45),rng.randf_range(-38,38))
 		var best := INF
@@ -63,12 +65,12 @@ func generate(world_seed:int, edges:Array)->Dictionary:
 			for x in range(152,451,2):
 				var p := Vector2i(x,y)
 				var dist := target.distance_to(world(p))
-				if dist>215. or value(p,0)<.17: continue
+				if dist>(265. if i>=7 else 215.) or value(p,0)<.17: continue
 				var clear := true
 				for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 					if grid.is_point_solid(p+d*12): clear=false
 				for other in cities:
-					if other.distance_to(p)<54.: clear=false
+					if other.distance_to(p)<(43. if i>=7 else 54.): clear=false
 				if not clear: continue
 				var score := dist+value(p,1)*100.
 				if i==0: score+=absf(value(p,0)-.20)*350.
@@ -79,14 +81,6 @@ func generate(world_seed:int, edges:Array)->Dictionary:
 		if best==INF:
 			return {}
 		cities.append(site)
-	var routes := []
-	for pair in edges:
-		var a := int(pair[0])
-		var b := int(pair[1])
-		var path := grid.get_id_path(cities[a-1],cities[b-1])
-		if path.is_empty():
-			return {}
-		routes.append({"a":a,"b":b,"points":coordinates(path)})
 	# Drain high ground toward the nearest coast through low-cost valleys.
 	var rivers := []
 	for i in [2,4,5]:
@@ -109,4 +103,4 @@ func generate(world_seed:int, edges:Array)->Dictionary:
 		var path := grid.get_id_path(source,mouth,true)
 		path.append(mouth)
 		rivers.append(coordinates(path))
-	return {"cities":coordinates(cities),"routes":routes,"rivers":rivers,"seed":rng.seed}
+	return {"cities":coordinates(cities),"rivers":rivers,"seed":rng.seed}

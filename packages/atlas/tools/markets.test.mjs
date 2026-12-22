@@ -87,6 +87,8 @@ test('world and home kingdom use weighted quotes, simple history and total inven
     const n=regions.length
     assert.deepEqual(data.points,[[7,sum/n,n*10]])
     assert.equal(data.trade.price,regions.reduce((v,r)=>v+r.id*r.id,0)/sum)
+    assert.equal(data.quotes.find(q=>q.id==='grain').price,data.trade.price)
+    if(scope==='local')assert.equal(data.trade.price,foreign)
     assert.deepEqual([data.trade.inbound,data.trade.outbound,data.trade.sold,data.trade.volume],[7*n,n,2*n,sum])
   }
 })

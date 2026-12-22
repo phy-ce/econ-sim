@@ -33,7 +33,7 @@ function portfolios(world,regionId){
 // One reader per active world. Sample targets weekly like RegionWages.
 export function populationReader() {
   let sample
-  return (world, id) => {
+  return (world, id, averages) => {
     const region = world.regions.find(r => r.id === id)
     if (!region) return null
     const week = Math.floor(world.tick / 7)
@@ -61,7 +61,7 @@ export function populationReader() {
     }
     const assets=portfolios(world,id)
     const households = Object.values(region.households).filter(h => h.population >= 0.5).map(h => ({
-      portfolio:assets.get(h.skill)??[],
+      portfolio:assets.get(h.skill)??[], daily:averages?.[id+':'+h.skill],
       id:h.skill, name:CLASS_DEFS[h.skill].name, size:h.population, sol:h.sol, food:h.food,
       fulfillment:h.fulfillment, income:h.incomeEma/h.population, cash:h.lastIncome,
       spend:h.lastSpend, savings:h.savings, sources:sources.get(h.skill) ?? null,

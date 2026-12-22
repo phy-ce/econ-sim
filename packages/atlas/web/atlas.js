@@ -1,5 +1,29 @@
 const $ = s=>document.querySelector(s)
+$('#canvas').addEventListener('contextmenu',event=>event.preventDefault())
 const names = new Map()
+const localized=(ko,en)=>document.documentElement.lang==='en'?en:ko
+try{
+  if((localStorage.getItem('estera-atlas.language')??localStorage.getItem('estera-lang'))==='en'){
+    document.documentElement.lang='en'
+    document.title='Estera · Kingdom Map'
+  }
+}catch{}
+$('#loading').textContent=localized('에스테라 지도를 불러오는 중…','Loading the Estera map…')
+window.atlasCityNames=()=>{
+  if(!names.size)return
+  const en=document.documentElement.lang==='en'
+  const namesEn=JSON.parse(window.atlasNames())
+  const regions=$('#regions')
+  $('#newGame span').textContent=(en?'Seed ':'시드 ')+model.seed
+  layer=-1
+  const labels=en?['Go to region','Back','Forward']:['지역 선택','이전 위치','다음 위치']
+  labels.forEach((label,i)=>regions.options[i].text=label)
+  for(const c of model.cities){
+    const title=en?(namesEn[c.name]??c.name):c.name+' · '+c.kingdom+' 왕국'
+    names.get(c.id).textContent=title
+    regions.querySelector('[value="'+c.id+'"]').text=title
+  }
+}
 let worker, attempts, timer
 const statusBox=$('#status')
 function finish(){
@@ -12,7 +36,7 @@ function finish(){
 window.atlasFail=()=>{
   finish()
   economy.abort()
-  statusBox.textContent='생성에 실패했습니다. 기존 지도를 유지합니다.'
+  statusBox.textContent=localized('생성에 실패했습니다. 기존 지도를 유지합니다.','Could not generate a new map. Your current map is unchanged.')
   statusBox.hidden=false
   timer=setTimeout(()=>statusBox.hidden=true,5000)
 }
@@ -22,30 +46,30 @@ window.atlasRetry=()=>{
   worker.postMessage({owners:model.cities.map(c=>c.realm).join(),previous:model.seed})
 }
 window.atlasPaint=(json,fields)=>{
-  statusBox.textContent='숲과 도시를 그리는 중…'
+  statusBox.textContent=localized('숲과 도시를 그리는 중…','Drawing forests and cities…')
   worker.postMessage({map:JSON.parse(json),fields})
 }
 $('#newGame').onclick=()=>generateMap()
 window.atlasNewGame=()=>queueMicrotask(()=>generateMap())
-window.generateMap=restoreSeed=>{
+window.generateMap=(restoreSeed,count)=>{
   if(worker || !send)return
   economy.freeze()
   clearTimeout(timer)
   $('#newGame').disabled=true
   statusBox.hidden=false
-  statusBox.textContent='새 대륙과 왕국을 만드는 중…'
+  statusBox.textContent=localized('새 대륙과 왕국을 만드는 중…','Generating terrain and kingdoms…')
   attempts=0
   timer=setTimeout(atlasFail,90000)
   try{
     worker=new Worker('world.js')
     worker.onerror=atlasFail
     worker.onmessage=({data})=>{
-      if(data.seed)return send('generate',data.seed)
-      send('install',JSON.stringify(data.atlas),new Uint8Array(data.pixels),new Uint8Array(data.regions),data.width,data.height)
+      if(data.seed)return send('generate',data.seed,economy.graph(count))
+      send('install',JSON.stringify(data.atlas),new Uint8Array(data.regions))
     }
     if(restoreSeed!=null){
       worker.restoreSeed=restoreSeed
-      setTimeout(()=>send('generate',restoreSeed),0)
+      setTimeout(()=>send('generate',restoreSeed,economy.graph(count)),0)
     }else atlasRetry()
   }catch{atlasFail()}
 }
@@ -62,7 +86,7 @@ window.atlasInit=(data,callback)=>{
   current=layer=-1
   $('#newGame span').textContent='시드 '+model.seed
   send=callback
-  economy.activate(model.seed,send)
+  economy.activate(model.seed,send,model.cities)
   const regions=$('#regions')
   regions.replaceChildren(new Option('지역 선택',''),new Option('이전 위치','back'),new Option('다음 위치','forward'))
   window.atlasNavigation(false,false)
@@ -79,8 +103,8 @@ window.atlasInit=(data,callback)=>{
     names.set(c.id,b)
     $('#labels').append(b)
   }
+  window.atlasCityNames()
   document.querySelectorAll('nav [data-mode]').forEach(b=>b.onclick=()=>send('mode',+b.dataset.mode))
-  $('#manage').onclick=()=>send('manage')
   $('#help').onclick=()=>send('help')
   $('#plus').onclick=()=>send('zoom',1.3)
   $('#minus').onclick=()=>send('zoom',1/1.3)
@@ -103,9 +127,12 @@ window.atlasFrame=(layout,chosen,mode,factor)=>{
   $('output').textContent=Math.round(factor*100)+'%'
   if(mode!==layer){
     layer=mode
-    document.querySelectorAll('nav [data-mode]').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+    document.querySelectorAll('nav [data-mode]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.mode)===mode))
     const realms=new Set(model.cities.map(c=>c.kingdom))
-    $('footer').textContent=['드래그 이동　·　휠 확대/축소　·　지역 선택',[...realms.values()].join('　　 '),'화살표는 운송 방향과 물량 크기　·　지역을 선택하면 상품별 수량 표시'][mode]
+    const enNames=JSON.parse(window.atlasNames())
+    $('footer').textContent=localized(
+      ['드래그 이동 · 휠 확대/축소 · 지역 선택',[...realms].join('　'),'길 굵기는 운송량 · 교역로 클릭으로 상세 보기','빨강 부족 · 파랑 잉여'][mode],
+      ['Drag to pan · Scroll to zoom · Click a region',[...realms].map(name=>enNames[name]??name).join('　'),'Wider routes carry more cargo · Click a route for details','Red deficit · Blue surplus'][mode])
   }
   if(current===chosen)return
   current=chosen

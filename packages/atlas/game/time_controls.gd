@@ -162,8 +162,14 @@ func fit_line(line: Label):
 	var ratio := minf(panel.scale.y, (line.size.x - 8) / maxf(1, width))
 	line.add_theme_font_size_override("font_size", maxi(1, floori(px * ratio)))
 
+var last_tick := 0
+var last_hour := 0
+
 func set_calendar(tick: int, hour: int) -> String:
-	calendar.text = "%d년 %d월 %d일 %02d시" % [1 + floori(tick / 360.0), 1 + floori(tick % 360 / 30.0), 1 + tick % 30, hour]
+	last_tick = tick
+	last_hour = hour
+	var pattern := "Y%d M%d D%d  %02d:00" if TranslationServer.get_locale() == "en" else "%d년 %d월 %d일 %02d시"
+	calendar.text = pattern % [1 + floori(tick / 360.0), 1 + floori(tick % 360 / 30.0), 1 + tick % 30, hour]
 	fit_line(calendar)
 	return calendar.text
 
@@ -191,7 +197,7 @@ static func full_number(value: float) -> String:
 	return ("-" if amount < 0 else "") + digits
 
 func set_treasury(realm: String, cash: float) -> String:
-	treasury.text = realm + "  ·  ƒ" + number(cash)
+	treasury.text = tr(realm) + "  ·  ƒ" + number(cash)
 	Art.hint(treasury,"왕실 현금  ·  ƒ"+full_number(cash),"국채와 신용 한도는 왕실의 예산 탭에서 확인하세요.\nk = 천  ·  M = 백만  ·  B = 십억  ·  T = 조")
 	fit_line(treasury)
 	return treasury.text

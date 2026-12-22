@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { t as uiCopy } from '../i18n';
@@ -54,7 +55,7 @@ export function BuildingPops({
       <div className="system-tabs" role="group" aria-label={uiCopy().screenText['buildingPopProfession']}>
         {professions.map((c) => (
           <UIButton key={c} aria-pressed={prof === c} onClick={() => setSelected(c)}>
-            {className(c)} ↗
+            {className(c)} <DetailLinkIcon />
           </UIButton>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton, Input as UIInput } from '../ui/controls';
 import { t as uiCopy } from '../i18n';
 import { Check, Lock, Circle, CircleDot } from 'lucide-react';
@@ -57,8 +58,6 @@ export function ResearchPanel({
       setQuery('');
     }
   }, [requested, request?.sequence]);
-  const tech = TECHS.find((t) => t.id === selected) ?? TECHS[0],
-    unlocks = unlocksOf(tech.id);
   const status = (id: string) =>
     r.known.includes(id) ? 'known' : r.current === id ? 'current' : options.includes(id) ? 'available' : 'locked';
   const labels = {
@@ -67,7 +66,12 @@ export function ResearchPanel({
     available: uiCopy().screenText['available210'],
     locked: uiCopy().screenText['locked'],
   };
-  const symbols = { known: '✓', current: '◉', available: '○', locked: '◇' };
+  const symbols = {
+    known: <Check size={14} aria-hidden="true" />,
+    current: <CircleDot size={14} aria-hidden="true" />,
+    available: <Circle size={14} aria-hidden="true" />,
+    locked: <Lock size={14} aria-hidden="true" />,
+  };
   const remaining = (id: string) => {
     const t = TECHS.find((t) => t.id === id)!;
     return r.points > 0 ? Math.ceil(Math.max(0, t.cost - (r.progress[id] ?? 0)) / r.points) : null;
@@ -94,14 +98,34 @@ export function ResearchPanel({
       ]),
     ].join('\n');
   };
+  const search = query.trim().toLocaleLowerCase();
   const rows = TECHS.filter(
     (t) =>
       (filter === 'all' ||
         (filter === 'available'
           ? status(t.id) === 'available' || status(t.id) === 'current'
           : status(t.id) === filter)) &&
-      techName(t.id).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+      techName(t.id).toLocaleLowerCase().includes(search),
   );
+  const tech = rows.find((t) => t.id === selected) ?? rows[0] ?? TECHS.find((t) => t.id === selected) ?? TECHS[0];
+  const unlocks = unlocksOf(tech.id);
+  const revealTech = (id: string) => {
+    if (!rows.some((row) => row.id === id)) {
+      setFilter('all');
+      setQuery('');
+    }
+    setSelected(id);
+  };
+  const catalog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = catalog.current;
+    const row = list?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (!list || !row) return;
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  }, [tech.id, filter, search, request?.sequence]);
   const pops = world.pops.filter((p) => world.regions.find((x) => x.id === p.regionId)?.kingdomId === me.kingdomId),
     n = pops.reduce((sum, p) => sum + p.size, 0),
     lit = n ? pops.reduce((sum, p) => sum + p.size * literacyOf(p), 0) / n : 0;
@@ -117,17 +141,40 @@ export function ResearchPanel({
         </strong>
       </header>
       <div className="research-progress">
-        <Bar value={(r.progress[tech.id] ?? 0) / tech.cost} label={T.progressOf(techName(tech.id))} />
+        <Bar
+          value={r.known.includes(tech.id) ? 1 : (r.progress[tech.id] ?? 0) / tech.cost}
+          label={T.progressOf(techName(tech.id))}
+        />
         <span>
-          {r.known.includes(tech.id) ? '✓' : remaining(tech.id) === null ? '—' : `${remaining(tech.id)} ${S.weeks}`}
+          {r.known.includes(tech.id)
+            ? symbols.known
+            : remaining(tech.id) === null
+              ? '—'
+              : `${remaining(tech.id)} ${S.weeks}`}
         </span>
       </div>
+      <UIButton
+        className="research-action"
+        disabled={status(tech.id) === 'known' || status(tech.id) === 'locked'}
+        data-help={
+          status(tech.id) === 'locked' ? uiCopy().screenText['completeTheMissingPrerequisitesFirst'] : hint(tech.id)
+        }
+        onClick={() => game.command({ type: 'setResearch', techId: r.current === tech.id ? null : tech.id })}
+      >
+        {status(tech.id) === 'known'
+          ? T.done
+          : status(tech.id) === 'locked'
+            ? uiCopy().screenText['prerequisitesRequired']
+            : r.current === tech.id
+              ? T.stopResearch
+              : T.research}
+      </UIButton>
       {tech.requires.length > 0 && (
         <div className="research-requires">
           <small>{uiCopy().screenText['prerequisites']}</small>
           {tech.requires.map((id) => (
-            <UIButton key={id} className="entity-link" data-help={hint(id)} onClick={() => setSelected(id)}>
-              {symbols[status(id)]} {techName(id)} ↗
+            <UIButton key={id} className="entity-link" data-help={hint(id)} onClick={() => revealTech(id)}>
+              {symbols[status(id)]} {techName(id)} <DetailLinkIcon />
             </UIButton>
           ))}
         </div>
@@ -153,27 +200,13 @@ export function ResearchPanel({
         {unlocks.policies.map((id) => (
           <UIButton key={id} className="entity-link" onClick={onPolicy} disabled={!onPolicy}>
             <span>{uiCopy().screenText['policy']}</span>
-            <strong>{S[id]} ↗</strong>
+            <strong>
+              {S[id]} <DetailLinkIcon />
+            </strong>
           </UIButton>
         ))}
         {!unlocks.buildings.length && !unlocks.methods.length && !unlocks.policies.length && <span>—</span>}
       </div>
-      <UIButton
-        className="research-action"
-        disabled={status(tech.id) === 'known' || status(tech.id) === 'locked'}
-        data-help={
-          status(tech.id) === 'locked' ? uiCopy().screenText['completeTheMissingPrerequisitesFirst'] : hint(tech.id)
-        }
-        onClick={() => game.command({ type: 'setResearch', techId: r.current === tech.id ? null : tech.id })}
-      >
-        {status(tech.id) === 'known'
-          ? T.done
-          : status(tech.id) === 'locked'
-            ? uiCopy().screenText['prerequisitesRequired']
-            : r.current === tech.id
-              ? T.stopResearch
-              : T.research}
-      </UIButton>
     </section>
   );
   return (
@@ -199,13 +232,17 @@ export function ResearchPanel({
         <UIButton
           className="research-current-link"
           onClick={() => {
-            if (r.current) setSelected(r.current);
+            if (r.current) revealTech(r.current);
           }}
           disabled={!r.current}
         >
           <small>{uiCopy().screenText['currentResearch']}</small>
           <strong>{r.current ? techName(r.current) : uiCopy().screenText['chooseATechnology']}</strong>
-          {r.current && <span>↗</span>}
+          {r.current && (
+            <span>
+              <DetailLinkIcon />
+            </span>
+          )}
         </UIButton>
         {r.current && (
           <Bar
@@ -223,7 +260,7 @@ export function ResearchPanel({
         <div className="research-atlas">
           <ResearchAtlas
             selected={tech.id}
-            onSelect={setSelected}
+            onSelect={revealTech}
             status={status}
             hint={hint}
             labels={labels}
@@ -243,24 +280,25 @@ export function ResearchPanel({
       </nav>
       <UIInput
         className="research-search"
+        type="search"
         aria-label={uiCopy().screenText['searchTechnologies']}
         placeholder={uiCopy().screenText['searchTechnologies225']}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <div className="research-catalog">
+      <div className="research-catalog" ref={catalog}>
         {rows.map((t) => (
           <UIButton
             key={t.id}
             className={`research-row state-${status(t.id)}`}
-            aria-pressed={selected === t.id}
+            aria-pressed={tech.id === t.id}
             data-help={hint(t.id)}
             onClick={() => setSelected(t.id)}
           >
             <span aria-label={labels[status(t.id)]}>{symbols[status(t.id)]}</span>
             <strong>{techName(t.id)}</strong>
             <small>
-              {status(t.id) === 'known' ? '✓' : remaining(t.id) === null ? '—' : `${remaining(t.id)} ${S.weeks}`}
+              {status(t.id) === 'known' ? null : remaining(t.id) === null ? '—' : `${remaining(t.id)} ${S.weeks}`}
             </small>
             <span>
               <NumericValue value={t.cost} format="compact" /> pt
@@ -269,7 +307,7 @@ export function ResearchPanel({
         ))}
         {!rows.length && <p className="muted">{uiCopy().screenText['noMatchingTechnologies']}</p>}
       </div>
-      {detail}
+      {rows.length > 0 && detail}
     </div>
   );
 }
@@ -508,7 +546,8 @@ function ResearchAtlas({
                   </span>
                   <strong>{techName(t.id)}</strong>
                   <small>
-                    {compact(t.cost)} pt · {known ? '✓' : weeks === null ? '—' : `${compact(weeks)} ${T.system.weeks}`}
+                    {compact(t.cost)} pt ·{' '}
+                    {known ? labels.known : weeks === null ? '—' : `${compact(weeks)} ${T.system.weeks}`}
                   </small>
                   {!known && (progress[t.id] ?? 0) > 0 && (
                     <Bar

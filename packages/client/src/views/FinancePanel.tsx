@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { WelfareCap } from './WelfareCap';
@@ -14,7 +15,7 @@ import type { Game } from '../useGame';
 import { NumericValue } from '../NumericValue';
 import { BuildingSprite, ClassSprite, GoodSprite } from '../sprites';
 import { Bar } from '../ui';
-import { UsersRound } from 'lucide-react';
+import { Lock, UsersRound } from 'lucide-react';
 import { buildingName, className, goodName, regionName, useT, useLang } from '../i18n';
 import { exactNumber } from '../format';
 const precisePct = (value: number) => `${exactNumber(value * 100)}%`;
@@ -128,20 +129,12 @@ export function FinancePanel({
               <th colSpan={2}>
                 <div>
                   <span>
-                    {group.knob === 'welfare' && k.welfareLaw === 'none' && (
-                      <UIButton className="entity-link" data-help={`${S.welfareLaw}: ${S.none}`} onClick={onPolicies}>
-                        🔒 {S.welfareLaw}: {S.none}
-                      </UIButton>
-                    )}
                     {S[group.knob]}{' '}
                     {amount(
                       group.weekly,
                       hover && group.knob === hover.knob ? group.byLevel?.[hover.level - 1] : undefined,
                     )}
                   </span>
-                  {group.knob === 'welfare' && (
-                    <WelfareCap kingdom={k} projectedStep={hover?.knob === 'welfare' ? hover.level : undefined} />
-                  )}
                   {group.knob !== 'fixed' && (
                     <span className="policy-steps" role="group" aria-label={S[group.knob]}>
                       {[1, 2, 3, 4, 5].map((level) => {
@@ -164,6 +157,16 @@ export function FinancePanel({
                       })}
                     </span>
                   )}
+                  {group.knob === 'welfare' && k.welfareLaw === 'none' && (
+                    <UIButton
+                      className="entity-link"
+                      data-help={`${S.welfareLaw}: ${S.none}`}
+                      onClick={onPolicies}
+                      disabled={!onPolicies}
+                    >
+                      <Lock size={14} aria-hidden="true" /> {S.welfareLaw}: {S.none} <DetailLinkIcon />
+                    </UIButton>
+                  )}
                 </div>
               </th>
             </tr>
@@ -181,7 +184,7 @@ export function FinancePanel({
                           setDetail(detail === key ? null : key);
                         }}
                       >
-                        {label(key)} ↗ {key === 'tax' && <small>{precisePct(k.taxRatio ?? 0)}</small>}
+                        {label(key)} <DetailLinkIcon /> {key === 'tax' && <small>{precisePct(k.taxRatio ?? 0)}</small>}
                       </UIButton>
                       {key === 'welfare' && (
                         <WelfareCap kingdom={k} projectedStep={hover?.knob === 'welfare' ? hover.level : undefined} />
@@ -416,7 +419,8 @@ export function FinancePanel({
                                   onBuilding?.(row.buildingId);
                                 }}
                               >
-                                {'typeId' in row && <BuildingSprite typeId={row.typeId} size={24} />} {name} ↗
+                                {'typeId' in row && <BuildingSprite typeId={row.typeId} size={24} />} {name}{' '}
+                                <DetailLinkIcon />
                               </UIButton>
                             ) : (
                               <>

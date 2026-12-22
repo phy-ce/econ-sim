@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
+import { useRef, useState } from 'react';
 import { MAX_CONCURRENT_CONSTRUCTIONS, regionById } from '@econ/sim';
 import type { Company, World } from '@econ/sim';
 import { X, ArrowUp, ArrowDown, Pause, Play } from 'lucide-react';
@@ -30,6 +31,11 @@ export function Projects({
   const T = useT();
   const activity = game?.constructionActivity;
   const [cancelId, setCancelId] = useState<number | null>(null);
+  const cancelButton = useRef<HTMLButtonElement | null>(null);
+  const keepProject = () => {
+    setCancelId(null);
+    cancelButton.current?.focus({ preventScroll: true });
+  };
   return (
     <div className="projects construction-lanes">
       {[true, false].map((state) => {
@@ -50,7 +56,7 @@ export function Projects({
                 {entries ? one(entries.reduce((sum, e) => sum + e.points, 0)) : '—'} pt{T.perDay}
               </b>
             </header>
-            {lane.map((k, i) => {
+            {lane.map((k) => {
               const own = world.constructions.filter((x) => x.companyId === k.companyId),
                 position = own.findIndex((x) => x.id === k.id);
               return (
@@ -67,7 +73,7 @@ export function Projects({
                       <span className="lbl">
                         {onRegion ? (
                           <UIButton className="entity-link" onClick={() => onRegion(k.regionId)}>
-                            {regionName(regionById(world, k.regionId))} ↗
+                            {regionName(regionById(world, k.regionId))} <DetailLinkIcon />
                           </UIButton>
                         ) : (
                           regionName(regionById(world, k.regionId))
@@ -130,7 +136,12 @@ export function Projects({
                         className="icon-btn sm"
                         data-help={T.cancelProject}
                         aria-label={T.cancelProjectOf(buildingName(k.typeId))}
-                        onClick={() => setCancelId(k.id)}
+                        aria-haspopup="dialog"
+                        aria-expanded={cancelId === k.id}
+                        onClick={(event) => {
+                          cancelButton.current = event.currentTarget;
+                          setCancelId(k.id);
+                        }}
                       >
                         <X size={14} />
                       </UIButton>
@@ -140,13 +151,15 @@ export function Projects({
                     <div
                       className="project-confirm"
                       role="alertdialog"
-                      aria-label={T.cancelProject}
+                      aria-label={T.cancelProjectOf(buildingName(k.typeId))}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape') setCancelId(null);
+                        if (e.key !== 'Escape') return;
+                        e.stopPropagation();
+                        keepProject();
                       }}
                     >
                       <p>{T.cancelSpent(money(k.spent))}</p>
-                      <UIButton autoFocus onClick={() => setCancelId(null)}>
+                      <UIButton autoFocus onClick={keepProject}>
                         {T.keepConstruction}
                       </UIButton>
                       <UIButton

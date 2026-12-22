@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { useMemo } from 'react';
 import { buildingEcon, isOwnerBuilding } from '@econ/sim';
@@ -109,7 +110,9 @@ export function KingdomBuildings({
             <strong>
               {buildingName(b.typeId)} ×<NumericValue value={b.level} format="compact" />
             </strong>
-            <span>{regionName(region)} ↗</span>
+            <span>
+              {regionName(region)} <DetailLinkIcon />
+            </span>
           </UIButton>
           <OwnershipBar world={world} buildings={[b]} />
           <div className="kingdom-building-facts">

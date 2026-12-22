@@ -1,4 +1,6 @@
+import { Minus, Plus } from 'lucide-react';
 import { KingdomMark } from './KingdomMark';
+import { PlayerMark } from './PlayerMark';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { t as uiCopy } from '../i18n';
@@ -8,7 +10,7 @@ import { regionLivingStandard } from '../systemMetrics';
 import { SortHeader } from './SortHeader';
 import { memo, useState, useRef } from 'react';
 import mapData from '../map/regions.json';
-import { MAP_FRAME, clampMapCamera, zoomMapCamera } from '../mapCamera';
+import { MAP_FRAME, MAP_ZOOM, clampMapCamera, zoomMapCamera } from '../mapCamera';
 import { regionPopulation, regionAvgWealth } from '@econ/sim';
 import type { World } from '@econ/sim';
 import { Sprite, SvgSprite } from '../sprites';
@@ -74,13 +76,13 @@ function RegionMapView({
     const k = kingdomOf(id);
     return k ? (ko ? k.name : k.nameEn) : '—';
   };
+  const layerValue = (region: World['regions'][number]) =>
+    layer === 'sol' ? regionLivingStandard(region) : regionAvgWealth(region);
+  const stops = layer === 'sol' ? SOL_STOPS : WEALTH_STOPS;
+  const stopPosition = (value: number) =>
+    ((value - stops[0].value) / (stops[stops.length - 1].value - stops[0].value)) * 100;
   const regionColor = (r: World['regions'][number]) =>
-    layer === 'kingdom'
-      ? (kingdomOf(r.kingdomId)?.color ?? '#777')
-      : wealthColor(
-          layer === 'sol' ? regionLivingStandard(r) : regionAvgWealth(r),
-          layer === 'sol' ? SOL_STOPS : WEALTH_STOPS,
-        );
+    layer === 'kingdom' ? (kingdomOf(r.kingdomId)?.color ?? '#777') : wealthColor(layerValue(r), stops);
   const [sort, setSort] = useState('population');
   const [direction, setDirection] = useState(-1);
   const regions = [...world.regions].sort(
@@ -121,10 +123,11 @@ function RegionMapView({
       <div className="map-camera-tools">
         <UIButton
           aria-label={uiCopy().screenText['zoomOut']}
+          disabled={camera.zoom <= MAP_ZOOM.min}
           onClick={() => zoom(-0.15)}
           data-help={uiCopy().screenText['zoomOut']}
         >
-          −
+          <Minus size={14} aria-hidden="true" />
         </UIButton>
         <UIButton
           aria-label={uiCopy().screenText['resetMapView']}
@@ -135,10 +138,11 @@ function RegionMapView({
         </UIButton>
         <UIButton
           aria-label={uiCopy().screenText['zoomIn']}
+          disabled={camera.zoom >= MAP_ZOOM.max}
           onClick={() => zoom(0.15)}
           data-help={uiCopy().screenText['zoomIn']}
         >
-          +
+          <Plus size={14} aria-hidden="true" />
         </UIButton>
       </div>
       <svg
@@ -147,6 +151,7 @@ function RegionMapView({
         role="group"
         aria-label={T.mapAria}
         onWheel={(e) => {
+          if (e.ctrlKey || !e.deltaY) return;
           const matrix = e.currentTarget.getScreenCTM();
           const point = matrix ? new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse()) : undefined;
           zoom(e.deltaY < 0 ? 0.1 : -0.1, point);
@@ -276,7 +281,7 @@ function RegionMapView({
             role="button"
             aria-pressed={selected === r.id}
             aria-label={`${kingdomName(r.kingdomId)} · ${T.mapCellAria(regionName(r), int(regionPopulation(r)), regionAvgWealth(r).toFixed(1), pct(r.households.peasant.population / Math.max(1, regionPopulation(r))))}`}
-            data-help={`${regionName(r)} · ${kingdomName(r.kingdomId)}\n${T.population}: ${int(regionPopulation(r))}\n${T.standardOfLiving}: ${regionLivingStandard(r).toFixed(1)}`}
+            data-help={`${regionName(r)} · ${kingdomName(r.kingdomId)}\n${T.population}: ${int(regionPopulation(r))}\n${T.wealthPerHead}: ${regionAvgWealth(r).toFixed(1)}\n${T.standardOfLiving}: ${regionLivingStandard(r).toFixed(1)}`}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -307,15 +312,20 @@ function RegionMapView({
                 {regionName(r)}
               </text>
               <foreignObject x={-220} y={5} width={440} height={30}>
-                <div className="atlas-kingdom-label" style={{ color: kingdomOf(r.kingdomId)?.color }}>
+                <div className="atlas-kingdom-label">
                   <KingdomMark
                     kingdom={kingdomOf(r.kingdomId)}
                     index={world.kingdoms.findIndex((k) => k.id === r.kingdomId)}
                     size={22}
                   />
                   <span>
-                    {kingdomName(r.kingdomId)}
-                    {mine > 0 ? ` · ★ ${int(mine)}` : ''}
+                    {layer === 'kingdom' ? kingdomName(r.kingdomId) : layerValue(r).toFixed(1)}
+                    {layer === 'kingdom' && mine > 0 && (
+                      <>
+                        {' · '}
+                        <PlayerMark label={T.playerOwner} /> {int(mine)}
+                      </>
+                    )}
                   </span>
                 </div>
               </foreignObject>
@@ -338,20 +348,28 @@ function RegionMapView({
           <div
             className="scale-bar"
             style={{
-              background: 'linear-gradient(90deg in oklab, #b8573b 0%, #d9a35b 33.333%, #a9b38a 61.111%, #5f8592 100%)',
+              background: `linear-gradient(90deg in oklab, ${stops.map((s) => `${s.color} ${stopPosition(s.value)}%`).join(', ')})`,
             }}
           />
           <div className="scale-ticks lbl">
-            {WEALTH_STOPS.map((s, i) => (
-              <span key={s.color}>
-                {i === 0 ? '≤' : i === WEALTH_STOPS.length - 1 ? '≥' : null}
+            {stops.map((s, i) => (
+              <span key={s.color} style={{ left: `${stopPosition(s.value)}%` }}>
+                {i === 0 ? '≤' : i === stops.length - 1 ? '≥' : null}
                 {s.value}
               </span>
             ))}
           </div>
         </div>
       )}
-      <details className="map-directory">
+      <details
+        className="map-directory"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return;
+          event.stopPropagation();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector('summary')?.focus();
+        }}
+      >
         <summary>{uiCopy().screenText['regions']}</summary>
         <UITable className="region-directory-table">
           <thead>
@@ -391,8 +409,12 @@ function RegionMapView({
                 <td>
                   <NumericValue value={regionPopulation(r)} format="int" />
                 </td>
-                <td>{regionAvgWealth(r).toFixed(1)}</td>
-                <td>{regionLivingStandard(r).toFixed(1)}</td>
+                <td>
+                  <NumericValue value={regionAvgWealth(r)} format="one" />
+                </td>
+                <td>
+                  <NumericValue value={regionLivingStandard(r)} format="one" />
+                </td>
               </tr>
             ))}
           </tbody>

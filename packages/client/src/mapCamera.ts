@@ -1,4 +1,5 @@
 export type MapCamera = { x: number; y: number; zoom: number };
+export const MAP_ZOOM = { min: 1, max: 3 };
 export const MAP_FRAME = { x: -680, y: -240, width: 2896, height: 1504 };
 export function clampMapCamera(camera: MapCamera): MapCamera {
   const { width, height } = MAP_FRAME;
@@ -9,7 +10,7 @@ export function clampMapCamera(camera: MapCamera): MapCamera {
   };
 }
 export function zoomMapCamera(camera: MapCamera, delta: number, anchor?: { x: number; y: number }): MapCamera {
-  const zoom = Math.max(1, Math.min(3, camera.zoom + delta));
+  const zoom = Math.max(MAP_ZOOM.min, Math.min(MAP_ZOOM.max, camera.zoom + delta));
   if (zoom === camera.zoom) return camera;
   const { width, height, x: left, y: top } = MAP_FRAME;
   const point = anchor ?? {

@@ -129,7 +129,7 @@ export function marketOutlook(w: World): Outlook {
   for (const g of GOOD_IDS) spare[g] = supply[g] - demand[g];
   for (const k of w.constructions) {
     const m = getMethod(k.typeId, k.methodId);
-    const perk = 1 + regionPerk(k.regionId, k.typeId);
+    const perk = 1 + regionPerk(k.regionId, k.typeId, w);
     // 남는 투입재에는 절반 넘게 지은 공사의 산출만 센다 (막 시작한 공사의 산출을 믿고 지으면 원료가 끊긴다)
     const half = k.points >= k.required / 2;
     for (const g of GOOD_IDS) {
@@ -316,7 +316,7 @@ function goodsOf(m: MethodDef): GoodId[] {
 }
 
 function valueFixed(w: World, r: Region, c: Company, typeId: string, m: MethodDef): ValueFixed {
-  const perk = 1 + regionPerk(r.id, typeId);
+  const perk = 1 + regionPerk(r.id, typeId, w);
   const ship = shippingRate(w, r.id);
   let kingdom: Kingdom | undefined, cap = 0;
   if (m.taxCapacity && c.state) {

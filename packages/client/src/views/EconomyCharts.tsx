@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Button } from '../ui/controls';
+import { CalendarDays } from 'lucide-react';
 import { POP_CLASSES, type World } from '@econ/sim';
 import { className, useLang, useT } from '../i18n';
 import { compact, compactMoney, exactNumber } from '../format';
@@ -42,6 +45,7 @@ export function EconomyCharts({
       }
       return row;
     });
+  const [selectedLines, setSelectedLines] = useState<Record<string, string | undefined>>({});
   const chart = (
     id: string,
     title: string,
@@ -51,36 +55,72 @@ export function EconomyCharts({
     help = title,
     reference?: { y: number; label: string; color: string },
     tooltipFormat = exactNumber,
-  ) => (
-    <section className="economic-chart" data-chart={id} key={id}>
-      <h3 tabIndex={0} data-help={help}>
-        {title}
-      </h3>
-      <ul className="legend">
-        {lines.map((s) => (
-          <li key={s.key}>
-            <i className={s.dashed ? 'chart-line-key dashed' : 'chart-line-key'} style={{ borderColor: s.color }} />
-            {s.name}
-          </li>
-        ))}
-      </ul>
-      {rows.length < 2 ? (
-        <p className="chart-pending" tabIndex={0} data-help={S.chartsAppearAfterTwoMonthlyRecords}>
-          —
-        </p>
-      ) : (
-        <TimeChart
-          data={rows}
-          series={lines}
-          format={format}
-          tooltipFormat={tooltipFormat}
-          height={150}
-          axisWidth={54}
-          reference={reference}
-        />
-      )}
-    </section>
-  );
+  ) => {
+    const canCompare = rows.length >= 2 && lines.length > 1;
+    const selected = canCompare ? lines.find((line) => line.key === selectedLines[id]) : undefined;
+    return (
+      <section className="economic-chart" data-chart={id} key={id}>
+        <h3 tabIndex={0} data-help={help}>
+          {title}
+        </h3>
+        <ul className="legend" aria-label={title}>
+          {lines.map((line) => {
+            const label = (
+              <>
+                <i
+                  className={line.dashed ? 'chart-line-key dashed' : 'chart-line-key'}
+                  style={{ borderColor: line.color }}
+                />
+                {line.name}
+              </>
+            );
+            const active = line === selected;
+            return (
+              <li key={line.key}>
+                {canCompare ? (
+                  <Button
+                    className="chart-series"
+                    aria-pressed={active}
+                    data-help={active ? S.showAllSeries : S.showOnlySeries}
+                    onClick={() =>
+                      setSelectedLines((previous) => ({
+                        ...previous,
+                        [id]: previous[id] === line.key ? undefined : line.key,
+                      }))
+                    }
+                  >
+                    {label}
+                  </Button>
+                ) : (
+                  label
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {rows.length < 2 ? (
+          <p
+            className="chart-pending"
+            tabIndex={0}
+            data-help={S.chartsAppearAfterTwoMonthlyRecords}
+            aria-label={S.chartsAppearAfterTwoMonthlyRecords}
+          >
+            <CalendarDays size={15} aria-hidden="true" /> {rows.length} / 2
+          </p>
+        ) : (
+          <TimeChart
+            data={rows}
+            series={selected ? [selected] : lines}
+            format={format}
+            tooltipFormat={tooltipFormat}
+            height={150}
+            axisWidth={54}
+            reference={reference}
+          />
+        )}
+      </section>
+    );
+  };
   const metric = (m: Metric) => {
     const money = ['gdp', 'perHead', 'treasury', 'debt', 'savings'].includes(m);
     return chart(

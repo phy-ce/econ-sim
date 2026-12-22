@@ -48,8 +48,13 @@ func amount(value: float) -> String:
 	return UI.full_number(value) if value >= 1 or value == 0 else "%.3f" % value
 
 func basis(side: Dictionary) -> String:
-	if side.get("mixed",false): return "이동평균이 없는 지역은 오늘 수량을 합산합니다."
-	return "최근 수량에 더 큰 비중을 두는 이동평균입니다. 오늘 수급과 다를 수 있습니다." if side.averaged else "이동평균 기록이 없어 오늘 수량을 표시합니다."
+	if side.get("mixed",false): return tr("이동평균이 없는 지역은 오늘 수량을 합산합니다.")
+	return tr("최근 수량에 더 큰 비중을 두는 이동평균입니다. 오늘 수급과 다를 수 있습니다.") if side.averaged else tr("이동평균 기록이 없어 오늘 수량을 표시합니다.")
+
+func source_name(label: String) -> String:
+	for suffix in [" 소비"," 원료"," 생산"]:
+		if label.ends_with(suffix): return tr("%s"+suffix) % tr(label.trim_suffix(suffix))
+	return tr(label)
 
 func select(index: int):
 	selected = index
@@ -61,24 +66,24 @@ func select(index: int):
 		var lines := PackedStringArray([basis(info)])
 		if info.total > 0:
 			for source in info.rows:
-				lines.append("%s  ·  %.1f%%" % [source.label,100.0*source.value/info.total])
-		else: lines.append("집계된 물량이 없습니다.")
-		Art.hint(button,("공급" if i == 0 else "수요")+"  ·  "+amount(info.total),"\n".join(lines))
+				lines.append("%s  ·  %.1f%%" % [source_name(source.label),100.0*source.value/info.total])
+		else: lines.append(tr("집계된 물량이 없습니다."))
+		Art.hint(button,(tr("공급") if i == 0 else tr("수요"))+"  ·  "+amount(info.total),"\n".join(lines))
 	var side: Dictionary = sides[index]
 	for i in rows.size():
 		var row: Array = rows[i]
 		row[0].visible = i < side.rows.size() and side.total > 0
 		if row[0].visible:
 			var item: Dictionary = side.rows[i]
-			row[1].text = item.label
+			row[1].text = source_name(item.label)
 			row[2].text = UI.number(item.value) if item.value >= 1 else "%.3f" % item.value
 			row[3].text = "%.1f%%" % (100.0*item.value/side.total)
 			var detail := PackedStringArray([basis(side)])
 			var items: Array = item.get("items",[])
 			for part in items.slice(0,8):
-				detail.append("%s  ·  %s" % [part.label,amount(part.value)])
-			if items.size() > 8: detail.append("외 %d개" % (items.size()-8))
-			Art.hint(row[0],item.label+"  ·  "+amount(item.value),"\n".join(detail))
+				detail.append("%s  ·  %s" % [source_name(part.label),amount(part.value)])
+			if items.size() > 8: detail.append(tr("외 %d개") % (items.size()-8))
+			Art.hint(row[0],source_name(item.label)+"  ·  "+amount(item.value),"\n".join(detail))
 			row[0].get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func draw_share(button: Button, index: int):
@@ -93,7 +98,7 @@ func draw_share(button: Button, index: int):
 			var gap := minf(0.035,sweep*0.1) if side.rows.size() > 1 else 0.0
 			button.draw_arc(center,30,angle+gap,angle+sweep-gap,80,COLORS[i],8,true)
 			angle += sweep
-	button.draw_string(UI.FONT,Vector2(0,46),["공급","수요"][index],HORIZONTAL_ALIGNMENT_CENTER,button.size.x,14,UI.TEXT)
+	button.draw_string(UI.FONT,Vector2(0,46),[tr("공급"),tr("수요")][index],HORIZONTAL_ALIGNMENT_CENTER,button.size.x,14,UI.TEXT)
 	var total := UI.number(side.total) if side.total == 0 or side.total >= 1 else "%.3f" % side.total
-	var caption := ("혼합 " if side.get("mixed",false) else ("평균 " if side.averaged else "오늘 ")) + total
+	var caption := (tr("혼합 ") if side.get("mixed",false) else (tr("평균 ") if side.averaged else tr("오늘 "))) + total
 	button.draw_string(UI.FONT,Vector2(0,93),caption,HORIZONTAL_ALIGNMENT_CENTER,button.size.x,12,UI.INK if index == selected else UI.TEXT)

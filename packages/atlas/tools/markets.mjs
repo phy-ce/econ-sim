@@ -109,6 +109,6 @@ export function breakdown(market, side) {
 
 export function marketSummary(market,region={}) {
   return Object.fromEntries(Object.entries(market).map(([id,m]) => [id,{
-    price:m.price, demand:m.demand, supply:m.supply,...demandGate([region],id)
+    price:m.price, demand:m.demand, supply:m.supply, inventory:m.inventory, sold:m.sold, auction:m.auction,...demandGate([region],id)
   }]))
 }

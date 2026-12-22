@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { t as uiCopy } from '../i18n';
 import { useId, useMemo, type ReactNode } from 'react';
@@ -42,7 +43,7 @@ export function DetailExplorer({
   return (
     <>
       <UIButton className="entity-link" onClick={() => go({ kind: 'home' })}>
-        {uiCopy().screenText['overview']} ↗
+        {uiCopy().screenText['overview']} <DetailLinkIcon />
       </UIButton>
       {route.kind === 'pops' ? (
         <PopTable
@@ -80,12 +81,12 @@ export function DetailExplorer({
           <h3>{regionName(area)}</h3>
           {route.kind === 'region' && (
             <UIButton className="entity-link" onClick={() => go({ kind: 'pops', region: area.id, prof: 'peasant' })}>
-              {uiCopy().screenText['population']} ↗
+              {uiCopy().screenText['population']} <DetailLinkIcon />
             </UIButton>
           )}
           {list(area.id, route.kind === 'buildings' ? route.company : undefined).map((b) => (
             <UIButton className="entity-link" key={b.id} onClick={() => building(b.id)}>
-              {buildingName(b.typeId)} · #{b.id} ↗
+              {buildingName(b.typeId)} · #{b.id} <DetailLinkIcon />
             </UIButton>
           ))}
         </>

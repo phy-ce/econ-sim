@@ -1,7 +1,8 @@
 /* finance-panel 컴포넌트 (UI-20 5단계에서 역할별로 옮김). */
 .system-group th > div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
   align-items: center;
   font-weight: 700;
 }
@@ -60,8 +61,9 @@
   font-size: 13px;
   margin: 8px 0;
 }
-.system-group > th > div {
-  flex-wrap: wrap;
+.system-group th > div > .entity-link {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 .policy-steps {
   justify-content: flex-end;

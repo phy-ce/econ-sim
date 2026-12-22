@@ -4,16 +4,15 @@ import { t as uiCopy } from '../i18n';
 import { ArrowUpRight, MapPin, Factory, Search, CheckCheck, Bell, X } from 'lucide-react';
 import { eventDestination } from '../eventDestination';
 import { OwnerBadge } from './OwnerBadge';
-import { useState, Fragment } from 'react';
-import { companyById, playerCompany } from '@econ/sim';
+import { useRef, useState, Fragment } from 'react';
+import { companyById } from '@econ/sim';
 import type { GameEvent, World } from '@econ/sim';
 import { Sprite } from '../sprites';
 import type { SpriteName } from '../sprites';
 import { shortDate } from '../format';
-import { companyName, regionName, buildingName, eventText, t, useT, useLang } from '../i18n';
+import { companyName, regionName, buildingName, eventText, t, useT } from '../i18n';
 
 type Filter = 'all' | 'mine' | 'alerts';
-const PLAYER_ID = 100;
 
 /**
  * 소식 → 도트 아이콘 (내용으로 고른다) 과 테두리 색 (종류로 고른다).
@@ -63,14 +62,16 @@ export function Notifications({
   onRead: () => void;
   onJump: (regionId: number) => void;
 }) {
-  const T = useT(),
-    ko = useLang() === 'ko';
+  const T = useT();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(''),
     [onlyUnread, setOnlyUnread] = useState(false),
     [sort, setSort] = useState('recent'),
     [limit, setLimit] = useState(40);
   const [filter, setFilter] = useState<Filter>('mine');
   const mine = ownNewsFilter(world);
+  const search = query.trim().toLocaleLowerCase();
+  const isUnread = (event: GameEvent) => event.tick > lastReadTick && mine(event);
   const counts = {
     all: world.events.length,
     mine: world.events.filter(mine).length,
@@ -79,8 +80,9 @@ export function Notifications({
   const matching = [...world.events]
     .reverse()
     .filter((e) => filter === 'all' || (filter === 'mine' ? mine(e) : e.kind !== 'info'))
-    .filter((e) => !onlyUnread || e.tick > lastReadTick)
+    .filter((e) => !onlyUnread || isUnread(e))
     .filter((e) => {
+      if (!search) return true;
       const region = world.regions.find((r) => r.id === e.regionId),
         company = e.companyId === null ? undefined : companyById(world, e.companyId),
         building = world.buildings.find((b) => b.id === e.buildingId);
@@ -92,7 +94,7 @@ export function Notifications({
       ]
         .join(' ')
         .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase());
+        .includes(search);
     })
     .sort((a, b) =>
       sort === 'oldest'
@@ -104,11 +106,15 @@ export function Notifications({
     );
   const events = matching.slice(0, limit);
   const unread = unreadNewsCount(world, lastReadTick);
-  const reset = () => {
+  const clearSearch = () => {
     setQuery('');
+    setLimit(40);
+    searchInput.current?.focus();
+  };
+  const reset = () => {
+    clearSearch();
     setOnlyUnread(false);
     setFilter('all');
-    setLimit(40);
   };
 
   return (
@@ -154,6 +160,10 @@ export function Notifications({
         <div className="notice-search">
           <Search size={14} />
           <UIInput
+            ref={searchInput}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !event.nativeEvent.isComposing) clearSearch();
+            }}
             aria-label={uiCopy().screenText['searchDispatches']}
             placeholder={uiCopy().screenText['searchNewsRegionsBuildings']}
             value={query}
@@ -165,7 +175,7 @@ export function Notifications({
           {query && (
             <UIButton
               aria-label={uiCopy().screenText['clearSearch']}
-              onClick={() => setQuery('')}
+              onClick={clearSearch}
               data-help={uiCopy().screenText['clearSearch']}
             >
               <X size={13} />
@@ -212,7 +222,7 @@ export function Notifications({
           const region = world.regions.find((r) => r.id === e.regionId);
           const building = world.buildings.find((b) => b.id === e.buildingId);
           const destination = eventDestination(world, e);
-          const fresh = e.tick > lastReadTick;
+          const fresh = isUnread(e);
           const k = kindOf(e);
           return (
             <Fragment key={eventKey(e)}>

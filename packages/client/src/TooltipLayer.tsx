@@ -106,8 +106,10 @@ export function TooltipLayer() {
     const rect = anchor.getBoundingClientRect(),
       box = tip.current.getBoundingClientRect();
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - box.width - 8));
-    const top =
-      rect.bottom + box.height + 10 <= window.innerHeight ? rect.bottom + 8 : Math.max(8, rect.top - box.height - 8);
+    const above = rect.top - box.height - 8;
+    const below = rect.bottom + 8;
+    const preferAbove = anchor.closest('.window-titlebar') && above >= 8;
+    const top = preferAbove || below + box.height > window.innerHeight - 8 ? Math.max(8, above) : below;
     setPosition({ left, top });
     const old = anchor.getAttribute('aria-describedby');
     anchor.setAttribute('aria-describedby', [old, 'game-help-tooltip'].filter(Boolean).join(' '));

@@ -1,7 +1,17 @@
 import type { Kingdom } from '@econ/sim';
 import { useLang } from '../i18n';
 
-// Charges remain distinguishable without colour, including kingdoms beyond the initial three.
+// Silhouettes carry identity even when the charge is too small to resolve.
+const outlines = [
+  'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Z',
+  'M12 1 23 12 12 23 1 12Z',
+  'M12 1 23 22H1Z',
+  'M2 2h20v20H2Z',
+  'M2 2h20l-5 10 5 10H2Z',
+  'M3 2h18v10c0 4-4 7-9 10-5-3-9-6-9-10Z',
+  'M6 2h12l5 10-5 10H6L1 12Z',
+  'M7 1h10l6 6v10l-6 6H7l-6-6V7Z',
+];
 const charges = [
   <circle cx="12" cy="11" r="4" />,
   <path d="M12 5 18 11 12 17 6 11Z" />,
@@ -30,11 +40,12 @@ export function KingdomMark({ kingdom, index, size = 18 }: { kingdom?: Kingdom; 
       data-variant={variant}
       focusable="false"
     >
-      <path className="kingdom-mark-rim" d="M3 3h18v8c0 5-4 8-9 11-5-3-9-6-9-11Z" />
+      <path className="kingdom-mark-rim" d={outlines[variant]} />
       <path
         className="kingdom-mark-field"
         fill={kingdom?.color ?? 'var(--ink2)'}
-        d="M4.5 4.5h15V11c0 4-3.2 6.7-7.5 9.3C7.7 17.7 4.5 15 4.5 11Z"
+        d={outlines[variant]}
+        transform="translate(1.8 1.8) scale(.85)"
       />
       <g className="kingdom-mark-charge">{charges[variant]}</g>
     </svg>

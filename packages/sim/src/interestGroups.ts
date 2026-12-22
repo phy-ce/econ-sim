@@ -289,6 +289,8 @@ function solChange(w: World, kingdomId: number): Partial<Record<PopClass, number
   return out;
 }
 
+import { allocationApproval } from './allocation';
+
 /** 왕국의 이익집단: 회원·정치 힘·영향력·승인·기분. 세계를 바꾸지 않는다 */
 export function interestGroups(w: World, kingdomId: number, opts: IgOptions = {}): IgStatus {
   const votingLaw = opts.votingLaw ?? DEFAULT_VOTING_LAW;
@@ -315,9 +317,11 @@ export function interestGroups(w: World, kingdomId: number, opts: IgOptions = {}
   const groups = IG_IDS.map((g): IgRow => {
     const stance = { tax: 0, invest: 0, welfare: 0, voting: 0 } as Record<IgLawKind, number>;
     if (laws) for (const kind of Object.keys(stance) as IgLawKind[]) stance[kind] = igStance(g, kind, laws[kind]);
-    const stances = clamp(stance.tax + stance.invest + stance.welfare + stance.voting, IG_STANCE_CAP);
+    const allocation = allocationApproval(byClass[g], k?.allocationLaw);
+    const stances = clamp(stance.tax + stance.invest + stance.welfare + stance.voting + allocation, IG_STANCE_CAP);
     let pending = 0;
     const lc = k?.lawChange;
+    if (lc?.allocation) pending += (allocationApproval(byClass[g], lc.allocation.to) - allocation) * 0.5;
     if (laws && lc) for (const kind of ['tax', 'invest', 'welfare'] as const) { const c = lc[kind]; if (c) pending += igChangeShock(g, { kind, from: laws[kind], to: c.to }); }
     let change = pending;
     for (const ch of opts.lawHist ?? []) {

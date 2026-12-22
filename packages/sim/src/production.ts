@@ -401,6 +401,44 @@ export function advanceConstruction(w: World) {
     const def = BUILDING_BY_ID[k.typeId];
     const rname = regionById(w, k.regionId).name;
     const add = k.levels ?? 1;
+    if (k.demolition) {
+      const b = w.buildings.find(x=>x.id===k.targetBuildingId);
+      if (b) for (let i=0; i<add && b.level>0; i++) demolishLevel(w,b);
+      continue;
+    }
+    if (k.upgrade) {
+      const b = w.buildings.find(x => x.id === k.targetBuildingId);
+      if (!b || b.level<add) continue;
+      let dest = ownBuildingAt(w,k.companyId,k.regionId,k.typeId,k.methodId);
+      if (!dest && b.level===add) {
+        dest=b;
+        b.methodId=k.methodId;
+        b.exp*=0.5;
+      } else {
+        if (!dest) {
+          dest=newBuilding(w.nextId++,b.typeId,b.regionId,b.companyId,k.methodId,0,b.stateOwned);
+          dest.regionalBonus=b.regionalBonus;
+          dest.builtTick=w.tick;
+          dest.materials=b.materials && {...b.materials};
+          w.buildings.push(dest);
+        }
+        dest.exp=(dest.exp*dest.level+b.exp*0.5*add)/(dest.level+add);
+        let remaining=add;
+        for (const [id,count] of Object.entries(b.owners??{})) {
+          const n=Math.min(count,remaining);
+          addOwnerLevels(b,+id,-n);
+          addOwnerLevels(dest,+id,n);
+          remaining-=n;
+          if (!remaining) break;
+        }
+        b.level-=add;
+        dest.level+=add;
+        if (!b.level) w.buildings=w.buildings.filter(x=>x!==b);
+      }
+      dest.lastSwitchTick=w.tick;
+      logEvent(w,k.companyId,`${rname} ${def.name} 승급 완료 · ${getMethod(k.typeId,k.methodId).name}`,{regionId:k.regionId,buildingId:dest.id,en:`${def.nameEn} upgrade complete`});
+      continue;
+    }
     const target = (k.targetBuildingId != null ? w.buildings.find((b) => b.id === k.targetBuildingId) : undefined)
       ?? ownBuildingAt(w, k.companyId, k.regionId, k.typeId, k.methodId);
     const mats = materialsPerLevel(w, companyById(w, k.companyId), k.typeId);
@@ -418,6 +456,8 @@ export function advanceConstruction(w: World) {
     } else {
       const state = !!companyById(w, k.companyId)?.state;
       const b = newBuilding(w.nextId++, k.typeId, k.regionId, k.companyId, k.methodId, add, state);
+      const perks = regionById(w,k.regionId).perks;
+      if (perks) b.regionalBonus = perks[b.typeId] ?? 0;
       if (escrow) b.cash = escrow;
       b.builtTick = w.tick;
       if (!state) giveLevels(w, k, b, add);
@@ -451,6 +491,11 @@ export function progressDemolition(w: World) {
   for (const b of [...w.buildings]) {
     if (!b.shrinking || b.shrinking <= 0) continue;
     b.shrinking -= 1;
+    demolishLevel(w,b);
+  }
+}
+
+function demolishLevel(w: World,b: Building) {
     b.level -= 1;
     const starts = (kingdomById(w, regionById(w, b.regionId).kingdomId).startsMonth ??= {});
     starts[`${b.typeId}|d`] = (starts[`${b.typeId}|d`] ?? 0) + 1;
@@ -474,7 +519,6 @@ export function progressDemolition(w: World) {
       if (q > 0) w.salvage.push({ regionId: b.regionId, good: g, q, days: TUNE.salvageDays, companyId: b.companyId, ownerId });
     }
     if (b.level <= 0) removeBuilding(w, b);
-  }
 }
 
 function removeBuilding(w: World, b: Building) {
@@ -561,6 +605,7 @@ export function privatizeLevel(w: World, b: Building, buyer: Building, price: nu
     p = newBuilding(w.nextId++, b.typeId, b.regionId, firm.id, b.methodId, 1, false);
     p.exp = b.exp;
     if (b.materials) p.materials = { ...b.materials };
+    p.regionalBonus = b.regionalBonus;
     w.buildings.push(p);
   }
   addOwnerLevels(p, buyer.id, 1);

@@ -4,6 +4,7 @@ signal requested(region: int, good: String, scope: String)
 signal table_opened(value: bool)
 signal facility_selected(region_id: int, building_id: int)
 const Art = preload("res://visuals.gd")
+const Language = preload("res://language.gd")
 var facility_controls := HBoxContainer.new()
 var producer_toggle := Button.new()
 var consumer_toggle := Button.new()
@@ -95,12 +96,12 @@ func _ready():
 		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		toggle.toggled.connect(switch_facilities.bind(toggle))
 		facility_controls.add_child(toggle)
-	Art.hint(producer_toggle,"생산 건물","현재 생산 방식으로 이 상품을 만드는 건물을 최근 생산량순으로 봅니다.")
+	Art.hint(producer_toggle,"생산 건물","현재 시설 티어에서 이 상품을 만드는 건물을 최근 생산량순으로 봅니다.")
 	Art.hint(consumer_toggle,"소비 건물","이 상품을 원료로 쓰는 건물을 예상 투입량순으로 봅니다. 가계 소비와 거래 주문은 제외됩니다.")
 	add_child(filters)
 	filters.add_child(query)
 	query.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	query.placeholder_text = "건물·지역·소유주"
+	query.placeholder_text = tr("건물·지역·소유주")
 	query.clear_button_enabled = true
 	query.text_changed.connect(func(_value): refresh_facilities())
 	filters.add_child(sort_field)
@@ -113,8 +114,8 @@ func _ready():
 	direction.toggle_mode = true
 	direction.custom_minimum_size = Vector2(32,30)
 	direction.toggled.connect(func(_on): refresh_facilities())
-	Art.hint(query,"관련 건물 검색","지역, 건물명, 번호 또는 국가·저택·금융가 등 소유주로 검색합니다.")
-	Art.hint(sort_field,"정렬 기준","손익은 일 이익의 이동평균입니다. 소비 건물 수량은 예상 투입량입니다.")
+	Art.hint(query,tr("관련 건물 검색"),tr("지역, 건물명, 번호 또는 국가·저택·금융가 등 소유주로 검색합니다."))
+	Art.hint(sort_field,tr("정렬 기준"),tr("손익은 일 이익의 이동평균입니다. 소비 건물 수량은 예상 투입량입니다."))
 	add_child(no_results)
 	no_results.text = "검색 결과가 없습니다."
 	add_child(facilities)
@@ -185,8 +186,8 @@ func refresh_facilities():
 		filters.hide()
 		return
 	var consumers: Array = data.get("consumers",[])
-	producer_toggle.text = "생산 %d곳" % data.producers.size()
-	consumer_toggle.text = "소비 %d곳" % consumers.size()
+	producer_toggle.text = tr("생산 %d곳") % data.producers.size()
+	consumer_toggle.text = tr("소비 %d곳") % consumers.size()
 	producer_toggle.disabled = data.producers.is_empty()
 	consumer_toggle.disabled = consumers.is_empty()
 	if producer_toggle.disabled: producer_toggle.set_pressed_no_signal(false)
@@ -201,13 +202,19 @@ func refresh_facilities():
 	var key: String = sort_field.get_selected_metadata()
 	var ascending := direction.button_pressed
 	direction.text = "↑" if ascending else "↓"
-	Art.hint(direction,"오름차순" if ascending else "내림차순","누르면 정렬 방향을 바꿉니다.")
+	Art.hint(direction,tr("오름차순") if ascending else tr("내림차순"),tr("누르면 정렬 방향을 바꿉니다."))
 	var all: Array = consumers if inputs else data.producers
 	var needle := query.text.strip_edges()
-	var entries := all.filter(func(item): return needle.is_empty() or ("%s #%d %s" % [item.name,item.id,item.get("owner","")]).containsn(needle))
+	var entries := all.filter(func(item):
+		if needle.is_empty(): return true
+		var owner: String = item.get("owner","")
+		return ("%s #%d %s %s %s" % [item.name,item.id,owner,Language.compound(item.name,true),Language.compound(owner,true)]).containsn(needle))
 	entries.sort_custom(func(a,b):
 		var left = a.get(key,0)
 		var right = b.get(key,0)
+		if key in ["title","owner"]:
+			left = Language.compound(str(left))
+			right = Language.compound(str(right))
 		if left == right: return a.id < b.id
 		return left < right if ascending else left > right)
 	no_results.visible = entries.is_empty()
@@ -224,20 +231,20 @@ func refresh_facilities():
 			var item: Dictionary = entries[i]
 			link.set_meta("facility",item)
 			Art.badge(link,"b-"+item.get("type",""),28)
-			var value := "%s%.2f" % ["약 " if inputs else "",item.amount]
-			if absf(item.amount) >= 1000: value = ("약 " if inputs else "")+UI.number(item.amount)
+			var value := "%s%.2f" % [tr("약 ") if inputs else "",item.amount]
+			if absf(item.amount) >= 1000: value = (tr("약 ") if inputs else "")+UI.number(item.amount)
 			match key:
-				"level": value = "%d레벨" % item.level
+				"level": value = tr("%d레벨") % item.level
 				"utilization": value = UI.percent(100*item.utilization)
 				"profit": value = "ƒ"+UI.number(item.profit)
-				"owner": value = item.owner
-			link.text = "%s  ·  %s" % [item.name,value]
-			var detail := "최근 생산량 %.2f" % item.amount
+				"owner": value = Language.compound(item.owner)
+			link.text = "%s  ·  %s" % [Language.compound(item.name),value]
+			var detail := tr("최근 생산량 %.2f") % item.amount
 			if inputs:
-				detail = "필요량 %.2f  ·  예상 투입량 %.2f\n가동 규모와 원료 충족률로 계산한 추정치입니다." % [item.capacity,item.amount]
+				detail = tr("필요량 %.2f  ·  예상 투입량 %.2f\n가동 규모와 원료 충족률로 계산한 추정치입니다.") % [item.capacity,item.amount]
 			if item.has("owner"):
-				detail += "\n%s  ·  %d레벨  ·  가동률 %s\n일평균 손익 ƒ%s" % [item.owner,item.level,UI.percent(100*item.utilization),UI.full_number(item.profit)]
-			Art.hint(link,"%s #%d" % [item.name,item.id],detail+"\n누르면 해당 건물로 이동합니다.")
+				detail += tr("\n%s  ·  %d레벨  ·  가동률 %s\n일평균 손익 ƒ%s") % [Language.compound(item.owner),item.level,UI.percent(100*item.utilization),UI.full_number(item.profit)]
+			Art.hint(link,"%s #%d" % [Language.compound(item.name),item.id],detail+tr("\n누르면 해당 건물로 이동합니다."))
 
 func refresh():
 	transactions.visible = metric == 4 and trade.has("sold")
@@ -263,12 +270,12 @@ func refresh():
 					meters[i].value = 100.0*values[i]/peak if peak > 0 else 0.0
 		return
 	if points.is_empty():
-		caption.text = "첫 주간 집계 후 추이가 표시됩니다."
+		caption.text = tr("첫 주간 집계 후 추이가 표시됩니다.")
 		return
 	var point: Array = points[cursor]
 	var day := int(point[0])
-	caption.text = "%d년 %d월 %d일  ·  %s  ·  최근 %d주" % [1+floori(day/360.0),1+floori(day%360/30.0),1+day%30,format_value(point[metric]),points.size()]
-	if scope != "local" and metric == 1: caption.text += "\n현재가 거래량 가중 · 추이 지역 단순 평균"
+	caption.text = tr("%d년 %d월 %d일  ·  %s  ·  최근 %d주") % [1+floori(day/360.0),1+floori(day%360/30.0),1+day%30,format_value(point[metric]),points.size()]
+	if scope != "local" and metric == 1: caption.text += tr("\n현재가 거래량 가중 · 추이 지역 단순 평균")
 	plot.queue_redraw()
 
 func draw_plot():
@@ -290,5 +297,5 @@ func draw_plot():
 		line.append(Vector2(6+x*(area.x-12),20+y*(area.y-26)))
 	if line.size()>1: plot.draw_polyline(line,ink,2,true)
 	plot.draw_circle(line[cursor],4,ink)
-	var bounds := "최저 %s    최고 %s" % [format_value(low),format_value(high)]
+	var bounds := tr("최저 %s    최고 %s") % [format_value(low),format_value(high)]
 	plot.draw_string(UI.FONT,Vector2(6,13),bounds,HORIZONTAL_ALIGNMENT_LEFT,area.x-12,11,ink)

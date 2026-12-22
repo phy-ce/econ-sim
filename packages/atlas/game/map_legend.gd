@@ -3,7 +3,9 @@ extends Control
 const UI = preload("res://time_controls.gd")
 const PALE := Color("ffebbc")
 const DARK := Color("102128")
+var countries := false
 var mode := 0
+var heading := 0.0
 var show_hint := true
 var kingdoms := {}
 var tints := []
@@ -36,10 +38,10 @@ func _draw():
 	draw_polyline(crown,PALE,1.6,true)
 	draw_line(Vector2(11,37),Vector2(39,37),PALE,2,true)
 	draw_colored_polygon(PackedVector2Array([Vector2(25,17),Vector2(29,24),Vector2(25,30),Vector2(21,24)]),UI.GOLD)
-	text_at(Vector2(58,25),"에스테라",25)
+	text_at(Vector2(58,25),tr("에스테라"),25)
 	text_at(Vector2(59,43),"E S T E R A   A T L A S",11,UI.GOLD)
 
-	draw_set_transform(Vector2(size.x-70,67))
+	draw_set_transform(Vector2(size.x-70,67),heading)
 	draw_circle(Vector2.ZERO,26,Color("102128bb"))
 	for r in [23,26]:
 		draw_circle(Vector2.ZERO,r,PALE,false,1.2,true)
@@ -55,18 +57,27 @@ func _draw():
 
 	if not show_hint: return
 	var text := "드래그 이동     ·     휠 확대/축소     ·     지역 선택"
-	if mode == 2: text = "화살표는 운송 방향과 물량 크기   ·   지역을 선택하면 상품별 수량 표시"
+	if mode == 0:
+		text = "Drag to pan   ·   Right drag to orbit   ·   Wheel to zoom" if TranslationServer.get_locale()=="en" else "드래그 이동   ·   우클릭 드래그 회전   ·   휠 확대"
+	if mode == 2:
+		text = "Gold  Land   ·   Anchor  Ocean market   ·   Width  Cargo   ·   Dashes  Empty" if TranslationServer.get_locale()=="en" else "금색  육로   ·   닻  해양 시장   ·   굵기  운송량   ·   점선  운송 없음"
+	if mode==2 and countries:
+		text = "Capital nodes  ·  Cross-border cargo  ·  Anchors for ocean markets" if TranslationServer.get_locale()=="en" else "왕관  수도   ·   국가 간 운송량 합계   ·   닻  해양 시장"
+	if mode==3:
+		text = "Select a region to build a producer" if TranslationServer.get_locale()=="en" else "지역을 선택해 생산 시설 건설   ·   색이 진할수록 수급 차이가 큽니다"
+	text = tr(text)
 	var width := UI.FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x + 32
-	if mode == 1: width = kingdoms.size()*108
+	if mode == 0: width += kingdoms.size()*96
 	draw_set_transform(Vector2(roundf((size.x-width)*0.5),size.y-118))
 	var rect := Rect2(0,0,width,32)
 	draw_rect(rect,Color("102128ee"))
 	draw_rect(rect,UI.GOLD,false,1)
-	if mode == 1:
+	if mode == 0:
 		var x := 14
 		for id in kingdoms:
 			draw_rect(Rect2(x,10,10,12),tints[id])
-			text_at(Vector2(x+16,21),kingdoms[id],13)
-			x += 108
+			text_at(Vector2(x+16,21),tr(kingdoms[id]),13)
+			x += 96
+		text_at(Vector2(x,21),text,13)
 	else:
 		text_at(Vector2(16,21),text,13)

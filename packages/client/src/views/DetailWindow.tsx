@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { WindowSurface, WindowHeader } from '../ui/primitives';
 import { Button as UIButton } from '../ui/controls';
 import { t as uiCopy } from '../i18n';
@@ -50,6 +52,16 @@ export function DetailWindow({
   };
   const trigger = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open || !panel.current) return;
+    const focused = document.activeElement;
+    if (!panel.current.contains(focused)) {
+      opener.current = focused instanceof HTMLElement ? focused : null;
+      panel.current.focus({ preventScroll: true });
+    }
+    setLayer(++front);
+  }, [open]);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const fit = (x: number, y: number) => {
     const bounds = document.querySelector('.strategy-workspace')?.getBoundingClientRect();
@@ -86,7 +98,7 @@ export function DetailWindow({
   }, [open, size]);
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
+    (trigger.current ?? opener.current)?.focus({ preventScroll: true });
   };
   return (
     <>
@@ -101,16 +113,14 @@ export function DetailWindow({
           onClick={() => {
             const b = trigger.current!.getBoundingClientRect();
             setPosition(fit(b.right + 14, b.top));
-            setLayer(++front);
             setOpen(true);
-            requestAnimationFrame(() => panel.current?.focus());
           }}
         >
           {triggerContent ?? (
             <>
               <span>{title}</span>
               <strong>{summary}</strong>
-              <span aria-hidden="true">↗</span>
+              <DetailLinkIcon />
             </>
           )}
         </UIButton>
@@ -135,7 +145,7 @@ export function DetailWindow({
               }}
               onPointerDown={() => setLayer(++front)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') {
+                if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && !e.nativeEvent.isComposing) {
                   e.stopPropagation();
                   close();
                 }
@@ -146,6 +156,14 @@ export function DetailWindow({
                 tabIndex={0}
                 aria-label={`${title} · ${uiCopy().screenText['moveWindow']}`}
                 data-help={uiCopy().screenText['dragToMoveEscapeToCloseThe']}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget || drag.current) return;
+                  const dx = event.key === 'ArrowRight' ? 20 : event.key === 'ArrowLeft' ? -20 : 0;
+                  const dy = event.key === 'ArrowDown' ? 20 : event.key === 'ArrowUp' ? -20 : 0;
+                  if (!dx && !dy) return;
+                  event.preventDefault();
+                  setPosition((point) => fit(point.x + dx, point.y + dy));
+                }}
                 onPointerDown={(e) => {
                   if (e.button !== 0 || (e.target as Element).closest('button')) return;
                   e.preventDefault();
@@ -155,7 +173,6 @@ export function DetailWindow({
                 onPointerMove={(e) => {
                   const d = drag.current;
                   if (!d) return;
-                  const box = panel.current!.getBoundingClientRect();
                   setPosition(fit(d.left + e.clientX - d.x, d.top + e.clientY - d.y));
                 }}
                 onPointerCancel={() => {
@@ -176,7 +193,7 @@ export function DetailWindow({
                   onClick={close}
                   data-help={`${title} ${uiCopy().screenText['close']}`}
                 >
-                  ×
+                  <X size={15} aria-hidden="true" />
                 </UIButton>
               </WindowHeader>
               <div className="window-body">{children}</div>

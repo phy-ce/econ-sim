@@ -1,17 +1,18 @@
 /// <reference lib="webworker" />
 // 시뮬레이션은 워커에서 돈다. UI는 명령만 보내고 상태 스냅샷을 받는다.
 // 나중에 서버 권위형으로 옮길 때 이 파일의 역할을 서버가 맡는다.
-import { applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory, step } from '@econ/sim';
+import { applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory, researchableTechs, step } from '@econ/sim';
 import type { Command, QueuedCommand, World } from '@econ/sim';
 import type { FromWorker, ToWorker, WorkerError } from './protocol';
 
 import { captureConstruction, constructionActivity } from './constructionActivity';
+import { householdWindow } from './householdAverages';
+const householdAverages = householdWindow();
 import type { ConstructionActivity } from './constructionActivity';
 let activity: ConstructionActivity | null = null;
 let world: World = createWorld(Date.now() % 100000);
 recordHistory(world);
 let ticksPerSecond = 0;
-let targetTick: number | null = null;
 let queue: QueuedCommand[] = []; // 외부(서버)에서 들어올 명령용. 지금은 비어 있다
 let resetHistory = true;
 let pendingErrors: WorkerError[] = [];
@@ -66,6 +67,7 @@ function publish() {
   postedHistoryTick = world.history[postedHistory - 1]?.tick ?? -1;
   post({
     type: 'state',
+    householdAverages: householdAverages(world),
     constructionActivity: activity,
     world: { ...world, history: [] },
     history,
@@ -77,28 +79,29 @@ function publish() {
   pendingErrors = [];
 }
 
+let requireResearch = false;
+function missingResearch() {
+  if (!requireResearch) return false;
+  const player = playerCompany(world);
+  return !!player && !player.research.current && researchableTechs(player).length > 0;
+}
+
+function pauseForResearch() {
+  ticksPerSecond = 0;
+  post({ type: 'researchRequired' });
+}
+
 function advance(n: number) {
   for (let i = 0; i < n; i++) {
-    if (targetTick !== null && world.tick >= targetTick) {
-      ticksPerSecond = 0;
-      budget = 0;
-      targetTick = null;
-      publish();
-      post({ type: 'reached', reason: 'yearEnd', tick: world.tick });
-      return;
-    }
     const before = captureConstruction(world);
     const errs = step(world, queue);
+    householdAverages(world);
     activity = constructionActivity(before, world.tick);
     queue = [];
     pendingErrors.push(...errs.map((text) => ({ text })));
-    if (targetTick !== null && world.tick >= targetTick) {
-      ticksPerSecond = 0;
-      budget = 0;
-      targetTick = null;
-      publish();
-      post({ type: 'reached', reason: 'yearEnd', tick: world.tick });
-      return;
+    if (missingResearch()) {
+      pauseForResearch();
+      break;
     }
     // 히스토리가 앞에서 잘리면 전체를 다시 보낸다
     if (world.history.length < postedHistory) {
@@ -169,11 +172,11 @@ setInterval(() => {
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const msg = e.data;
   switch (msg.type) {
-    case 'runUntil':
-      targetTick = msg.tick;
+    case 'tradeLinks':
+      for (const region of world.regions) region.tradeLinks = msg.links[region.id - 1];
       return;
     case 'new':
-      targetTick = null;
+      requireResearch = false;
       world = createWorld(msg.seed);
       recordHistory(world);
       postedHistory = 0;
@@ -183,7 +186,6 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
       activity = null;
       break;
     case 'load': {
-      targetTick = null;
       // 옛 저장은 지금 형식으로 바꾼다 (sim compat.ts). 바꿀 수 없는 저장이면 지금 게임을 그대로 둔다
       const loaded = readSave(msg.world);
       if (!loaded) {
@@ -191,6 +193,8 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
         return;
       }
       world = loaded;
+      requireResearch = !!msg.requireResearch;
+      ticksPerSecond = 0;
       post({ type: 'loadResult', ok: true, manual: !!msg.manual });
       postedHistory = 0;
       resetHistory = true;
@@ -200,13 +204,15 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
       break;
     }
     case 'speed':
-      targetTick = null;
+      if (msg.ticksPerSecond > 0 && missingResearch()) return pauseForResearch();
       ticksPerSecond = msg.ticksPerSecond;
       return;
     case 'command':
       enqueue(msg.cmd);
+      if (ticksPerSecond > 0 && missingResearch()) pauseForResearch();
       break;
     case 'stepOnce':
+      if (missingResearch()) return pauseForResearch();
       advance(1);
       budget = 0;
       break;

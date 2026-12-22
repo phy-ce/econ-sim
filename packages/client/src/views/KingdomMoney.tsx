@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { creditLimit } from '@econ/sim';
 import type { World } from '@econ/sim';
@@ -31,7 +32,7 @@ export function KingdomMoney({
         label={
           <>
             {T.treasury}
-            {government.isPlayer && onFinance ? ' ↗' : ''}
+            {government.isPlayer && onFinance && <DetailLinkIcon />}
           </>
         }
         icon={<Wallet />}

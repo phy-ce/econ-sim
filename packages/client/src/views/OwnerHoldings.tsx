@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { buildingEcon, holdingsOf } from '@econ/sim';
@@ -65,7 +66,7 @@ export function OwnerHoldings({
               <th>
                 <UIButton className="entity-link" onClick={() => onBuilding(h.building.id)}>
                   {regionName(world.regions.find((r) => r.id === h.building.regionId)!)} ·{' '}
-                  {buildingName(h.building.typeId)} ↗
+                  {buildingName(h.building.typeId)} <DetailLinkIcon />
                 </UIButton>
                 <small>{h.kind === 'rent' ? T.screenText.rent : T.screenText.shares}</small>
               </th>

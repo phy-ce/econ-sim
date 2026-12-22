@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { OwnerHoldings } from './OwnerHoldings';
@@ -89,12 +90,14 @@ export function OwnershipBrowser({
               </h3>
               <div className="pop-relations">
                 <UIButton onClick={() => visit({ region: pop.regionId })}>
-                  {uiCopy().screenText['home']} · {regionName(world.regions.find((r) => r.id === pop.regionId)!)} ↗
+                  {uiCopy().screenText['home']} · {regionName(world.regions.find((r) => r.id === pop.regionId)!)}{' '}
+                  <DetailLinkIcon />
                 </UIButton>
                 {world.buildings.some((b) => b.id === pop.work) ? (
                   <UIButton onClick={() => go(pop.work)}>
                     {uiCopy().screenText['workplace']} ·{' '}
-                    {buildingName(world.buildings.find((b) => b.id === pop.work)!.typeId)} #{pop.work} ↗
+                    {buildingName(world.buildings.find((b) => b.id === pop.work)!.typeId)} #{pop.work}{' '}
+                    <DetailLinkIcon />
                   </UIButton>
                 ) : (
                   <span>{uiCopy().screenText['unemployed']}</span>
@@ -116,7 +119,7 @@ export function OwnershipBrowser({
                     <tr key={b.id}>
                       <th>
                         <UIButton className="entity-link" onClick={() => go(b.id)}>
-                          {buildingName(b.typeId)} #{b.id} ↗
+                          {buildingName(b.typeId)} #{b.id} <DetailLinkIcon />
                         </UIButton>
                       </th>
                       <td>L {b.level}</td>
@@ -216,7 +219,7 @@ export function OwnershipBrowser({
                       <th>
                         <UIButton className="entity-link" onClick={() => visit({ pop: p.id })}>
                           {regionName(world.regions.find((r) => r.id === p.regionId)!)} · {className(p.prof)}{' '}
-                          <small>#{p.id}</small> ↗
+                          <small>#{p.id}</small> <DetailLinkIcon />
                         </UIButton>
                       </th>
                       <td>
@@ -244,7 +247,7 @@ export function OwnershipBrowser({
                           <tr key={p.id}>
                             <th>
                               <UIButton className="entity-link" onClick={() => visit({ pop: p.id })}>
-                                {className(p.prof)} #{p.id} ↗
+                                {className(p.prof)} #{p.id} <DetailLinkIcon />
                               </UIButton>
                             </th>
                             <td>
@@ -265,7 +268,7 @@ export function OwnershipBrowser({
                   {o.ownerBuildingId !== undefined ? (
                     <UIButton className="entity-link" onClick={() => go(o.ownerBuildingId!)}>
                       {o.owner === 'manor' ? uiCopy().screenText['manor'] : uiCopy().screenText['finance119']} #
-                      {o.ownerBuildingId} ↗
+                      {o.ownerBuildingId} <DetailLinkIcon />
                     </UIButton>
                   ) : (
                     <span>{uiCopy().screenText['crown']}</span>
@@ -278,7 +281,7 @@ export function OwnershipBrowser({
                   .filter((x) => x.regionId === b.regionId && x.typeId === 'manor')
                   .map((x) => (
                     <UIButton key={x.id} className="entity-link" onClick={() => go(x.id)}>
-                      {uiCopy().screenText['manorRent']} #{x.id} ↗
+                      {uiCopy().screenText['manorRent']} #{x.id} <DetailLinkIcon />
                     </UIButton>
                   ))}
             </>

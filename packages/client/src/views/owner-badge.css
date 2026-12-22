@@ -14,6 +14,9 @@
 .owner-badge svg {
   flex: none;
 }
+.owner-badge.private {
+  flex-shrink: 0;
+}
 .owner-badge > span {
   white-space: normal;
   overflow-wrap: anywhere;

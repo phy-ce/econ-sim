@@ -1,14 +1,18 @@
-import {BUILDING_BY_ID, GOODS, playerCompany} from '../../sim/src/index.ts'
+import {BUILDING_BY_ID, GOODS, playerCompany, REGIONS, EXPANDED_REGIONS, TECHS, CLASS_DEFS, IG_NAMES, VOTING_NAMES, createWorld, recordHistory} from '../../sim/src/index.ts'
 import {populationReader} from './population.mjs'
+import {DEFAULT_ALLOCATION,ATLAS_REGIONS} from '../../sim/src/index.ts'
+import {rollStart} from './regions.mjs'
+import {landFree,veinsLeft} from '../../sim/src/index.ts'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
 import {unreadNewsCount} from '../../client/src/news.ts'
 
 import {policyStatus} from '../../sim/src/policy.ts'
-import {inTransit} from './transit.mjs'
+import {inTransit,nationalTrade} from './transit.mjs'
 import {recentMarkets,marketView,marketSummary} from './markets.mjs'
 import {management,technologies,industry,catalogue,buildForecast} from './management.mjs'
+const local=(ko,en)=>document.documentElement.lang==='en'?en:ko
 let forecast=null
 function updateForecast(){
   if(!forecast||!latest)return
@@ -30,9 +34,10 @@ window.atlasIndustry=(id,buildingId)=>{
 }
 let latest, activity, page=''
 let people, populationRegion=0
+let householdAverages
 function updatePopulation(){
   if(!populationRegion || !latest)return
-  const data=people(latest,populationRegion)
+  const data=people(latest,populationRegion,householdAverages)
   if(data)send('population',JSON.stringify(data))
 }
 window.atlasPopulation=id=>{
@@ -57,7 +62,7 @@ function updateUnread(){
   const count=unreadNewsCount(latest,news?.read??-1)
   if(count===previousUnread)return
   previousUnread=count
-  hud.quick_news.setAttribute('aria-label','소식 · 미확인 '+count+'건')
+  hud.quick_news.setAttribute('aria-label',local('소식 · 미확인 '+count+'건',`News · ${count} unread`))
   send('unread',count)
 }
 let newsCompany=null
@@ -73,10 +78,20 @@ window.atlasBudget=(key,alternate)=>{
 }
 let alerts, running=false, pauseOnDanger=true
 const pauseKey='estera-atlas.pauseOnDanger'
+window.atlasReadPosition=key=>{
+  try{return localStorage.getItem('estera-atlas.position.'+key)??''}catch{return ''}
+}
+window.atlasSavePosition=(key,value)=>{
+  const name='estera-atlas.position.'+key
+  try{
+    if(value)localStorage.setItem(name,value)
+    else localStorage.removeItem(name)
+  }catch{ /* Keep the in-memory layout when browser storage is disabled. */ }
+}
 try{pauseOnDanger=localStorage.getItem(pauseKey)!=='false'}catch{}
 window.atlasDangerPause=value=>{
   pauseOnDanger=value
-  try{localStorage.setItem(pauseKey,String(value))}catch{notify('이번 실행에만 설정을 적용했습니다.')}
+  try{localStorage.setItem(pauseKey,String(value))}catch{notify('이번 실행에만 설정을 적용했습니다.','Settings will apply only to this session.')}
   queueMicrotask(updatePage)
 }
 window.atlasNews=(filter,read,limit,query='',category='all')=>{
@@ -121,12 +136,57 @@ const controls=dock.querySelector('.controls')
 const date=$('#date')
 const treasury=$('#treasury')
 const hud={
+  language:$('#language'),
   help:$('#help'),
-  manage:$('#manage'),
+  war:$('#war'),
   regions:$('#regions'),
   save:$('#save'),restore:$('#restore'),newGame:$('#newGame'),
   plus:$('#plus'),minus:$('#minus'),reset:$('#reset'),zoom:$('output'),
   status:$('#status'),notice:$('#notice')
+}
+hud.language.onclick=()=>send?.('language')
+const namesEn=Object.fromEntries([...TECHS,...Object.values(CLASS_DEFS),...Object.values(GOODS),...Object.values(BUILDING_BY_ID)]
+  .filter(entry=>entry.name&&entry.nameEn).map(entry=>[entry.name,entry.nameEn]))
+for(const {ko,en} of [...Object.values(IG_NAMES),...Object.values(VOTING_NAMES)])namesEn[ko]=en
+for(const b of Object.values(BUILDING_BY_ID)){
+  for(const method of b.methods)if(method.nameEn)namesEn[method.name]=method.nameEn
+}
+window.atlasNames=()=>JSON.stringify(namesEn)
+for(const t of technologies)t.unlocks.forEach((text,i)=>namesEn[text]=t.unlocksEn[i])
+window.atlasLanguage=code=>{
+  const key='estera-atlas.language'
+  try{
+    if(code)localStorage.setItem(key,code)
+    else code=localStorage.getItem(key)??localStorage.getItem('estera-lang')
+  }catch{}
+  const en=code==='en'
+  document.documentElement.lang=en?'en':'ko'
+  if(!$('#notice').hidden && currentNotice)$('#notice').textContent=local(...currentNotice)
+  hud.language.lang=en?'ko':'en'
+  hud.language.textContent=en?'한국어':'English'
+  document.title=en?'Estera · Kingdom Map':'에스테라 · 왕국 지도'
+  for(const [selector,ko,english] of [
+    ['#help','도움말','Help'],['#regions','지역으로 이동','Go to region'],
+    ['#save','저장','Save'],['#restore','불러오기','Load'],['#newGame','새 게임','New game'],
+    ['#plus','확대','Zoom in'],['#minus','축소','Zoom out'],['#reset','전체 지도','World map'],
+    ['[data-mode="0"]','영토','Territory'],['[data-mode="2"]','교역','Trade'],['[data-mode="3"]','수급·건설','Supply & build'],['#war','전쟁 · 준비 중','War · Coming soon']
+  ])$(selector).setAttribute('aria-label',en?english:ko)
+  for(const [selector,ko,label] of [
+    ['.controls','시간 조작','Time controls'],['#step','하루 진행','Advance one day'],
+    ['nav[aria-label]','왕실 바로가기','Court shortcuts'],['#newGame','새 게임','New game']
+  ])$(selector).setAttribute('aria-label',en?label:ko)
+  for(const button of document.querySelectorAll('[data-rate]')){
+    const rate=Number(button.dataset.rate)
+    button.textContent=rate?(en?rate+'×':rate+'배속'):(en?'Pause':'정지')
+  }
+  const pages=['Research','Construction','Budget','Laws','Politics','News','Statistics']
+  document.querySelectorAll('[data-page]').forEach((b,i)=>b.setAttribute('aria-label',en?pages[i]:b.textContent))
+  $('#save').title=en?'Overwrite the manual save in this browser':'이 브라우저의 지도 저장 슬롯에 덮어쓰기'
+  $('#reset').title=en?'World map':'전체 지도'
+  previousUnread=-1
+  if(latest)updateUnread()
+  window.atlasCityNames?.()
+  return en?'en':'ko'
 }
 for(const b of document.querySelectorAll('nav [data-mode]'))hud['mode'+b.dataset.mode]=b
 for(const b of document.querySelectorAll('[data-page]')){
@@ -134,7 +194,9 @@ for(const b of document.querySelectorAll('[data-page]')){
   b.onclick=()=>{if(!busy&&send)send('shortcut',b.dataset.page)}
 }
 window.atlasLayout=json=>{
-  for(const [key,[x,y,w,h]] of Object.entries(JSON.parse(json))){
+  const layout=JSON.parse(json)
+  hud.language.hidden=!layout.language
+  for(const [key,[x,y,w,h]] of Object.entries(layout)){
     const element=key==='controls'?controls:hud[key]
     if(key.startsWith('quick_'))element.hidden=!w
     element.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px'
@@ -146,9 +208,11 @@ const messages=new MutationObserver(records=>{
   }
 })
 for(const element of [hud.notice,hud.status])messages.observe(element,{childList:true,attributeFilter:['hidden']})
-const notify=text=>{
+let currentNotice
+const notify=(text,english=text)=>{
   clearTimeout(noticeTimer)
-  $('#notice').textContent=text
+  currentNotice=[text,english]
+  $('#notice').textContent=local(text,english)
   $('#notice').hidden=false
   noticeTimer=setTimeout(()=>$('#notice').hidden=true,4000)
 }
@@ -204,8 +268,8 @@ window.atlasSaves=async()=>{
 window.atlasMonthly=enabled=>{
   monthly=enabled
   try{localStorage.setItem(autoKey,String(monthly))}
-  catch{notify('자동 저장 설정을 이번 실행에만 적용했습니다.');return}
-  notify(monthly?'매달 별도 슬롯에 자동 저장합니다.':'월별 자동 저장을 껐습니다.')
+  catch{notify('자동 저장 설정을 이번 실행에만 적용했습니다.','Autosave settings will apply only to this session.');return}
+  notify(monthly?'매달 별도 슬롯에 자동 저장합니다.':'월별 자동 저장을 껐습니다.',monthly?'Monthly autosaves enabled in a separate slot.':'Monthly autosaves disabled.')
 }
 
 function requestSave(key){
@@ -218,16 +282,24 @@ function snapshot(w){
   const me=playerCompany(w)
   const buildings=catalogue(w,me)
   const regions=w.regions.map(r=>({
-    id:r.id,realm:r.kingdomId,market:marketSummary(r.market,r),
+    id:r.id,traits:r.traits?.map(t=>({...t,targets:t.types.map(id=>BUILDING_BY_ID[id].name)})),realm:r.kingdomId,land:r.land,deposits:r.deposits,market:marketSummary(r.market,r),
+    freeForest:landFree(w,r.id,'forest'),freeFields:landFree(w,r.id,'arable'),unexplored:{iron:veinsLeft(w,r.id,'iron'),coal:veinsLeft(w,r.id,'coal')},
     pop:w.pops.reduce((n,p)=>p.regionId===r.id?n+p.size:n,0),
     levels:w.buildings.reduce((n,b)=>b.regionId===r.id?n+b.level:n,0),
     jobs:w.constructions.filter(j=>j.regionId===r.id&&j.companyId===me.id).map(j=>({
-      id:j.id,name:BUILDING_BY_ID[j.typeId].name,paused:!!j.paused,
+      id:j.id,upgrade:j.upgrade,demolition:j.demolition,name:BUILDING_BY_ID[j.typeId].name,paused:!!j.paused,
       progress:Math.min(1,j.points/j.required)
     }))
   }))
   const {invest}=policyStatus(w,me.kingdomId)
-  return {seed:w.seed,tick:w.tick,cash:me.cash,realm:me.kingdomId,name:me.name,regions,invest,goods,buildings,transit:inTransit(w)}
+  const ports=w.regions.filter(r=>r.tradeLinks?.port)
+  const ocean=w.traders.ocean?.market??Object.fromEntries(Object.values(GOODS).filter(g=>!g.perishable).map(g=>[g.id,{
+    price:ports.reduce((sum,r)=>sum+r.market[g.id].price,0)/Math.max(1,ports.length),supply:0,demand:0,sold:0,inventory:0
+  }]))
+  const capitals=w.kingdoms.map(k=>k.capitalId??w.buildings.find(b=>b.companyId===k.governmentId&&b.typeId==='builder')?.regionId??regions.filter(r=>r.realm===k.id).sort((a,b)=>b.pop-a.pop)[0]?.id)
+  const transit=inTransit(w)
+  const national=nationalTrade(regions,capitals,transit,w.regions.map(r=>r.tradeLinks))
+  return {national,capitals,seed:w.seed,tick:w.tick,cash:me.cash,realm:me.kingdomId,name:me.name,regions,invest,goods,buildings,transit,ocean}
 }
 
 function clock(hour){
@@ -235,11 +307,19 @@ function clock(hour){
 }
 window.atlasDate=text=>{date.textContent=text}
 function receive({data:m}){
+  if(m.type==='researchRequired'){
+    send('speed',0)
+    send('researchRequired')
+    notify('먼저 연구할 기술을 선택하세요.','Select a research project first.')
+    return
+  }
   if(m.type==='hour'&&state)clock(m.hour)
   if(m.type==='state'){
+    for(const r of m.world.regions)r.name=places[r.id-1].name
     const summary=snapshot(m.world)
     if(monthly&&state&&Math.floor(summary.tick/30)>Math.floor(state.tick/30))requestSave('monthly')
     latest=m.world
+    householdAverages=m.householdAverages
     activity=m.constructionActivity
     history=recentMarkets(history,m)
     state=summary
@@ -254,24 +334,36 @@ function receive({data:m}){
     const alert=alerts(m.world.events,running,pauseOnDanger)
     if(alert?.pause){
       send('speed',0)
-      const reason=alert.event.topic==='researchDone' ? alert.event.text.split('. ')[0] : '왕실 위험 · 소식에서 확인하세요'
-      notify('자동 정지 · '+reason)
-    }else if(m.errors.length)notify(m.errors[0].text)
-    else if(alert)notify(alert.event.text)
+      const research=alert.event.topic==='researchDone'
+      const {text,textEn}=alert.event
+      notify('자동 정지 · '+(research?text.split('. ')[0]:'왕실 위험 · 소식에서 확인하세요'),
+        'Auto-paused · '+(research?(textEn||'Research complete').split('. ')[0]:'The Crown is in danger. Check News.'))
+    }else if(m.errors.length)notify(m.errors[0].text,m.errors[0].textEn)
+    else if(alert)notify(alert.event.text,alert.event.textEn)
   }
   if(m.type==='saved'){
     const key=saveRequests.shift()
     if(!key)return
     const write=slot(key,{json:m.json,dayProgress:m.dayProgress})
     if(key==='monthly'){
-      write.catch(()=>notify('자동 저장 실패 · 브라우저 저장 공간을 확인하세요.'))
+      write.catch(()=>notify('자동 저장 실패 · 브라우저 저장 공간을 확인하세요.','Autosave failed. Check your browser storage.'))
     }else{
-      write.then(()=>notify('이 브라우저에 저장했습니다.'),()=>notify('저장 공간을 확인해 주세요.')).finally(()=>lock(false))
+      write.then(()=>notify('이 브라우저에 저장했습니다.','Game saved in this browser.'),()=>notify('저장 공간을 확인해 주세요.','Save failed. Check your browser storage.')).finally(()=>lock(false))
     }
   }
 }
 
-function activate(seed,callback){
+function graph(count=ATLAS_REGIONS.length){
+  if(![REGIONS,EXPANDED_REGIONS,ATLAS_REGIONS].some(list=>list.length===count))throw Error('Unsupported map size')
+  return JSON.stringify({expanded:count>REGIONS.length,count})
+}
+
+let places=[]
+function activate(seed,callback,cities){
+  for(const c of places)delete namesEn[c.name]
+  places=cities
+  for(const c of places)namesEn[c.name]=c.nameEn
+  const count=cities.length
   send=callback
   latest=null
   forecast=null
@@ -290,21 +382,35 @@ function activate(seed,callback){
   sim?.terminate()
   sim=pending?.sim??new Worker('simulation.js')
   sim.onmessage=receive
-  sim.onerror=()=>{lock(false);notify('경제 엔진을 시작할 수 없습니다.')}
+  const links=cities.map(c=>({destinations:c.neighbors,port:!!c.port}))
+  sim.onerror=()=>{lock(false);notify('경제 엔진을 시작할 수 없습니다.','The simulation could not start.')}
   if(pending){
     const loaded=pending
+    sim.postMessage({type:'tradeLinks',links})
+    for(const r of loaded.event.data.world.regions)r.tradeLinks=links[r.id-1]
     pending=null
     // Dispatch after Godot has finished installing the map.
     queueMicrotask(()=>{
       send('speed',0)
       receive(loaded.event)
-      notify('저장한 게임을 불러왔습니다.')
+      notify('저장한 게임을 불러왔습니다.','Game loaded.')
       lock(false)
     })
   }else{
     lock(true)
-    sim.postMessage({type:'new',seed})
-    sim.addEventListener('message',()=>lock(false),{once:true})
+    const started=e=>{
+      if(e.data.type!=='state')return
+      sim.removeEventListener('message',started)
+      lock(false)
+    }
+    sim.addEventListener('message',started)
+    const world=createWorld(seed,{expanded:count>REGIONS.length,atlasBorders:count===ATLAS_REGIONS.length?cities.map(c=>c.borders):undefined})
+    world.config.atlasTiers=true
+    rollStart(world,cities,ATLAS_REGIONS)
+    for(const k of world.kingdoms)k.allocationLaw={...DEFAULT_ALLOCATION}
+    for(const r of world.regions)r.tradeLinks=links[r.id-1]
+    recordHistory(world)
+    sim.postMessage({type:'load',world,requireResearch:true})
   }
 }
 function abort(){
@@ -317,9 +423,26 @@ async function restore(key='manual'){
   send('speed',0)
   try{
     const saved=await slot(key)
-    if(!saved){notify('저장된 게임이 없습니다.');lock(false);return}
+    if(!saved){notify('저장된 게임이 없습니다.','No saved game found.');lock(false);return}
     const world=JSON.parse(saved.json??saved)
-    if(!Number.isSafeInteger(world.seed))throw Error()
+    if(!world.config.atlasTiers){
+      for(const company of world.companies){
+        const known=company.research?.known
+        if(!known)continue
+        const grant=id=>{
+          if(known.includes(id))return
+          TECHS.find(t=>t.id===id).requires.forEach(grant)
+          known.push(id)
+        }
+        for(const [old,id] of Object.entries({ironworking:'poll_register',steam_rail:'income_reporting',printing:'accounting',bloomery:'joint_stock',steam_engine:'savings_banks'})){
+          if(known.includes(old))grant(id)
+        }
+      }
+      world.config.atlasTiers=true
+    }
+    for(const k of world.kingdoms??[])k.allocationLaw??={...DEFAULT_ALLOCATION}
+    if(!Number.isSafeInteger(world.seed)||!Array.isArray(world.regions))throw Error()
+    graph(world.regions.length)
     // Validate in an isolated worker before replacing the current world.
     const candidate=new Worker('simulation.js')
     pending={sim:candidate}
@@ -331,15 +454,15 @@ async function restore(key='manual'){
         if(e.data.type==='loadResult'&&!e.data.ok)done(reject)()
         if(e.data.type==='state')done(resolve)(e)
       }
-      candidate.postMessage({type:'load',world,manual:true,dayProgress:saved.dayProgress})
+      candidate.postMessage({type:'load',world,manual:true,dayProgress:saved.dayProgress,requireResearch:true})
     })
     snapshot(pending.event.data.world)
-    if(world.seed===state.seed){
+    if(world.seed===state.seed&&world.regions.length===state.regions.length){
       send('reset')
-      activate(world.seed,send)
+      activate(world.seed,send,places)
     }
-    else window.generateMap(world.seed)
-  }catch{abort();notify('저장한 게임을 읽을 수 없습니다.')}
+    else window.generateMap(world.seed,world.regions.length)
+  }catch{abort();notify('저장한 게임을 읽을 수 없습니다.','Could not read this save.')}
 }
 
 function updateSpeed(value){
@@ -364,4 +487,4 @@ dock.onclick=e=>{
   if(b.id==='step')send('clockKey',-1)
   if(b.id==='save'||b.id==='restore')send(b.id)
 }
-window.economy={activate,abort,freeze(){send('speed',0);lock(true)}}
+window.economy={activate,graph,abort,freeze(){send('speed',0);lock(true)}}

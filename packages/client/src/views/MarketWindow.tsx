@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { withViewTransition } from '../ui/viewTransition';
 import { Button as UIButton, Select as UISelect } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
@@ -208,13 +209,15 @@ function MarketWindowView({
                         >
                           <td>
                             <span className="good-name">
-                              <GoodSprite g={g} size={24} />
+                              <span className="market-good-art">
+                                <GoodSprite g={g} size={24} />
+                                <DemandLock
+                                  world={world}
+                                  good={g}
+                                  regionId={typeof scope === 'number' ? scope : undefined}
+                                />
+                              </span>
                               {goodName(g)}
-                              <DemandLock
-                                world={world}
-                                good={g}
-                                regionId={typeof scope === 'number' ? scope : undefined}
-                              />
                             </span>
                           </td>
                           <td>
@@ -332,7 +335,7 @@ function MarketWindowView({
                         <tr key={r.id}>
                           <th>
                             <UIButton className="entity-link" onClick={() => onScope(r.id)}>
-                              {regionName(r)} ↗
+                              {regionName(r)} <DetailLinkIcon />
                             </UIButton>
                           </th>
                           <td>

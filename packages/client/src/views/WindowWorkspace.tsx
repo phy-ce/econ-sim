@@ -7,11 +7,12 @@ import { t as uiCopy } from '../i18n';
 import { trace } from '../trace';
 import { clampWindow, createWindowDrag } from '../windowDrag';
 import { NavigationButtons, NavigationProvider } from '../NavigationHistory';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useT, useLang } from '../i18n';
-export type WindowId = 'region' | 'state' | 'map' | 'market' | 'research' | 'trends' | 'construction' | 'news';
+import { assignPlacements, initialWindow, windowSide, type WindowId } from '../windowLayout';
+export type { WindowId } from '../windowLayout';
 export interface WindowDefinition {
   id: WindowId;
   title: string;
@@ -24,17 +25,36 @@ export function WindowWorkspace({
   windows,
   opened,
   onOpened,
+  layoutReset = 0,
 }: {
   windows: WindowDefinition[];
   opened: WindowId[];
   onOpened: (ids: WindowId[]) => void;
-  revealRequest?: number;
+  layoutReset?: number;
 }) {
   const T = useT(),
     ko = useLang() === 'ko',
     area = useRef<HTMLElement>(null);
+  const dockButtons = useRef<Partial<Record<WindowId, HTMLButtonElement | null>>>({});
+  const keyboardOpen = useRef<WindowId | null>(null);
   const [bounds, setBounds] = useState({ width: 1920, height: 998 });
   const [positions, setPositions] = useState<Partial<Record<WindowId, Point>>>({});
+  const [placements, setPlacements] = useState(() => assignPlacements({}, opened));
+  const lastReset = useRef(layoutReset);
+  useLayoutEffect(() => {
+    if (lastReset.current !== layoutReset) {
+      lastReset.current = layoutReset;
+      setPositions({});
+      setPlacements(
+        assignPlacements(
+          {},
+          windows.map((w) => w.id).filter((id) => opened.includes(id)),
+        ),
+      );
+    } else {
+      setPlacements((previous) => assignPlacements(previous, opened));
+    }
+  }, [opened, layoutReset]);
   const [interacting, setInteracting] = useState(false),
     settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deferContent = () => {
@@ -54,13 +74,20 @@ export function WindowWorkspace({
   const visible: WindowId[] = opened.filter((id) => id !== 'map');
   const active = visible.at(-1),
     map = windows.find((w) => w.id === 'map')!;
+  useEffect(() => {
+    const id = keyboardOpen.current;
+    if (!id || !opened.includes(id)) return;
+    keyboardOpen.current = null;
+    area.current?.querySelector<HTMLElement>(`.window-${id} .window-titlebar`)?.focus({ preventScroll: true });
+  }, [opened]);
   const metrics = useDesignTokens();
-  const width = Math.min(metrics.windowWidth, bounds.width - 16),
-    height = Math.min(metrics.windowHeight, bounds.height - 16);
-  const clamp = (p: Point) => clampWindow(p, bounds.width, bounds.height, width, height);
+  const geometry = (id: WindowId) => initialWindow(id, placements[id] ?? 0, bounds, metrics);
+  const clamp = (id: WindowId, p: Point) => {
+    const { width, height } = geometry(id);
+    return clampWindow(p, bounds.width, bounds.height, width, height);
+  };
   const clampRef = useRef(clamp);
   clampRef.current = clamp;
-  const position = (id: WindowId, index: number) => clamp(positions[id] ?? { x: 24 + index * 76, y: 16 + index * 36 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) =>
       setBounds({ width: e.contentRect.width, height: e.contentRect.height }),
@@ -74,6 +101,9 @@ export function WindowWorkspace({
   };
   const close = (id: WindowId) => {
     trace('window', { id, action: 'close' });
+    if (area.current?.querySelector(`.window-${id}`)?.contains(document.activeElement)) {
+      dockButtons.current[id]?.focus({ preventScroll: true });
+    }
     withViewTransition(() => onOpened(visible.filter((w) => w !== id)), `.window-${id}`);
   };
   const finish = () => {
@@ -107,7 +137,7 @@ export function WindowWorkspace({
     const controller = createWindowDrag({
       origin: p,
       start: { x: e.clientX, y: e.clientY },
-      clamp: (p) => clampRef.current(p),
+      clamp: (p) => clampRef.current(id, p),
       paint: (p) => {
         element.style.transform = `translate(${p.x}px, ${p.y}px)`;
       },
@@ -138,11 +168,13 @@ export function WindowWorkspace({
         </div>
         {windows
           .filter((w) => w.id !== 'map')
-          .map((win, index) => {
-            const p = position(win.id, index);
+          .map((win) => {
+            const { x, y, width, height } = geometry(win.id);
+            const p = clamp(win.id, positions[win.id] ?? { x, y });
             return (
               <NavigationProvider key={win.id}>
                 <WindowSurface
+                  id={`panel-${win.id}`}
                   hidden={!visible.includes(win.id)}
                   className={`strategy-panel window-${win.id}${active === win.id ? ' is-front' : ''}`}
                   aria-label={win.title}
@@ -155,6 +187,26 @@ export function WindowWorkspace({
                     zIndex: 5 + Math.max(0, visible.indexOf(win.id)),
                   }}
                   onPointerDownCapture={() => focus(win.id)}
+                  onFocusCapture={(event) => {
+                    if (active !== win.id && event.currentTarget.contains(event.target)) focus(win.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== 'Escape' ||
+                      event.defaultPrevented ||
+                      event.repeat ||
+                      event.nativeEvent.isComposing
+                    )
+                      return;
+                    if (
+                      (event.target as Element).closest(
+                        'input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog]',
+                      )
+                    )
+                      return;
+                    event.preventDefault();
+                    close(win.id);
+                  }}
                 >
                   <WindowHeader
                     className="window-titlebar"
@@ -176,7 +228,7 @@ export function WindowWorkspace({
                       e.preventDefault();
                       setPositions((old) => ({
                         ...old,
-                        [win.id]: clamp({
+                        [win.id]: clamp(win.id, {
                           x: p.x + (e.key === 'ArrowLeft' ? -20 : e.key === 'ArrowRight' ? 20 : 0),
                           y: p.y + (e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0),
                         }),
@@ -213,12 +265,21 @@ export function WindowWorkspace({
           .map((win) => (
             <UIButton
               key={win.id}
+              ref={(node) => {
+                dockButtons.current[win.id] = node;
+              }}
+              aria-controls={`panel-${win.id}`}
+              data-side={windowSide(win.id)}
+              aria-current={active === win.id ? 'true' : undefined}
               aria-pressed={visible.includes(win.id)}
-              onClick={() =>
-                visible.includes(win.id)
-                  ? close(win.id)
-                  : withViewTransition(() => onOpened([...visible, win.id]), `.window-${win.id}`)
-              }
+              onClick={(event) => {
+                if (visible.includes(win.id)) {
+                  close(win.id);
+                  return;
+                }
+                keyboardOpen.current = event.detail === 0 ? win.id : null;
+                withViewTransition(() => onOpened([...visible, win.id]), `.window-${win.id}`);
+              }}
             >
               {win.icon}
               <span>{win.title}</span>

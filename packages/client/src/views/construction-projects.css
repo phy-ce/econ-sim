@@ -40,8 +40,11 @@
 .construction-lane > header {
   flex-wrap: wrap;
 }
-.project-paused {
-  opacity: 0.6;
+.project-paused > .spr {
+  filter: grayscale(1);
+}
+.project-paused .project-top strong {
+  color: var(--ink2);
 }
 .project-actions {
   display: grid;
@@ -62,11 +65,12 @@
 .project-top strong {
   font-size: 13px;
 }
+.project:has(.project-confirm) {
+  flex-wrap: wrap;
+}
 .project-confirm {
-  position: absolute;
-  inset: 0;
+  flex: 1 0 100%;
   background: var(--sheet);
-  z-index: 3;
   border: 2px solid var(--accent);
   padding: 8px;
   display: flex;

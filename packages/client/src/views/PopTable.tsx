@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton, Select as UISelect, Input as UIInput } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { t as uiCopy } from '../i18n';
@@ -175,7 +176,9 @@ function PopTableView({
                 >
                   <span>{uiCopy().screenText['home175']}</span>
                   <strong>{regionName(regions.get(activePop.regionId)!)}</strong>
-                  <small>{uiCopy().screenText['regionOverview']} ↗</small>
+                  <small>
+                    {uiCopy().screenText['regionOverview']} <DetailLinkIcon />
+                  </small>
                 </UIButton>
                 {activePop.work && buildings.has(activePop.work) ? (
                   <UIButton
@@ -184,7 +187,9 @@ function PopTableView({
                   >
                     <span>{uiCopy().screenText['work']}</span>
                     <strong>{buildingName(buildings.get(activePop.work)!.typeId)}</strong>
-                    <small>{uiCopy().screenText['jobsProduction']} ↗</small>
+                    <small>
+                      {uiCopy().screenText['jobsProduction']} <DetailLinkIcon />
+                    </small>
                   </UIButton>
                 ) : (
                   <p>{T.unemployment}</p>
@@ -311,7 +316,7 @@ function PopTableView({
                     <small>
                       {row.p.work && buildings.has(row.p.work) ? (
                         <UIButton className="entity-link" data-help={row.work} onClick={() => onBuilding(row.p.work)}>
-                          {row.work} ↗
+                          {row.work} <DetailLinkIcon />
                         </UIButton>
                       ) : (
                         row.work
@@ -325,7 +330,8 @@ function PopTableView({
                       aria-label={`${row.region} · ${row.work} · ${row.prof} ${uiCopy().screenText['detail']}`}
                       onClick={() => visit(row.p.id)}
                     >
-                      <ClassSprite c={row.p.prof} size={24} />↗
+                      <ClassSprite c={row.p.prof} size={24} />
+                      <DetailLinkIcon />
                     </UIButton>
                   </td>
                   {VIEW_COLUMNS[view].map((k) => (

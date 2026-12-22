@@ -5,6 +5,7 @@ signal research(id: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 const Trade = preload("res://trade_hint.gd")
+var traits := Label.new()
 var portrait := Art.picture("",58)
 var back := Button.new()
 var grip := preload("res://window_grip.gd").new()
@@ -23,8 +24,11 @@ var title := Label.new()
 var kingdom := Label.new()
 var population := Label.new()
 var levels := Label.new()
+var resources := VBoxContainer.new()
+var resource_rows := []
 var neighbors := HFlowContainer.new()
 var border_title := Label.new()
+var route_caption := Label.new()
 var borders := HFlowContainer.new()
 var market := OptionButton.new()
 var goods_search := preload("res://catalog_search.gd").new()
@@ -112,7 +116,13 @@ func _ready():
 	heading.add_child(close)
 	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title.add_theme_font_size_override("font_size",22)
+	title.clip_text = true
+	title.resized.connect(fit_location_name)
 	title.add_theme_color_override("font_color",UI.TEXT)
+	traits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	traits.add_theme_color_override("font_color",Art.GOLD)
+	traits.add_theme_font_size_override("font_size",13)
+	header.add_child(traits)
 	var pages := HBoxContainer.new()
 	header.add_child(pages)
 	for caption in ["개요","시장","인구","산업"]:
@@ -129,6 +139,27 @@ func _ready():
 	Art.stat(totals,"인구","farmer",population,"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
 	Art.stat(totals,"건물 레벨","b-admin",levels,"지역 내 모든 건물의 레벨 합계입니다. 산업 탭에서 개별 건물을 확인하세요.")
 	overview.assign([totals])
+	body.add_child(resources)
+	overview.append(resources)
+	resources.add_theme_constant_override("separation",3)
+	for key in ["grain","b-mine","b-coal_mine","b-lumber"]:
+		var line := HBoxContainer.new()
+		resources.add_child(line)
+		line.add_child(Art.picture(key,19))
+		var caption := Label.new()
+		caption.custom_minimum_size.x = 66
+		line.add_child(caption)
+		var main := Label.new()
+		main.add_theme_color_override("font_color",Art.GOLD)
+		main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		main.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(main)
+		var extra := Label.new()
+		extra.custom_minimum_size.x = 100
+		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		extra.add_theme_color_override("font_color",Art.MINT)
+		line.add_child(extra)
+		resource_rows.append([caption,main,extra])
 	body.add_child(households)
 	body.add_child(industry)
 	industry.changed.connect(func(cmd): action.emit(["order",JSON.stringify(cmd)]))
@@ -171,7 +202,7 @@ func _ready():
 	market.item_selected.connect(update_market)
 	body.add_child(chart)
 	chart.facility_selected.connect(func(id,facility): action.emit(["building",id,facility]))
-	chart.table_opened.connect(func(value): compare.visible = tab == 1 and not value)
+	chart.table_opened.connect(func(_value): sync_comparison())
 	chart.quotes.chosen.connect(func(id):
 		for i in market.item_count:
 			if market.get_item_metadata(i) == id:
@@ -249,11 +280,9 @@ func _ready():
 		picker.get_popup().add_theme_font_override("font",UI.FONT)
 		picker.get_popup().add_theme_font_size_override("font_size",14)
 	body.add_child(HSeparator.new())
-	var caption := Label.new()
-	caption.text = "직통 교역로"
-	body.add_child(caption)
+	body.add_child(route_caption)
 	body.add_child(neighbors)
-	overview.append_array([body.get_child(-3),caption,neighbors])
+	overview.append_array([body.get_child(-3),route_caption,neighbors])
 	border_title.text = "접경 지역 · 직통 교역로 없음"
 	body.add_child(border_title)
 	body.add_child(borders)
@@ -265,9 +294,9 @@ func _ready():
 	Art.hint(building,"건물 선택","건물 이름이나 필요 기술을 검색하세요. 연구가 필요한 건물은 아래의 기술 버튼을 통해 연구 화면으로 이동합니다.")
 	Art.hint(less,"수량 줄이기","발주할 수량을 한 레벨 줄입니다.")
 	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.")
-	Art.hint(forecast,"수익 전망","선택 수량과 기본 생산 방식에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
+	Art.hint(forecast,"수익 전망","선택 수량과 초기 시설 티어에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
 	Art.hint(invest_toggle,"투자법","투자할 수 있는 계층을 정합니다. 누르면 개정안 선택지가 펼쳐집니다.")
-	grip.attach(self)
+	grip.attach(self,"region")
 	set_tab(0)
 
 func set_tab(index: int):
@@ -279,7 +308,7 @@ func set_tab(index: int):
 	for node in overview: node.visible = tab == 0
 	border_title.visible = tab == 0 and borders.get_child_count() > 0
 	borders.visible = border_title.visible
-	compare.visible = tab == 1 and not chart.quotes.visible
+	sync_comparison()
 	scopes.visible = tab == 1
 	chart.visible = tab == 1
 	if tab != 1:
@@ -380,18 +409,28 @@ func update_market_view(data: Dictionary):
 
 func show_quote(value: Dictionary):
 	price.text = "ƒ%.2f" % value.price
-	volume.text = "공급 " + UI.number(value.supply)
-	demand.text = "수요 " + UI.number(value.demand)
+	var text := tr("현재 시장가")
+	if value.get("auction") != null:
+		var result: Dictionary = value.auction
+		text = tr("기준가 ƒ%.2f → 낙찰가 ƒ%.2f\n가계 우선 배분 %s  ·  가계 낙찰 합계 %s") % [result.reference,result.price,UI.number(result.reserved),UI.number(result.household)]
+	Art.hint(price,price.text,text)
+	volume.text = tr("공급 ") + UI.number(value.supply)
+	demand.text = tr("수요 ") + UI.number(value.demand)
 	if value.has("gate"): demand.text += " *"
 	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"오늘 시장에 내놓은 양입니다. 판매되지 않은 물량도 포함합니다.")
 	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"오늘 주문한 물량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다."+preload("res://quotes.gd").demand_help(value))
 	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
 	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
 
+func sync_comparison():
+	compare.visible = tab == 1 and scope != "local" and not chart.quotes.visible
+
 func show_markets(good: String):
 	for i in scopes.get_child_count():
 		scopes.get_child(i).set_pressed_no_signal(scope == ["local","kingdom","world"][i])
 	chart.select_market(selected,good,scope)
+	sync_comparison()
+	if scope == "local": return
 	if compare.get_child_count() != state.regions.size():
 		clear_rows(compare)
 		for r in state.regions:
@@ -412,7 +451,9 @@ func show_markets(good: String):
 		var r: Dictionary = state.regions[i]
 		var value: Dictionary = r.market[good]
 		var b: Button = compare.get_child(i)
-		b.text = "%s    ƒ%.2f" % [locations[int(r.id)-1].name,value.price]
+		b.visible = scope == "world" or r.realm == state.realm
+		if not b.visible: continue
+		b.text = "%s    ƒ%.2f" % [tr(locations[int(r.id)-1].name),value.price]
 		Art.hint(b,locations[int(r.id)-1].name,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
 
@@ -485,28 +526,44 @@ func select_region(id: int, cities: Array, density: float, in_trade: bool):
 	if not id:
 		set_tab(0)
 		return
-	var city: Dictionary = cities[id-1]
-	title.text = city.name
-	portrait.texture = Art.icon("region-%d" % id)
-	kingdom.text = city.kingdom + " 왕국"
-	kingdom.add_theme_color_override("font_color",preload("res://map_controls.gd").REALMS[int(city.realm)])
-	clear_rows(neighbors)
-	clear_rows(borders)
-	var adjacent: Array = city.get("borders",city.neighbors)
-	for id_other in city.neighbors:
-		add_destination(neighbors,int(id_other),"" if id_other in adjacent else " · 비접경")
-	for id_other in adjacent:
-		if id_other not in city.neighbors: add_destination(borders,int(id_other),"")
-	border_title.visible = tab == 0 and borders.get_child_count() > 0
-	borders.visible = border_title.visible
+	refresh_location()
 	scroll.scroll_vertical = 0
 	render()
 	resize_panel()
 
+func fit_location_name():
+	if title.size.x <= 0 or title.text.is_empty(): return
+	var name_text := tr(title.text)
+	var font := title.get_theme_font("font")
+	var px := 22
+	while px > 11 and font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > title.size.x-3:
+		px -= 1
+	if title.get_theme_font_size("font_size") != px:
+		title.add_theme_font_size_override("font_size",px)
+
+func refresh_location():
+	if not selected: return
+	var city: Dictionary = locations[selected-1]
+	title.text = city.name
+	fit_location_name()
+	portrait.texture = Art.icon("region-%d" % (1+(selected-1)%10))
+	kingdom.text = tr("%s 왕국") % tr(city.kingdom)
+	kingdom.add_theme_color_override("font_color",preload("res://map_controls.gd").REALMS[int(city.realm)])
+	clear_rows(neighbors)
+	clear_rows(borders)
+	var adjacent: Array = city.get("borders",city.neighbors)
+	route_caption.text = "직통 교역로  ·  항구 적합지" if city.get("port") != null else "직통 교역로"
+	for id_other in city.neighbors:
+		add_destination(neighbors,int(id_other)," · 육로")
+	for id_other in adjacent:
+		if id_other not in city.neighbors: add_destination(borders,int(id_other),"")
+	border_title.visible = tab == 0 and borders.get_child_count() > 0
+	borders.visible = border_title.visible
+
 func add_destination(container: Control, id: int, suffix: String):
 	var b := Button.new()
 	Art.badge(b,"region-%d" % id,25)
-	b.text = locations[id-1].name + suffix
+	b.text = tr(locations[id-1].name) + (tr(suffix) if not suffix.is_empty() else "")
 	b.pressed.connect(action.emit.bind(["pick",id,true]))
 	container.add_child(b)
 
@@ -523,15 +580,15 @@ func populate(picker: OptionButton, items: Array, initial: String):
 	if picker.item_count == items.size():
 		var same := true
 		for i in items.size():
-			if picker.get_item_metadata(i) != items[i].id or picker.get_item_text(i) != items[i].name: same = false
+			if picker.get_item_metadata(i) != items[i].id or picker.get_item_text(i) != tr(items[i].name): same = false
 		if same: return
 	picker.clear()
 	var entries := []
 	for item in items:
-		var terms: String = item.name
-		for tech in item.get("options",[]): terms += " " + tech.name
-		entries.append({"id":item.id,"label":item.name,"text":terms})
-		picker.add_item(item.name)
+		var terms: String = item.name + " " + tr(item.name)
+		for tech in item.get("options",[]): terms += " " + tech.name + " " + tr(tech.name)
+		entries.append({"id":item.id,"label":tr(item.name),"text":terms})
+		picker.add_item(tr(item.name))
 		picker.set_item_metadata(picker.item_count-1,item.id)
 		if item.id == previous: picker.select(picker.item_count-1)
 	if picker == building: build_search.configure("건물명·필요 기술 검색",entries)
@@ -543,7 +600,33 @@ func render():
 		if int(entry.id) == selected:
 			region = entry
 			break
-	population.text = UI.number(region.pop) + " 명"
+	var tags := PackedStringArray()
+	for t in region.get("traits",[]):
+		tags.append("%s  +%d%%  ·  %s" % [t.nameEn if TranslationServer.get_locale()=="en" else t.name,t.percent,", ".join(t.targets.map(func(x): return tr(x)))])
+	traits.text = "\n".join(tags)
+	traits.visible = tab==0 and not tags.is_empty()
+	population.text = UI.number(region.pop) + ("" if TranslationServer.get_locale() == "en" else " 명")
+	resources.visible = tab==0 and region.has("unexplored")
+	if resources.visible:
+		var english := TranslationServer.get_locale()=="en"
+		var forest: Array = resource_rows[3]
+		forest[0].text = "Forest" if english else "산림"
+		forest[1].text = ("Total %s" if english else "전체 %s칸") % UI.full_number(region.land.get("forest",0))
+		forest[2].text = ("Free %s" if english else "여유 %s칸") % UI.full_number(region.get("freeForest",0))
+		var fields: Array = resource_rows[0]
+		fields[0].text = "Farmland" if english else "경작지"
+		fields[1].text = ("Total %s" if english else "전체 %s칸") % UI.full_number(region.land.arable)
+		fields[2].text = ("Free %s" if english else "여유 %s칸") % UI.full_number(region.freeFields)
+		for i in 2:
+			var ore: String = ["iron","coal"][i]
+			var line: Array = resource_rows[i+1]
+			line[0].text = ["Iron","Coal"][i] if english else ["철 매장량","석탄 매장량"][i]
+			line[1].text = ("Known %s" if english else "발견 %s") % UI.full_number(region.deposits[ore])
+			line[2].text = ("Unfound %s" if english else "미발견 %s") % UI.full_number(region.unexplored[ore])
+	if region.has("land") and region.has("deposits"):
+		var en := TranslationServer.get_locale()=="en"
+		var summary := "Farmland %d · Forest %d · Plots %d\nKnown iron %d · Coal %d" if en else "농지 %d · 산림 %d · 부지 %d\n발견한 철 %d · 석탄 %d"
+		Art.hint(title,tr(title.text),summary % [region.land.arable,region.land.forest,region.land.plot,region.deposits.iron,region.deposits.coal])
 	Art.hint(population,"인구  ·  "+UI.full_number(region.pop)+"명","부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
 	levels.text = UI.number(region.levels)
 	populate(market,state.goods,"grain")
@@ -580,11 +663,11 @@ func update_market(index: int):
 		if qty <= 0: continue
 		if route.to == selected:
 			incoming += qty
-			arrivals.append("%s에서  %s" % [locations[int(route.from)-1].name,Trade.amount(qty)])
+			arrivals.append("%s에서  %s" % [locations[int(route.from)-1].name if route.from else tr("에스테라양 시장"),Trade.amount(qty)])
 		if route.from == selected:
 			outgoing += qty
-			departures.append("%s행  %s" % [locations[int(route.to)-1].name,Trade.amount(qty)])
-	freight.text = "운송 중  ·  도착 예정 %s  /  발송 %s" % [Trade.amount(incoming),Trade.amount(outgoing)]
+			departures.append("%s행  %s" % [locations[int(route.to)-1].name if route.to else tr("에스테라양 시장"),Trade.amount(qty)])
+	freight.text = tr("운송 중  ·  도착 예정 %s  /  발송 %s") % [Trade.amount(incoming),Trade.amount(outgoing)]
 	var lines := PackedStringArray()
 	if arrivals.size(): lines.append("도착 예정\n"+"\n".join(arrivals))
 	if departures.size(): lines.append("발송\n"+"\n".join(departures))
@@ -600,26 +683,27 @@ func update_cost(index: int):
 	facility_art.texture = Art.icon("b-" + item.get("id",""))
 	var options: Array = item.get("options",[])
 	requirements.visible = not options.is_empty()
-	if requirements.get_meta("options",[]) != options:
+	if requirements.get_meta("options",[]) != options or requirements.get_meta("locale","") != TranslationServer.get_locale():
+		requirements.set_meta("locale",TranslationServer.get_locale())
 		clear_rows(requirements)
 		requirements.set_meta("options",options)
 		for tech in options:
 			var link := Button.new()
-			link.text = tech.name + " 연구"
+			link.text = tr("%s 연구") % tr(tech.name)
 			link.custom_minimum_size.y = 30
 			link.pressed.connect(research.emit.bind(tech.id))
 			requirements.add_child(link)
 	for link in requirements.get_children(): link.disabled = locked
 	var limit: Dictionary = item.get("capacity",{}).get(str(selected),{"max":0,"reason":"건설 불가"})
 	quantity = clampi(quantity,1,maxi(1,int(limit.max)))
-	count_label.text = "%d / %d 레벨" % [quantity,limit.max] if limit.max > 0 else "건설 불가"
+	count_label.text = tr("%d / %d 레벨") % [quantity,limit.max] if limit.max > 0 else "건설 불가"
 	less.disabled = locked or quantity <= 1
 	more.disabled = locked or quantity >= limit.max
 	build.disabled = locked or limit.max < 1
 	Art.hint(build,item.get("name","건설"),cost_reason(item,limit))
 	var capacity := capacity_hint(item,limit)
-	Art.hint(count_label,item.get("name","건설")+"  ·  발주 한도",capacity)
-	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다.\n"+capacity)
+	Art.hint(count_label,tr(item.get("name","건설"))+tr("  ·  발주 한도"),capacity)
+	Art.hint(more,tr("수량 늘리기"),tr("발주할 수량을 한 레벨 늘립니다.\n")+capacity)
 	if cost.has_meta("hint"): cost.remove_meta("hint")
 	forecast.disabled = build.disabled
 	if limit.max < 1: forecast.button_pressed = false
@@ -627,41 +711,41 @@ func update_cost(index: int):
 	if limit.max < 1:
 		cost.text = limit.reason if options.is_empty() else ("다음 중 한 기술을 연구하세요." if options.size()>1 else "건설에 필요한 기술")
 		return
-	cost.text = "공사비 ƒ" + UI.number(item.cost*quantity) if item.cost != null else "공사비 산정 대기"
-	if item.escrow > 0: cost.text += "\n착공 시 별도 예치 ƒ" + UI.number(item.escrow*quantity)
-	var estimate := "공사비를 산정하고 있습니다."
+	cost.text = tr("공사비 ƒ") + UI.number(item.cost*quantity) if item.cost != null else "공사비 산정 대기"
+	if item.escrow > 0: cost.text += tr("\n착공 시 별도 예치 ƒ") + UI.number(item.escrow*quantity)
+	var estimate := tr("공사비를 산정하고 있습니다.")
 	if item.cost != null:
-		estimate = "공사비 ƒ%s  ·  %d레벨" % [UI.full_number(item.cost*quantity),quantity]
-		if item.escrow > 0: estimate += "\n별도 예치 ƒ"+UI.full_number(item.escrow*quantity)
-		estimate += "\n레벨당 ƒ%s입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다." % UI.full_number(item.cost)
-	Art.hint(cost,"예상 공사비",estimate)
+		estimate = tr("공사비 ƒ%s  ·  %d레벨") % [UI.full_number(item.cost*quantity),quantity]
+		if item.escrow > 0: estimate += tr("\n별도 예치 ƒ")+UI.full_number(item.escrow*quantity)
+		estimate += tr("\n레벨당 ƒ%s입니다. 실제 비용은 건설점과 임금, 원료 가격에 따라 달라집니다.") % UI.full_number(item.cost)
+	Art.hint(cost,tr("예상 공사비"),estimate)
 
 func capacity_hint(item: Dictionary, limit: Dictionary) -> String:
 	if item.get("options",[]): return cost_reason(item,limit)
 	var lines := PackedStringArray()
 	if limit.max > 0:
-		lines.append("선택 %d레벨  ·  최대 %d레벨" % [quantity,limit.max])
-		if limit.get("binding",""): lines.append("제한 요인  ·  "+limit.binding)
+		lines.append(tr("선택 %d레벨  ·  최대 %d레벨") % [quantity,limit.max])
+		if limit.get("binding",""): lines.append(tr("제한 요인  ·  ")+tr(limit.binding))
 	else:
-		lines.append(limit.reason)
+		lines.append(tr(limit.reason))
 	if item.get("escrow",0) > 0:
-		lines.append("레벨당 예치금 ƒ"+UI.full_number(item.escrow))
+		lines.append(tr("레벨당 예치금 ƒ")+UI.full_number(item.escrow))
 	var elsewhere := PackedStringArray()
 	for city in locations:
 		if int(city.id) == selected: continue
 		var other = item.get("capacity",{}).get(str(int(city.id)))
 		if other:
-			var note: String = "%d레벨" % other.max if other.max > 0 else other.reason
-			elsewhere.append("%s  ·  %s" % [city.name,note])
-	if elsewhere.size(): lines.append("\n다른 지역에서 발주할 경우\n"+"\n".join(elsewhere))
+			var note: String = tr("%d레벨") % other.max if other.max > 0 else tr(other.reason)
+			elsewhere.append("%s  ·  %s" % [tr(city.name),note])
+	if elsewhere.size(): lines.append(tr("\n다른 지역에서 발주할 경우\n")+"\n".join(elsewhere))
 	return "\n".join(lines)
 
 func cost_reason(item: Dictionary, limit: Dictionary) -> String:
 	if limit.max < 1:
 		var options: Array = item.get("options",[])
-		if options: return "필요 연구  ·  " + " 또는 ".join(options.map(func(t): return t.name))
-		return limit.reason
-	return "%d레벨을 바로 발주합니다. 진행 중인 공사는 왕실 공사 탭에서 관리하세요." % quantity
+		if options: return tr("필요 연구  ·  ") + tr(" 또는 ").join(options.map(func(t): return tr(t.name)))
+		return tr(limit.reason)
+	return tr("%d레벨을 바로 발주합니다. 진행 중인 공사는 왕실 공사 탭에서 관리하세요.") % quantity
 
 func request_forecast():
 	outlook.visible = forecast.button_pressed
@@ -682,13 +766,13 @@ func update_forecast(data: Dictionary):
 		outlook.text = "상품 생산 건물만 수익을 추정합니다."
 		return
 	var f: Dictionary = data.result
-	var days := "%s일" % UI.number(f.payback) if f.payback != null else "산정 불가"
-	outlook.text = "일 이익 ƒ%s  ·  회수 %s" % [UI.number(f.profit),days]
+	var days := tr("%s일") % UI.number(f.payback) if f.payback != null else tr("산정 불가")
+	outlook.text = tr("일 이익 ƒ%s  ·  회수 %s") % [UI.number(f.profit),days]
 	outlook.add_theme_color_override("font_color",Art.MINT if f.profit >= 0 else Art.CORAL)
 	forecast_chart.show()
 	forecast_chart.update(f.revenue,f.inputs,f.wages)
 	forecast_note.show()
-	forecast_note.text = "%s %d레벨  ·  주요 상품 가격 %+.1f%%" % [f.method,quantity,f.priceChange*100]
+	forecast_note.text = tr("%s %d레벨  ·  주요 상품 가격 %+.1f%%") % [tr(f.method),quantity,f.priceChange*100]
 
 func update_jobs():
 	var ids := []
@@ -703,7 +787,7 @@ func update_jobs():
 	for i in ids.size():
 		var line := jobs.get_child(i)
 		var job: Dictionary = region.jobs[i]
-		line.get_child(0).text = "%s %d%%" % [job.name,floori(job.progress*100)]
+		line.get_child(0).text = ("철거 " if job.get("demolition") else ("승급 " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
 		line.get_child(1).text = "재개" if job.paused else "중지"
 		line.get_child(1).disabled = locked
 
@@ -716,14 +800,14 @@ func toggle_job(id: int):
 func update_law():
 	var policy: Dictionary = state.invest
 	var target: String = policy.pending.to if policy.has("pending") else policy.current
-	invest_toggle.text = "투자법  ·  " + LAWS[policy.current]
-	if policy.has("pending"): invest_toggle.text += " → " + LAWS[target]
-	var signature := JSON.stringify([target,policy.options])
+	invest_toggle.text = tr("투자법")+"  ·  " + tr(LAWS[policy.current])
+	if policy.has("pending"): invest_toggle.text += " → " + tr(LAWS[target])
+	var signature := JSON.stringify([target,policy.options,TranslationServer.get_locale()])
 	if signature != law_signature:
 		law_signature = signature
 		law.clear()
 		for option in policy.options:
-			law.add_item(LAWS[option.id] + ("" if option.eligible else " (잠김)"))
+			law.add_item(tr(LAWS[option.id]) + ("" if option.eligible else " ("+tr("잠김")+")"))
 			var index := law.item_count-1
 			law.set_item_metadata(index,option.id)
 			law.set_item_disabled(index,not option.eligible)

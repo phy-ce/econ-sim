@@ -182,8 +182,18 @@
   border-right: 0;
 }
 .scale-ticks {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 1.5em;
+}
+.scale-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.scale-ticks span:first-child {
+  transform: none;
+}
+.scale-ticks span:last-child {
+  transform: translateX(-100%);
 }
 .ranks .name-link {
   border: none;
@@ -223,6 +233,7 @@
 }
 .region-directory-table .name-link {
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 4px;
   font-size: inherit;
@@ -241,7 +252,7 @@
   display: flex;
 }
 .map-layers button {
-  flex: 1;
+  flex: 1 0 auto;
 }
 .kingdom-borders {
   pointer-events: none;
@@ -319,13 +330,43 @@
   font-size: 11px;
   box-shadow: 0 2px 10px #0002;
 }
+.map-directory[open] {
+  width: min(400px, calc(100% - 24px));
+  --directory-title-height: 32px;
+  max-height: calc(100% - 56px);
+  scroll-padding-top: calc(var(--directory-title-height) + 52px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.map-directory[open] summary {
+  height: var(--directory-title-height);
+}
+.map-directory .region-directory-table thead {
+  position: sticky;
+  top: var(--directory-title-height);
+  background: var(--sheet);
+  z-index: 1;
+}
 .map-directory summary {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--sheet);
   cursor: pointer;
   padding: 6px 9px;
   border-bottom: 1px solid var(--rule);
 }
 .map-directory:not([open]) {
   width: 100px;
+}
+.map-directory .region-directory-table :is(th, td):last-child {
+  padding-right: 10px;
+}
+.map-directory .region-directory-table :is(th, td):first-child {
+  padding-left: 8px;
+}
+.map-directory .region-directory-table th:first-child .th-sort {
+  justify-content: flex-start;
 }
 .map-directory table {
   width: 100%;

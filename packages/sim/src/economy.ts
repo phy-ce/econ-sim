@@ -1,6 +1,6 @@
 import {
   ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOOD_IDS, GOODS, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, LAND_NAMES, LAND_NAMES_EN,
-  MAX_POINTS_PER_LEVEL_DAY, REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, regionPerk, scaleBonus, TUNE,
+MAX_POINTS_PER_LEVEL_DAY, ATLAS_REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, regionPerk, scaleBonus, TUNE,
   buildPointsOf, TRADING_POST, TICKS_PER_YEAR, lockedGoodsFor,
 } from './data';
 import { regionNameEn } from './i18n';
@@ -23,6 +23,7 @@ export const priceIn = (w: World, regionId: number, g: GoodId) => regionById(w, 
 
 /** 운송 조합 운임 (화물가 대비, 운송 기본가일 때) */
 export const RAIL_RATE = 0.06;
+export const GOODS_PER_FREIGHT = 50;
 /** 운송이 모자라 짐꾼·우마차로 옮길 때 운임 (화물가 대비). 그 지역 노동자 몫이 된다 */
 export const CARTAGE_RATE = 0.3;
 
@@ -35,7 +36,10 @@ export function shippingRate(w: World, regionId: number): number {
 
 /** 화물을 from 에서 to 로 옮길 때 드는 비용률 = 운송비 + (국경을 넘으면) 관세 */
 export function freightRate(w: World, from: number, to: number, g: GoodId): number {
-  return shippingRate(w, from) + borderCost(w, from, to, g);
+  const links = regionById(w, from).tradeLinks;
+  if (links && !links.destinations.includes(to)) return Infinity;
+  const rate = shippingRate(w, from);
+  return (links ? rate / regionById(w, from).market[g].price : rate) + borderCost(w, from, to, g);
 }
 
 /** 화면용: 지역 인구 (pop 합산 요약) */
@@ -59,7 +63,7 @@ const landOf = (typeId: string) => BUILDING_BY_ID[typeId].land;
 export function landUsed(w: World, regionId: number, land: LandType): number {
   let n = 0;
   for (const b of w.buildings) if (b.regionId === regionId && landOf(b.typeId) === land && !BUILDING_BY_ID[b.typeId].auto) n += b.level;
-  for (const k of w.constructions) if (k.regionId === regionId && landOf(k.typeId) === land) n += k.levels ?? 1;
+  for (const k of w.constructions) if (!k.upgrade && !k.demolition && k.regionId === regionId && landOf(k.typeId) === land) n += k.levels ?? 1;
   return n;
 }
 
@@ -71,12 +75,14 @@ export function landFree(w: World, regionId: number, land: LandType): number {
 export function depositFree(w: World, regionId: number, dep: DepositId): number {
   let used = 0;
   for (const b of w.buildings) if (b.regionId === regionId && BUILDING_BY_ID[b.typeId].deposit === dep) used += b.level;
-  for (const k of w.constructions) if (k.regionId === regionId && BUILDING_BY_ID[k.typeId].deposit === dep) used += k.levels ?? 1;
+  for (const k of w.constructions) if (!k.upgrade && !k.demolition && k.regionId === regionId && BUILDING_BY_ID[k.typeId].deposit === dep) used += k.levels ?? 1;
   return regionById(w, regionId).deposits[dep] - used;
 }
 
 /** 이 건물 종류를 몇 레벨 더 지을 수 있는가 (땅 또는 매장량). 땅을 쓰지 않는 건물은 제한이 없다 (Infinity) */
 export function roomFor(w: World, regionId: number, typeId: string): number {
+  if (typeId === 'harbor' && !regionById(w, regionId).tradeLinks?.port) return 0;
+  if (typeId === TRADING_POST && regionById(w,regionId).tradeLinks) return 0;
   const t = BUILDING_BY_ID[typeId];
   const land = t.land ? landFree(w, regionId, t.land) : Infinity;
   return t.deposit ? Math.min(depositFree(w, regionId, t.deposit), land) : land;
@@ -265,7 +271,7 @@ export function knownVeins(veins: Record<DepositId, number>): Record<DepositId, 
 
 /** 남은 (아직 못 찾은) 광맥 잠재량 */
 export function veinsLeft(w: World, regionId: number, dep: DepositId): number {
-  const def = REGIONS.find((d) => d.id === regionId);
+  const def = ATLAS_REGIONS.find((d) => d.id === regionId);
   return Math.max(0, (def?.veins[dep] ?? 0) - regionById(w, regionId).deposits[dep]);
 }
 
@@ -274,7 +280,7 @@ export function prospect(w: World) {
   if (w.tick <= 0 || w.tick % HARVEST_SEASON_DAYS !== 0 || !(TUNE.prospectChance > 0)) return;
   const s = w.tick / HARVEST_SEASON_DAYS;
   for (const r of w.regions) {
-    const def = REGIONS.find((d) => d.id === r.id);
+    const def = ATLAS_REGIONS.find((d) => d.id === r.id);
     if (!def) continue;
     DEPOSITS.forEach((dep, i) => {
       const left = veinsLeft(w, r.id, dep);
@@ -320,7 +326,7 @@ export function unlocksOf(techId: string): { methods: { typeId: string; methodId
   const methods: { typeId: string; methodId: string }[] = [], buildings: string[] = [];
   for (const t of BUILDING_TYPES) {
     for (const m of t.methods) if (m.tech === techId) methods.push({ typeId: t.id, methodId: m.id });
-    if (!t.auto && t.methods.every((m) => m.tech) && t.methods.some((m) => m.tech === techId)) buildings.push(t.id);
+    if (!t.auto && t.methods[0].tech === techId) buildings.push(t.id);
   }
   return { methods, buildings, policies: (Object.keys(LAW_TECH) as (TaxLaw | InvestLaw)[]).filter((l) => LAW_TECH[l] === techId) };
 }
@@ -520,7 +526,7 @@ export interface EfficiencyParts {
 export function efficiencyParts(b: Building): EfficiencyParts {
   const experience = 0.4 + 0.6 * expOf(b);
   const scale = scaleBonus(b.level);
-  const perk = 1 + regionPerk(b.regionId, b.typeId);
+  const perk = 1 + (b.regionalBonus ?? regionPerk(b.regionId, b.typeId));
   return { experience, scale, perk, crew: crewOf(b), total: experience * scale * perk };
 }
 
@@ -580,7 +586,7 @@ export function estimateMethod(w: World, regionId: number, typeId: string, metho
   }
   let inputCost = 0;
   for (const g of GOOD_IDS) {
-    revenue += (method.outputs[g] ?? 0) * (1 + regionPerk(regionId, typeId)) * mk[g].price * sellThrough(mk[g]);
+    revenue += (method.outputs[g] ?? 0) * (1 + regionPerk(regionId, typeId, w)) * mk[g].price * sellThrough(mk[g]);
     inputCost += (method.inputs[g] ?? 0) * mk[g].price;
   }
   const wageCost = wageCostOf(method, wages, stateOwned);
@@ -621,7 +627,7 @@ export function projectedSD(w: World, regionId: number, g: GoodId, addOutput = 0
   for (const k of w.constructions) {
     if (k.regionId !== regionId) continue;
     const out = getMethod(k.typeId, k.methodId).outputs[g];
-    if (out) pending += out * (k.levels ?? 1) * (1 + regionPerk(regionId, k.typeId));
+    if (out) pending += out * (k.levels ?? 1) * (1 + regionPerk(regionId, k.typeId, w));
   }
   return (mk.supplyEma + pending + addOutput) / mk.demandEma;
 }
@@ -878,7 +884,7 @@ export function repay(w: World, c: Company, amount: number): number {
  * TUNE.aiMixedMethods 이면 방식마다 하나다 (methodId 가 같은 건물만 찾는다)
  */
 export function ownBuildingAt(w: World, companyId: number, regionId: number, typeId: string, methodId?: string): Building | undefined {
-  const mixed = !!TUNE.aiMixedMethods && methodId !== undefined;
+  const mixed = (w.config.atlasTiers || !!TUNE.aiMixedMethods) && methodId !== undefined;
   return w.buildings.find((b) => b.companyId === companyId && b.regionId === regionId && b.typeId === typeId && (!mixed || b.methodId === methodId));
 }
 

@@ -14,8 +14,7 @@ try {
         Copy-Item "$cache/web.zip" "$templates/web_nothreads_release.zip" -Force
     }
     if ($null -ne $Seed) {
-        node --import tsx "$PSScriptRoot/tools/edges.mjs"
-        if ($LASTEXITCODE) { throw "Simulation graph export failed" }
+        New-Item -ItemType Directory -Force -Path "$PSScriptRoot/.cache" | Out-Null
         & $Godot --headless --path $game --script ../tools/generate.gd -- $Seed
         if ($LASTEXITCODE) { throw "Terrain generation failed" }
         node --import tsx "$PSScriptRoot/tools/terrain.mjs"

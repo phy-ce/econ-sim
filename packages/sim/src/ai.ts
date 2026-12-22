@@ -817,7 +817,7 @@ function planConstruction(w: World, c: Company, o: Outlook) {
     const cost = constructionEstimate(w, c, pick.typeId).cost * pick.levels;
     if (!isGovernment(pick.typeId)) c.startCost = (c.startCost ?? 0) + cost;
     if (isGovernment(pick.typeId)) toFront(w, c);
-    o.add(getMethod(pick.typeId, pick.methodId), pick.levels, 1 + regionPerk(pick.regionId, pick.typeId), false, pick.regionId);
+    o.add(getMethod(pick.typeId, pick.methodId), pick.levels, 1 + regionPerk(pick.regionId, pick.typeId, w), false, pick.regionId);
     return true;
   };
   let blocked: { best: Pick | null } | undefined;
@@ -881,7 +881,7 @@ function secureGovInputs(w: World, c: Company, o: Outlook, costPerDay: number) {
       const err = existing
         ? applyCommand(w, c.id, { type: 'expand', buildingId: existing.id, levels: fit })
         : applyCommand(w, c.id, { type: 'build', typeId: t.id, regionId: r.id, methodId: m.id, levels: fit });
-      if (!err) { aiTrace.on?.(w, c, 'govInputs', t.id, m.id, fit, o, r.id); toFront(w, c); o.add(m, fit, 1 + regionPerk(r.id, t.id), false, r.id); levels = 0; }
+      if (!err) { aiTrace.on?.(w, c, 'govInputs', t.id, m.id, fit, o, r.id); toFront(w, c); o.add(m, fit, 1 + regionPerk(r.id, t.id, w), false, r.id); levels = 0; }
       break;
     }
   }
@@ -972,7 +972,7 @@ function adminAverage(w: World, c: Company, o: Outlook, b: Building, r: Region, 
   if (!(n > 0)) return -cost;
   const perCap = cap > 1e-9 ? collectionRatio(cap, n) / cap : 1 / n;
   const owed = (k.taxOwed ?? 0) / (TUNE.aiAdminValue >= 2 ? Math.max(1e-9, budgetMult(k, 'tax')) : 1);
-  return owed * perCap * m.taxCapacity! * TUNE.adminScale * (1 + regionPerk(b.regionId, b.typeId)) - cost;
+  return owed * perCap * m.taxCapacity! * TUNE.adminScale * (1 + regionPerk(b.regionId, b.typeId, w)) - cost;
 }
 
 /** 왕실 행정청 레벨 (철거 대기 뺀 것, TUNE.aiAdminValue: 마지막 레벨은 남긴다) */
@@ -1526,11 +1526,11 @@ export function pickProject(w: World, c: Company, o: Outlook, free: number, bloc
     const out = m.outputs[g] ?? 0;
     if (!(out > 0) || !GOODS[g].perishable) return false;
     const x = o.local(g, regionId);
-    return out * levels * (1 + regionPerk(regionId, typeId)) > x.demand - x.supply;
+    return out * levels * (1 + regionPerk(regionId, typeId, w)) > x.demand - x.supply;
   });
   for (const r of ownRegions(w, c)) {
     for (const t of BUILDING_TYPES) {
-      if (t.id === 'builder' || !canBuildType(c, t)) continue;
+      if (t.id === 'builder' || !canBuildType(c, t) || (t.id === TRADING_POST && r.tradeLinks)) continue;
       if (inDebt && !isGovernment(t.id)) continue;
       // 생산 건물은 전망으로 짓지 않는다 (새 투자 planTrials, 증설·철거 reserveLevels). 정부 건물·무역소만 여기서 고른다
       if (!isGovernment(t.id) && t.id !== TRADING_POST) continue;

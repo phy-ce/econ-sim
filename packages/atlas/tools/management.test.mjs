@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createWorld,playerCompany,applyCommand,step,igChangeShock,IG_NAMES,TUNE} from '../../sim/src/index.ts'
 import {industry,management,technologies,catalogue,buildForecast} from './management.mjs'
 import {populationReader} from './population.mjs'
+import {householdWindow} from '../../client/src/householdAverages.ts'
 import {workplace,production} from './workplace.mjs'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
@@ -24,6 +25,13 @@ test('law previews use the current law, without applying a proposal',()=>{
     }
   }
   assert.equal(k.lawChange?.invest,undefined)
+})
+
+test('research rewards have matching English labels',()=>{
+  for(const t of technologies){
+    assert.equal(t.unlocksEn.length,t.unlocks.length)
+    for(const text of t.unlocksEn)assert.ok(text && !/undefined|[가-힣]/.test(text))
+  }
 })
 
 test('daily construction points include completed jobs and exclude stale activity',()=>{
@@ -232,7 +240,13 @@ test('news searches the whole filtered history before pagination',()=>{
   const companyId=playerCompany(w).id
   w.events=Array.from({length:50},(_,tick)=>({companyId,tick,kind:tick===1?'danger':'info',text:tick<3?'곡물 농장':'일반'}))
   const options={filter:'all',query:' 곡물농장 ',read:-1,limit:1}
+  w.events[1].textEn='Grain farm'
+  const english=management(w,'news',{...options,query:'GRAINfarm'})
+  assert.equal(english.total,1)
+  assert.equal(english.events[0].textEn,'Grain farm')
+  assert.equal(english.events[0].text,'곡물 농장')
   const view=management(w,'news',options)
+  assert.equal(view.events[0].textEn,'곡물 농장')
   assert.equal(view.total,3)
   assert.deepEqual(view.events.map(e=>e.tick),[2])
   assert.equal(view.unread,50)
@@ -288,6 +302,24 @@ test('building flows and household members are scoped to one workplace',()=>{
   assert.equal(groups[0].fulfillment,null)
   const weighted=workplace({pops:[{...row,size:1,sol:4,fulfillment:0},{...row,size:3,sol:8,fulfillment:1}]},12)
   assert.equal(weighted[0].fulfillment,0.75)
+})
+
+test('daily household averages use each day’s population and reset on load',()=>{
+  const read=householdWindow()
+  const h={skill:'farmer',population:1,lastIncome:0,lastSpend:0}
+  const p={regionId:2,prof:'farmer'}
+  const w={regions:[{id:2,households:{farmer:h}}],pops:[p],tick:0}
+  for(let i=1;i<=8;i++){
+    w.tick=i
+    h.population=i
+    h.lastIncome=i*i
+    h.lastSpend=i*2
+    p.incomeBreakdown={wages:i*i,tax:i,dividends:i===3?21:0}
+    read(w)
+  }
+  const avg=read(w)['2:farmer']
+  assert.deepEqual(avg,{days:7,cash:5,spend:2,sources:{wages:5,tax:1,dividends:1}})
+  assert.equal(read({...w})['2:farmer'].days,1)
 })
 
 test('regional wages and household receipts use live pops and tolerate incomplete saves',()=>{

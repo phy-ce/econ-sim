@@ -30,7 +30,7 @@ async function wait(label, check, limit = 30000) {
 function send(method, params = {}) {
   return new Promise((resolve, reject) => {
     const id = ++serial
-    const timer = setTimeout(() => reject(Error(method + ' timed out')), 10000)
+    const timer = setTimeout(() => reject(Error(method + ' timed out')), 45000)
     pending.set(id, message => {
       clearTimeout(timer)
       if (message.error) reject(Error(message.error.message))
@@ -61,6 +61,7 @@ async function capture(name,clip) {
   await sleep(450)
   const {data}=await send('Page.captureScreenshot',{format:'png',clip})
   await writeFile(new URL('../.cache/'+name+'.png',import.meta.url),Buffer.from(data,'base64'))
+  return data
 }
 async function typeText(text) {
   for(const key of text)for(const type of ['keyDown','keyUp'])
@@ -125,8 +126,9 @@ async function saveAndRead() {
           const me=w.companies.find(c=>c.isPlayer)
           const realm=w.kingdoms.find(k=>k.id===me.kingdomId)
           const office=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
-          const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points])
-          resolve({seed:w.seed,tick:w.tick,cash:me.cash,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs})
+          const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points,j.id,j.paused])
+          const resources=w.regions.map(r=>[r.id,r.name,r.land,r.deposits])
+          resolve({seed:w.seed,tick:w.tick,cash:me.cash,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs,research:me.research.current,resources,links:w.regions.map(r=>r.tradeLinks)})
         } catch(error){reject(error)}
       }
       db.close()
@@ -155,6 +157,113 @@ try {
   await viewport(1366)
   await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
   await wait('startup', () => evaluate(ready))
+  if(process.argv.includes('--sea'))await capture('pc-sea')
+  if(process.argv.includes('--layers')){
+    await click('nav [data-mode="2"]')
+    await wait('regional',()=>evaluate('layer===2'))
+    await capture('pc-regional')
+    await press({x:738,y:88})
+    await capture('pc-national')
+    assert.equal(await evaluate("Array.from(document.querySelectorAll('#labels button')).filter(b=>b.getBoundingClientRect().width>0).length"),3)
+    await click('nav [data-mode="3"]')
+    await wait('supply',()=>evaluate('layer===3'))
+    await evaluate("send('pick',5)")
+    await capture('pc-supply')
+    await evaluate("send('pick',0)")
+    await click('nav [data-mode="0"]')
+    await click('#step')
+    await capture('pc-tree')
+    await evaluate("send('shortcut','research')")
+  }
+  if(process.argv.includes('--terrain')){
+    const names=await evaluate('model.cities.map(c=>c.name)')
+    assert.equal(new Set(names).size,14)
+    for(const name of names) assert.match(name,/^\S+ (평원|산맥|고원|해안|강변|삼림)$/)
+    const labels="Array.from(document.querySelectorAll('#labels button'),b=>b.style.cssText)"
+    const start=await evaluate(labels)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:130,y:620})
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:130,y:620,button:'right',buttons:2,clickCount:1})
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:265,y:564,button:'right',buttons:2})
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:265,y:564,button:'right',clickCount:1})
+    await wait('3D camera rotation',async()=>JSON.stringify(await evaluate(labels))!==JSON.stringify(start))
+    await capture('pc-orbit')
+    await click('#plus')
+    await wait('orbit zoom',()=>evaluate("$('output').textContent==='130%'"))
+    const rotated=await evaluate(labels)
+    assert.equal(await evaluate("!$('#manage') && $('#war').disabled && document.querySelectorAll('nav [data-mode]').length===3"),true)
+    for(const mode of [2,0]){
+      await click('nav [data-mode="'+mode+'"]')
+      await wait('3D tab '+mode,()=>evaluate('layer==='+mode))
+      await capture('pc-orbit-'+mode)
+      assert.deepEqual(await evaluate(labels),rotated,'changing layers must preserve projected cities')
+    }
+    await click('#reset')
+    await wait('camera home',async()=>JSON.stringify(await evaluate(labels))===JSON.stringify(start))
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1340,y:134})
+    await sleep(350)
+    await capture('pc-rail')
+    await press({x:1255,y:135})
+    await sleep(400)
+    await capture('pc-rail-open')
+    await keyPress('Escape',27)
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:650,y:400})
+    await sleep(250)
+    await click('nav [data-mode="2"]')
+    await capture('pc-trade-base')
+    await click('nav [data-mode="0"]')
+    await click('#labels button:nth-child(7)')
+    await capture('pc-resources')
+    await click('#reset')
+    assert.deepEqual((await saveAndRead()).resources.map(r=>r[1]),names)
+    console.log('PASS terrain rotation, reset and economic region names')
+  }
+  async function inspectBonus(locale){
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:500,y:414})
+    await sleep(950)
+    await capture('pc-bonus-'+locale)
+  }
+  if(process.argv.includes('--bonuses'))await inspectBonus('ko')
+  if(process.argv.includes('--language')){
+    await click('#language')
+    await wait('English UI',()=>evaluate("document.documentElement.lang==='en'"),4000)
+    if(process.argv.includes('--bonuses'))await inspectBonus('en')
+    await capture('pc-english',{x:425,y:0,width:930,height:104,scale:1})
+    await evaluate('window.beforeLanguageReload=true')
+    await send('Page.reload')
+    await sleep(700)
+    await wait('English after reload',()=>evaluate("!window.beforeLanguageReload && document.documentElement.lang==='en' && "+ready))
+    assert.equal(await evaluate("$('#labels button').textContent"),await evaluate('model.cities[0].nameEn'))
+    assert.match((await evaluate(snapshot))[1],/^Y1 M1 D1/)
+    await click('#labels button:nth-child(4)')
+    await sleep(500)
+    await capture('pc-en-region',{x:0,y:104,width:365,height:620,scale:1})
+    await evaluate("send('pick',6,true)")
+    await sleep(450)
+    await capture('pc-en-mines',{x:0,y:104,width:350,height:136,scale:1})
+    await press({x:1237,y:44})
+    await wait('Korean UI',()=>evaluate("document.documentElement.lang==='ko'"),4000)
+    assert.equal(await evaluate("localStorage.getItem('estera-lang')"),null)
+    assert.equal(await evaluate("$('#labels button').textContent.split(' · ')[0]"),await evaluate('model.cities[0].name'))
+    await click('#reset')
+    await sleep(300)
+  }
+  if(process.argv.includes('--position-reload')){
+    await click('#labels button:nth-child(4)')
+    await sleep(550)
+    await dragPanel(155,131,400,0)
+    await wait('persist region position',()=>evaluate("!!atlasReadPosition('region')"))
+    await evaluate('window.beforePositionReload=true')
+    await send('Page.reload')
+    await sleep(600)
+    await wait('restart with saved layout',()=>evaluate('!window.beforePositionReload && '+ready))
+    await click('#labels button:nth-child(4)')
+    await sleep(550)
+    await press({x:555,y:131})
+    await keyPress('Home',36)
+    await wait('reset via restored grip',()=>evaluate("!atlasReadPosition('region')"),4000)
+    await keyPress('Escape',27)
+    await sleep(250)
+  }
   if(process.argv.includes('--people')){
     await evaluate(`(()=>{
       const original=window.atlasFrame
@@ -216,6 +325,13 @@ try {
     await capture('pc-class',{x:0,y:100,width:400,height:635,scale:1})
     await press({x:201,y:355})
     await capture('pc-class-open',{x:0,y:100,width:360,height:635,scale:1})
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English population',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-class',{x:0,y:100,width:360,height:635,scale:1})
+      await click('#language')
+      await wait('Korean population',()=>evaluate("document.documentElement.lang==='ko'"))
+    }
     await press({x:54,y:218})
   }
   if(process.argv.includes('--quotes') || process.argv.includes('--quote-history') || process.argv.includes('--quote-scroll')){
@@ -275,6 +391,13 @@ try {
     await navigate('back')
     await sleep(700)
     await capture('pc-filter-return',{x:0,y:160,width:390,height:560,scale:1})
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English facilities',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-filter',{x:0,y:160,width:390,height:560,scale:1})
+      await click('#language')
+      await wait('Korean facilities',()=>evaluate("document.documentElement.lang==='ko'"))
+    }
     await press({x:54,y:218})
   }
   if(process.argv.includes('--sources')){
@@ -303,6 +426,28 @@ try {
     }
     await press({x:53,y:217})
   }
+  if(process.argv.includes('--tech-language')){
+    await keyPress('r',82,'KeyR')
+    await sleep(600)
+    await click('#language')
+    await wait('English research',()=>evaluate("document.documentElement.lang==='en'"))
+    const clip={x:856,y:160,width:468,height:568,scale:1}
+    await capture('pc-en-tech',clip)
+    await press({x:1220,y:473})
+    await sleep(500)
+    const researching=await saveAndRead()
+    assert.ok(researching.research,'start selected research')
+    await press({x:1220,y:473})
+    await sleep(500)
+    assert.equal((await saveAndRead()).research,null,'stop research without advancing time')
+    await press({x:1235,y:412})
+    await capture('pc-en-tree',clip)
+    await click('#language')
+    await wait('Korean research',()=>evaluate("document.documentElement.lang==='ko'"))
+    await capture('pc-ko-tree',clip)
+    await keyPress('r',82,'KeyR')
+    await sleep(400)
+  }
   if(process.argv.includes('--politics')){
     await keyPress('p',80,'KeyP')
     await sleep(700)
@@ -310,6 +455,18 @@ try {
     await capture('pc-groups',clip)
     await press({x:1118,y:364})
     await capture('pc-group-detail',clip)
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English politics',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-politics',clip)
+      await keyPress('l',76,'KeyL')
+      await sleep(650)
+      await capture('pc-en-laws',clip)
+      await click('#language')
+      await wait('Korean laws',()=>evaluate("document.documentElement.lang==='ko'"))
+      await keyPress('p',80,'KeyP')
+      await sleep(400)
+    }
     await keyPress('p',80,'KeyP')
   }
   if(process.argv.includes('--accounts')){
@@ -324,6 +481,15 @@ try {
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
       await sleep(700)
       await capture('pc-'+name,{x:790,y:240,width:576,height:560,scale:1})
+      if(process.argv.includes('--language')){
+        await click('#language')
+        await wait('English account',()=>evaluate("document.documentElement.lang==='en'"))
+        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y})
+        await sleep(750)
+        await capture('pc-en-'+name,{x:790,y:240,width:576,height:560,scale:1})
+        await click('#language')
+        await wait('Korean account',()=>evaluate("document.documentElement.lang==='ko'"))
+      }
     }
     await press({x:967,y:344})
     await sleep(500)
@@ -338,6 +504,13 @@ try {
     assert.match(await count(),/미확인 1건/)
     await click(news)
     await capture('pc-news-open')
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English news',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-news',{x:850,y:145,width:470,height:570,scale:1})
+      await click('#language')
+      await wait('Korean news',()=>evaluate("document.documentElement.lang==='ko'"))
+    }
     await press({x:1223,y:311})
     await wait('mark read',async()=>/미확인 0건/.test(await count()),4000)
     await capture('pc-read')
@@ -346,7 +519,9 @@ try {
     await click('[data-page="research"]')
     await sleep(350)
   }
+  const chooseResearch=()=>evaluate(`send('royal',JSON.stringify({type:'setResearch',techId:'milling'}))`)
   if(process.argv.includes('--workspace')){
+    await chooseResearch()
     const speed=rate=>wait('speed '+rate,()=>evaluate(`document.querySelector('[data-rate="${rate}"]').getAttribute('aria-pressed')==='true'`),4000)
     await keyPress('3',51,'Digit3')
     await speed(3)
@@ -361,10 +536,17 @@ try {
     await dragPanel(1080,167,-225,-54)
     await dragPanel(155,131,185,24)
     await capture('pc-moved')
+    const positions=()=>evaluate("['region','management'].map(k=>window.atlasReadPosition(k))")
+    for(const stored of await positions()){
+      const coords=JSON.parse(stored)
+      assert.equal(coords.length,2)
+      assert.ok(coords.every(x=>Number.isFinite(x)&&x>=0&&x<=1))
+    }
     await keyPress('Home',36)
     await press({x:850,y:113})
     await keyPress('Home',36)
     await capture('pc-reset')
+    assert.deepEqual(await positions(),['',''])
     await press({x:1000,y:325})
     await keyPress('5',53,'Digit5')
     await keyPress('b',66,'KeyB')
@@ -517,15 +699,15 @@ try {
     await capture('selected')
     await evaluate("send('escape')")
   }
-  await click('nav [data-mode="1"]')
-  await wait('political map', () => evaluate('layer===1'))
+  await click('nav [data-mode="0"]')
+  await wait('territory map', () => evaluate('layer===0'))
   const labels = await evaluate("$('#labels').innerHTML")
   await regionKey('End',35)
   await wait('keyboard region', () => evaluate('current===model.cities.at(-1).id'))
   await click('#plus')
   await wait('zoom', () => evaluate("$('output').textContent==='130%'"))
   await navigate('back')
-  await wait('previous position', async () => await evaluate("current===model.cities[3].id && $('output').textContent==='100%' && layer===1")
+  await wait('previous position', async () => await evaluate("current===model.cities[3].id && $('output').textContent==='100%' && layer===0")
     && await evaluate("$('#labels').innerHTML") === labels)
   await navigate('forward')
   await wait('next position', () => evaluate("current===model.cities.at(-1).id && $('output').textContent==='130%'"))
@@ -540,18 +722,61 @@ try {
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:213,y:380})
     await sleep(700)
     await capture('pc-expand',{x:0,y:100,width:420,height:640,scale:1})
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English facility',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-expand',{x:0,y:100,width:420,height:640,scale:1})
+      await click('#language')
+      await wait('Korean facility',()=>evaluate("document.documentElement.lang==='ko'"))
+    }
   }
   for(const cmd of [{type:'setBudget',item:'tax',value:tax},{type:'expand',buildingId:base.office,levels:2}])
     await evaluate(`send('royal',${JSON.stringify(JSON.stringify(cmd))})`)
   const initial = await evaluate(snapshot)
+  if(!process.argv.includes('--workspace')){
+    await click('#step')
+    await wait('research required',()=>evaluate("$('#notice').textContent.includes('연구')"))
+    await capture('pc-research-required')
+    await click('[data-rate="3"]')
+    await sleep(650)
+    assert.equal((await evaluate(snapshot))[1],initial[1])
+    assert.equal(await evaluate("document.querySelector('[data-rate=\"0\"]').getAttribute('aria-pressed')"),'true')
+    console.log('PASS research required for play and step')
+    await chooseResearch()
+  }
   await click('#step')
   await wait('day advance', async () => (await evaluate(snapshot))[1] !== initial[1])
   const saved = await evaluate(snapshot)
-  const record=await saveAndRead()
+  let record=await saveAndRead()
+  assert.deepEqual(record.links,await evaluate('model.cities.map(c=>({destinations:c.neighbors,port:!!c.port}))'))
   assert.equal(record.tax,tax)
   assert.equal(record.tick,base.tick+1)
   assert.equal(record.jobs.length,base.jobs.length+2)
   assert.ok(record.jobs.slice(-2).every(([id])=>id===base.office))
+  if(process.argv.includes('--project-order')){
+    await keyPress('c',67,'KeyC')
+    await sleep(550)
+    await click('#language')
+    await wait('English projects',()=>evaluate("document.documentElement.lang==='en'"))
+    await capture('pc-en-projects',{x:856,y:160,width:468,height:568,scale:1})
+    assert.equal(record.jobs.length,2)
+    const order=record.jobs.map(j=>j[2]).reverse()
+    await press({x:998,y:460})
+    await sleep(500)
+    assert.deepEqual((await saveAndRead()).jobs.map(j=>j[2]),order,'project priority follows the down button')
+    await press({x:1075,y:460})
+    await sleep(500)
+    assert.equal((await saveAndRead()).jobs[0][3],true,'pause the new first job')
+    await press({x:1075,y:460})
+    await sleep(500)
+    record=await saveAndRead()
+    assert.deepEqual(record.jobs.map(j=>j[2]),order,'priority survives resume')
+    assert.equal(record.jobs[0][3],false,'resume first project')
+    await click('#language')
+    await wait('Korean projects',()=>evaluate("document.documentElement.lang==='ko'"))
+    await capture('pc-ko-projects',{x:856,y:160,width:468,height:568,scale:1})
+    await keyPress('c',67,'KeyC')
+  }
   if(process.argv.includes('--panels')){
     await evaluate("send('manage')")
     await sleep(400)
@@ -567,6 +792,9 @@ try {
   }
   await click('#newGame')
   await wait('new map', () => evaluate(ready + ' && model.seed!==' + JSON.stringify(saved[0])), 100000)
+  const networkValid="model.routes.length>0 && model.routes.every(({a,b,kind})=>kind==='land'?model.cities[a-1].borders.includes(b):!!(model.cities[a-1].port && b===0))"
+  assert.deepEqual(await evaluate('[model.cities.length,model.maskStep,'+networkValid+']'),[14,16,true])
+  if(process.argv.includes('--frontier'))await capture('pc-frontier')
   await wait('new map navigation reset', () => evaluate(emptyHistory))
   await regionKey('End',35)
   await wait('new map selection', () => evaluate('current===model.cities.at(-1).id'))
@@ -577,6 +805,31 @@ try {
   await wait('restore map, date and treasury', async () =>
     await evaluate(ready) && JSON.stringify(await evaluate(snapshot)) === JSON.stringify(saved), 100000)
   await wait('restored navigation reset', () => evaluate(emptyHistory))
+  assert.equal(await evaluate('model.cities.length'),14)
+  if(process.argv.includes('--legacy-map')){
+    const seed=await evaluate('model.seed')
+    await evaluate(`new Promise((resolve,reject)=>{
+      const worker=new Worker('simulation.js')
+      worker.onerror=()=>{worker.terminate();reject('classic worker failed')}
+      worker.onmessage=({data})=>{
+        if(data.type!=='saved')return
+        worker.terminate()
+        localStorage.setItem('estera-save-v7',data.json)
+        resolve(true)
+      }
+      worker.postMessage({type:'new',seed:model.seed})
+      worker.postMessage({type:'stepOnce'})
+      worker.postMessage({type:'save'})
+    })`)
+    for(const [slot,count,mask] of [['legacy',7,30],['manual',14,16]]){
+      await evaluate("send('load_slot','"+slot+"')")
+      await wait(slot+' map',()=>evaluate(ready+' && model.cities.length==='+count),100000)
+      assert.deepEqual(await evaluate('[model.seed,model.maskStep,'+networkValid+']'),[seed,mask,true])
+      await capture('pc-map-'+count)
+    }
+    assert.deepEqual(await evaluate(snapshot),saved)
+    console.log('PASS expanded to classic and back with matching seed')
+  }
   assert.deepEqual(await saveAndRead(),record)
   const desktop=process.argv.includes('--desktop')
   const width=desktop?1366:360
@@ -592,11 +845,25 @@ try {
     await sleep(550)
     await press({x:1219,y:306})
     await capture('pc-owners',{x:849,y:145,width:454,height:578,scale:1})
+    if(process.argv.includes('--language')){
+      await click('#language')
+      await wait('English holdings',()=>evaluate("document.documentElement.lang==='en'"))
+      await capture('pc-en-owners',{x:849,y:145,width:454,height:578,scale:1})
+      await click('#language')
+      await wait('Korean holdings',()=>evaluate("document.documentElement.lang==='ko'"))
+    }
     await press({x:1045,y:402})
     await capture('pc-owner-facility',{x:0,y:100,width:390,height:630,scale:1})
     if(process.argv.includes('--holders')){
       await press({x:251,y:309})
       await capture('pc-holders',{x:0,y:100,width:410,height:630,scale:1})
+      if(process.argv.includes('--language')){
+        await click('#language')
+        await wait('English holders',()=>evaluate("document.documentElement.lang==='en'"))
+        await capture('pc-en-holders',{x:0,y:100,width:410,height:630,scale:1})
+        await click('#language')
+        await wait('Korean holders',()=>evaluate("document.documentElement.lang==='ko'"))
+      }
       await press({x:137,y:521})
       await sleep(650)
       await capture('pc-owner-household',{x:0,y:100,width:400,height:630,scale:1})
@@ -673,6 +940,19 @@ try {
     assert.deepEqual(await evaluate(snapshot),saved)
     console.log('PASS monthly, legacy, manual save isolation')
   }
+  if(process.argv.includes('--monthly-chart')){
+    await evaluate("for(let i=0;i<60;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
+    await wait('second monthly sample',()=>evaluate("$('#date').textContent.includes('3월 ')"),60000)
+    await click('[data-page="trends"]')
+    await sleep(650)
+    await evaluate("atlasTrend('good:grain')")
+    await sleep(500)
+    await click('#language')
+    await wait('English monthly chart',()=>evaluate("document.documentElement.lang==='en'"))
+    await capture('pc-en-monthly',{x:850,y:145,width:470,height:570,scale:1})
+    await click('#language')
+    await click('[data-page="trends"]')
+  }
   if(process.argv.includes('--inspect')){
     await viewport(1366)
     await evaluate("for(let i=0;i<28;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
@@ -691,6 +971,64 @@ try {
     await capture('farm-levels')
     await evaluate("atlasTrend('labor:farmer')")
     await capture('farmer-wages')
+  }
+  if(process.argv.includes('--routes')){
+    await click('#reset')
+    await click('nav [data-mode="2"]')
+    await wait('trade layer',()=>evaluate('layer===2 && current===0'))
+    await click('#language')
+    await wait('English route labels',()=>evaluate("document.documentElement.lang==='en' && $('#labels button').textContent===model.cities[0].nameEn"))
+    await press({x:1103,y:140})
+    await capture('pc-sea-route')
+    assert.equal(await evaluate('current'),0,'sea lane click')
+    await keyPress('Escape',27)
+    // The loaded Luhen–Serna road runs between their labels.
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:449,y:410})
+    await sleep(700)
+    await capture('pc-cargo-tooltip')
+    await press({x:449,y:410})
+    await capture('pc-cargo-en')
+    await press({x:114,y:295})
+    await capture('pc-product-en')
+    assert.equal(await evaluate('current'),0,'clicking the road must not open a region')
+    const clip={x:413,y:388,width:60,height:39,scale:1}
+    const first=await capture('pc-cargo-paused',clip)
+    const second=await capture('pc-cargo-still',clip)
+    assert.ok(first===second,'freight arrows must stay still while paused')
+    const date=await evaluate("$('#date').textContent")
+    await click('[data-rate="1"]')
+    await wait('time resumed',async()=>await evaluate("$('#date').textContent")!==date)
+    await sleep(450)
+    await click('[data-rate="0"]')
+    const third=await capture('pc-cargo-resumed',clip)
+    assert.ok(second!==third,'freight arrows move after resuming')
+    assert.ok(third===await capture('pc-cargo-rest',clip),'arrows stop again after pausing')
+    await click('#language')
+    await capture('pc-cargo-ko')
+    await capture('pc-product-ko',{x:10,y:90,width:380,height:610,scale:1})
+    await click('#plus')
+    await capture('pc-cargo-zoom')
+    await keyPress('Escape',27)
+    await capture('pc-cargo-closed')
+    console.log('PASS route click and pause, resume, pause')
+  }
+  if(process.argv.includes('--layers')){
+    await click('#reset')
+    const before=await saveAndRead()
+    await click('nav [data-mode="3"]')
+    await wait('supply order',()=>evaluate('layer===3'))
+    await evaluate("send('pick',5)")
+    await sleep(3000)
+    await capture('pc-direct-build')
+    const ctrl={key:'Control',code:'ControlLeft',windowsVirtualKeyCode:17}
+    await send('Input.dispatchKeyEvent',{type:'rawKeyDown',...ctrl,modifiers:2})
+    await press({x:572,y:125,modifiers:2})
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...ctrl})
+    await sleep(500)
+    const after=await saveAndRead()
+    assert.equal(after.jobs.length,before.jobs.length+1)
+    assert.deepEqual(after.jobs.slice(1),before.jobs)
+    console.log('PASS supply map Ctrl-click puts new project first')
   }
   assert.deepEqual(errors,[])
   console.log('PASS navigation, tax, expansion, day advance, new game, restore',width,saved)

@@ -27,6 +27,10 @@ const OLD_TECH_COST = [0, 12_000_000, 24_000_000, 40_000_000, 70_000_000];
 export function migrateWorld(input: unknown): World | null {
   const w = input as Omit<World, 'version'> & { version: number };
   if (!w || typeof w !== 'object' || w.version < 10 || w.version > 18) return null;
+  for (const facility of [...(w.buildings ?? []), ...(w.constructions ?? [])]) {
+    if (facility.typeId === 'textile' && facility.methodId?.startsWith('textile_tailor')) facility.typeId = 'tailor';
+    if (facility.typeId === 'furniture' && facility.methodId?.startsWith('furniture_luxury')) facility.typeId = 'cabinet';
+  }
   if (w.version === 10) {
     // 10판: 금융가 지분이 건물 id → 지분 수 객체였다 (정수 키는 오름차순으로 나온다)
     for (const p of w.pops) {

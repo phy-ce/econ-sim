@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton, Input as UIInput } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { ActualOutput } from './ActualOutput';
@@ -117,7 +118,7 @@ export function BuildingEconomics({
                   <th>
                     {o.ownerBuildingId !== undefined ? (
                       <UIButton className="entity-link" onClick={() => onBuilding?.(o.ownerBuildingId!)}>
-                        {names[o.owner]} ↗
+                        {names[o.owner]} <DetailLinkIcon />
                       </UIButton>
                     ) : (
                       names[o.owner]

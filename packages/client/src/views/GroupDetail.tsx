@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import { officeFeeHelp } from '../officeFees';
@@ -159,7 +160,7 @@ export function GroupDetail({
                   <th>
                     {Number(id) > 0 ? (
                       <UIButton className="entity-link" onClick={() => onOwner(Number(id))}>
-                        #{id} ↗
+                        #{id} <DetailLinkIcon />
                       </UIButton>
                     ) : (
                       '—'
@@ -193,7 +194,7 @@ export function GroupDetail({
                   <th>
                     {o.ownerBuildingId !== undefined ? (
                       <UIButton className="entity-link" onClick={() => onOwner(o.ownerBuildingId!)}>
-                        {S[o.owner]} ↗
+                        {S[o.owner]} <DetailLinkIcon />
                       </UIButton>
                     ) : (
                       S[o.owner]

@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { t as uiCopy } from '../i18n';
 import { DetailExplorer } from './DetailExplorer';
@@ -96,7 +97,7 @@ export function RegionExplorer({
                 </span>
               </div>
               <UIButton className="entity-link" onClick={() => go({ kind: 'buildings', region: region.id })}>
-                {uiCopy().screenText['schoolsRegionalBuildings']} ↗
+                {uiCopy().screenText['schoolsRegionalBuildings']} <DetailLinkIcon />
               </UIButton>
             </>
           )}
@@ -132,7 +133,10 @@ export function RegionExplorer({
               <BuildingSprite typeId={type} size={26} />
               <span>{buildingName(type)}</span>
               <b>{compact(levels)}</b>
-              <span aria-hidden="true"> ↗</span>
+              <span aria-hidden="true">
+                {' '}
+                <DetailLinkIcon />
+              </span>
             </UIButton>
             <OwnershipBar world={world} buildings={buildings.filter((b) => b.typeId === type)} />
           </div>

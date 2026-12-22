@@ -18,3 +18,21 @@
   color: var(--ink);
   font-size: 10px;
 }
+.market-good-art {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.market-good-art .demand-lock {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  min-width: 14px;
+  min-height: 14px;
+  background: var(--sheet);
+  border-radius: 50%;
+}
+.market-good-art .demand-lock svg {
+  width: 12px;
+  height: 12px;
+}

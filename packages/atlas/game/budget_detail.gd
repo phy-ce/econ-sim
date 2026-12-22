@@ -17,7 +17,7 @@ var current := {}
 func _ready():
 	add_theme_constant_override("separation",9)
 	var back := Button.new()
-	back.text = "예산 전체 보기"
+	back.text = tr("예산 전체 보기")
 	back.pressed.connect(func(): requested.emit("",false))
 	add_child(back)
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -26,7 +26,7 @@ func _ready():
 	add_child(taxes)
 	taxes.add_theme_constant_override("separation",6)
 	var caption := Label.new()
-	caption.text = "같은 단계의 주간 세입  ·  현행 대비"
+	caption.text = tr("같은 단계의 주간 세입  ·  현행 대비")
 	caption.add_theme_color_override("font_color",Art.SOFT)
 	caption.add_theme_font_size_override("font_size",12)
 	taxes.add_child(caption)
@@ -38,11 +38,11 @@ func _ready():
 		taxes.add_child(bar)
 		tax_rows[id] = [name_label,bar]
 	add_child(alternate)
-	expand.text = "세부 내역 펼치기"
+	expand.text = tr("세부 내역 펼치기")
 	expand.toggle_mode = true
 	expand.custom_minimum_size.y = 32
 	expand.toggled.connect(func(value):
-		expand.text = "세부 내역 접기" if value else "세부 내역 펼치기"
+		expand.text = tr("세부 내역 접기") if value else tr("세부 내역 펼치기")
 		fill_rows())
 	add_child(expand)
 	alternate.pressed.connect(func(): requested.emit(current.key,not current.secondary))
@@ -58,17 +58,17 @@ func visit(index: int):
 func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 	if current.get("key") != data.key:
 		expand.set_pressed_no_signal(false)
-		expand.text = "세부 내역 펼치기"
+		expand.text = tr("세부 내역 펼치기")
 	current = data
 	taxes.visible = data.key == "tax" and data.has("laws")
-	summary.text = "%s  ·  주간 ƒ%s" % [title,UI.number(data.preview)]
+	summary.text = tr("%s  ·  주간 ƒ%s") % [title,UI.number(data.preview)]
 	if UI.number(data.preview) != UI.number(data.weekly):
-		summary.text += "\n세부 합계 ƒ" + UI.number(data.weekly)
+		summary.text += tr("\n세부 합계 ƒ") + UI.number(data.weekly)
 	match data.key:
-		"interest": summary.text += "\n국채 ƒ%s  ·  일 이율 %.4f%%" % [UI.number(data.debt),100*data.dailyRate]
-		"mint": summary.text += "\n주간 총생산 ƒ%s  ·  비율 %.3f%%" % [UI.number(data.gdpWeek),100*data.rate]
+		"interest": summary.text += tr("\n국채 ƒ%s  ·  일 이율 %.4f%%") % [UI.number(data.debt),100*data.dailyRate]
+		"mint": summary.text += tr("\n주간 총생산 ƒ%s  ·  비율 %.3f%%") % [UI.number(data.gdpWeek),100*data.rate]
 		"tax":
-			summary.text += "\n징수율 %.1f%%" % (100*data.collection)
+			summary.text += tr("\n징수율 %.1f%%") % (100*data.collection)
 			if data.has("laws"):
 				var baseline := 0.0
 				var highest := 0.001
@@ -77,22 +77,22 @@ func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 					if item.law == data.law: baseline = item.weekly
 				for item in data.laws:
 					var delta := floori(item.weekly - baseline + 0.5)
-					var note := "현행" if item.law == data.law else ("+" if delta > 0 else "") + UI.number(delta)
+					var note := tr("현행") if item.law == data.law else ("+" if delta > 0 else "") + UI.number(delta)
 					var pair: Array = tax_rows[item.law]
-					pair[0].text = "%s  ƒ%s  ·  %s" % [TAX_LAWS[item.law],UI.number(item.weekly),note]
+					pair[0].text = "%s  ƒ%s  ·  %s" % [tr(TAX_LAWS[item.law]),UI.number(item.weekly),note]
 					pair[0].add_theme_color_override("font_color",Art.GOLD if item.law == data.law else UI.TEXT)
 					pair[1].value = 100.0*item.weekly/highest
-					var difference := "현행 세법" if item.law == data.law else "현행 대비 %sƒ%s" % ["+" if delta > 0 else "",UI.full_number(delta)]
+					var difference := tr("현행 세법") if item.law == data.law else tr("현행 대비 %sƒ%s") % ["+" if delta > 0 else "",UI.full_number(delta)]
 					for control in pair:
-						Art.hint(control,TAX_LAWS[item.law]+"  ·  주간 ƒ"+UI.full_number(item.weekly),law_effects[item.law]+"\n"+difference+"\n현재 세금 단계에서 저축액과 징수율을 반영한 예상치입니다.")
+						Art.hint(control,tr(TAX_LAWS[item.law])+tr("  ·  주간 ƒ")+UI.full_number(item.weekly),tr(law_effects[item.law])+"\n"+difference+tr("\n현재 세금 단계에서 저축액과 징수율을 반영한 예상치입니다."))
 		"build":
-			if data.share != null: summary.text += "\n왕실 공사 비중 %.1f%%" % (100*data.share)
+			if data.share != null: summary.text += tr("\n왕실 공사 비중 %.1f%%") % (100*data.share)
 	if absf(data.smoothing) >= 0.5:
-		summary.text += "\n%s ƒ%s" % ["상한 조정" if data.key == "welfare" else "장부와 현재 추정의 차이",UI.number(data.smoothing)]
-	if data.items.is_empty(): summary.text += "\n세부 내역이 없습니다."
+		summary.text += "\n%s ƒ%s" % [tr("상한 조정") if data.key == "welfare" else tr("장부와 현재 추정의 차이"),UI.number(data.smoothing)]
+	if data.items.is_empty(): summary.text += tr("\n세부 내역이 없습니다.")
 	alternate.visible = data.alternate
-	if data.key == "goods": alternate.text = "건물별 보기" if data.secondary else "상품별 보기"
-	else: alternate.text = "상품별 보기" if data.secondary else "왕국별 보기"
+	if data.key == "goods": alternate.text = tr("건물별 보기") if data.secondary else tr("상품별 보기")
+	else: alternate.text = tr("상품별 보기") if data.secondary else tr("왕국별 보기")
 	fill_rows()
 
 func fill_rows():
@@ -119,24 +119,24 @@ func fill_rows():
 		b.disabled = not item.has("regionId")
 		b.flat = b.disabled
 		b.add_theme_color_override("font_disabled_color",UI.TEXT)
-		b.text = item.name + "  ·  ƒ" + UI.number(item.weekly)
-		var detail := "주간 ƒ"+UI.full_number(item.weekly)
+		b.text = preload("res://language.gd").compound(item.name) + "  ·  ƒ" + UI.number(item.weekly)
+		var detail := tr("주간 ƒ")+UI.full_number(item.weekly)
 		if item.has("payers"):
-			detail += "\n%s  ·  납세 인구 %s명" % [TAX_LAWS[item.base],UI.full_number(item.payers)]
-			detail += "\n세율 %.2f%%" % (100*item.rate) if item.base == "income" else "\n1인 하루 ƒ%.2f" % item.rate
-		if item.has("buildingId"): detail += "\n누르면 건물을 봅니다."
-		elif item.has("regionId"): detail += "\n누르면 해당 지역으로 이동합니다."
+			detail += tr("\n%s  ·  납세 인구 %s명") % [tr(TAX_LAWS[item.base]),UI.full_number(item.payers)]
+			detail += tr("\n세율 %.2f%%") % (100*item.rate) if item.base == "income" else tr("\n1인 하루 ƒ%.2f") % item.rate
+		if item.has("buildingId"): detail += tr("\n누르면 건물을 봅니다.")
+		elif item.has("regionId"): detail += tr("\n누르면 해당 지역으로 이동합니다.")
 		Art.hint(b,item.name,detail)
 		if not expand.button_pressed: continue
 		if item.has("jobsBy"):
 			for job in item.jobsBy:
-				b.text += "\n%s %s명  ·  1인 하루 ƒ%.2f" % [job.name,UI.number(job.employed),job.perHead]
+				b.text += tr("\n%s %s명  ·  1인 하루 ƒ%.2f") % [tr(job.name),UI.number(job.employed),job.perHead]
 		elif item.has("sales"):
-			b.text += "\n매출 ƒ%s  ·  원료 ƒ%s\n임금 ƒ%s" % [UI.number(item.sales),UI.number(item.inputs),UI.number(item.wages)]
+			b.text += tr("\n매출 ƒ%s  ·  원료 ƒ%s\n임금 ƒ%s") % [UI.number(item.sales),UI.number(item.inputs),UI.number(item.wages)]
 		elif item.has("payers"):
-			b.text += "\n납세 인구 %s명  ·  " % UI.number(item.payers)
-			b.text += "세율 %.2f%%" % (100*item.rate) if item.base == "income" else "1인 하루 ƒ%.2f" % item.rate
+			b.text += tr("\n납세 인구 %s명  ·  ") % UI.number(item.payers)
+			b.text += tr("세율 %.2f%%") % (100*item.rate) if item.base == "income" else tr("1인 하루 ƒ%.2f") % item.rate
 		elif item.has("covered"):
-			b.text += "\n%s  ·  필요 ƒ%s" % ["지원 대상" if item.covered else "미적용",UI.number(absf(item.need))]
+			b.text += tr("\n%s  ·  필요 ƒ%s") % [tr("지원 대상") if item.covered else tr("미적용"),UI.number(absf(item.need))]
 		elif item.has("qty"):
-			b.text += "\n수량 %s  ·  단가 ƒ%.2f" % [UI.number(item.qty),item.price]
+			b.text += tr("\n수량 %s  ·  단가 ƒ%.2f") % [UI.number(item.qty),item.price]

@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { ShareTrack } from '../ui/primitives';
 import { Button as UIButton } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
@@ -102,7 +103,7 @@ export function OwnershipBar({ world, buildings }: { world: World; buildings: Bu
           ? uiCopy().screenText['subsistenceLandIsLinkedToItsRegional']
           : uiCopy().screenText['levelBasedOwnershipClickForOwnersLocations']) +
         '\n' +
-        kinds.map((x) => `${names[x.kind]} ${pct(total ? x.levels / total : 0)}`).join(' · ')
+        kinds.map((x) => `${names[x.kind]} ${shareLabel(total ? x.levels / total : 0)}`).join(' · ')
       }
       triggerContent={
         <ShareTrack
@@ -119,11 +120,10 @@ export function OwnershipBar({ world, buildings }: { world: World; buildings: Bu
               content: (
                 <>
                   <Icon size={15} />
-                  {share >= 0.18 && (
-                    <b>
-                      {names[x.kind]} {pct(share)}
-                    </b>
-                  )}
+                  <b>
+                    <span>{names[x.kind]} </span>
+                    {share >= 0.995 && share < 1 ? '>99%' : pct(share)}
+                  </b>
                 </>
               ),
             };
@@ -178,7 +178,7 @@ export function OwnershipBar({ world, buildings }: { world: World; buildings: Bu
                           <Icon size={16} />
                           {x.buildingId !== undefined ? (
                             <UIButton className="entity-link" onClick={() => go(x.buildingId!)}>
-                              {x.name} ↗
+                              {x.name} <DetailLinkIcon />
                             </UIButton>
                           ) : (
                             x.name

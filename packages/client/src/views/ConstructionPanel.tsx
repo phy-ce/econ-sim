@@ -1,7 +1,7 @@
 import { BuildingChoice } from '../system-02/blocks';
 import { Segmented } from '../ui/components';
-import { Select as UISelect, Button as UIButton } from '../ui/controls';
-import { useMemo } from 'react';
+import { Select as UISelect, Button as UIButton, Input as UIInput } from '../ui/controls';
+import { useMemo, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { BUILDING_TYPES } from '@econ/sim';
 import type { Company, GoodId, World } from '@econ/sim';
@@ -49,6 +49,7 @@ export function ConstructionPanel({
   const [tab, setTab] = useNavigationState<'build' | 'queue'>('construction:tab', 'build');
   const [category, setCategory] = useNavigationState<ConstructionCategory>('construction:category', 'all');
   const [sort, setSort] = useNavigationState('construction:sort', 'profit');
+  const [query, setQuery] = useState('');
   const [selected, setSelected] = useNavigationState<string | null>('construction:selected', null);
   const region =
     world.regions.find((r) => r.id === regionId && r.kingdomId === me.kingdomId) ??
@@ -65,8 +66,13 @@ export function ConstructionPanel({
     [key],
   );
   if (!region) return null;
+  const search = query.trim().toLocaleLowerCase(lang);
   const cards = BUILDING_TYPES.filter(
-    (b) => !b.auto && (!b.stateOnly || me.state) && matchesConstructionCategory(b.id, category),
+    (b) =>
+      !b.auto &&
+      (!b.stateOnly || me.state) &&
+      matchesConstructionCategory(b.id, category) &&
+      buildingName(b.id).toLocaleLowerCase(lang).includes(search),
   ).sort((a, b) => {
     const x = forecast.get(a.id)!,
       y = forecast.get(b.id)!;
@@ -115,6 +121,13 @@ export function ConstructionPanel({
       <div hidden={tab !== 'build'}>
         <ActiveContent active={tab === 'build'}>
           <div className="construction-filters">
+            <UIInput
+              type="search"
+              aria-label={T.screenText.searchBuildings}
+              placeholder={T.screenText.searchBuildings}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             <UISelect
               aria-label={C.category}
               value={category}
@@ -134,6 +147,19 @@ export function ConstructionPanel({
               ))}
             </UISelect>
           </div>
+          {cards.length === 0 && (
+            <div className="construction-empty">
+              <span role="status">{T.screenText.noMatchingBuildings}</span>
+              <UIButton
+                onClick={() => {
+                  setQuery('');
+                  setCategory('all');
+                }}
+              >
+                {T.screenText.resetFilters}
+              </UIButton>
+            </div>
+          )}
           <div className="construction-cards">
             {cards.map((bt) => {
               const blockers = buildBlockers(world, me, region, bt.id),

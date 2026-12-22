@@ -1,6 +1,5 @@
 import { eventKey, isPlayerResearchDone } from './news';
 import { dangerPause } from './dangerPause';
-import { TICKS_PER_YEAR } from '@econ/sim';
 import { trace, traceTick } from './trace';
 import type { ConstructionActivity } from './constructionActivity';
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
@@ -18,7 +17,7 @@ export interface Toast {
   text: string;
   textEn?: string;
   kind: 'error' | 'info' | 'warn' | 'danger';
-  regionId?: number;
+  event?: GameEvent;
 }
 
 /** 사전의 같은 문구를 두 언어로 */
@@ -48,7 +47,7 @@ export function useGame() {
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [speed, setSpeedState] = useState(0);
   const speedRef = useRef(0);
-  const [pauseReason, setPauseReason] = useState<{ kind: 'user' | 'danger' | 'yearEnd'; event?: GameEvent }>({
+  const [pauseReason, setPauseReason] = useState<{ kind: 'user' | 'danger' | 'research'; event?: GameEvent }>({
     kind: 'user',
   });
   const dangerEpisodes = useRef(new Map<string, { tick: number; stopped: boolean }>());
@@ -59,15 +58,13 @@ export function useGame() {
   const toastId = useRef(0);
   const seenEvents = useRef<Set<string> | null>(null);
 
-  const toast = useCallback(
-    (msg: { text: string; textEn?: string }, kind: Toast['kind'] = 'info', regionId?: number) => {
-      const id = ++toastId.current;
-      setToasts((t) => [...t.slice(-4), { id, text: msg.text, textEn: msg.textEn, kind, regionId }]);
-      const ttl = kind === 'danger' ? 12000 : kind === 'warn' ? 8000 : 4000;
-      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ttl);
-    },
-    [],
-  );
+  const toast = useCallback((msg: GameEvent | { text: string; textEn?: string }, kind: Toast['kind'] = 'info') => {
+    const event = 'tick' in msg ? msg : undefined;
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-4), { id, text: msg.text, textEn: msg.textEn, kind, event }]);
+    const ttl = kind === 'danger' ? 12000 : kind === 'warn' ? 8000 : 4000;
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ttl);
+  }, []);
 
   const send = useCallback((msg: ToWorker) => workerRef.current?.postMessage(msg), []);
 
@@ -108,8 +105,7 @@ export function useGame() {
             if (seenEvents.current.has(eventKey(ev))) continue;
             if (isPlayerResearchDone(ev)) research = ev;
             // 내 상회 소식은 모두, 왕국 전체 소식은 위험만 알림으로 띄운다 (나머지는 알림 목록에만)
-            if (ev.companyId === 100 || (ev.companyId === null && ev.kind === 'danger'))
-              toast(ev, ev.kind, ev.regionId);
+            if (ev.companyId === 100 || (ev.companyId === null && ev.kind === 'danger')) toast(ev, ev.kind);
             else continue;
             if (
               ev.kind === 'danger' &&
@@ -120,7 +116,7 @@ export function useGame() {
           }
           if (research) {
             trace('speed', { previous: speedRef.current, next: 0, reason: 'researchDone' });
-            setPauseReason({ kind: 'user', event: research });
+            setPauseReason({ kind: 'research', event: research });
             speedRef.current = 0;
             setSpeedState(0);
             worker.postMessage({ type: 'speed', ticksPerSecond: 0 } satisfies ToWorker);
@@ -134,13 +130,20 @@ export function useGame() {
           }
         }
         seenEvents.current = keys;
-      } else if (msg.type === 'reached') {
-        trace('speed', { previous: speedRef.current, next: 0, reason: 'reached' });
-        speedRef.current = 0;
-        setSpeedState(0);
-        setPauseReason({ kind: 'yearEnd' });
       } else if (msg.type === 'hour') {
         setHour(msg.hour);
+      } else if (msg.type === 'loadResult') {
+        if (!msg.ok) {
+          toast(both('loadFailed'), 'error');
+          return;
+        }
+        dangerEpisodes.current.clear();
+        seenEvents.current = null;
+        setPauseReason({ kind: 'user' });
+        setResearchCompleted(0);
+        setToasts([]);
+        setLastReadTick(-1);
+        if (msg.manual) toast(both('loaded'));
       } else if (msg.type === 'saved') {
         try {
           localStorage.setItem(SAVE_KEY, msg.json);
@@ -154,7 +157,7 @@ export function useGame() {
       const saved = localStorage.getItem(SAVE_KEY);
       if (saved) worker.postMessage({ type: 'load', world: JSON.parse(saved) } satisfies ToWorker);
     } catch {
-      /* 저장소를 못 읽으면 새 게임 */
+      toast(both('loadFailed'), 'error');
     }
     return () => worker.terminate();
   }, [toast]);
@@ -179,15 +182,6 @@ export function useGame() {
       history,
       speed,
       pauseReason,
-      runUntilYearEnd: (rate: number) => {
-        if (!world) return;
-        setPauseReason({ kind: 'user' });
-        speedRef.current = rate;
-        setSpeedState(rate);
-        send({ type: 'speed', ticksPerSecond: rate });
-        send({ type: 'runUntil', tick: (Math.floor(world.tick / TICKS_PER_YEAR) + 1) * TICKS_PER_YEAR });
-        trace('speed', { next: rate, reason: 'user', target: 'yearEnd' });
-      },
       toasts,
       prefs,
       setPrefs,
@@ -210,16 +204,14 @@ export function useGame() {
             toast(both('noSave'), 'error');
             return;
           }
-          dangerEpisodes.current.clear();
-          dangerEpisodes.current.clear();
-          seenEvents.current = null;
-          send({ type: 'load', world: JSON.parse(saved) });
-          toast(both('loaded'));
+          send({ type: 'load', world: JSON.parse(saved), manual: true });
         } catch {
           toast(both('loadFailed'), 'error');
         }
       },
       newGame: () => {
+        setToasts([]);
+        setPauseReason({ kind: 'user' });
         dangerEpisodes.current.clear();
         seenEvents.current = null;
         setLastReadTick(-1);

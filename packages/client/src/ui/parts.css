@@ -1177,6 +1177,11 @@ table.goods tr.selected td:last-child {
   max-width: min(320px, calc(100vw - 24px));
 }
 .toast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
   background: var(--ink);
   color: var(--sheet);
   padding: 5px 9px;
@@ -1193,11 +1198,24 @@ table.goods tr.selected td:last-child {
 .toast.danger {
   font-weight: 600;
 }
-.toast[role='button'] {
-  cursor: pointer;
+.toast .toast-close {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+.toast .toast-close:hover:not(:disabled) {
+  background: var(--sheet);
+  color: var(--ink);
 }
 /* 알림 안 링크 버튼은 버튼 글자색(--ink)을 받아 알림 바탕(--ink)과 같아져 보이지 않았다 (2026-11-21) */
 .toast .event-link {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  background: transparent;
   color: inherit;
   min-height: 0;
   padding: 0;
@@ -2030,6 +2048,8 @@ body,
 }
 .topbar .popover-panel {
   top: calc(100% + 8px);
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
 }
 .strategy-workspace {
   position: relative;
@@ -2280,13 +2300,13 @@ body,
   width: 15%;
 }
 .strategy-panel table.goods th:nth-child(3) {
-  width: 25%;
+  width: 22%;
 }
 .strategy-panel table.goods th:nth-child(4) {
   width: 20%;
 }
 .strategy-panel table.goods th:nth-child(5) {
-  width: 15%;
+  width: 18%;
 }
 .strategy-panel .unified-market table.goods td {
   padding: 1px 3px;
@@ -2298,7 +2318,7 @@ body,
   font-size: 10px;
   line-height: 1.15;
 }
-.strategy-panel .good-name > .spr {
+.strategy-panel .good-name .spr {
   width: 26px;
   height: 26px;
   flex-shrink: 0;
@@ -2691,11 +2711,4 @@ body,
 .strategy-panel .ownership-split i {
   outline: 1px solid var(--ink);
   outline-offset: -1px;
-}
-.topbar .pause-reason:disabled {
-  opacity: 1;
-  color: var(--ink);
-  background: var(--sheet);
-  border-color: var(--rule);
-  cursor: default;
 }

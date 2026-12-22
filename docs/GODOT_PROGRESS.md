@@ -2,9 +2,17 @@
 
 ## 재개 지점
 
-**2026-12-20 · PC-26 공개 검증 완료 · PC-27 로컬 검증 완료**
+**2026-12-23 · 3D-04 · 14지역 3D 지도, 교역·수급 지도, 연구 트리와 티어별 공사 적용. 로컬 검증 완료**
 
-다음 작업은 PC-28 · 장기 진행 중 법률 개정·저장 복원·월간 통계 검증이다. 모바일 전용 작업은 보류한다. 각 절을 검증하면 Godot 변경분만 main에 반영하고 Pages를 확인한다.
+**지도 검증은 반드시 백그라운드에서만 한다.** 사용자가 화면 회전으로 어지러움을 호소했다. Edge는 headless로, Godot 회전 검사는 창을 숨기고 최소화한 채 tools/terrain_sweep.gd의 화면에 연결하지 않은 SubViewport에서만 실행한다. 독립 시안의 화면 회전 검사나 벤치마크를 사용자 화면에서 실행하지 않는다.
+
+실제 게임은 packages/atlas의 3D 전용 영토·교역·수급 및 건설 지도다. 오른쪽 드래그 회전, 왼쪽 이동, 휠 확대. 게임 내 조작법은 packages/atlas/README.md 참고. 공개 배포하지 않았다. 다음 한 가지는 자국에 항구 적합지가 있는 시드에서 부두 건설부터 해양 시장 매매까지 장기 검증하는 일이다. 기본 52에서는 에스테라가 내륙이다.
+
+독립 시안은 `packages/terrain3d/play.cmd`로 실행한다. 일반 실행은 시드 42 고정. 왼쪽 드래그 이동, 오른쪽 드래그 회전·기울기, 휠 확대, Home 복귀. 실제 게임은 아래 3D-03 기록 참조.
+
+**2026-12-21 · PC-28~45 및 MAP-08~15 공개 배포 완료 · 3d6392c · 공개 Edge 검증 통과**
+
+다음 작업은 MAP-16 · 여러 시드에서 확장 지도 생성과 교역로 연결, 지명 버튼 겹침을 검증하고 문제 사례를 고친다. 모바일 전용 작업은 보류한다. GitHub 연결로 원격 main에 직접 반영해 로컬 HEAD는 2f0ad20에 남아 있다. 다음 작업 전 원격과 대조하고 이미 게시한 변경과 기존 클라이언트 미커밋 작업을 구분한다.
 
 ### 새 세션에서 시작하기
 
@@ -20,7 +28,7 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 
 ## 이식 방향과 코드 위치
 
-이식과 PC 검증을 마치면 월드맵 그래픽을 보강하고 지역 수를 늘린다. 무료 에셋의 출처, 수정 및 재배포 조건과 필요한 저작자 표기를 저장소에 남긴다. 기존 7개 지역 저장본을 유지하고 신규 월드의 지역 수를 늘릴 때 지도 마스크·시드 생성·교역망·경제 초기화와 저장 복원을 함께 검증한다. 모바일 전용 작업은 보류한다.
+Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로컬 기본 지도는 시드 52의 지역 10곳과 교역로 17개다. 기존 7개 지역 저장본은 원래 교역망을 유지한다. 해상 에셋의 출처와 이용 조건은 README와 웹 페이지에 적었다.
 
 사용자가 선택한 방식은 **Godot에서 기존 TypeScript 경제 엔진을 호출하는 웹 버전**이다. 기존 React 게임은 동작 비교용으로 남겨 둔다. GDScript나 C++로 경제 계산을 다시 작성하는 작업은 정해지지 않았다.
 
@@ -37,7 +45,7 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 체크는 구현과 검증이 끝난 항목에만 한다. UI-02 이후는 제안 순서이며 사용자가 변경할 수 있다.
 
 - [x] MAP-01 · Godot 웹 빌드, 이동·확대·지역 선택, 지형·영토·교역 보기
-- [x] MAP-02 · 시드별 대륙과 7개 지역, 3개 왕국, 9개 교역로 생성
+- [x] MAP-02 · 시드별 대륙과 3개 왕국 생성. 새 게임은 10개 지역과 17개 교역로, 이전 저장은 7개 지역과 9개 교역로
 - [x] SIM-01 · 실제 경제 워커 연결, 시간 진행과 지역별 인구·가격·수요·공급 표시
 - [x] SIM-02 · 자국 건설과 공사 중지·재개, 지도 위 공사 진척도
 - [x] SIM-03 · 수동 저장 및 동일·다른 시드에서 날짜와 시각까지 복원
@@ -152,20 +160,20 @@ Get-ChildItem packages/atlas/game,packages/atlas/web,packages/atlas/tools
 |---|---|---|
 | map | 생성, 선택, 이동, 영토와 교역, 접경·직통로 구분, 지역 목록과 탐색 기록 | 터치 기기 검증 |
 | region | 지역 요약, 인접 이동, 가계와 임금, 산업 손익과 가동·방식, 필요 연구 이동, 직장별 인구와 생산, 소유주 상세 | 직장별 상품 수량 원장 없음 |
-| market | 지역·자국·세계 시세와 정렬, 가격·재고 추이, 수급 출처, 거래·운송과 7개 지역 비교, 상품별 생산·소비 건물과 최대 260주 추이 | 건물별 원료 소비량은 산업 화면과 같은 추정치 |
-| construction | 건물 검색, 자국 수량별 착공과 증축, 공사 순서와 중지·재개, 손실 안내와 취소, 왕실·민간 공사와 일일 건설점, 수량별 수익 전망, 분류·정렬 | 실기기에서 순서 변경 검증 |
+| market | 지역·자국·세계 시세와 정렬, 가격·재고 추이, 수급 출처, 거래·운송과 전체 지역 비교, 상품별 생산·소비 건물과 최대 260주 추이 | 건물별 원료 소비량은 산업 화면과 같은 추정치 |
+| construction | 건물 검색, 자국 수량별 착공과 증축, 공사 순서와 중지·재개, 손실 안내와 취소, 왕실·민간 공사와 일일 건설점, 수량별 수익 전망, 분류·정렬 | Edge에서 순서·저장 복원 검증 완료 |
 | state | 현금, 국채와 신용 한도, 예산 상세와 정책 단계 비교, 투자법·세법·복지법, 왕국별 이해집단과 승인 요인과 세법별 예상액 | 법률별 장기 효과 |
 | research | 연구 선택·중단, 선행·후속 기술과 해금 효과, 상태 필터와 검색, 연구 경로와 전체 연결도 | 실제 기기 조작 검증 |
 | news | 자국·안 읽음·경보·전체 및 유형 필터, 더 보기, 검색과 관련 화면 이동, 회사 상세 | 분류는 연결된 화면 기준 |
 | trends | 왕국별 월간 지표, 직종별 추이, 대륙 상품 통계, 건물·노동 통계와 기간 선택, 건설·재정·소유·생산성 비교 | 장기 기록 검증 |
 
-React의 창 배치·탐색 이력과 언어 전환은 별도 대조 대상이다.
+지역과 관리 창은 함께 열고 이동할 수 있다. 뒤로 가기와 앞으로 가기에서 검색·정렬 및 스크롤을 복원한다. PC 언어 전환은 두 언어로 주요 화면을 확인했고 일부 도움말·알림과 과거 사건 원문은 한국어다.
 
 ### 남은 검증과 범위
 
-- 투자법 개정 완료는 별도 테스트 저장본에서 검증했다. 새 게임에서 연구와 금융가 자산 조건을 직접 달성하는 경로는 미검증이다.
+- 시드 42 새 게임에서 연구와 금융가 자산 요건을 충족한 뒤 투자법과 세법을 검증했다. 확장 지도는 시드 52의 게임 내 1년을 검증했다. 여러 시드에서의 장기 균형은 미검증이다.
 - 접경과 직통 교역로가 다를 수 있어 따로 표시한다. 교역 화살표는 운송 방향과 물량 크기를 보여 준다.
-- 관리 기능은 기존 명령과 계산 함수를 재사용한다. 여러 창의 화면 배치 방식은 확정되지 않았다.
+- 관리 기능은 기존 명령과 계산 함수를 재사용한다. 시드 42에서 구빈법 개정과 인쇄술 연구 중 90일에 복원한 게임의 365일차 예산·시장·연구·법률·통계가 연속 진행과 일치한다.
 
 ## 실행과 검증
 
@@ -178,11 +186,11 @@ $godot = '..\terraforming mars like\tools\godot\Godot_v4.7.2-stable_win64_consol
 node packages/atlas/tools/serve.mjs
 ```
 
-[로컬 지도](http://127.0.0.1:5207/)를 새로고침한다. 기본 시드 42에서 남부 습지를 선택하고 하루 진행 → 곡물 농장 건설 → 공사 중지·재개 → 4배속 → 정지 순서로 확인한다. 저장 테스트는 별도 브라우저 프로필에서 수행해 사용자 슬롯을 보존한다.
+[로컬 지도](http://127.0.0.1:5207/)를 새로고침한다. 기본 시드 52에서 남부 습지를 선택하고 하루 진행 → 곡물 농장 건설 → 공사 중지·재개 → 4배속 → 정지 순서로 확인한다. 저장 테스트는 별도 브라우저 프로필에서 수행해 사용자 슬롯을 보존한다.
 
 ```powershell
 & $godot --headless --path packages/atlas/game --script ../tools/ui_test.gd
-node --import tsx --test packages/atlas/tools/management.test.mjs packages/atlas/tools/transit.test.mjs packages/atlas/tools/markets.test.mjs
+node --import tsx --test packages/atlas/tools/management.test.mjs packages/atlas/tools/transit.test.mjs packages/atlas/tools/markets.test.mjs packages/atlas/tools/map.test.mjs packages/atlas/tools/campaign.test.mjs
 node packages/atlas/tools/browser_test.mjs
 node_modules\.bin\vitest.cmd run --dir packages packages/client/test/workerLoad.test.ts packages/sim/test/core/laws.test.ts
 npm.cmd run typecheck -w @econ/client
@@ -284,6 +292,74 @@ npm.cmd run typecheck -w @econ/client
 | 2026-12-20 | PC-25 | dde5416 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50586665858)와 공개 Edge --desktop --pages --owners --holders 통과. game/{atlas,region_panel,population,household_detail,time_controls,share_ring}.gd, tools/{population,management.test,browser_test}.mjs와 tools/ui_test.gd에서 지역 직종별 보유 지분과 금융가 이동, 뒤로 복원을 추가했다. 전체 지역 좌수를 분모로 계산하며 소수 비중을 <0.1%로 구분한다. Godot UI, Node 23건, 웹 빌드 및 Edge --desktop --owners --holders --portfolio 통과. 동부 삼림 하급 귀족에서 금융가 지분 87.68%와 복원 확인. |
 | 2026-12-20 | PC-26 | f83c771 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50588426904) 및 공개 Edge --desktop --pages --owners --holders --portfolio 통과. 시장 생산·소비 건물에 지역·건물·소유주 검색, 수량·레벨·가동률·손익·이름·소유주 정렬과 뒤로 가기 복원 추가. Node 23건, Godot UI, 웹 빌드, 로컬 Edge --desktop --facilities 통과. 세계 곡물 생산 6곳 중 동부 1곳 필터와 상세 복귀 확인. 공개 검증 대기. |
 | 2026-12-20 | PC-27 | af3d3d4 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50596751531) 및 공개 Edge --desktop --pages --facilities 통과. 시장 수요와 상품 시세에 주민 구매 제한 표시와 지역별 필요 기술 툴팁 추가. Node 24건, Godot UI, 웹 빌드, 로컬 Edge --desktop --quote-history --facilities 통과. 공개 검증 대기. |
+| 2026-12-20 | PC-28 | 2f0ad20 [배포](https://github.com/phy-ce/econ-sim/actions/runs/50597341806) 및 공개 Edge --desktop --pages --quote-history --facilities 통과. tools/campaign.test.mjs에서 시드 42 구빈법 개정과 인쇄술 연구 중 90일째 JSON 저장 후 migrateWorld로 복원. 181일째 구빈법, 365일째 종이 수요 해금·주간 시세 52개·월간 지표 12개 및 연속 진행과 일치 확인. Node 25건 통과. 브라우저 1년 연속 실행은 별도다. |
+| 2026-12-20 | PC-29 | game/{window_grip,management,region_panel}.gd와 tools/{economy,browser_test}.mjs, tools/ui_test.gd에서 지역·관리 창의 이동 범위 내 상대 위치를 브라우저에 따로 저장한다. 잘못된 좌표는 무시하고 Home 또는 더블클릭으로 초기화한다. Godot UI 실패 0, 웹 빌드, 로컬 Edge --desktop --position-reload --workspace 통과. 새로고침 후 이동한 손잡이에서 Home으로 저장값 제거 확인. PC-28과 함께 로컬에 보관했다. |
+| 2026-12-20 | PC-30 | game/language.gd와 uid, project.godot, atlas.gd, map_controls.gd, map_legend.gd, time_controls.gd, web/{atlas.js,index.html}, tools/{economy,browser_test}.mjs, ui_test.gd에 지도·저장·달력 언어 전환 추가. 1000px 초과 PC에서 EN 또는 한 버튼으로 전환한다. 기존 estera-lang은 최초 기본값으로만 읽고 estera-atlas.language에 별도 저장. Godot UI, 웹 빌드, Edge --desktop --language --position-reload --workspace 통과. 상세 도움말과 동적 문장은 일부 한국어다. |
+| 2026-12-20 | PC-31 | game/{language,region_panel,atlas}.gd, tools/browser_test.mjs에서 지역 개요·시장 요약·건설의 기본 문구를 번역하고 화면에 남은 너비로 지명 크기 조정. Godot UI와 웹 빌드 통과. Edge에서 Southern Marshes와 뒤로 가기 버튼이 있는 Northern Mining District 전체 표시 확인. |
+| 2026-12-20 | PC-32 | game/{language,atlas,market_chart,market_sources,quotes}.gd와 tools/{browser_test.mjs,ui_test.gd}에서 시장 수급 원그래프와 수요 제한, 시세, 시설 정렬·툴팁을 번역했다. 한국어와 영어로 시설과 소유주를 찾고 언어 전환 후에도 검색 유지. Godot UI 실패 0, 웹 빌드와 로컬 Edge --desktop --language --position-reload --workspace --facilities 및 --language --facilities --quote-history 통과. 영문 Tools에서 동부 검색이 Eastern Forest 한 곳으로 남음. 거래 도움말 등 일부 문구는 한국어다. |
+| 2026-12-20 | PC-33 | game/{language,atlas,population,household_detail,share_ring}.gd와 tools/{ui_test.gd,browser_test.mjs}에서 계층·임금·가계와 소득 원그래프에 영어 표시 추가. 선택한 수입원과 가계 탭을 유지한다. Godot UI 실패 0, 웹 빌드와 로컬 Edge --desktop --language --people --facilities --portfolio 통과. 세전 합계 120 및 세금 20, 지대 설명과 소작농 94.5% 일일 수지 화면 확인. |
+| 2026-12-20 | PC-34 | game/{language,management,budget_detail,atlas}.gd와 tools/{ui_test.gd,browser_test.mjs}에서 예산 원그래프, 정책 비교, 세목 및 주조·관세 툴팁에 영어 표시 추가. 언어 전환 전후 합계와 발행 명령 목록 불변. Godot UI, 웹 빌드, 로컬 Edge --desktop --language --accounts --people --facilities --position-reload --workspace --saves 통과. 주조 ƒ48,600과 관세 ƒ0 도움말 및 월별·이전 웹·수동 저장 격리 확인. |
+| 2026-12-20 | PC-35 | game/{language,management,budget_detail,atlas}.gd, tools/{ui_test.gd,economy.mjs}에서 법률 효과와 개정 요건, 집단별 승인도, 예산의 세법별 안내 번역. Godot UI와 웹 빌드 통과. 언어 변경 전후 세법 개정 목록을 펼친 채 35% 조건, 180일, 승인도 +5 확인. |
+| 2026-12-20 | PC-36 | game/{language,management,politics,atlas}.gd 및 tools/{economy,browser_test}.mjs에서 정치 원그래프, 왕국 선택, 투표법·이해집단 설명 번역. 다른 관리 화면 데이터를 기다릴 때 언어 전환으로 이전 데이터를 읽지 않게 보호. Godot UI 실패 0, 웹 빌드와 로컬 Edge --desktop --language --politics --accounts 통과. 영문 농민 선택 상태, 영향력 67.4%, 법률 세 항목 확인. |
+| 2026-12-20 | PC-37 | game/{language,management,tech_graph,atlas}.gd, tools/{economy,management,management.test,browser_test}.mjs, ui_test.gd에서 17개 기술과 선행 경로, 해금 효과, 영문 검색, 선택 유지 구현. Godot UI, 웹 빌드와 로컬 Edge --desktop --language --tech-language --politics 통과. |
+| 2026-12-20 | PC-38 | game/{language,management}.gd와 tools/browser_test.mjs에 공사 화면 번역 및 --project-order 추가. 로컬 Edge에서 같은 건물의 두 증축을 순서 변경하고 맨 앞을 중지·재개한 뒤 새 게임과 복원을 거쳐 고유 번호 순서와 진행량이 유지됨을 확인했다. |
+| 2026-12-20 | PC-39 | game/{language,management}.gd와 tools/{management,management.test,browser_test}.mjs에서 영문 소식과 회사 보기, 양쪽 언어로 검색 추가. 영문이 누락된 예전 사건은 한국어 원문을 사용한다. Node 26건, Godot UI, 웹 빌드, 로컬 Edge --desktop --language --dock --tech-language --project-order 통과. |
+| 2026-12-20 | PC-40 | game/{language,management,trends}.gd, tools/{ui_test.gd,browser_test.mjs}에서 월간 차트 번역. 5년과 공급 지표 선택 유지, Edge --desktop --monthly-chart --project-order에서 저장 복원 후 두 달간 곡물 시세 확인. |
+| 2026-12-20 | PC-41 | game/{language,atlas,owner_groups,owner_list,industry}.gd와 tools/browser_test.mjs에서 보유 시설과 가계 지분의 언어 전환. Edge --desktop --language --owners --holders --portfolio --industry 통과. 동부 삼림 저택 지분에서 가계와 금융가로 왕복 확인. |
+| 2026-12-20 | PC-42 | game/{language,industry,industry_report}.gd, tools/economy.mjs에서 건물 운영·원료·종사자·생산 방식 번역. 건물 선택줄은 이름과 레벨을 남기고 번호와 소유주를 툴팁으로 옮겼다. 영문 행정청 14레벨 전체 표시 확인. |
+| 2026-12-20 | PC-43 | game/{language,facility_actions,region_panel}.gd와 tools/{ui_test.gd,browser_test.mjs}에서 발주 한도, 증축·매각·철거와 회수 안내 번역. 언어 변경 시 마지막 레벨 철거가 실행되지 않음을 확인. Godot UI 실패 0, 웹 빌드, 로컬 Edge --desktop --language --facility --industry --project-order --monthly-chart 통과. |
+| 2026-12-20 | PC-44 | tools/campaign.test.mjs의 시드 42에서 연구, 금융가 자산 성장, 저장 복원 후 투자법과 인두세 개정 검증. Node 27건과 Edge 연구 시작·중단, 공사 순서, 월별 그래프 및 언어 전환 통과. |
+| 2026-12-20 | MAP-08 | game/sea.gd와 sea/에 Twemoji 범선·닻·고래, 해안 위치 검사와 물결 연출 추가. web/index.html과 README에 CC BY 4.0 출처 명시. Edge --sea에서 항구와 범선 확인. |
+| 2026-12-20 | MAP-09 | sim/src/{world,data,i18n,economy}.ts, atlas의 지도 생성·마스크·셰이더·저장 복원에 백송 산맥, 황금 들녘, 붉은 절벽 추가. 기본 createWorld는 7개 유지. 기존 7곳에서 새 10곳으로 전환 후 복원 확인. |
+| 2026-12-20 | MAP-10 | tools/paint.mjs에 풍차와 제련소를 그리고 시드 52 기본 지도를 생성했다. Node 28건, Godot UI 실패 0, 웹 빌드 및 Edge --desktop --frontier --sea --legacy-map --project-order 통과. 동일 시드에서 10→7→10 전환 후 날짜·국고·공사 순서 복원 확인. |
+| 2026-12-20 | MAP-11 | tools/paint.mjs와 game/map_controls.gd에서 시설별 생산량 보너스를 지명 툴팁으로 표시. tools/map.test.mjs에서 실제 regionPerk와 대조했다. Edge --desktop --bonuses --language --legacy-map --tech-language --monthly-chart 통과. 황금 들녘의 곡물 농장과 식료품 공장 각 +10%를 양 언어에서 확인. |
+| 2026-12-20 | MAP-12 | tools/campaign.test.mjs에서 시드 42·52 모두 90일 복원과 연속 진행의 365일째 전 지역 시장, 주민 생존과 교역망 점검. sim/src/encyclopedia.ts에서 확장 지역 탐광 정보 조회 오류와 지역 수 설명 수정. tools/map.test.mjs에서 두 지도의 광맥 상한 확인. Node 30건, sim 타입 검사, Godot UI 실패 0. Edge --desktop --legacy-map --saves로 저장 슬롯 분리 확인. |
+| 2026-12-20 | PC-45 | game/language.gd, help.gd, map_controls.gd, tools/economy.mjs, web/atlas.js에서 시간·국고·왕실 툴팁, 지도 생성, 저장 및 자동 정지 메시지, 접근성 이름을 영어로 표시. 번역이 없는 과거 사건은 원문 유지. |
+| 2026-12-20 | MAP-13 | game/route_panel.gd, trade_hint.gd, atlas.gd에 양방향 전체 화물 내역과 선택 강조, 운송량·확대 비율에 따른 길 굵기 추가. 게임 날짜·시간으로 화살표 위치를 결정한다. 클릭, Esc 닫기, 언어 전환, 정지·진행·재정지를 Edge --desktop --routes로 검증했다. |
+| 2026-12-20 | MAP-14~15 | game/inland.gd와 inland/에 Twemoji 동물·통나무와 갱구를 추가하고 해안·길·도시와 거리를 검사한다. 지형 화면에만 표시. README, web/index.html에 출처와 라이선스 기재. Node 30건, Godot UI 실패 0, 웹 빌드, Edge --desktop --language --routes --saves --sea와 --legacy-map 통과. |
+| 2026-12-21 | QA-09 | 4fe7448의 Linux 검사에서 실행 환경의 기본 언어 차이로 날짜·교역로 6건 실패. 3d6392c에서 tools/ui_test.gd에 한국어 초기화와 영어 확인 추가. 로컬 --language en 및 ko 실패 0. [Pages 배포](https://github.com/phy-ce/econ-sim/actions/runs/50641096080)와 [공개 게임](https://phy-ce.github.io/econ-sim/) Edge --desktop --pages --language --routes --legacy-map --sea 통과. 한영 전환·새로고침, 기존 7개와 새 10개 지역 간 왕복, 교역로 클릭과 정지·재개·재정지, 세금·증축·저장 복원 확인. 여러 시드의 장기 균형과 번역이 없는 구형 사건은 남아 있다. |
+
+### 3D-01 · 2026-12-22
+
+- 완료 — packages/terrain3d의 project.godot, main.tscn, terrain.gd, sea.gdshader와 실행 파일 play.cmd 추가. ArrayMesh 지형·수면, MultiMesh 숲, 실시간 그림자와 카메라. 게임 중 시드 변경 없음.
+- 검증 — Godot 4.7.2 Windows Compatibility, RTX 3060 Ti. `-- --check`로 시드 42의 전체·근접 및 43의 상공 화면(view0~2.png)을 저장했다. `-- --bench`는 시드 42 고정, 1920×1080, VSync 해제, 회전 중 35프레임 예열 후 120프레임씩 GPU 화면 읽기 포함. 기본 448격자 전체·확대 p95 7.868/7.578ms, 280격자 7.664/7.266ms, 224격자 8.077/6.950ms. 초기 생성 제외.
+- 남음 — 지형만 측정했다. 강은 수계 시뮬레이션 없이 곡선으로 조각했다. 웹 성능, 경제·지역 데이터 연결은 미검증. 다음은 웹 회전 측정.
+
+### 3D-02 · 2026-12-22
+
+- 완료 — packages/terrain3d/terrain.gd, sea.gdshader, project.godot. 최대 축소·최저 각도에서 수면 하단이 잘리고 외곽 평면과 물결 크기가 달라지는 현상을 재현했다. 카메라 거리를 늘리고 단일 수면 메시를 확장했다. 원거리 잔물결을 줄이고 고지대 높이와 설산 조명, 그림자, 4× MSAA를 조정했다.
+- 검증 — Godot 4.7.2 Windows에서 --check로 view0~5.png 저장. 최대 축소·최저 각도에서 16방향으로 돌며 1280×800 화면 네 변을 4픽셀 간격으로 검사해 배경색 노출 0건. RTX 3060 Ti, 1080p, 시드 42, 448격자, 화면 읽기 포함 --bench 회전 p95 전체 8.359ms, 확대 7.441ms. 보고된 그래픽 메모리 약 103MiB.
+- 남음 — 웹과 경제 시뮬레이션 통합 전이다. 다음은 웹에서 같은 회전 구간 검증.
+
+### 3D-03 · 2026-12-22
+
+- 독립 시안 packages/terrain3d/regions.gd, labels.gd, terrain.gd, sea.gdshader에서 평면 구역을 먼저 나누고 물길·인접·해안·산지·숲·고도를 반영했다. 수면 격자 간격을 점진적으로 늘리고 공통 물결을 사용한다. 시드 42와 43에서 특성·지명 검사 통과. 42에서 24,480시점 수면 경계 표본 48,960개 검사.
+- 실제 게임 packages/atlas/game/terrain_view.gd, terrain_water.gdshader, atlas.gd, map_controls.gd, map_legend.gd, region_panel.gd에서 동일한 ID 마스크와 강 좌표로 지형을 만들고 기존 지역 창·건설·왕실·교역에 연결했다. 원래 지도 이미지 파일은 보존했다. 기본 atlas.json에 강과 지역 특성·한영 이름을 추가했다.
+- packages/atlas/tools/regions.mjs, paint.mjs, economy.mjs, web/atlas.js에서 새 지도마다 지역 고유명과 단일 지형 명칭을 결정하고 새 게임에서만 독립 난수로 농지·산림·부지·광맥을 추가했다. 기존 저장 자원은 유지한다. 과거 사건의 문장에 기록된 구 지명은 재작성하지 않았다.
+- Godot 4.7.2 UI 실패 0, Web 내보내기 통과. tools/terrain_sweep.gd는 숨긴 창의 별도 SubViewport에서 시드 52, 480×300, 기본 배율, 수평 1도 간격 360방향 × 기울기 68단계. 24,480프레임의 화면 표본에서 배경색 노출 0, 수면 격자 전환부 녹색 채널 차이 0.15 초과 0. 전 픽셀·모든 시드·모든 배율 검사는 아니다.
+- `node --import tsx --test packages/atlas/tools/regions.test.mjs packages/atlas/tools/map.test.mjs` 6건 통과. 저장 마이그레이션과 30일 진행 포함. `node packages/atlas/tools/browser_test.mjs --desktop --sea --terrain --language --legacy-map --routes` headless Edge 통과. 화면 회전·초기화, 경제 지역 이름, 한영 전환, 새 게임·저장·복원 후 자원 일치, 7↔10, 세금·증축·날짜·교역로 확인.
+- 남은 문제는 웹 초기 로딩 시간과 장기 균형이다. 첫 Edge 테스트에서 시작 중 CDP 응답이 10초를 초과해 검사 제한을 45초로 조정했다. 다음은 여러 시드 초기 자원과 장기 균형 확인.
+
+### 2026-12-23 · 3D-04
+
+**완료**
+
+- packages/atlas의 tools/districts.mjs, regions.mjs, trade_routes.mjs, game/atlas.gd, map_options.gd, terrain_land.gdshader 등에서 새 지도 14지역, 경계 상시 표시, 영토 국경 강조, 수도 왕관, 지역·나라별 교역과 수급·건설을 연결했다. 국가 가격은 지역 단순평균, 수량은 합계다. 해상은 공동 시장을 거친다. 지형 특성과 수도 특성은 시드로 정해 저장하고 생산량과 수익 예측에 적용한다.
+- packages/sim/src의 allocation.ts, market.ts, tradingPosts.ts, policy.ts 등에서 가계 배분 법안과 낙찰가, 무역소 자동 성장, 육상·해상 운송을 처리한다. packages/client/src의 워커와 가계 지표도 변경했다. Atlas는 연구 대기 중 진행을 멈춘다. 조세와 투자는 별개 기술이며 game/tech_graph.gd에서 선행 경로를 표시한다.
+- commands.ts, production.ts, economy.ts, tools/management.mjs, game/industry.gd, management.gd에서 동종 시설을 묶고 티어별 레벨을 분리한다. 고급품 시설은 별도 건물로 이전했다. 사용자 승급과 철거는 공사 대기열에서 처리하며 각각 신축 건설점의 50%, 20%를 쓴다. 완료 전에는 기존 레벨과 부지를 유지한다. Ctrl 또는 Shift 발주와 순서 화살표 끝 이동을 지원한다. 벌목장은 산림 한도를 그대로 적용하고 개요에 전체·여유 산림을 표시한다.
+
+**검증**
+
+- sim·client 타입 검사 통과. node --import tsx --test packages/atlas/tools/*.test.mjs 36건 통과. 실제 법안 심사 테스트는 세분화된 연구와 금융가 자산 비율 조건을 충족하도록 연구 순서와 관찰 기간을 조정했다. layers.test.mjs에서 부분 승급·저장 복원·철거·산림 예약과 국가별 합계, 배분 3종을 확인했다.
+- Godot 웹 빌드와 UI 검사 실패 0건. 백그라운드 Edge 1366×800에서 지도 전환, 수도 노드 3개, 화면 회전·초기화, 한영 전환, 연구 제한, 세금·증축·날짜 진행, 새 게임, 14→7→14지역 복원을 확인했다. 추가로 browser_test.mjs --desktop --layers에서 로벤 강변 곡물 농장 Ctrl 클릭 후 저장된 대기열의 첫 항목에 신축이 추가되고 기존 공사 순서가 유지되는 것을 확인했다. 로컬 주소는 http://127.0.0.1:5207/ 이다.
+
+**남은 문제**
+
+- 기본 시드 52에서 자국에 항구 적합지가 없다. 과거 10지역 저장 경로와 변경 후 해양 매매 전 과정은 이번 브라우저 검사 범위에 포함되지 않았다. 비용과 지역 보너스의 장기 균형은 미검증이다.
+
+**다음 한 가지**
+
+- 자국에 적합지가 있는 시드에서 연안 항해술 연구, 부두 건설, 자동 무역소의 해양 시장 출하와 인수, 물량별 운송 정산을 장기 재생으로 검증한다.
 
 ### 세션을 마칠 때
 

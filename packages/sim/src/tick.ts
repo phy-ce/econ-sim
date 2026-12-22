@@ -3,6 +3,7 @@ import { roundAll, writePool } from './round';
 import { colonyPopulation, colonySol, prospect, syncLockedGoods, totalMoney, unemploymentRate } from './economy';
 import { runAi } from './ai';
 import { updateLaws } from './policy';
+import { growTradingPosts } from './tradingPosts';
 import { payWelfare } from './welfare';
 import { weeklyAlerts } from './alerts';
 import { recordMetrics } from './metrics';
@@ -43,6 +44,7 @@ export function step(w: World, commands: QueuedCommand[] = []): string[] {
   updateMarketWages(w);
   chargeInterest(w);
   if (!warm) doResearch(w);
+  if (!warm) growTradingPosts(w);
   syncLockedGoods(w);
   laborMarket(w);
   resetMarkets(w);

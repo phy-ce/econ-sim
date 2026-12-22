@@ -189,6 +189,13 @@ export function updateLaws(w: World) {
       k.welfareLaw = ch.welfare.to; k.welfareTick = w.tick; delete ch.welfare;
       logEvent(w, k.governmentId, `${k.name} 복지법이 바뀌었습니다: ${k.welfareLaw}`, { topic: 'lawChanged', en: `${k.nameEn} welfare law changed: ${k.welfareLaw}` });
     }
-    if (!ch.tax && !ch.invest && !ch.welfare) delete k.lawChange;
+    if (ch.allocation && w.tick >= ch.allocation.endTick) {
+      k.allocationLaw = ch.allocation.to;
+      const { share, spread } = k.allocationLaw;
+      delete ch.allocation;
+      logEvent(w, k.governmentId, `${k.name} 생필품 배분법 시행 · 가계 우선 ${share}% · 가격 범위 ±${spread}%`,
+        { topic: 'lawChanged', en: `${k.nameEn} distribution law enacted · Household reserve ${share}% · Price band ±${spread}%` });
+    }
+    if (!ch.tax && !ch.invest && !ch.welfare && !ch.allocation) delete k.lawChange;
   }
 }

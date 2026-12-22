@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Segmented } from '../ui/components';
 import { SectionHeading } from '../system-02/blocks';
 import { Button as UIButton } from '../ui/controls';
@@ -145,7 +146,7 @@ export function ConstructionDetail({
                 onClick={() => setInspect(inspect === b.id ? null : b.id)}
               >
                 {ownershipLabel(world, b)} · #{b.id} · ×{b.level} ·{' '}
-                {methodName(def.methods.find((m) => m.id === b.methodId)!)} ↗
+                {methodName(def.methods.find((m) => m.id === b.methodId)!)} <DetailLinkIcon />
               </UIButton>
               <ActualOutput world={world} building={b} />
               {inspect === b.id && b.companyId === me.id && canManage && (
@@ -155,7 +156,7 @@ export function ConstructionDetail({
           ))}
           {selected && (
             <UIButton className="entity-link" onClick={() => onOpenBuilding(selected.id)}>
-              {buildingName(typeId)} · #{selected.id} ↗
+              {buildingName(typeId)} · #{selected.id} <DetailLinkIcon />
             </UIButton>
           )}
         </section>

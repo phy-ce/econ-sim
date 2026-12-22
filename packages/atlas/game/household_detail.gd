@@ -16,6 +16,7 @@ var breakdown := Label.new()
 var current_source := ""
 var population := Label.new()
 var ledger := Label.new()
+var period := Label.new()
 var consumed := VBoxContainer.new()
 var heading := Label.new()
 var items := VBoxContainer.new()
@@ -38,6 +39,9 @@ func _ready():
 		b.pressed.connect(select.bind(tabs.get_child_count()))
 		tabs.add_child(b)
 	add_child(cash)
+	cash.add_child(period)
+	period.add_theme_color_override("font_color",Art.SOFT)
+	period.add_theme_font_size_override("font_size",12)
 	var totals := HBoxContainer.new()
 	cash.add_child(totals)
 	income = Art.stat(totals,"세후 소득","coin")
@@ -69,6 +73,7 @@ func select(index: int):
 	for i in 3: tabs.get_child(i).set_pressed_no_signal(i == index)
 
 func show_portfolio(assets: Array):
+	assets = assets.filter(func(item): return item.share > 0 and item.units > 0)
 	tabs.get_child(2).visible = not assets.is_empty()
 	if assets.is_empty() and section == 2: select(0)
 	while portfolio.get_child_count() < assets.size():
@@ -85,11 +90,11 @@ func show_portfolio(assets: Array):
 		b.set_meta("region",int(item.region))
 		b.set_meta("facility",int(item.id))
 		Art.badge(b,"b-"+item.type,26)
-		var title: String = item.name + (" 저택" if item.type == "manor" else " 금융가")
+		var title: String = tr(item.name) + (tr(" 저택") if item.type == "manor" else tr(" 금융가"))
 		b.text = title+"  "+UI.percent(item.share*100)
-		var details := "보유 %.3f좌" % item.units
-		if item.get("nav") != null: details += "\n좌당 ƒ%.3f  ·  평가액 ƒ%s" % [item.nav,UI.full_number(item.units*item.nav)]
-		Art.hint(b,title,details+"\n누르면 이 시설의 전체 지분 구성을 봅니다.")
+		var details := tr("보유 %.3f좌") % item.units
+		if item.get("nav") != null: details += tr("\n좌당 ƒ%.3f  ·  평가액 ƒ%s") % [item.nav,UI.full_number(item.units*item.nav)]
+		Art.hint(b,title,details+tr("\n누르면 이 시설의 전체 지분 구성을 봅니다."))
 
 func show_source():
 	breakdown.visible = false
@@ -104,37 +109,41 @@ func show_source():
 
 func update_view(h: Dictionary, share: float):
 	show_portfolio(h.get("portfolio",[]))
-	population.text = "비중 %s  ·  식량 %.0f%%  ·  수요 충족 %.0f%%" % [UI.percent(share),h.food*100,h.fulfillment*100]
-	income.text = "ƒ" + UI.number(h.cash)
-	costs.text = "ƒ" + UI.number(h.spend)
-	Art.hint(income,"세후 소득  ·  ƒ"+UI.full_number(h.cash),"이 계층이 하루 동안 받은 소득에서 세금을 뺀 금액입니다.")
-	Art.hint(costs,"직종 지출  ·  ƒ"+UI.full_number(h.spend),"이 계층이 하루 동안 소비에 쓴 돈입니다.")
-	ledger.text = "수지 ƒ%s  ·  저축 ƒ%s" % [UI.number(h.cash-h.spend),UI.number(h.savings)]
-	var description := "수지 ƒ%s  ·  저축 ƒ%s" % [UI.full_number(h.cash-h.spend),UI.full_number(h.savings)]
+	population.text = tr("비중 %s  ·  식량 %.0f%%  ·  수요 충족 %.0f%%") % [UI.percent(share),h.food*100,h.fulfillment*100]
+	var daily: Dictionary = h.get("daily",h)
+	var divisor := 1.0 if h.has("daily") else float(h.size)
+	var net := float(daily.cash)/divisor
+	var spent := float(daily.spend)/divisor
+	period.text = tr("1인당  ·  최근 %d일 일평균  ·  저축은 현재액") % int(daily.get("days",1))
+	income.text = "ƒ%.2f" % net
+	costs.text = "ƒ%.2f" % spent
+	Art.hint(income,tr("세후 소득  ·  ƒ")+"%.4f" % net,period.text)
+	Art.hint(costs,tr("직종 지출  ·  ƒ")+"%.4f" % spent,period.text)
+	ledger.text = tr("수지 ƒ%s  ·  저축 ƒ%s") % ["%.2f" % (net-spent),"%.2f" % (float(h.savings)/h.size)]
+	var description := ledger.text
 	var components := []
 	var gross := 0.0
-	if h.sources == null:
-		ledger.text += "\n소득 출처 기록 없음"
+	if daily.sources == null:
+		ledger.text += tr("\n소득 출처 기록 없음")
 	else:
-		var tax: float = h.sources.get("tax",0)
+		var tax: float = daily.sources.get("tax",0)/divisor
 		for source in SOURCES:
-			var amount: float = h.sources.get(source,0)
+			var amount: float = daily.sources.get(source,0)/divisor
 			if amount <= 0: continue
 			gross += amount
-			components.append({"id":source,"name":SOURCES[source],"size":amount,
-				"value":"ƒ"+UI.full_number(amount),"explanation":EXPLANATIONS[source]})
-			description += "\n%s  ƒ%s" % [SOURCES[source],UI.full_number(amount)]
-		if components.size() == 1: ledger.text += "\n%s ƒ%s" % [components[0].name,UI.number(gross)]
-		if tax > 0: ledger.text += ("  ·  " if components.size() == 1 else "\n")+"납세 ƒ"+UI.number(tax)
-		description += "\n납세 ƒ"+UI.full_number(tax)+"  ·  세후 소득에 이미 반영했습니다."
-	Art.hint(ledger,"하루 수지",description)
-	sources.total_text = "ƒ"+UI.number(gross) if components.size() > 1 else ""
+			components.append({"id":source,"name":tr(SOURCES[source]),"size":amount,
+				"value":"ƒ%.4f" % amount,"explanation":tr(EXPLANATIONS[source])})
+			description += "\n%s  ƒ%s" % [tr(SOURCES[source]),"%.4f" % amount]
+		if tax > 0: ledger.text += "\n"+tr("납세 ƒ")+"%.2f" % tax
+		description += tr("\n납세 ƒ")+"%.4f" % tax+tr("  ·  세후 소득에 이미 반영했습니다.")
+	Art.hint(ledger,period.text,description)
+	sources.total_text = "ƒ%.2f" % gross if daily.sources != null else "—"
 	sources.summary = description
-	sources.update_view(components if components.size() > 1 else [],current_source)
+	sources.update_view(components,current_source)
 	show_source()
 	var goods: Array = h.consumed if h.get("consumed") != null else []
-	heading.text = "하루 소비량  ·  현물 포함\n직종 합계 / 1인당"
-	if goods.is_empty(): heading.text = "오늘 소비한 상품 없음" if h.get("consumed") != null else "소비량 기록 없음"
+	heading.text = tr("1인당 하루 소비량  ·  현물 포함")
+	if goods.is_empty(): heading.text = tr("오늘 소비한 상품 없음") if h.get("consumed") != null else tr("소비량 기록 없음")
 	while items.get_child_count() < goods.size():
 		var b := Button.new()
 		b.custom_minimum_size.y = 36
@@ -149,4 +158,4 @@ func update_view(h: Dictionary, share: float):
 			var good: Dictionary = goods[i]
 			button.set_meta("id",good.id)
 			Art.badge(button,good.id,28)
-			button.text = "%s  %.2f / %.4f" % [good.name,good.qty,float(good.qty)/h.size]
+			button.text = "%s  %.4f" % [tr(good.name),float(good.qty)/h.size]

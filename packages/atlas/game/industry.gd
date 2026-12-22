@@ -16,8 +16,10 @@ var staffing := Art.meter(Art.MINT)
 var more := Button.new()
 var ledger_detail := Label.new()
 var ledger_chart := preload("res://operating_flow.gd").new()
+var members := OptionButton.new()
 var buildings := OptionButton.new()
-var method := OptionButton.new()
+var count := SpinBox.new()
+var next_tier := Label.new()
 var change := Button.new()
 var upgrades := VBoxContainer.new()
 var toggle := Button.new()
@@ -44,7 +46,7 @@ var method_key := ""
 func _ready():
 	hide()
 	add_theme_constant_override("separation",8)
-	for picker in [buildings,method]:
+	for picker in [members,buildings]:
 		picker.clip_text = true
 		picker.fit_to_longest_item = false
 		picker.custom_minimum_size.y = 30
@@ -54,6 +56,7 @@ func _ready():
 	building_header.add_child(picture)
 	building_header.add_child(buildings)
 	buildings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(members)
 	add_child(tabs)
 	for title in ["운영","생산","종사자","시설","지분"]:
 		var tab := Button.new()
@@ -84,8 +87,17 @@ func _ready():
 	operations.add_child(ledger_detail)
 	ledger_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ledger_detail.hide()
-	operations.add_child(method)
-	operations.add_child(change)
+	operations.add_child(next_tier)
+	next_tier.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var controls := HBoxContainer.new()
+	operations.add_child(controls)
+	controls.add_child(count)
+	count.min_value = 1
+	count.step = 1
+	count.suffix = "레벨"
+	count.custom_minimum_size.x = 110
+	controls.add_child(change)
+	change.size_flags_horizontal = SIZE_EXPAND_FILL
 	operations.add_child(upgrades)
 	operations.add_child(toggle)
 	owners.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -102,15 +114,14 @@ func _ready():
 	add_child(actions)
 	add_child(holders)
 	actions.changed.connect(changed.emit)
-	buildings.item_selected.connect(func(i):
-		selected = int(buildings.get_item_metadata(i))
+	for picker in [buildings,members]: picker.item_selected.connect(func(i):
+		selected = int(picker.get_item_metadata(i))
 		current = {}
 		update_actions()
 		requested.emit(region,selected))
-	method.item_selected.connect(func(_i): update_actions())
 	change.pressed.connect(func():
 		if not change.disabled:
-			changed.emit({"type":"setMethod","buildingId":selected,"methodId":method.get_selected_metadata()}))
+			changed.emit({"type":"upgradeBuilding","buildingId":selected,"levels":int(count.value)}))
 	toggle.pressed.connect(func():
 		if not toggle.disabled:
 			changed.emit({"type":"setActive","buildingId":selected,"active":not current.active}))
@@ -124,20 +135,21 @@ func select_region(id: int, facility := 0):
 	selected = facility
 	list_key = ""
 	method_key = ""
-	for picker in [buildings,method]: picker.get_popup().hide()
+	for picker in [members,buildings]: picker.get_popup().hide()
 	requested.emit(id,facility)
 
 func set_locked(value: bool):
 	locked = value
 	if locked:
-		for picker in [buildings,method]: picker.get_popup().hide()
+		for picker in [members,buildings]: picker.get_popup().hide()
 	update_actions()
 
 func update_actions():
 	actions.set_locked(locked or current.is_empty())
+	members.disabled = locked
 	buildings.disabled = locked
-	method.disabled = locked or current.is_empty() or not current.editable
-	change.disabled = method.disabled or method.get_selected_metadata() == current.method
+	count.editable = not locked
+	change.disabled = locked or current.is_empty() or not change.visible or (current.get("actions")!=null and current.actions.queued>0)
 	toggle.disabled = locked or current.is_empty() or not current.canToggle
 	for link in upgrades.get_children(): link.disabled = locked or current.is_empty()
 	for link in ownership_links.get_children(): link.disabled = locked or current.is_empty()
@@ -155,9 +167,9 @@ func update_view(data: Dictionary, cities: Array):
 		tabs.hide()
 		report.hide()
 		operations.show()
-		summary.text = "이 지역에는 건물이 없습니다."
+		summary.text = tr("이 지역에는 건물이 없습니다.")
 		if summary.has_meta("hint"): summary.remove_meta("hint")
-		for node in [buildings,method,change,toggle,owners,upgrades,ownership_links,shares,share_detail]: node.hide()
+		for node in [next_tier,count,members,buildings,change,toggle,owners,upgrades,ownership_links,shares,share_detail]: node.hide()
 		owner_id = ""
 		list_key = ""
 		method_key = ""
@@ -172,71 +184,91 @@ func update_view(data: Dictionary, cities: Array):
 	holders.cities = cities
 	if not tabs.get_child(3).visible and page == 3: page = 0
 	owners.show()
-	var key := JSON.stringify(data.list)
+	var key := JSON.stringify([TranslationServer.get_locale(),data.list,data.id])
 	if key != list_key:
 		list_key = key
 		buildings.clear()
+		members.clear()
+		var groups := {}
 		for b in data.list:
-			buildings.add_item("%s · %s %d레벨 #%d" % [b.owner,b.name,b.level,b.id])
-			buildings.set_item_metadata(buildings.item_count-1,b.id)
-	for i in data.list.size():
-		if data.list[i].id == data.id:
-			buildings.select(i)
-			picture.texture = Art.icon("b-" + data.list[i].get("type",""))
-			break
+			var family: String = {"tailor":"textile","cabinet":"furniture"}.get(b.get("type",""),b.get("type",b.name))
+			if not groups.has(family): groups[family] = []
+			groups[family].append(b)
+		for family in groups:
+			var group: Array = groups[family]
+			var total := 0
+			var active := false
+			for b in group:
+				total += int(b.level)
+				if b.id==data.id: active = true
+			var label := tr({"textile":"의복","furniture":"가구"}.get(family,group[0].name))
+			var level := tr("%d레벨") % total
+			buildings.add_item(label+"  ·  "+level)
+			buildings.set_item_metadata(buildings.item_count-1,group[0].id)
+			if not active: continue
+			buildings.select(buildings.item_count-1)
+			Art.hint(buildings,label,level)
+			for item in group:
+				members.add_item("%s · T%d · %s · %s #%d" % [tr(item.name),item.get("tier",1),tr(item.owner),tr("%d레벨") % item.level,item.id])
+				members.set_item_metadata(members.item_count-1,item.id)
+				if item.id==data.id:
+					members.select(members.item_count-1)
+					picture.texture = Art.icon("b-"+item.get("type",""))
+		members.visible = members.item_count>1
 	if selected != int(data.id):
 		selected = int(data.id)
 		requested.emit(region,selected)
 	var econ: Dictionary = data.econ
 	var ledger: Dictionary = econ.day
-	summary.text = "%s  ·  고용 %s / %s명" % ["가동" if data.active else "중지",UI.number(econ.employed),UI.number(econ.jobs)]
+	summary.text = tr("%s  ·  고용 %s / %s명") % [tr("가동") if data.active else tr("중지"),UI.number(econ.employed),UI.number(econ.jobs)]
 	var gap := float(econ.employed)-float(econ.jobs)
-	var heading := "고용 %s명  ·  현재 일자리 %s개" % [UI.full_number(econ.employed),UI.full_number(econ.jobs)]
-	var note := "생산 방식과 레벨, 가동률에 따라 필요한 인원이 달라집니다."
+	var heading := tr("고용 %s명  ·  현재 일자리 %s개") % [UI.full_number(econ.employed),UI.full_number(econ.jobs)]
+	var note := tr("시설 티어와 레벨, 가동률에 따라 필요한 인원이 달라집니다.")
 	if gap >= 0.5:
-		note += "\n현재 고용 인원이 필요한 인원보다 %s명 많습니다." % UI.full_number(gap)
+		note += tr("\n현재 고용 인원이 필요한 인원보다 %s명 많습니다.") % UI.full_number(gap)
 	elif gap <= -0.5:
-		note += "\n고용 인원이 필요한 인원보다 %s명 적습니다." % UI.full_number(-gap)
-	if data.has("utilization"): note += "\n자동 가동률 %.1f%%" % (100*data.utilization)
-	for control in [summary,staffing]: Art.hint(control,heading,note+"\n종사자 탭에서 직종별 내역을 봅니다.")
+		note += tr("\n고용 인원이 필요한 인원보다 %s명 적습니다.") % UI.full_number(-gap)
+	if data.has("utilization"): note += tr("\n자동 가동률 %.1f%%") % (100*data.utilization)
+	for control in [summary,staffing]: Art.hint(control,heading,note+tr("\n종사자 탭에서 직종별 내역을 봅니다."))
 	staffing.value = clampf(100.0*econ.employed/econ.jobs,0,100) if econ.jobs > 0 else 0.0
 	daily.text = "ƒ" + UI.number(ledger.profit)
 	weekly.text = "ƒ" + UI.number(econ.profitWeek)
-	Art.hint(daily,"일 이익  ·  ƒ"+UI.full_number(ledger.profit),"하루 매출에서 원료비와 임금을 뺀 금액입니다.\n매출 ƒ%s\n원료 ƒ%s  ·  임금 ƒ%s" % [UI.full_number(ledger.sales),UI.full_number(ledger.inputs),UI.full_number(ledger.wages)])
-	Art.hint(weekly,"주간 추정 이익  ·  ƒ"+UI.full_number(econ.profitWeek),"최근 일 이익의 이동평균을 7일치로 환산합니다. 오늘 흑자여도 최근에 손실이 컸다면 음수로 보일 수 있습니다.")
+	Art.hint(daily,tr("일 이익  ·  ƒ")+UI.full_number(ledger.profit),tr("하루 매출에서 원료비와 임금을 뺀 금액입니다.\n매출 ƒ%s\n원료 ƒ%s  ·  임금 ƒ%s") % [UI.full_number(ledger.sales),UI.full_number(ledger.inputs),UI.full_number(ledger.wages)])
+	Art.hint(weekly,tr("주간 추정 이익  ·  ƒ")+UI.full_number(econ.profitWeek),tr("최근 일 이익의 이동평균을 7일치로 환산합니다. 오늘 흑자여도 최근에 손실이 컸다면 음수로 보일 수 있습니다."))
 	daily.add_theme_color_override("font_color",Art.MINT if ledger.profit >= 0 else Art.CORAL)
 	weekly.add_theme_color_override("font_color",Art.MINT if econ.profitWeek >= 0 else Art.CORAL)
 	ledger_chart.update(ledger.sales,ledger.inputs,ledger.wages)
 	ledger_detail.text = ""
-	var signature := JSON.stringify([data.id,data.method,data.methods])
-	method.visible = data.editable and data.methods.size() > 1
-	change.visible = method.visible
-	upgrades.visible = method.visible
+	var signature := JSON.stringify([TranslationServer.get_locale(),data.id,data.method,data.methods])
+	var tier := int(data.get("tier",1))
+	var target: Dictionary = data.methods[tier] if tier<data.methods.size() else {}
+	summary.text += "\nT%d  ·  %s" % [tier,tr(data.methods[tier-1].name)]
+	if data.has("utilization"): ledger_detail.text = tr("자동 가동률 %.1f%%") % (100*data.utilization)
 	if signature != method_key:
 		method_key = signature
-		method.clear()
+		count.value = 1
 		for link in upgrades.get_children():
 			upgrades.remove_child(link)
 			link.queue_free()
-		for item in data.methods:
-			var suffix := " · %s 필요" % item.requires if item.requires and data.editable else ""
-			method.add_item(item.name + suffix)
-			var i := method.item_count-1
-			method.set_item_metadata(i,item.id)
-			method.set_item_disabled(i,item.requires != null)
-			if item.id == data.method: method.select(i)
-			if item.requires and data.editable:
-				var link := Button.new()
-				link.text = "%s → %s 연구" % [item.name,item.requires]
-				link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				link.custom_minimum_size.y = 30
-				link.pressed.connect(research.emit.bind(item.tech))
-				upgrades.add_child(link)
-	if not method.visible: summary.text += "\n생산 방식 · " + method.get_item_text(method.selected)
-	if data.has("utilization"): ledger_detail.text = "자동 가동률 %.1f%%" % (100*data.utilization)
-	change.text = "방식 변경 · 경험치 절반 감소"
+		if data.editable and target.get("requires"):
+			var link := Button.new()
+			link.text = tr("%s → %s 연구") % [tr(target.name),tr(target.requires)]
+			link.pressed.connect(research.emit.bind(target.tech))
+			upgrades.add_child(link)
+	upgrades.visible = data.editable and target.get("requires")!=null
+	next_tier.visible = data.editable and not target.is_empty()
+	change.visible = next_tier.visible and not upgrades.visible
+	count.visible = change.visible
+	if next_tier.visible:
+		var people := 0
+		for n in target.get("workers",{}).values(): people += int(n)
+		next_tier.text = "T%d  →  T%d  %s  ·  %d명/레벨" % [tier,tier+1,tr(target.name),people]
+		for output in target.get("products",[]): next_tier.text += "  ·  %s %s" % [tr(output.name),output.quantity]
+		change.text = tr("승급 공사")+"  ·  50%"
+		Art.hint(change,tr("승급 공사"),"선택한 수량만 다음 티어로 교체합니다. 신축 건설점의 절반을 사용합니다. Ctrl 또는 Shift를 누르면 대기열 맨 앞에 넣습니다.")
+		count.max_value = mini(100,int(data.actions.level)) if data.get("actions") else 1
 	toggle.visible = data.canToggle
-	toggle.text = "가동 중지" if data.active else "가동 재개"
+	toggle.text = tr("가동 중지") if data.active else tr("가동 재개")
 	update_ownership(data,cities)
 	update_actions()
 	show_page(page)
@@ -258,38 +290,39 @@ func update_ownership(data: Dictionary, cities: Array):
 	var links := []
 	var slices := []
 	var total := 0.0
-	var explanation := "지난주 소유주에게 지급한 금액입니다. 지분은 건물 전체 레벨 중 소유한 레벨의 비율입니다."
+	var explanation := tr("지난주 소유주에게 지급한 금액입니다. 지분은 건물 전체 레벨 중 소유한 레벨의 비율입니다.")
 	shares.palette = {}
-	owners.text = "지난주 배당 ƒ" + UI.number(econ.dividendsWeek)
+	owners.text = tr("지난주 배당 ƒ") + UI.number(econ.dividendsWeek)
 	if econ.get("hasReserve",false):
-		owners.text += "\n유보 자산 ƒ%s / ƒ%s" % [UI.number(econ.reserve),UI.number(econ.reserveCap)]
-		explanation += "\n유보 자산은 건물이 배당하지 않고 남겨 둔 돈입니다.\nƒ%s / ƒ%s  ·  지난주 증감 ƒ%s" % [UI.full_number(econ.reserve),UI.full_number(econ.reserveCap),UI.full_number(econ.reserveWeek)]
-	Art.hint(owners,"지난주 배당  ·  ƒ"+UI.full_number(econ.dividendsWeek),explanation)
+		owners.text += tr("\n유보 자산 ƒ%s / ƒ%s") % [UI.number(econ.reserve),UI.number(econ.reserveCap)]
+		explanation += tr("\n유보 자산은 건물이 배당하지 않고 남겨 둔 돈입니다.\nƒ%s / ƒ%s  ·  지난주 증감 ƒ%s") % [UI.full_number(econ.reserve),UI.full_number(econ.reserveCap),UI.full_number(econ.reserveWeek)]
+	Art.hint(owners,tr("지난주 배당  ·  ƒ")+UI.full_number(econ.dividendsWeek),explanation)
 	for owner in econ.owners:
-		var detail := "%d레벨 · %.2f%% · ƒ%s" % [owner.levels,owner.share*100,UI.number(owner.dividendWeek)]
-		var name_text := "국가"
-		if owner.owner == "state":
-			owners.text += "\n국가  " + detail
-		else:
-			name_text = str(cities[int(owner.regionId)-1].name) + (" 저택" if owner.owner == "manor" else " 금융가")
-			links.append([owner.regionId,owner.ownerBuildingId,name_text + "\n" + detail])
 		if owner.share <= 0: continue
+		var detail := tr("%d레벨 · %.2f%% · ƒ%s") % [owner.levels,owner.share*100,UI.number(owner.dividendWeek)]
+		var name_text := tr("국가")
+		if owner.owner == "state":
+			owners.text += tr("\n국가  ") + detail
+		else:
+			name_text = tr(cities[int(owner.regionId)-1].name) + (tr(" 저택") if owner.owner == "manor" else tr(" 금융가"))
+			links.append([owner.regionId,owner.ownerBuildingId,name_text + "\n" + detail])
 		var key := "%d:%d" % [data.id,owner.get("ownerBuildingId",0)]
 		shares.palette[key] = SHARE_COLORS[slices.size()%SHARE_COLORS.size()]
 		total += owner.share
 		slices.append({"id":key,"name":name_text,"short":name_text.get_slice(" ",name_text.count(" ")),
-			"size":owner.share,"value":"지분","explanation":"%d레벨  ·  지난주 배당 ƒ%s" % [owner.levels,UI.full_number(owner.dividendWeek)]})
-	shares.summary = "현재 소유한 건물 레벨을 기준으로 계산합니다."
-	shares.total_text = "%d곳" % slices.size() if slices.size() > 1 and is_equal_approx(total,1.0) else ""
+			"size":owner.share,"value":tr("지분"),"explanation":tr("%d레벨  ·  지난주 배당 ƒ%s") % [owner.levels,UI.full_number(owner.dividendWeek)]})
+	shares.summary = tr("현재 소유한 건물 레벨을 기준으로 계산합니다.")
+	shares.total_text = tr("%d곳") % slices.size() if slices.size() > 1 and is_equal_approx(total,1.0) else ""
 	shares.update_view(slices if shares.total_text else [],owner_id)
 	display_share()
 	for id in econ.get("ownerless",{}):
-		owners.text += "\n기타 배당 ƒ" + UI.number(econ.ownerless[id])
+		owners.text += tr("\n기타 배당 ƒ") + UI.number(econ.ownerless[id])
 	if data.get("holdings") != null:
-		owners.text += "\n보유 지분·지대 %d건" % data.holdings.size()
-		for item in data.holdings:
-			var share := "지대" if item.kind == "rent" else "%.2f%%" % (item.share*100)
-			links.append([item.regionId,item.id,"%s · %s #%d\n%s" % [cities[int(item.regionId)-1].name,item.name,item.id,share]])
+		var holdings: Array = data.holdings.filter(func(item): return item.kind == "rent" or item.share > 0)
+		if not holdings.is_empty(): owners.text += tr("\n보유 지분·지대 %d건") % holdings.size()
+		for item in holdings:
+			var share := tr("지대") if item.kind == "rent" else "%.2f%%" % (item.share*100)
+			links.append([item.regionId,item.id,"%s · %s #%d\n%s" % [tr(cities[int(item.regionId)-1].name),tr(item.name),item.id,share]])
 	ownership_links.visible = not links.is_empty()
 	while ownership_links.get_child_count() < links.size():
 		var b := Button.new()
@@ -303,7 +336,7 @@ func update_ownership(data: Dictionary, cities: Array):
 			b.set_meta("region",int(links[i][0]))
 			b.set_meta("facility",int(links[i][1]))
 			b.text = links[i][2]
-			Art.hint(b,b.text.get_slice("\n",0),"소유·보유 관계를 따라 해당 건물로 이동합니다.\n"+b.text.get_slice("\n",1))
+			Art.hint(b,b.text.get_slice("\n",0),tr("소유·보유 관계를 따라 해당 건물로 이동합니다.\n")+b.text.get_slice("\n",1))
 
 func show_page(index: int):
 	page = index

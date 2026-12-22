@@ -1,6 +1,10 @@
 import { KEEP_SHARE, TUNE, shareWeight } from '@econ/sim';
 import type { World, Building } from '@econ/sim';
-export const shareLabel = (share: number) => (share > 0 && share < 0.0001 ? '<0.01%' : `${(share * 100).toFixed(2)}%`);
+export function shareLabel(share: number) {
+  if (share > 0 && share < 0.0001) return '<0.01%';
+  if (share > 0.9999 && share < 1) return '>99.99%';
+  return `${(share * 100).toFixed(2)}%`;
+}
 export const usesOwnerUnits = (b: Building) => b.typeId === 'finance' || (b.typeId === 'manor' && !!TUNE.manorShares);
 export function ownershipPeople(world: World, b: Building) {
   return world.pops

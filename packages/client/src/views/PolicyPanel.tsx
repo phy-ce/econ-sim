@@ -1,8 +1,9 @@
+import { DetailLinkIcon } from '../ui/DetailLinkIcon';
 import { Button as UIButton } from '../ui/controls';
 import { WelfareCap } from './WelfareCap';
 import { useEffect } from 'react';
 import { useNavigationState } from '../NavigationHistory';
-import { BookOpen, Lock } from 'lucide-react';
+import { BookOpen, Check, Circle, Clock, Lock } from 'lucide-react';
 import { INVEST_CLASSES, policyStatus, taxRates, TUNE } from '@econ/sim';
 import type { World, TaxLaw, InvestLaw, WelfareLaw } from '@econ/sim';
 import type { Game } from '../useGame';
@@ -81,7 +82,7 @@ export function PolicyPanel({
                 data-help={`${S.transition}: ${names[st[id].pending!.to]}`}
                 aria-label={S.transition}
               >
-                ◷
+                <Clock size={14} aria-hidden="true" />
               </span>
             )}
           </UIButton>
@@ -143,7 +144,15 @@ export function PolicyPanel({
               onClick={() => setChoices((prev) => ({ ...prev, [kind]: opt.id }))}
             >
               <span aria-hidden="true">
-                {opt.id === status.current ? '✓' : opt.id === pending?.to ? '◷' : isLocked ? <Lock size={13} /> : '○'}
+                {opt.id === status.current ? (
+                  <Check size={14} />
+                ) : opt.id === pending?.to ? (
+                  <Clock size={14} />
+                ) : isLocked ? (
+                  <Lock size={14} />
+                ) : (
+                  <Circle size={14} />
+                )}
               </span>
               <strong>{names[opt.id]}</strong>
               <small>{opt.id === status.current ? S.current : opt.id === pending?.to ? S.transition : ''}</small>
@@ -187,8 +196,8 @@ export function PolicyPanel({
                     if ('tech' in selected && selected.tech) onResearch(selected.tech);
                   }}
                 >
-                  {locked ? <Lock size={13} aria-hidden="true" /> : '✓ '}
-                  {techName(selected.tech)} ↗
+                  {locked ? <Lock size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+                  {techName(selected.tech)} <DetailLinkIcon />
                 </UIButton>
               </dd>
             </div>
@@ -210,7 +219,7 @@ export function PolicyPanel({
             </div>
           )}
           <div>
-            <dt>{S.transition}</dt>
+            <dt>{S.transitionDuration}</dt>
             <dd>
               {TUNE.lawDays} {S.days}
             </dd>

@@ -1,0 +1,93 @@
+.topbar {
+  flex-wrap: nowrap;
+}
+.topbar .brand,
+.topbar .controls {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.topbar .ledger {
+  container: ledger / inline-size;
+  flex: 1 1 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 38px;
+  scrollbar-width: none;
+}
+.people-indicators {
+  display: flex;
+  flex: none;
+  border-right: 1px solid var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.topbar .people-indicators .chip {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  height: 34px;
+  min-width: 110px;
+}
+.people-indicators dd small {
+  margin-left: 7px;
+}
+.people-indicators .chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@container ledger (max-width: 1080px) {
+  .topbar .chip .bar,
+  .loan-chip .spr {
+    display: none;
+  }
+  .topbar .ledger .chip {
+    min-width: auto;
+    padding: 0 7px;
+    height: 34px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+  }
+}
+@container ledger (max-width: 740px) {
+  .people-indicators dd small {
+    display: none;
+  }
+}
+@container ledger (max-width: 640px) {
+  .topbar .ledger .chip {
+    padding-inline: 3px;
+  }
+  .topbar .chip dd,
+  .topbar .chip .chip-value {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1200px) {
+  .topbar {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  .topbar .brand-name,
+  .topbar .crest {
+    display: none;
+  }
+  .topbar .brand-text .date {
+    font-size: 12px;
+  }
+  .topbar .segmented button {
+    min-width: 24px;
+    padding-inline: 3px;
+  }
+  .topbar .pause-reason {
+    max-width: 82px;
+    padding-inline: 3px;
+    font-size: 11px;
+    white-space: normal;
+    line-height: 1.1;
+  }
+  .topbar .pause-reason svg {
+    display: none;
+  }
+}

@@ -32,10 +32,10 @@ export function RegionWages({ world, region }: { world: World; region: Region })
       </div>
       <UITable className="system-table regional-wage-table">
         <colgroup>
-          <col style={{ width: '23%' }} />
+          <col style={{ width: '27%' }} />
           <col style={{ width: '20%' }} />
-          <col style={{ width: '19%' }} />
-          <col style={{ width: '19%' }} />
+          <col style={{ width: '17%' }} />
+          <col style={{ width: '17%' }} />
           <col style={{ width: '19%' }} />
         </colgroup>
         <thead>

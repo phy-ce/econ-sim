@@ -1,4 +1,5 @@
 import { KingdomMark } from './KingdomMark';
+import { PlayerMark } from './PlayerMark';
 import { Button as UIButton, Select } from '../ui/controls';
 import { LedgerTable as UITable } from '../ui/primitives';
 import type { GoodId, World } from '@econ/sim';
@@ -40,7 +41,7 @@ export function KingdomEconomy({
           <UIButton key={k.id} aria-pressed={id === k.id} onClick={() => onSelect(k.id)}>
             <KingdomMark kingdom={k} index={i} />
             {ko ? k.name : k.nameEn}
-            {world.companies.find((c) => c.id === k.governmentId)?.isPlayer ? ' ★' : ''}
+            {world.companies.find((c) => c.id === k.governmentId)?.isPlayer && <PlayerMark label={T.playerOwner} />}
           </UIButton>
         ))}
       </nav>
@@ -144,7 +145,7 @@ export function KingdomComparison({ world, onSelect }: { world: World; onSelect:
                 <UIButton className="entity-link" onClick={() => onSelect(r.kingdom.id)}>
                   <KingdomMark kingdom={r.kingdom} index={world.kingdoms.findIndex((k) => k.id === r.kingdom.id)} />
                   {ko ? r.kingdom.name : r.kingdom.nameEn}
-                  {r.government?.isPlayer ? ' ★' : ''}
+                  {r.government?.isPlayer && <PlayerMark label={T.playerOwner} />}
                 </UIButton>
               </th>
               <td>

@@ -91,6 +91,7 @@ export function TimeChart({
           {reference && (
             <ReferenceLine
               y={reference.y}
+              ifOverflow="extendDomain"
               stroke={reference.color ?? 'var(--ink2)'}
               strokeDasharray="5 4"
               strokeWidth={1.2}

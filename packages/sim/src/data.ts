@@ -43,6 +43,7 @@ export const GOOD_IDS: GoodId[] = [
   'meat',
   'paper',
   'liquor',
+  'sea_transport',
 ];
 
 export const GOODS: Record<GoodId, GoodDef> = {
@@ -59,7 +60,8 @@ export const GOODS: Record<GoodId, GoodDef> = {
   tools: { id: 'tools', name: '공구', nameEn: 'Tools', basePrice: 10 },
   furniture: { id: 'furniture', name: '가구', nameEn: 'Furniture', basePrice: 8 },
   electronics: { id: 'electronics', name: '정밀 기기', nameEn: 'Precision instruments', basePrice: 20 },
-  transport: { id: 'transport', name: '운송', nameEn: 'Transport', basePrice: 3, perishable: true },
+  transport: { id: 'transport', name: '육상 운송', nameEn: 'Land freight', basePrice: 3, perishable: true },
+  sea_transport: { id: 'sea_transport', name: '해상 운송', nameEn: 'Sea freight', basePrice: 3, perishable: true },
   luxury_furniture: { id: 'luxury_furniture', name: '고급 가구', nameEn: 'Luxury furniture', basePrice: 40 },
   luxury_cloth: { id: 'luxury_cloth', name: '고급 의복', nameEn: 'Fine clothes', basePrice: 30 },
   meat: { id: 'meat', name: '고기', nameEn: 'Meat', basePrice: 16 },
@@ -135,6 +137,14 @@ export const TECHS: TechDef[] = [
   tech('guilds', '수공업 길드', 'Craft guilds', 1, [], '', ''),
   tech('printing', '인쇄술', 'Printing press', 1, [], '', ''),
   tech('wagonway', '마찻길', 'Wagon roads', 1, [], '', ''),
+  tech('navigation', '연안 항해술', 'Coastal navigation', 1, [], '', ''),
+  tech('shipyards', '조선 공학', 'Shipbuilding', 2, ['navigation','guilds'], '', ''),
+  tech('census', '호적 조사', 'Census', 1, [], '', ''),
+  tech('poll_register', '과세 명부', 'Tax registers', 2, ['census'], '', ''),
+  tech('accounting', '복식 부기', 'Double-entry accounting', 2, ['printing'], '', ''),
+  tech('income_reporting', '소득 신고제', 'Income declarations', 3, ['poll_register','accounting'], '', ''),
+  tech('joint_stock', '주식회사 제도', 'Joint stock companies', 3, ['accounting'], '', ''),
+  tech('savings_banks', '대중 저축은행', 'Savings banks', 4, ['joint_stock','census'], '', ''),
   // 2단계
   tech('ironworking', '철 가공', 'Ironworking', 2, ['bloomery', 'guilds'], '', ''),
   tech('scaffolding', '목재 비계', 'Timber scaffolding', 2, ['guilds'], '', ''),
@@ -158,8 +168,8 @@ export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECHS.map(
  * 바꾸는 기간(TUNE.lawDays)이 끝날 때 조건이 아직 맞아야 바뀐다 (policy.ts)
  */
 export const LAW_TECH: Record<TaxLaw | InvestLaw, string | null> = {
-  land: null, poll: 'ironworking', income: 'steam_rail',
-  nobles: null, upper: 'printing', middle: 'bloomery', lower: 'steam_engine',
+  land: null, poll: 'poll_register', income: 'income_reporting',
+  nobles: null, upper: 'accounting', middle: 'joint_stock', lower: 'savings_banks',
 };
 
 // ---------------------------------------------------------------- 건물과 생산 방식
@@ -321,6 +331,11 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
       m({ id: 'textile_hand', name: '손베틀', nameEn: 'Handlooms', tech: 'spinning', workers: jobs(270, 30), inputs: { tools: 10, fiber: 930 }, outputs: { cloth: 640 } }),
       m({ id: 'textile_spin', name: '방적기', nameEn: 'Spinning jennies', tech: 'ironworking', workers: jobs(140, 60), inputs: { tools: 20, fiber: 1000 }, outputs: { cloth: 760 } }),
       m({ id: 'textile_steam', name: '증기 직기', nameEn: 'Power looms', tech: 'power_loom', workers: jobs(80, 50, 20), inputs: { tools: 20, fuel: 30, fiber: 1650 }, outputs: { cloth: 1250 } }),
+    ],
+  },
+  {
+    id: 'tailor', name: '고급 의복점', nameEn: 'Tailor shop', land: 'plot', buildPoints: 100, industry: 'luxury',
+    methods: [
       m({ id: 'textile_tailor', name: '맞춤 재단', nameEn: 'Bespoke tailoring', tech: 'spinning', industry: 'luxury', workers: jobs(180, 120), inputs: { tools: 20, fiber: 500 }, outputs: { luxury_cloth: 60, cloth: 240 } }),
       m({ id: 'textile_tailor_steam', name: '증기 재단', nameEn: 'Steam tailoring', tech: 'power_loom', industry: 'luxury', workers: jobs(80, 100, 20), inputs: { tools: 20, fuel: 20, fiber: 690 }, outputs: { luxury_cloth: 160, cloth: 160 } }),
     ],
@@ -347,6 +362,11 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     methods: [
       m({ id: 'furniture_hand', name: '손가구', nameEn: 'Hand-made furniture', tech: 'guilds', workers: jobs(270, 30), inputs: { tools: 10, timber: 720, fiber: 180 }, outputs: { furniture: 470 } }),
       m({ id: 'furniture_tools', name: '공구 가구', nameEn: 'Furniture with tools', tech: 'ironworking', workers: jobs(140, 60), inputs: { tools: 20, timber: 890, fiber: 210 }, outputs: { furniture: 590 } }),
+    ],
+  },
+  {
+    id: 'cabinet', name: '고급 가구 공방', nameEn: 'Cabinetmakers', land: 'plot', buildPoints: 100, industry: 'luxury',
+    methods: [
       m({ id: 'furniture_luxury', name: '장인 가구', nameEn: 'Master cabinetmakers', tech: 'guilds', industry: 'luxury', workers: jobs(180, 120), inputs: { tools: 10, timber: 260, fiber: 40, cloth: 30 }, outputs: { luxury_furniture: 40, furniture: 160 } }),
       m({ id: 'furniture_luxury_tools', name: '공구 장인 가구', nameEn: 'Cabinetmakers with tools', tech: 'ironworking', industry: 'luxury', workers: jobs(80, 100, 20), inputs: { tools: 20, timber: 350, fiber: 20, cloth: 30 }, outputs: { luxury_furniture: 80, furniture: 80 } }),
     ],
@@ -367,10 +387,17 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
   {
     // 짐마차는 말 먹이(곡물)와 마차(목재)를, 증기 철도는 공구 대신 정밀 기기와 석탄을 쓴다.
     // 산업 유형 운송(100명, 2026-10-25): 옛 가공 300명 숫자(짐마차 270/30, 곡물 2,600·목재 1,300 → 운송 3,550)의 약 1/3
-    id: 'railway', name: '운송 조합', nameEn: 'Carters\' guild', land: 'plot', buildPoints: 50, industry: 'transport',
+    id: 'railway', name: '육상 운송소', nameEn: 'Land freight depot', land: 'plot', buildPoints: 50, industry: 'transport',
     methods: [
-      m({ id: 'rail_wagon', name: '짐마차', nameEn: 'Freight wagons', tech: 'wagonway', workers: jobs(90, 10), inputs: { tools: 10, grain: 310, timber: 150 }, outputs: { transport: 450 } }),
+      m({ id: 'rail_wagon', name: '역참', nameEn: 'Relay station', tech: 'wagonway', workers: jobs(90, 10), inputs: { tools: 10, grain: 310, timber: 150 }, outputs: { transport: 450 } }),
       m({ id: 'rail_steam', name: '증기 철도', nameEn: 'Steam railway', tech: 'steam_rail', workers: jobs(40, 20, 10), inputs: { electronics: 10, fuel: 220 }, outputs: { transport: 600 } }),
+    ],
+  },
+  {
+    id: 'harbor', name: '항구', nameEn: 'Port', land: 'plot', buildPoints: 60, industry: 'transport',
+    methods: [
+      m({id:'harbor_quay',name:'연안 부두',nameEn:'Coastal quay',tech:'navigation',workers:jobs(90,10),inputs:{timber:180,tools:10},outputs:{sea_transport:400}}),
+      m({id:'harbor_dock',name:'상업항',nameEn:'Merchant harbor',tech:'shipyards',workers:jobs(55,25,10),inputs:{timber:220,tools:20,metal:15},outputs:{sea_transport:850}}),
     ],
   },
   {
@@ -781,6 +808,10 @@ export function overrideTune(over: Record<string, unknown>, where = 'TUNE 덮어
 
 /** 무역소 건물 id */
 export const TRADING_POST = 'trading_post';
+/** A production line may have several technological tiers and multiple products at a tier. */
+export function buildingTier(type: string, method: string): number {
+  return Math.max(1,BUILDING_BY_ID[type].methods.findIndex(m=>m.id===method)+1);
+}
 /** 무역소 방식이 한 단계 오를 때마다 레벨당 유보액 배율 (기본 R, 장부 상회 2R, 무역 회사 4R. 2026-10-23 사용자 설계) */
 export const TRADE_STEP_MULT = 2;
 /** 무역소를 지을 때 공사비와 따로 내는 돈: 레벨당 유보액(TUNE.tradeReserve)의 이 비율. 공사에 묶였다가 완공되면 금고 시작 돈이 된다 (2026-10-23 사용자 설계) */
@@ -861,8 +892,10 @@ export const DEPOSIT_NAMES_EN: Record<DepositId, string> = { iron: 'Iron', coal:
 export const VEIN_NAMES: Record<DepositId, string> = { iron: '철광맥', coal: '탄맥' };
 export const VEIN_NAMES_EN: Record<DepositId, string> = { iron: 'iron veins', coal: 'coal seams' };
 
-export function regionPerk(regionId: number, typeId: string): number {
-  return REGIONS.find((r) => r.id === regionId)?.perks[typeId] ?? 0;
+export function regionPerk(regionId: number, typeId: string, w?: Pick<import('./types').World,'regions'>): number {
+  const perks = w?.regions.find(r=>r.id===regionId)?.perks;
+  if (perks) return perks[typeId] ?? 0;
+  return ATLAS_REGIONS.find((r) => r.id === regionId)?.perks[typeId] ?? 0;
 }
 
 // ---------------------------------------------------------------- 지역
@@ -924,6 +957,37 @@ export const REGIONS: RegionDef[] = [
     description: '',
     forest: cells(50), veins: { iron: cells(150), coal: cells(100) }, plot: 800,
   },
+];
+
+// Keep the original seven-region graph intact for existing saves and scenarios.
+const FRONTIER: RegionDef[] = [
+  {
+    id: 8, name: '백송 산맥', nameEn: 'Whitepine Range', spaceport: false, neighbors: [1, 3, 6],
+    perks: { lumber: 0.1, coal_mine: 0.1 }, description: '소나무 숲 아래로 탄맥이 이어지는 북쪽 산지.',
+    forest: cells(150), veins: { iron: cells(40), coal: cells(130) }, plot: 850,
+  },
+  {
+    id: 9, name: '황금 들녘', nameEn: 'Golden Fields', spaceport: false, neighbors: [2, 3, 4],
+    perks: { farm: 0.1, foodplant: 0.1 }, description: '강변과 고원 사이의 곡창 지대.',
+    forest: cells(45), veins: { iron: 0, coal: 0 }, plot: 1200,
+  },
+  {
+    id: 10, name: '붉은 절벽', nameEn: 'Red Cliffs', spaceport: false, neighbors: [5, 7],
+    perks: { mine: 0.1, smelter: 0.1 }, description: '철광석이 드러난 동남쪽 구릉.',
+    forest: cells(70), veins: { iron: cells(170), coal: cells(40) }, plot: 1100,
+  },
+];
+export const EXPANDED_REGIONS: RegionDef[] = [
+  ...REGIONS.map(r => ({...r, neighbors: [...r.neighbors, ...FRONTIER.filter(f => f.neighbors.includes(r.id)).map(f => f.id)]})),
+  ...FRONTIER,
+];
+export const EXPANDED_TIER_COUNTS = [1, 3, 4, 2];
+// Resource profiles for additional interior settlements. Atlas supplies their
+// actual names and land borders before the simulation starts.
+export const ATLAS_REGIONS: RegionDef[] = [...EXPANDED_REGIONS,
+  ...[2, 5, 9, 6].map((id, i) => ({
+    ...EXPANDED_REGIONS[id - 1], id: 11 + i, name: `내륙 ${i + 1}`, nameEn: `Interior ${i + 1}`, neighbors: [],
+  })),
 ];
 
 // ---------------------------------------------------------------- 필요

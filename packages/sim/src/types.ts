@@ -8,7 +8,7 @@ export type GoodId =
   | 'grain' | 'fiber' | 'timber' | 'ore' | 'fuel'
   | 'food' | 'cloth' | 'metal'
   | 'tools' | 'furniture' | 'electronics'
-  | 'transport'
+  | 'transport' | 'sea_transport'
   | 'luxury_furniture' | 'luxury_cloth'
   | 'meat'
   | 'paper'
@@ -258,6 +258,7 @@ export const expOf = (b: { exp: number }) => b.exp;
 export const crewOf = (b: { crew?: number; last: { staffing: number } }) => b.crew ?? b.last.staffing;
 
 export interface Building {
+  regionalBonus?: number;
   id: number;
   typeId: string;
   regionId: number;
@@ -371,6 +372,8 @@ export interface BuildingStats {
 }
 
 export interface Construction {
+  upgrade?: boolean;
+  demolition?: boolean;
   id: number;
   companyId: number;
   regionId: number;
@@ -480,6 +483,7 @@ export interface Household {
 
 export interface MarketGood {
   price: number;
+  auction?: { reference: number; price: number; reserved: number; household: number };
   /** 지역 생산자들의 팔리지 않은 재고 합 */
   inventory: number;
   /** 오늘 구매 주문량, 판매 제안량 */
@@ -499,6 +503,8 @@ export interface MarketGood {
 }
 
 export interface Region {
+  traits?: {name:string; nameEn:string; types:string[]; percent:number}[];
+  perks?: Record<string,number>;
   /** 발전 단계 1(대도시)~4(변경), 시작값을 정한 티어 */
   tier?: number;
   id: number;
@@ -507,6 +513,8 @@ export interface Region {
   spaceport: boolean;
   neighbors: number[];
   kingdomId: number;
+  /** Generated trade network. Separate from labor and harvest adjacency. */
+  tradeLinks?: { destinations: number[]; port: boolean };
   /** 이 지역 왕국이 아직 만들 기술을 열지 못해 주민이 사지 않는 상품 (data.ts lockedGoodsFor, 매일 economy.ts syncLockedGoods 가 맞춘다) */
   lockedGoods: GoodId[];
   /** ore 는 찾은 광맥(deposits)의 합이다 (화면용. 광산은 자원별 deposits 로 막힌다) */
@@ -549,6 +557,7 @@ export interface Region {
 }
 
 export interface Kingdom {
+  capitalId?: number;
   id: number;
   name: string;
   nameEn: string;
@@ -566,7 +575,8 @@ export interface Kingdom {
   /** 투자법: 금융가 지분을 살 수 있는 계층 (INVEST_CLASSES). 시작 'nobles' */
   investLaw: InvestLaw;
   /** 바뀌는 중인 법 (TUNE.lawDays 일 뒤에 바뀐다. 그동안은 지금 법) */
-  lawChange?: { tax?: LawChange<TaxLaw>; invest?: LawChange<InvestLaw>; welfare?: LawChange<WelfareLaw> };
+  lawChange?: { tax?: LawChange<TaxLaw>; invest?: LawChange<InvestLaw>; welfare?: LawChange<WelfareLaw>; allocation?: LawChange<AllocationLaw> };
+  allocationLaw?: AllocationLaw;
   /** 마지막으로 세법을 바꾼 틱 */
   lawTick?: number;
   /** 법 바꾸기가 끝날 때 조건이 안 맞아 실패한 마지막 틱 (AI는 LAW_COOLDOWN 동안 다시 시작하지 않는다) */
@@ -634,6 +644,14 @@ export type InvestLaw = 'nobles' | 'upper' | 'middle' | 'lower';
 export const INVEST_LAWS: InvestLaw[] = ['nobles', 'upper', 'middle', 'lower'];
 /** 복지법: 없음 → 구빈법(소작농·실업자) → 임금 보조(임금 일자리) → 보편 보장(귀족을 뺀 모두) */
 export type WelfareLaw = 'none' | 'poor' | 'wage' | 'universal';
+export interface AllocationLaw {
+  mode: 'auction' | 'quota' | 'priority';
+  /** Percent of actual offers reserved for household needs. */
+  share: number;
+  /** Maximum movement above or below the opening price, in percent. */
+  spread: number;
+}
+export const DEFAULT_ALLOCATION: AllocationLaw = { mode: 'quota', share: 50, spread: 10 };
 export const WELFARE_LAWS: WelfareLaw[] = ['none', 'poor', 'wage', 'universal'];
 export interface LawChange<L> { to: L; startTick: number; endTick: number }
 /** 정책 손잡이: 세금 수준, 국영 임금 수준, 복지 수준 (각각 1~5단계). 연구는 돈이 들지 않는다 (문해력으로 정한다) */
@@ -642,6 +660,7 @@ export const BUDGET_STEPS = 5;
 export type BudgetItem = (typeof BUDGET_ITEMS)[number];
 
 export interface Shipment {
+  viaOcean?: boolean;
   to: number;
   good: GoodId;
   q: number;
@@ -656,6 +675,10 @@ export interface Shipment {
  * 옛 저장의 상인 현금은 불러올 때 주인 없는 돈으로 옮긴다, compat.ts)
  */
 export interface Traders {
+  ocean?: {
+    market: Partial<Record<GoodId, {price: number; supply: number; demand: number; sold: number; inventory: number}>>;
+    lots: {from: number; post: number; good: GoodId; q: number; tick: number}[];
+  };
   cash: number;
   capital: number;
   shipments: Shipment[];
@@ -695,6 +718,7 @@ export interface GameEvent {
 export type EventTopic = 'lawChanged' | 'lawFailed' | 'researchDone';
 
 export interface WorldConfig {
+  atlasTiers?: boolean;
   ai: boolean;
   /**
    * 아래 칸은 선택 칸이다: 옛 저장에 없으면 불러올 때(compat.ts migrateWorld) 기본값으로 채우므로 저장 판을 올리지 않는다 (오버홀 0a, 10_ARCHITECTURE 3.4).
@@ -758,15 +782,16 @@ export interface World {
 // ---- 명령 ----
 
 export type Command =
-  | { type: 'build'; typeId: string; regionId: number; methodId?: string; levels?: number }
-  | { type: 'expand'; buildingId: number; levels?: number }
+  | { type: 'build'; priority?: boolean; typeId: string; regionId: number; methodId?: string; levels?: number }
+  | { type: 'expand'; priority?: boolean; buildingId: number; levels?: number }
+  | { type: 'upgradeBuilding'; priority?: boolean; buildingId: number; levels: number }
   | { type: 'setMethod'; buildingId: number; methodId: string }
   | { type: 'setWage'; skill: Skill; wage: number }
   | { type: 'setWageOffset'; skill: Skill; offset: number }
   | { type: 'setActive'; buildingId: number; active: boolean }
   | { type: 'setUtilization'; buildingId: number; utilization: number }
   /** 철거 대기에 레벨을 올린다 (매주 1레벨씩 헐린다) */
-  | { type: 'demolish'; buildingId: number; levels?: number }
+  | { type: 'demolish'; priority?: boolean; buildingId: number; levels?: number }
   | { type: 'cancelDemolish'; buildingId: number }
   | { type: 'cancelConstruction'; constructionId: number }
   | { type: 'pauseConstruction'; constructionId: number; paused: boolean }
@@ -777,6 +802,7 @@ export type Command =
   | { type: 'setTaxLaw'; law: TaxLaw }
   | { type: 'setInvestLaw'; law: InvestLaw }
   | { type: 'setWelfareLaw'; law: WelfareLaw }
+  | { type: 'setAllocationLaw'; law: AllocationLaw }
   /** 정책 단계: 세금 수준, 국영 임금 수준, 복지 수준 (1~5) */
   | { type: 'setBudget'; item: BudgetItem; value: number }
   /** 왕실 건물 민영화 켜기·끄기: 켜 두면 저택·금융가가 매주 1레벨씩 사 갈 수 있다 */

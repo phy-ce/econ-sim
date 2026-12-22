@@ -1,4 +1,4 @@
-import { BUILDING_BY_ID, GOOD_IDS, GOODS, PLOT_JITTER, REGIONS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TIER_COUNTS, TIER_JITTER, TIERS, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, lockedGoodsFor, tradeReserveOf } from './data';
+import { BUILDING_BY_ID, GOOD_IDS, GOODS, PLOT_JITTER, ATLAS_REGIONS, EXPANDED_REGIONS, EXPANDED_TIER_COUNTS, REGIONS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TIER_COUNTS, TIER_JITTER, TIERS, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, lockedGoodsFor, tradeReserveOf } from './data';
 import { collectionRatio, emptyJobs, knownVeins, isGovernment, newBuilding, paysDividend, slots, wageCostOf } from './economy';
 import { addFund, aggregateHouseholds, findPop, getPop, movePeople, workforce } from './pops';
 import { updateOwnership, updateSubsistence } from './production';
@@ -40,6 +40,8 @@ export const START_SCHOOL_LEVELS = 1;
 export const UPPER_LITERACY = 0.6;
 
 export interface CreateWorldOptions {
+  atlasBorders?: number[][];
+  expanded?: boolean;
   withPlayer?: boolean;
   playerName?: string;
   /** 플레이어 왕실의 시작 국고 (없으면 다른 왕실과 같은 규칙, startTreasury) */
@@ -66,10 +68,11 @@ function seeded(seed: number) {
  * 지역을 왕국 수만큼 무작위로 나눈다. 조건: 각 왕국은 2지역 이상이고 자기 지역끼리 이웃으로 이어진다.
  * 무작위 씨앗 지역에서 번갈아 이웃으로 넓혀 가고, 조건을 못 맞추면 다시 뽑는다.
  */
-export function splitKingdoms(seed: number, count = KINGDOMS.length): Record<number, number> {
+export function splitKingdoms(seed: number, count = KINGDOMS.length, expanded = false, atlasBorders?: number[][]): Record<number, number> {
   const rnd = seeded(seed * 7919 + 17);
-  const ids = REGIONS.map((r) => r.id);
-  const nb = new Map(REGIONS.map((r) => [r.id, r.neighbors]));
+  const definitions = atlasBorders ? ATLAS_REGIONS : expanded ? EXPANDED_REGIONS : REGIONS;
+  const ids = definitions.map((r) => r.id);
+  const nb = new Map(definitions.map((r) => [r.id, atlasBorders?.[r.id-1] ?? r.neighbors]));
   for (let attempt = 0; attempt < 200; attempt++) {
     const owner: Record<number, number> = {};
     const pool = [...ids];
@@ -129,20 +132,23 @@ interface RegionStart { tier: number; population: Record<PopClass, number>; educ
  */
 export function regionStarts(seed: number, owner: Record<number, number>): Map<number, RegionStart> {
   const rnd = seeded(seed * 104729 + 3);
-  const ids = REGIONS.map((r) => r.id);
+  const expanded = Object.keys(owner).length === EXPANDED_REGIONS.length;
+  const atlas = Object.keys(owner).length === ATLAS_REGIONS.length;
+  const definitions = atlas ? ATLAS_REGIONS : expanded ? EXPANDED_REGIONS : REGIONS;
+  const ids = definitions.map((r) => r.id);
   let tierOf: Record<number, number> = {};
   for (let attempt = 0; attempt < 200; attempt++) {
     const order = [...ids];
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
     tierOf = {};
     let i = 0;
-    TIER_COUNTS.forEach((n, t) => { for (let j = 0; j < n; j++) tierOf[order[i++]] = t; });
+    (atlas ? [1,4,6,3] : expanded ? EXPANDED_TIER_COUNTS : TIER_COUNTS).forEach((n, t) => { for (let j = 0; j < n; j++) tierOf[order[i++]] = t; });
     const ok = KINGDOMS.every((k) => ids.some((id) => owner[id] === k.id && tierOf[id] <= 1));
     if (ok) break;
   }
   const jit = (size = TIER_JITTER) => 1 + (rnd() * 2 - 1) * size;
   const out = new Map<number, RegionStart>();
-  for (const def of REGIONS) {
+  for (const def of definitions) {
     const id = def.id, t = TIERS[tierOf[id]];
     const total = Math.round((t.pop[0] + rnd() * (t.pop[1] - t.pop[0])) / 1000) * 1000;
     const people = TUNE.startPopScale === 1 ? total : Math.round(total * TUNE.startPopScale);
@@ -165,14 +171,15 @@ export function regionStarts(seed: number, owner: Record<number, number>): Map<n
 
 export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
   const { withPlayer = true, playerName, playerCash, ai = true, aiSalt = 0 } = opts;
-  const owner = splitKingdoms(seed);
+  const definitions = opts.atlasBorders ? ATLAS_REGIONS : opts.expanded ? EXPANDED_REGIONS : REGIONS;
+  const owner = splitKingdoms(seed, KINGDOMS.length, opts.expanded, opts.atlasBorders);
   const starts = regionStarts(seed, owner);
 
-  const regions: Region[] = REGIONS.map((def) => {
+  const regions: Region[] = definitions.map((def) => {
     const st = starts.get(def.id)!;
     const deposits = knownVeins(def.veins);
     return {
-      id: def.id, name: def.name, description: def.description, spaceport: def.spaceport, neighbors: [...def.neighbors],
+      id: def.id, name: def.name, description: def.description, spaceport: def.spaceport, neighbors: [...(opts.atlasBorders?.[def.id-1] ?? def.neighbors)],
       kingdomId: owner[def.id], lockedGoods: lockedGoodsFor(START_TECHS), tier: st.tier,
       land: { arable: st.arable, forest: def.forest, plot: st.plot, ore: deposits.iron + deposits.coal }, deposits,
       education: st.education, households: {} as Region['households'], market: newMarket(),
@@ -204,6 +211,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
   for (const c of companies.filter((x) => x.state)) {
     const mine = regions.filter((r) => r.kingdomId === c.kingdomId);
     const capital = capitalOf(c.kingdomId);
+    w.kingdoms.find(k => k.id === c.kingdomId)!.capitalId = capital.id;
     w.buildings.push(newBuilding(w.nextId++, 'builder', capital.id, c.id, 'build_manual', START_OFFICE_LEVELS, c.state));
     const people = mine.reduce((a, r) => a + Object.values(starts.get(r.id)!.population).reduce((x, y) => x + y, 0), 0);
     const admin = getMethod('admin', 'admin_hereditary');
@@ -256,7 +264,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
   }
 
   // 시작 pop: 하층은 전부 소작농. 숙련 인력은 소작지에 있으면서 자격만 갖고 있다. 상층은 아직 자리가 없다
-  for (const d of REGIONS) {
+  for (const d of definitions) {
     const r = regions.find((x) => x.id === d.id)!;
     const def = starts.get(d.id)!;
     const subs = w.buildings.find((b) => b.regionId === r.id && b.typeId === 'subsistence')!;

@@ -22,13 +22,6 @@
 .desktop-dock button:hover:not(:disabled) {
   background: #ffffff18;
 }
-.desktop-dock button[aria-pressed='true'] i {
-  position: absolute;
-  bottom: 2px;
-  width: 20px;
-  height: 2px;
-  background: var(--accent);
-}
 .world-map {
   position: absolute;
   inset: 0;
@@ -66,6 +59,9 @@
   width: 15px;
   height: 15px;
 }
+.desktop-dock [data-side='left'] + [data-side='right'] {
+  margin-inline-start: auto;
+}
 .desktop-dock button[aria-pressed='true'],
 .desktop-dock button[aria-pressed='true']:hover {
   background: var(--sheet);
@@ -75,13 +71,8 @@
   box-shadow: 0 10px 30px #0005;
   border-color: var(--gold);
 }
-.desktop-dock button.is-open:not([aria-pressed='true']) i {
-  position: absolute;
-  bottom: 2px;
-  width: 12px;
-  height: 2px;
-  background: currentColor;
-  opacity: 0.55;
+.desktop-dock button[aria-current='true'] {
+  box-shadow: inset 0 -3px var(--gu-action);
 }
 
 .desktop-dock .dock-badge {

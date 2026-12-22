@@ -3,9 +3,8 @@ extends Control
 signal selected(id: String)
 const Art = preload("res://visuals.gd")
 const UI = preload("res://time_controls.gd")
-const SHORT := {"milling":"제분","guilds":"길드","ironworking":"철가공","scaffolding":"비계","coking":"코크스","iron_tools":"농기구","steam_engine":"증기기관","steam_pump":"양수기","power_loom":"직기","food_machinery":"식품","agri_mech":"기계화","steam_rail":"철도","steel_frame":"철골"}
-const STEP := 78
-const HEIGHT := 52
+const HEIGHT := 36
+const LANES := ["milling","food_machinery","iron_tools","agri_mech","spinning","power_loom","bloomery","ironworking","coking","steam_engine","steam_pump","guilds","scaffolding","steel_frame","wagonway","steam_rail","navigation","shipyards","printing","accounting","joint_stock","savings_banks","census","poll_register","income_reporting"]
 var techs := {}
 var nodes := {}
 var tiers := []
@@ -24,21 +23,25 @@ func depth(id: String) -> int:
 func configure(catalog: Dictionary, state: Dictionary, target: String):
 	techs = catalog
 	known = state.known
-	for id in techs:
+	var ordered := techs.keys()
+	ordered.sort_custom(func(a,b): return LANES.find(a)<LANES.find(b))
+	for id in ordered:
 		var level := depth(id)
 		while tiers.size() <= level: tiers.append([])
 		tiers[level].append(id)
 		var tech: Dictionary = techs[id]
 		var b := Button.new()
 		b.toggle_mode = true
-		b.text = SHORT.get(id,tech.name)
+		b.text = tr(tech.name)
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		b.clip_text = true
-		b.add_theme_font_size_override("font_size",11)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_font_size_override("font_size",13)
+		b.custom_minimum_size = Vector2.ZERO
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		b.add_theme_constant_override("v_separation",0)
 		var icons: Array = tech.get("icons",[])
-		Art.badge(b,icons[0] if icons else "ev-research",26)
+		Art.badge(b,icons[0] if icons else "ev-research",22)
 		var status := "완료" if id in known else ("연구 중" if state.current == id else ("가능" if id in state.available else "잠김"))
 		var tint: Color = {"완료":Art.MINT,"연구 중":Art.GOLD,"가능":UI.TEXT,"잠김":Art.SOFT}[status]
 		var border := Art.box(Color("1a343c") if status != "잠김" else Color("10252c"),2,5)
@@ -46,16 +49,16 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 		border.set_border_width_all(2 if status == "연구 중" else 1)
 		b.add_theme_stylebox_override("normal",border)
 		b.add_theme_color_override("font_color",tint)
-		var hint := "연구 비용 %s점" % UI.number(tech.cost)
+		var hint := tr("연구 비용 %s점") % UI.number(tech.cost)
 		if tech.requires:
-			var names: Array = tech.requires.map(func(p): return techs[p].name)
-			hint += "\n선행 기술  ·  " + ", ".join(names)
-		if tech.unlocks: hint += "\n\n" + "\n".join(tech.unlocks)
-		Art.hint(b,tech.name+"  ·  "+status,hint)
+			var names: Array = tech.requires.map(func(p): return tr(techs[p].name))
+			hint += tr("\n선행 기술  ·  ") + ", ".join(names)
+		if tech.unlocks: hint += "\n\n" + "\n".join(tech.unlocks.map(func(t): return tr(t)))
+		Art.hint(b,tr(tech.name)+"  ·  "+tr(status),hint)
 		b.pressed.connect(select_node.bind(id))
 		add_child(b)
 		nodes[id] = b
-	custom_minimum_size.y = (tiers.size()-1)*STEP+HEIGHT
+	for tier in tiers: custom_minimum_size.y = maxf(custom_minimum_size.y,tier.size()*(HEIGHT+6))
 	resized.connect(arrange)
 	arrange()
 	select_node(target)
@@ -63,11 +66,11 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 func arrange():
 	for level in tiers.size():
 		var ids: Array = tiers[level]
-		var spacing := minf(74.0,size.x/ids.size())
+		var step := size.x/tiers.size()
 		for i in ids.size():
 			var b: Button = nodes[ids[i]]
-			b.size = Vector2(maxf(0,spacing-4),HEIGHT)
-			b.position = Vector2((size.x-ids.size()*spacing)/2+i*spacing+2,level*STEP).round()
+			b.size = Vector2(maxf(0,step-27),HEIGHT)
+			b.position = Vector2(level*step+12,(size.y-ids.size()*(HEIGHT+6))/2+i*(HEIGHT+6)).round()
 	queue_redraw()
 
 func trace(id: String):
@@ -93,12 +96,13 @@ func _draw():
 				if (path.has(id) or parent == focus_id) != highlighted: continue
 				var a: Rect2 = nodes[parent].get_rect()
 				var b: Rect2 = nodes[id].get_rect()
-				var start := Vector2(a.get_center().x,a.end.y)
-				var end := Vector2(b.get_center().x,b.position.y)
-				var points := PackedVector2Array([start])
+				var start := Vector2(a.end.x,a.get_center().y)
+				var end := Vector2(b.position.x,b.get_center().y)
+				var points := PackedVector2Array([start,start+Vector2(13,0)])
 				if depths[id] > depths[parent]+1:
-					var side := 2.0 if start.x < size.x/2 else size.x-2.0
-					points.append_array(PackedVector2Array([start+Vector2(0,8),Vector2(side,start.y+8),Vector2(side,end.y-9),end-Vector2(0,9)]))
+					var side := 1.0 if start.y < size.y/2 else size.y-1
+					points.append_array(PackedVector2Array([Vector2(start.x+13,side),Vector2(end.x-13,side)]))
+				points.append(end-Vector2(13,0))
 				points.append(end)
 				var color := Art.MINT if parent in known else Art.GOLD
 				draw_polyline(points,color if highlighted else Color("36515a"),2 if highlighted else 1,true)

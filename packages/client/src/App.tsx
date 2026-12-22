@@ -1,3 +1,4 @@
+import { DetailLinkIcon } from './ui/DetailLinkIcon';
 import { withViewTransition } from './ui/viewTransition';
 import { Button as UIButton, Input as UIInput } from './ui/controls';
 import { t as uiCopy } from './i18n';
@@ -14,13 +15,21 @@ import { ResearchPanel } from './views/ResearchPanel';
 import type { PopRequest } from './views/PopTable';
 import { eventDestination } from './eventDestination';
 import { NumericValue } from './NumericValue';
+import { PeopleIndicators } from './views/PeopleIndicators';
 import { taxCollectionRatio } from './systemMetrics';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import {
   Menu,
+  LayoutPanelLeft,
+  X,
+  FolderOpen,
+  FilePlus2,
+  Save,
+  Sun,
   Moon,
   Pause,
+  Play,
   SkipForward,
   Map,
   HardHat,
@@ -75,26 +84,35 @@ function Popover({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    trigger.current?.focus();
+  }, []);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    ref.current?.querySelector<HTMLButtonElement>('.popover-panel button:enabled')?.focus();
+    const dismissOutside = (e: Event) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') close();
     };
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, close]);
   return (
     <div className={`popover ${className}`} ref={ref}>
       <UIButton
         className="icon-btn"
-        aria-haspopup="true"
+        ref={trigger}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
         data-help={label}
@@ -104,7 +122,7 @@ function Popover({
       </UIButton>
       {open && (
         <div className="popover-panel" role="dialog" aria-label={label}>
-          {children(() => setOpen(false))}
+          {children(close)}
         </div>
       )}
     </div>
@@ -120,7 +138,7 @@ export function App() {
   );
   const [langChosen, setLangChosen] = useState(hasStoredLang);
   const [opened, setOpened] = useState<WindowId[]>(['map']);
-  const [revealRequest, setRevealRequest] = useState(0);
+  const [layoutReset, setLayoutReset] = useState(0);
   const [screenRequest, setScreenRequest] = useState<ScreenRequest | null>(null);
   const openLinkedWindow = useCallback((route: ScreenRoute) => {
     trace('window', { id: route.kind, action: 'open' });
@@ -138,7 +156,6 @@ export function App() {
   const showWindow = useCallback((id: WindowId) => {
     trace('window', { id, action: 'open' });
     setOpened((current) => (id === 'map' ? current : [...current.filter((w) => w !== id), id]));
-    setRevealRequest((v) => v + 1);
   }, []);
   const [popRequest, setPopRequest] = useState<PopRequest | null>(null);
   const [buildingRequest, setBuildingRequest] = useState<{ id: number; sequence: number } | null>(null);
@@ -178,11 +195,14 @@ export function App() {
     }
   }, [theme]);
 
-  // 단축키: Space 재생/정지, 1~4 속도 (입력 칸에 글을 쓰는 중에는 무시)
+  // 단축키: Space 재생/정지, 1~5 속도 (입력 칸에 글을 쓰는 중에는 무시)
   const lastSpeed = useRef(SPEEDS[0].tps);
   if (game.speed > 0) lastSpeed.current = game.speed;
   const gameRef = useRef(game);
   gameRef.current = game;
+  const togglePlayback = useCallback(() => {
+    gameRef.current.setSpeed(gameRef.current.speed > 0 ? 0 : lastSpeed.current);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -193,17 +213,18 @@ export function App() {
         (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))
       )
         return;
-      if (t?.closest('button, a, [role=button], [tabindex]')) return;
+      if (t?.closest('button, a, [role=button], [tabindex]') && !t.closest('.time-controls [aria-keyshortcuts]'))
+        return;
       if (e.code === 'Space') {
         e.preventDefault();
-        gameRef.current.setSpeed(gameRef.current.speed > 0 ? 0 : lastSpeed.current);
+        if (!e.repeat) togglePlayback();
       } else if (/^[1-5]$/.test(e.key)) {
         gameRef.current.setSpeed(SPEEDS[Number(e.key) - 1].tps);
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [togglePlayback]);
 
   if (!langChosen)
     return (
@@ -267,6 +288,8 @@ export function App() {
   const unread = unreadNewsCount(world, game.lastReadTick);
   const [datePart, timePart] = dateParts(world.tick, game.hour);
   const running = game.speed > 0;
+  const playbackLabel = running ? T.pause : T.resumeTime;
+  const pauseEvent = game.pauseReason.event;
 
   return (
     <div className="app">
@@ -289,6 +312,7 @@ export function App() {
 
         {me && (
           <div className="ledger">
+            <PeopleIndicators metrics={world.metrics} kingdomId={me.kingdomId} />
             <UIButton
               className={`chip loan-chip ${debtRatio >= 1 ? 'bad' : debtRatio >= 0.7 ? 'warn' : ''}`}
               onClick={() => openLinkedWindow({ kind: 'state', tab: 'budget' })}
@@ -321,23 +345,24 @@ export function App() {
         )}
 
         <div className="controls">
-          <div className="segmented" role="group" aria-label={T.speedGroup}>
+          <div className="segmented time-controls" role="group" aria-label={T.speedGroup}>
             <UIButton
               className="seg-play"
-              aria-pressed={!running}
-              aria-label={T.pause}
-              data-help={T.pause}
-              onClick={() => game.setSpeed(0)}
+              aria-label={playbackLabel}
+              aria-keyshortcuts="Space"
+              data-help={playbackLabel}
+              onClick={togglePlayback}
             >
-              <Pause size={16} strokeWidth={2.4} aria-hidden="true" />
+              {running ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </UIButton>
-            {SPEEDS.map((s) => (
+            {SPEEDS.map((s, index) => (
               <UIButton
                 key={s.tps}
                 aria-pressed={game.speed === s.tps}
                 onClick={() => game.setSpeed(s.tps)}
-                data-help={`${s.label} (${SPEEDS.indexOf(s) + 1})`}
-                aria-label={`${s.label} (${SPEEDS.indexOf(s) + 1})`}
+                data-help={`${s.label} (${index + 1})`}
+                aria-keyshortcuts={String(index + 1)}
+                aria-label={`${s.label} (${index + 1})`}
               >
                 {s.label}
               </UIButton>
@@ -347,34 +372,10 @@ export function App() {
             </UIButton>
           </div>
 
-          <div className="segmented">
-            <UIButton onClick={() => game.runUntilYearEnd(game.speed || 4 * BASE_TPS)}>▸ {T.yearEnd}</UIButton>
-            <Popover label={T.destination} button={<>▾</>}>
-              {(close) => (
-                <UIButton
-                  onClick={() => {
-                    game.runUntilYearEnd(game.speed || 4 * BASE_TPS);
-                    close();
-                  }}
-                >
-                  {T.yearEnd}
-                </UIButton>
-              )}
-            </Popover>
-          </div>
-          {!running && (
-            <UIButton
-              className="pause-reason"
-              onClick={() => {
-                if (game.pauseReason.event) openEvent(game.pauseReason.event);
-              }}
-              disabled={!game.pauseReason.event}
-            >
-              {game.pauseReason.kind === 'danger'
-                ? T.reasonDanger
-                : game.pauseReason.kind === 'yearEnd'
-                  ? `${T.reasonReached} · ${T.yearEnd}`
-                  : T.pause}
+          {!running && pauseEvent && (
+            <UIButton className="pause-reason" data-help={eventText(pauseEvent)} onClick={() => openEvent(pauseEvent)}>
+              {game.pauseReason.kind === 'danger' ? T.reasonDanger : T.reasonResearch}
+              <DetailLinkIcon />
             </UIButton>
           )}
           <UIButton
@@ -401,7 +402,7 @@ export function App() {
                     close();
                   }}
                 >
-                  {T.save}
+                  <Save size={16} aria-hidden="true" /> {T.save}
                 </UIButton>
                 <UIButton
                   onClick={() => {
@@ -409,7 +410,7 @@ export function App() {
                     close();
                   }}
                 >
-                  {T.load}
+                  <FolderOpen size={16} aria-hidden="true" /> {T.load}
                 </UIButton>
                 <UIButton
                   onClick={() => {
@@ -419,7 +420,15 @@ export function App() {
                     close();
                   }}
                 >
-                  {T.newGame}
+                  <FilePlus2 size={16} aria-hidden="true" /> {T.newGame}
+                </UIButton>
+                <UIButton
+                  onClick={() => {
+                    setLayoutReset((n) => n + 1);
+                    close();
+                  }}
+                >
+                  <LayoutPanelLeft size={16} aria-hidden="true" /> {T.resetLayout}
                 </UIButton>
                 <hr />
                 <label className="check">
@@ -441,11 +450,11 @@ export function App() {
                 >
                   {theme === 'dark' ? (
                     <>
-                      <Sprite name="sun" size={24} /> {T.dayTheme}
+                      <Sun size={16} aria-hidden="true" /> {T.dayTheme}
                     </>
                   ) : (
                     <>
-                      <Moon size={14} aria-hidden="true" /> {T.nightTheme}
+                      <Moon size={16} aria-hidden="true" /> {T.nightTheme}
                     </>
                   )}
                 </UIButton>
@@ -470,6 +479,7 @@ export function App() {
       <WindowWorkspace
         opened={opened}
         onOpened={setOpened}
+        layoutReset={layoutReset}
         windows={[
           {
             id: 'map',
@@ -481,11 +491,11 @@ export function App() {
             [
               { id: 'region', title: T.system.region, icon: <Users size={18} /> },
               { id: 'market', title: T.market, icon: <Package size={18} /> },
-              { id: 'state', title: T.stateTitle, icon: <Landmark size={18} /> },
-              { id: 'research', title: T.research, icon: <FlaskConical size={18} /> },
-              { id: 'construction', title: T.construct, icon: <HardHat size={18} /> },
               { id: 'trends', title: uiCopy().screenText['statistics'], icon: <ChartNoAxesCombined size={18} /> },
               { id: 'news', title: T.news, icon: <Bell size={18} />, badge: unread },
+              { id: 'state', title: T.stateTitle, icon: <Landmark size={18} /> },
+              { id: 'construction', title: T.construct, icon: <HardHat size={18} /> },
+              { id: 'research', title: T.research, icon: <FlaskConical size={18} /> },
             ] as const
           ).map((w) => ({
             ...w,
@@ -504,23 +514,34 @@ export function App() {
       />
 
       <div className="toasts" aria-live="polite">
-        {game.toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            {t.regionId ? (
+        {game.toasts.map((toast) => {
+          const { event, id, kind } = toast;
+          const message = eventText(toast);
+          return (
+            <div key={id} className={`toast ${kind}`}>
+              {event && eventDestination(world, event) ? (
+                <UIButton
+                  className="event-link"
+                  onClick={() => {
+                    openEvent(event);
+                    game.dismissToast(id);
+                  }}
+                >
+                  {message} <DetailLinkIcon />
+                </UIButton>
+              ) : (
+                <span>{message}</span>
+              )}
               <UIButton
-                className="event-link"
-                onClick={() => {
-                  selectRegion(t.regionId!);
-                  game.dismissToast(t.id);
-                }}
+                className="toast-close icon-btn"
+                aria-label={T.screenText.close}
+                onClick={() => game.dismissToast(id)}
               >
-                {eventText(t)} ↗
+                <X size={14} aria-hidden="true" />
               </UIButton>
-            ) : (
-              eventText(t)
-            )}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

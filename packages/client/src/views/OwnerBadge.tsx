@@ -1,5 +1,6 @@
 import type { Company, World } from '@econ/sim';
-import { Crown, BriefcaseBusiness, Star } from 'lucide-react';
+import { Crown, BriefcaseBusiness } from 'lucide-react';
+import { PlayerMark } from './PlayerMark';
 import { companyName, useT, useLang } from '../i18n';
 
 export function OwnerBadge({ company, world }: { company?: Company; world: World }) {
@@ -20,7 +21,7 @@ export function OwnerBadge({ company, world }: { company?: Company; world: World
     >
       <Icon size={14} aria-hidden="true" />
       <span>{display}</span>
-      {company.isPlayer && <Star size={11} fill="currentColor" aria-hidden="true" />}
+      {company.isPlayer && <PlayerMark />}
     </span>
   );
 }

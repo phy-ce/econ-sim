@@ -1,4 +1,5 @@
-import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus} from '../../sim/src/index.ts'
+import {buildingTier} from '../../sim/src/data.ts'
+import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus,companyNameEn} from '../../sim/src/index.ts'
 import {kingdomLiteracy} from '../../sim/src/finance.ts'
 import {production,workplace} from './workplace.mjs'
 import {materialsPerLevel} from '../../sim/src/production.ts'
@@ -9,6 +10,8 @@ import {eventDestination} from '../../client/src/eventDestination.ts'
 import {trends} from './trends.mjs'
 import {ownershipPeople,ownerUnitStats,usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
 import {CLASS_DEFS} from '../../sim/src/index.ts'
+import {ALLOCATION_SUPPORT} from '../../sim/src/allocation.ts'
+import {DEFAULT_ALLOCATION} from '../../sim/src/types.ts'
 
 function ownershipGroups(w,b){
   const groups=new Map()
@@ -46,7 +49,8 @@ export function buildForecast(w,region,type,levels){
 export function catalogue(w,me){
   const slots=MAX_CONCURRENT_CONSTRUCTIONS-w.constructions.filter(j=>j.companyId===me.id).length
   const office=hasBuilder(w,me)
-  const available=BUILDING_TYPES.filter(t=>canBuildType(me,t)).map(t=>{
+  const buildable=BUILDING_TYPES.filter(t=>!w.config.atlasTiers||t.id!==TRADING_POST)
+  const available=buildable.filter(t=>canBuildType(me,t)).map(t=>{
     const escrow=t.id===TRADING_POST?tradeEscrowPerLevel():0
     const capacity={}
     for(const r of w.regions){
@@ -59,7 +63,7 @@ export function catalogue(w,me){
         const free=landFree(w,r.id,t.land)
         if(free<max)binding='남은 건설 부지'
         max=Math.min(max,free)
-        if(max<1)reason='건설 부지 부족'
+        if(max<1)reason=t.land==='forest'?'산림 부족':'건설 부지 부족'
       }
       if(t.deposit&&max>0){
         const free=depositFree(w,r.id,t.deposit)
@@ -73,13 +77,14 @@ export function catalogue(w,me){
         max=Math.min(max,funded)
         if(max<1)reason='무역소 예치금 부족'
       }
+      if(t.id==='harbor'&&!r.tradeLinks?.port){max=0;reason='항구 적합지 필요'}
       capacity[r.id]={max:Math.max(0,Math.floor(max)),reason,binding:reason||binding}
     }
-    return {id:t.id,name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
+    return {id:t.id,products:Object.keys(availableMethods(me,t.id)[0].outputs),name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
   })
-  const locked=BUILDING_TYPES.filter(t=>!t.auto&&(!t.stateOnly||me.state)&&!canBuildType(me,t))
+  const locked=buildable.filter(t=>!t.auto&&(!t.stateOnly||me.state)&&!canBuildType(me,t))
   return available.concat(locked.map(t=>({
-    id:t.id,name:t.name+' · 연구 필요',
+    id:t.id,products:Object.keys(t.methods[0].outputs),name:t.name+' · 연구 필요',
     options:[...new Set(t.methods.map(m=>m.tech))].map(id=>({id,name:TECH_BY_ID[id].name}))
   })))
 }
@@ -100,20 +105,21 @@ function facilityActions(w,me,b,buildings){
 export function industry(w,regionId,buildingId,buildings){
   const me=playerCompany(w)
   const local=w.buildings.filter(b=>b.regionId===regionId)
-  const mine=b=>b.companyId===me.id&&!BUILDING_BY_ID[b.typeId].auto
+  const auto=b=>BUILDING_BY_ID[b.typeId].auto||(w.config.atlasTiers&&b.typeId===TRADING_POST)
+  const mine=b=>!auto(b)&&b.companyId===me.id&&!BUILDING_BY_ID[b.typeId].auto
   local.sort((a,b)=>Number(mine(b))-Number(mine(a)))
-  const list=local.map(b=>({id:b.id,type:b.typeId,name:BUILDING_BY_ID[b.typeId].name,level:b.level,
-    owner:mine(b)?'왕실':BUILDING_BY_ID[b.typeId].auto?'자동':b.stateOwned?'국영':'민간'}))
+  const list=local.map(b=>({tier:buildingTier(b.typeId,b.methodId),id:b.id,type:b.typeId,name:BUILDING_BY_ID[b.typeId].name,level:b.level,
+    owner:mine(b)?'왕실':auto(b)?'자동':b.stateOwned?'국영':'민간'}))
   const b=local.find(b=>b.id===buildingId)??local[0]
   if(!b)return {regionId,list}
   const holdings=isOwnerBuilding(b.typeId)?holdingsOf(w,b).map(({building:h,kind,share})=>({
     id:h.id,regionId:h.regionId,name:BUILDING_BY_ID[h.typeId].name,kind,share
   })):null
   const methods=BUILDING_BY_ID[b.typeId].methods.map(m=>({
-    id:m.id,name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
+    id:m.id,tier:buildingTier(b.typeId,m.id),workers:m.workers,products:Object.entries(m.outputs).map(([id,quantity])=>({name:GOODS[id].name,quantity})),name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
   }))
   return {regionId,list,id:b.id,holdings,holders:holdings?ownershipGroups(w,b):null,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
-    editable:mine(b),methods,method:b.methodId,econ:buildingEcon(w,b),utilization:b.utilization,
+    tier:buildingTier(b.typeId,b.methodId),editable:mine(b),methods,method:b.methodId,econ:buildingEcon(w,b),utilization:b.utilization,
     actions:mine(b)?facilityActions(w,me,b,buildings??catalogue(w,me)):null,
     production:production(w,b),workers:workplace(w,b.id)}
 }
@@ -122,10 +128,13 @@ const laws={poll:'인두세',income:'소득세',upper:'투자법 · 전문가까
 export const technologies=TECHS.map(({id,name,cost,requires})=>{
   const u=unlocksOf(id)
   const unlocks=[...u.buildings.map(b=>BUILDING_BY_ID[b].name+' 건설'),
-    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].name+' · '+getMethod(m.typeId,m.methodId).name),
+    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].name+` T${buildingTier(m.typeId,m.methodId)} · `+getMethod(m.typeId,m.methodId).name),
     ...u.policies.map(p=>laws[p]??p)]
   const icons=[...u.buildings.map(b=>'b-'+b),...u.methods.map(m=>'b-'+m.typeId),...u.policies.map(()=>'ev-seize')]
-  return {id,name,cost,requires,unlocks,icons}
+  const unlocksEn=[...u.buildings.map(b=>'Build '+BUILDING_BY_ID[b].nameEn),
+    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].nameEn+' · '+getMethod(m.typeId,m.methodId).nameEn),
+    ...u.policies.map(p=>({poll:'Poll tax',income:'Income tax',upper:'Investment · Professionals',middle:'Investment · Technicians',lower:'Investment · All workers'})[p]??p)]
+  return {id,name,cost,requires,unlocks,unlocksEn,icons}
 })
 
 // Only compute the open page, especially the five-level budget preview.
@@ -142,7 +151,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const local=id=>privateIds.has(id)
       const total=match=>entries?.filter(e=>match(e.companyId)).reduce((n,e)=>n+e.points,0)??null
       const jobs=match=>w.constructions.filter(j=>match(j.companyId)).map(j=>({
-        id:j.id,type:j.typeId,name:BUILDING_BY_ID[j.typeId].name,region:j.regionId,levels:j.levels??1,
+        demolition:!!j.demolition,upgrade:!!j.upgrade,id:j.id,type:j.typeId,name:BUILDING_BY_ID[j.typeId].name,region:j.regionId,levels:j.levels??1,
         progress:j.points/j.required,spent:j.spent,escrow:j.escrow??0,paused:!!j.paused,
         days:j.ticksElapsed,points:j.points,required:j.required,target:j.targetBuildingId,
         dailyLimit:MAX_POINTS_PER_LEVEL_DAY*(j.levels??1),
@@ -172,7 +181,10 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
           })).filter(row=>row.points!==0)
         }
       }
-      return {...laws,tick:w.tick,lawDays:TUNE.lawDays}
+      const k=w.kingdoms.find(k=>k.id===me.kingdomId)
+      const allocation={current:k.allocationLaw??DEFAULT_ALLOCATION,pending:k.lawChange?.allocation,
+        classes:Object.entries(ALLOCATION_SUPPORT).map(([id,points])=>({name:CLASS_DEFS[id].name,points}))}
+      return {...laws,allocation,tick:w.tick,lawDays:TUNE.lawDays}
     }
     case 'news': {
       if(news.companyId!=null){
@@ -182,7 +194,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
           id:b.id,region:b.regionId,level:b.level,active:b.active,
           name:w.regions.find(r=>r.id===b.regionId).name+' · '+BUILDING_BY_ID[b.typeId].name
         }))
-        return {company:{id:c.id,name:c.name,kingdom:w.kingdoms.find(k=>k.id===c.kingdomId).name,
+        return {company:{id:c.id,name:c.name,nameEn:companyNameEn(c),kingdom:w.kingdoms.find(k=>k.id===c.kingdomId).name,
           state:c.state,cash:c.cash,debt:c.debt,profit:c.lastWeekProfit,facilities}}
       }
       const mine=ownNewsFilter(w)
@@ -194,7 +206,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const category=news.category||'all'
       const matching=[]
       for(const e of w.events){
-        if(!filters[news.filter](e)||(term&&!normalize(e.text).includes(term)))continue
+        if(!filters[news.filter](e)||(term&&!normalize(e.text).includes(term)&&!normalize(e.textEn??'').includes(term)))continue
         if(category!=='all'){
           const link=eventDestination(w,e)
           const key=link?.tab??link?.kind??'other'
@@ -204,7 +216,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       }
       return {tick:w.tick,filter:news.filter,category,query,total:matching.length,unread:w.events.filter(unread).length,
         events:matching.slice(-news.limit).reverse().map(e=>({
-          tick:e.tick,text:e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
+          tick:e.tick,text:e.text,textEn:e.textEn||e.text,kind:e.kind,unread:unread(e),destination:eventDestination(w,e)
         }))}
     }
   }

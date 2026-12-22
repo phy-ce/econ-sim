@@ -71,8 +71,10 @@ func present(title: String, text: String, at: Vector2):
 	card.scale = Vector2.ONE*density
 	var width := minf(292,viewport.x/density-20)
 	for label in [heading,copy]: label.size.x = width-26
-	heading.text = title
-	copy.text = text
+	var parts := title.split("  ·  ")
+	for i in parts.size(): parts[i] = tr(parts[i])
+	heading.text = "  ·  ".join(parts)
+	copy.text = tr(text)
 	card.size = Vector2(width,0)
 	card.show()
 	anchor = at
@@ -85,6 +87,10 @@ func position_card():
 	var gap := 18*card.scale.y
 	var x := clampf(anchor.x-extent.x/2,8,maxf(8,viewport.x-extent.x-8))
 	var y := anchor.y+gap
+	if is_instance_valid(target) and target.has_meta("hotkey") and not over_map:
+		var button_rect := target.get_global_rect()
+		x = maxf(8,button_rect.end.x-164*card.scale.x-extent.x)
+		y = button_rect.get_center().y-extent.y*0.5
 	if y+extent.y > viewport.y-8: y = anchor.y-extent.y-gap
 	card.position = Vector2(x,clampf(y,8,maxf(8,viewport.y-extent.y-8))).round()
 

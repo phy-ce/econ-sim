@@ -4,6 +4,9 @@ import { ownershipPeople, ownerUnitStats, shareLabel } from '../src/ownershipPor
 describe('ownership portfolios', () => {
   it('keeps tiny positive shares visible without enlarging their ratio', () => {
     expect(shareLabel(0.000001)).toBe('<0.01%');
+    expect(shareLabel(19999 / 20000)).toBe('>99.99%');
+    expect(shareLabel(1)).toBe('100.00%');
+    expect(shareLabel(0.9999)).toBe('99.99%');
     expect(shareLabel(0.125)).toBe('12.50%');
     expect(shareLabel(0)).toBe('0.00%');
   });

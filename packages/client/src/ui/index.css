@@ -68,5 +68,6 @@
 @import '../views/building-metric-bars.css';
 @import './components.css';
 @import './runtime.css';
+@import '../views/people-indicators.css';
 
 @import './view-transition.css';

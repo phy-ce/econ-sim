@@ -3,8 +3,9 @@ extends Node2D
 const MASK = preload("res://regions.png")
 var mask := MASK.get_image()
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://atlas.json"))
-var surface := ShaderMaterial.new()
-var paths: Array[Curve2D] = []
+var visible_paths: Array[Curve2D] = []
+var freight_days := 0.0
+var manifest := preload("res://route_panel.gd").new()
 const Trade = preload("res://trade_hint.gd")
 var route_index := -1
 var route_point := Vector2.INF
@@ -13,6 +14,10 @@ var center := Vector2(800, 520)
 var origin := Vector2(400, 220)
 var zoom := 1.0
 var factor := 1.0
+var options := preload("res://map_options.gd").new()
+var countries := false
+var trade_data := {}
+var trade_state := {}
 var mode := 0
 var chosen := 0
 var previous_views: Array[Dictionary] = []
@@ -22,7 +27,6 @@ var dragging := false
 var down := Vector2.ZERO
 var browser
 var callback
-var time := 0.0
 var projects := {}
 var speed := 0
 var clock_panel := preload("res://time_controls.gd").new()
@@ -31,28 +35,38 @@ var help := preload("res://help.gd").new()
 var details := preload("res://region_panel.gd").new()
 var management := preload("res://management.gd").new()
 
-var land := Sprite2D.new()
+var terrain := preload("res://terrain_view.gd").new()
+var projected := PackedVector2Array()
+
+func install_terrain():
+	terrain.build(data,mask)
+	var language = preload("res://language.gd")
+	if language.english:
+		for city in data.cities:
+			language.english.add_message(city.name,city.nameEn)
 
 func _ready():
-	land.texture = preload("res://landscape.webp")
-	land.centered = false
-	land.position = -origin
-	land.scale = Vector2(mask.get_size()) / land.texture.get_size()
-	land.z_index = -1
-	surface.shader = preload("res://map.gdshader")
-	surface.set_shader_parameter("areas", MASK)
-	land.material = surface
-	add_child(land)
+	add_child(terrain)
 	update_routes()
 	if OS.has_feature("web"):
 		add_child(clock_panel)
 		clock_panel.requested.connect(change_time)
 		add_child(hud)
 		hud.install_shortcuts(management)
+		hud.add_child(options)
+		options.changed.connect(refresh)
+		options.switch_scope.connect(func(n):
+			manifest.dismiss()
+			countries = n
+			chosen = 0
+			sync_trade()
+			refresh())
+		options.build.connect(func(id): command(["order",JSON.stringify({"type":"build","typeId":id,"levels":1})]))
 		help.key = hud.slots.help
 		help.map_hint = trade_hint
 		add_child(help)
 		hud.action.connect(command)
+		install_terrain()
 		hud.install_cities(data.cities)
 		hud.add_child(details)
 		hud.move_child(details,hud.slots.notice.get_index())
@@ -63,6 +77,10 @@ func _ready():
 		details.households.requested.connect(func(id): browser.atlasPopulation(id))
 		hud.add_child(management)
 		hud.move_child(management,hud.slots.notice.get_index())
+		hud.add_child(manifest)
+		manifest.visibility_changed.connect(sync_route_focus)
+		manifest.direction_changed.connect(sync_route_focus)
+		hud.move_child(manifest,hud.slots.notice.get_index())
 		management.action.connect(command)
 		management.page_requested.connect(func(page):
 			browser.atlasPage(page)
@@ -70,6 +88,8 @@ func _ready():
 		browser = JavaScriptBridge.get_interface("window")
 		callback = JavaScriptBridge.create_callback(command)
 		browser.atlasInit(JSON.stringify(data),callback)
+	else:
+		install_terrain()
 	get_viewport().size_changed.connect(resize_hud)
 	resize_hud()
 
@@ -79,7 +99,39 @@ func resize_hud():
 	if size.x <= 0 or size.y <= 0: return
 	if browser:
 		browser.atlasLayout(JSON.stringify(hud.layout(size,float(browser.innerWidth),clock_panel)))
+		if manifest.visible: manifest.place(hud.density)
 	refresh()
+
+func sync_options():
+	options.sync(mode,countries,details.state,chosen,hud.density,terrain.ground,details.locked)
+	options.visible = options.visible and not management.visible
+
+func sync_trade():
+	trade_data = data
+	trade_state = details.state
+	if not countries or not details.state.has("national"): return
+	var n: Dictionary = details.state.national
+	trade_data = {"cities":[],"routes":n.routes}
+	for c in data.cities: trade_data.cities.append({"name":c.kingdom})
+	trade_state = {"regions":n.regions,"transit":n.transit,"ocean":details.state.ocean,"goods":details.state.goods,"countries":true}
+
+func national_paths():
+	visible_paths.clear()
+	for route in trade_data.routes:
+		var path := Curve2D.new()
+		var a := to_local(projected[int(route.a)-1])
+		if route.b:
+			var b := to_local(projected[int(route.b)-1])
+			var offset := (b-a).orthogonal().normalized()*32/zoom
+			for j in 25:
+				var t := j/24.0
+				path.add_point(a.lerp(b,t)+offset*sin(PI*t))
+		else:
+			path.add_point(a+Vector2(29,-8)/zoom)
+		visible_paths.append(path)
+
+func route_at(screen: Vector2) -> int:
+	return Trade.nearest(visible_paths,to_local(screen),(8.0+3.0*sqrt(factor))/zoom)
 
 func trade_hint(screen: Vector2) -> Array:
 	if mode != 2 or dragging: return []
@@ -87,58 +139,87 @@ func trade_hint(screen: Vector2) -> Array:
 	if route_point != point or route_zoom != zoom:
 		route_point = point
 		route_zoom = zoom
-		route_index = Trade.nearest(paths,point,10.0/zoom)
-	if route_index < 0: return []
-	return Trade.describe(data.routes[route_index],data.cities,details.state)
+		route_index = route_at(screen)
+	if route_index < 0 or route_index == manifest.index: return []
+	return Trade.describe(trade_data.routes[route_index],trade_data.cities,trade_state)
 
 func update_routes():
+	countries = false
+	sync_trade()
+	manifest.dismiss()
 	route_point = Vector2.INF
 	route_index = -1
-	paths.clear()
 	var realms := PackedInt32Array()
 	for city in data.cities: realms.append(int(city.realm))
-	surface.set_shader_parameter("realms",realms)
-	for route in data.routes:
-		var path := Curve2D.new()
-		for point in route.points:
-			path.add_point(Vector2(point[0],point[1]))
-		paths.append(path)
+	realms.resize(16)
+	terrain.ground.set_shader_parameter("districts",ImageTexture.create_from_image(mask))
+	terrain.ground.set_shader_parameter("id_scale",255.0/float(data.get("maskStep",30)))
+	terrain.ground.set_shader_parameter("kingdoms",realms)
+
+
+func sync_route_focus():
+	var ids := Vector2.ZERO
+	if manifest.visible and manifest.index >= 0:
+		var route: Dictionary = trade_data.routes[manifest.index]
+		ids = Vector2(route.a,route.b) if manifest.origin==0 else Vector2(route.b,route.a)
+	terrain.ground.set_shader_parameter("route_ends",ids)
+	for city in data.cities:
+		var label: Button = hud.slots.get("city%d" % city.id)
+		if not label: continue
+		if city.id==ids.x or city.id==ids.y:
+			label.add_theme_color_override("font_color",manifest.SOURCE if city.id==ids.x else manifest.DESTINATION)
+		else: label.remove_theme_color_override("font_color")
+	queue_redraw()
+
 func sync_panels():
+	if mode != 2 or chosen != 0 or management.visible: manifest.dismiss()
 	var compact := get_viewport_rect().size.x / hud.density < 810
 	details.visible = chosen != 0 and not (compact and management.visible)
 	details.resize_panel()
-	hud.slots.manage.set_pressed_no_signal(management.visible)
 	for key in hud.shortcuts:
 		hud.shortcuts[key].set_pressed_no_signal(management.visible and management.page == key)
+	sync_options()
+	hud.legend.countries = countries
 	hud.legend.sync(mode,chosen == 0 and not management.visible)
 
-func refresh(pivot := Vector2.INF):
+func refresh():
 	var size := get_viewport_rect().size
 	if size.x == 0 or size.y == 0: return
 	var bounds := Vector2(mask.get_size())
 	zoom = maxf(minf(size.x/1580.,size.y/1020.),maxf(size.x/bounds.x,size.y/bounds.y))*factor
-	if pivot.is_finite():
-		# Keep the world point under the pointer fixed before clamping to the map.
-		center = to_local(pivot)-(pivot-size*0.5)/zoom
 	var half := size/(2.*zoom)
 	center = center.clamp(half-origin,bounds-half-origin)
 	scale = Vector2.ONE*zoom
 	position = size*.5-center*zoom
-	surface.set_shader_parameter("mode",mode)
-	surface.set_shader_parameter("chosen",float(chosen))
-	surface.set_shader_parameter("hover",float(hover))
-	surface.set_shader_parameter("step_uv",Vector2.ONE/bounds*1.5/zoom)
+	terrain.routes_layer.visible = mode==2 and not countries
+	projected.clear()
+	terrain.place(center,size,factor)
+	projected = terrain.screen_points.duplicate()
+	terrain.ground.set_shader_parameter("layer_mode",mode)
+	terrain.ground.set_shader_parameter("selected",chosen)
+	terrain.ground.set_shader_parameter("hovered",hover)
+	route_point = Vector2.INF
+	route_index = -1
+	if mode==2 and countries: national_paths()
+	elif mode==2: visible_paths = terrain.project_roads(position,zoom)
+	else: visible_paths.clear()
 	if browser:
 		hud.sync(mode, factor, int(data.seed))
 		details.select_region(chosen,data.cities,hud.density,mode == 2)
 		management.place(hud.density)
 		sync_panels()
-		var labels := hud.place_cities(data.cities,position,zoom,size,chosen,hover)
+		sync_route_focus()
+		hud.legend.heading = terrain.yaw
+		hud.legend.queue_redraw()
+		hud.countries = countries
+		var labels := hud.place_cities(data.cities,position,zoom,size,chosen,hover,projected)
 		browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
 
 func magnify(amount:float,pivot:Vector2):
+	var delta := pivot-get_viewport_rect().size*.5
+	center += terrain.pan(delta)*(1.0-factor/clampf(factor*amount,1.,4.))
 	factor = clampf(factor*amount,1.,4.)
-	refresh(pivot)
+	refresh()
 
 func change_time(rate: int):
 	speed = maxi(rate, 0)
@@ -148,7 +229,7 @@ func change_time(rate: int):
 		browser.atlasDispatch(JSON.stringify({"type":"stepOnce"}))
 
 func map_view() -> Dictionary:
-	return {"chosen":chosen,"center":center,"factor":factor,"mode":mode,"detail":details.navigation_state()}
+	return {"chosen":chosen,"center":center,"factor":factor,"mode":mode,"countries":countries,"detail":details.navigation_state(),"yaw":terrain.yaw,"pitch":terrain.pitch}
 
 func sync_navigation():
 	details.back.visible = not previous_views.is_empty() and previous_views.back().chosen != 0
@@ -176,12 +257,43 @@ func navigate(forward: bool):
 	center = view.center
 	factor = view.factor
 	mode = view.mode
+	manifest.dismiss()
+	countries = mode==2 and view.get("countries",false)
+	sync_trade()
+	terrain.yaw = view.yaw
+	terrain.pitch = view.pitch
 	sync_navigation()
 	refresh()
 	if chosen: details.restore_navigation(view.detail)
 
 func command(args:Array):
 	match str(args[0]):
+		"language":
+			var code := "ko" if TranslationServer.get_locale() == "en" else "en"
+			hud.set_language(code)
+			browser.atlasLanguage(code)
+			hud.install_cities(data.cities)
+			manifest.render(trade_data,trade_state,hud.density)
+			details.refresh_location()
+			details.render()
+			if details.tab == 1:
+				details.chart.refresh()
+				if not details.chart.trade.is_empty(): details.show_quote(details.chart.trade)
+			elif details.tab == 2:
+				details.households.render()
+			elif details.tab == 3 and not details.industry.current.is_empty():
+				details.industry.update_view(details.industry.current,data.cities)
+			management.refresh_language()
+			browser.atlasDate(clock_panel.set_calendar(clock_panel.last_tick,clock_panel.last_hour))
+			if details.state.has("cash"):
+				browser.atlasDisplay(speed,clock_panel.set_treasury(details.state.name,details.state.cash))
+			refresh()
+			help.dismiss()
+			return
+		"researchRequired":
+			help.dismiss()
+			management.require_research()
+			return
 		"shortcut":
 			if not management.locked:
 				if management.visible and management.page == args[1]: management.close()
@@ -241,6 +353,9 @@ func command(args:Array):
 			if help.inspecting or help.pinned:
 				help.dismiss()
 				return
+			if manifest.visible:
+				manifest.dismiss()
+				return
 			if management.visible:
 				management.close()
 				return
@@ -280,6 +395,7 @@ func command(args:Array):
 			browser.atlasNewGame()
 			return
 		"calendar":
+			freight_days = float(args[1]) + float(args[2])/24.0
 			browser.atlasDate(clock_panel.set_calendar(int(args[1]),int(args[2])))
 			return
 		"clockLock":
@@ -287,6 +403,7 @@ func command(args:Array):
 			hud.set_locked(args[1])
 			details.set_locked(args[1])
 			management.locked = args[1]
+			sync_options()
 			return
 		"clockKey":
 			clock_panel.choose(int(args[1]))
@@ -313,11 +430,24 @@ func command(args:Array):
 			if chosen:
 				var order = JSON.parse_string(args[1])
 				order.regionId = chosen
+				if order.type in ["upgradeBuilding","demolish","build","expand"]: order.priority = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT)
 				browser.atlasDispatch(JSON.stringify({"type":"command","cmd":order}))
 		"economy":
 			var state = JSON.parse_string(args[1])
 			if int(state.seed)!=int(data.seed): return
 			details.state = state
+			var first: bool = details.state.get("capitals",[])!=data.get("capitals",[])
+			data.capitals = state.capitals
+			if first:
+				for c in data.cities:
+					c.capital = c.id in state.capitals
+					var r: Dictionary = state.regions[int(c.id)-1]
+					if r.has("traits"): c.bonuses = r.traits
+				hud.install_cities(data.cities)
+			sync_trade()
+			if first: refresh()
+			sync_options()
+			manifest.render(trade_data,trade_state,hud.density)
 			details.render()
 			projects.clear()
 			for region_data in state.regions:
@@ -327,27 +457,22 @@ func command(args:Array):
 			return
 		"generate":
 			var generator = preload("res://geography.gd").new()
-			var edges := []
-			for route in data.routes: edges.append([route.a,route.b])
-			var result = generator.generate(int(args[1]),edges)
+			var graph: Dictionary = JSON.parse_string(args[2])
+			var result = generator.generate(int(args[1]),graph.expanded)
 			if result.is_empty():
 				browser.atlasRetry()
 			else:
+				result.regionCount = graph.count
 				browser.atlasPaint(JSON.stringify(result),Marshalls.raw_to_base64(generator.fields.to_byte_array()))
 			return
 		"install":
-			var pixels := JavaScriptBridge.js_buffer_to_packed_byte_array(args[2])
-			var regions := JavaScriptBridge.js_buffer_to_packed_byte_array(args[3])
-			var size := Vector2i(int(args[4]),int(args[5]))
-			if pixels.size()!=size.x*size.y*4 or regions.size()!=2400*1440*4:
+			var regions := JavaScriptBridge.js_buffer_to_packed_byte_array(args[2])
+			if regions.size()!=2400*1440:
 				browser.atlasFail()
 				return
-			var image := Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGBA8,pixels)
-			mask = Image.create_from_data(2400,1440,false,Image.FORMAT_RGBA8,regions)
-			land.texture = ImageTexture.create_from_image(image)
-			land.scale = Vector2(mask.get_size()) / Vector2(size)
-			surface.set_shader_parameter("areas",ImageTexture.create_from_image(mask))
+			mask = Image.create_from_data(2400,1440,false,Image.FORMAT_R8,regions)
 			data = JSON.parse_string(args[1])
+			install_terrain()
 			details.state = {}
 			hud.install_cities(data.cities)
 			speed = 0
@@ -359,7 +484,11 @@ func command(args:Array):
 			chosen = 0
 			dragging = false
 			browser.atlasInit(args[1],callback)
-		"mode": mode = int(args[1])
+		"mode":
+			mode = int(args[1]) if mode!=int(args[1]) else 0
+			countries = false
+			manifest.dismiss()
+			sync_trade()
 		"city":
 			remember_view(int(args[1]))
 			var toggle := details.visible and chosen == int(args[1])
@@ -378,6 +507,7 @@ func command(args:Array):
 			magnify(float(args[1]),get_viewport_rect().size*.5)
 			return
 		"reset":
+			terrain.reset()
 			center = Vector2(800,520)
 			factor = 1.
 			chosen = 0
@@ -385,10 +515,7 @@ func command(args:Array):
 	refresh()
 
 func region(point:Vector2)->int:
-	var p := Vector2i((to_local(point)+origin).floor())
-	if not Rect2i(Vector2i.ZERO,mask.get_size()).has_point(p): return 0
-	var id := roundi(mask.get_pixelv(p).r*8.5)
-	return id if id<=7 else 0
+	return terrain.pick(point)
 
 func _input(e):
 	if browser and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -426,6 +553,21 @@ func _unhandled_input(e):
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed: down = e.position
 			elif dragging and down.distance_to(e.position)<5:
+				var road := route_at(e.position) if mode == 2 else -1
+				if road >= 0:
+					dragging = false
+					help.dismiss()
+					if manifest.index == road:
+						manifest.dismiss()
+						return
+					if chosen: remember_detail()
+					chosen = 0
+					if management.visible: management.close()
+					manifest.index = road
+					manifest.render(trade_data,trade_state,hud.density)
+					refresh()
+					return
+				manifest.dismiss()
 				if management.visible and get_viewport_rect().size.x / hud.density < 810:
 					management.close()
 				var target := region(e.position)
@@ -436,8 +578,12 @@ func _unhandled_input(e):
 		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			magnify(1.18 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./1.18,e.position)
 	elif e is InputEventMouseMotion:
-		if dragging and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			center -= e.relative/zoom
+		if e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			terrain.yaw -= e.relative.x*0.006
+			terrain.pitch = clampf(terrain.pitch+e.relative.y*0.006,0.32,1.48)
+			refresh()
+		elif dragging and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			center -= terrain.pan(e.relative)
 			hover = 0
 			refresh()
 		else:
@@ -448,61 +594,78 @@ func _unhandled_input(e):
 					if hover: hud.slots["city%d" % hover].set_pressed_no_signal(hover == chosen)
 					if id: hud.slots["city%d" % id].set_pressed_no_signal(true)
 				hover = id
-				surface.set_shader_parameter("hover",float(hover))
+				terrain.ground.set_shader_parameter("hovered",hover)
 
-func _process(delta):
-	time += delta
+func _process(_delta):
 	queue_redraw()
-
-func draw_freight(path: Curve2D, a: int, b: int, reverse: bool):
-	var flow = details.state.get("transit",{}).get("%d:%d" % [a,b])
-	if flow == null: return
-	var length := path.get_baked_length()
-	if length <= 0: return
-	var fraction := fmod(time * 0.16 + a * 0.17, 1.0)
-	var distance := length * (1.0 - fraction if reverse else fraction)
-	var direction := path.sample_baked_with_rotation(distance).x
-	if reverse: direction = -direction
-	var normal := direction.orthogonal()
-	var point := path.sample_baked(distance) + normal * 5.0 / zoom
-	var radius := clampf(4.0 + log(1.0 + float(flow.quantity)) * 0.55,4,10) / zoom
-	var tip := point + direction * radius
-	var tail := point - direction * radius
-	var wing := normal * radius * 0.65
-	draw_colored_polygon(PackedVector2Array([tip,tail+wing,tail-wing]),Color("fff2bb"))
-	draw_polyline(PackedVector2Array([tip,tail+wing,tail-wing,tip]),Color("482910"),1.2/zoom,true)
 
 func _draw():
 	if mode==2:
-		for i in paths.size():
-			var route = data.routes[i]
-			var active:bool = chosen==0 or chosen==int(route.a) or chosen==int(route.b)
-			var path := paths[i]
-			var points := path.get_baked_points()
-			draw_polyline(points,Color("422815"),5./zoom,true)
-			if help.over_map and help.card.visible and i == route_index:
-				draw_polyline(points,Color("91ffe3"),3./zoom,true)
-			else:
-				draw_polyline(points,Color("ffc560") if active else Color("907653"),2./zoom,true)
-			if active:
-				draw_freight(path,int(route.a),int(route.b),false)
-				draw_freight(path,int(route.b),int(route.a),true)
-	for city in data.cities:
-		var p := Vector2(city.x,city.y)
-		if projects.has(int(city.id)):
-			var job = projects[int(city.id)]
-			var bar := p+Vector2(-23,-60)/zoom
-			draw_rect(Rect2(bar,Vector2(46,6)/zoom),Color("122229"))
-			draw_rect(Rect2(bar+Vector2.ONE/zoom,Vector2(44*job.progress,4)/zoom),Color("ab9680") if job.paused else Color("ffcf68"))
-		if chosen==city.id:
-			draw_arc(p,47.+sin(time*2.),0.,TAU,64,Color("ffdd85"),2./zoom,true)
-		for i in 5:
-			var t := fmod(time*.32+i*.2+city.id*.35,1.)
-			draw_circle(p+Vector2(13.+18.*t+2.*sin(time+t*7.),-22.-40.*t),2.+5.*t,Color(.98,.94,.86,.38*(1.-t)))
-	for pos in [Vector2(56,226),Vector2(142,833),Vector2(1517,146)]:
-		if region(pos)!=0: continue
-		var p:Vector2 = pos+Vector2(28.*sin(time*.09+pos.y),2.*sin(time+pos.x))
-		draw_colored_polygon(PackedVector2Array([p+Vector2(-13,0),p+Vector2(14,0),p+Vector2(7,6),p+Vector2(-8,6)]),Color("522e20"))
-		draw_line(p,p+Vector2(0,-25),Color("362319"),1.6)
-		for side in [-1,1]:
-			draw_colored_polygon(PackedVector2Array([p+Vector2(side,-23 if side==1 else -17),p+Vector2(side*11,-3),p+Vector2(side,-3)]),Color("ffefc9"))
+		draw_routes()
+		for city in data.cities:
+			if countries or city.get("port")==null: continue
+			var site := Vector2(city.port[0],city.port[1])
+			site = to_local(terrain.camera.unproject_position(terrain.on_land(site)))
+			var radius := 10.0/zoom
+			draw_circle(site,radius,Color("092631"))
+			draw_arc(site,radius,0,TAU,32,Color("81dafa"),1.3/zoom,true)
+			draw_texture_rect(preload("res://sea/anchor.svg"),Rect2(site-Vector2.ONE*radius*.75,Vector2.ONE*radius*1.5),false,Color(3,3,3))
+	for i in projected.size():
+		var p := to_local(projected[i])
+		var id := i+1
+		var capital: bool = data.cities[i].get("capital",false)
+		if countries and not capital: continue
+		var tint := Color("ffe292") if chosen==id or hover==id else Color("f6d79a")
+		if manifest.visible and id in manifest.endpoints:
+			tint = manifest.SOURCE if id==manifest.endpoints[manifest.origin] else manifest.DESTINATION
+		if browser:
+			var label: Button = hud.slots["city%d" % id]
+			if label.visible:
+				draw_line(p,to_local(label.get_rect().get_center()),Color("443823"),3/zoom,true)
+				draw_line(p,to_local(label.get_rect().get_center()),tint,1/zoom,true)
+		if capital:
+			draw_circle(p,15/zoom,Color("15232b"))
+			draw_arc(p,14/zoom,0,TAU,40,tint,2/zoom,true)
+			var crown := PackedVector2Array()
+			for v in [Vector2(-9,-5),Vector2(-4,0),Vector2(0,-8),Vector2(4,0),Vector2(9,-5),Vector2(6,5),Vector2(-6,5)]: crown.append(p+v/zoom)
+			draw_colored_polygon(crown,tint)
+			draw_line(p+Vector2(-6,7)/zoom,p+Vector2(6,7)/zoom,tint,2/zoom)
+		else:
+			draw_circle(p,6/zoom,Color("162b2c"))
+			draw_circle(p,4/zoom,tint)
+		if chosen==id or (manifest.visible and id in manifest.endpoints):
+			draw_arc(p,(18 if capital else 10)/zoom,0,TAU,36,tint,2/zoom,true)
+		if projects.has(id):
+			var bar := p+Vector2(-23,-20)/zoom
+			draw_rect(Rect2(bar,Vector2(46,5)/zoom),Color("122229"))
+			draw_rect(Rect2(bar,Vector2(46*projects[id].progress,5)/zoom),tint)
+
+func draw_routes():
+	# Draw the selected road last so overlapping segments remain visible.
+	for slot in visible_paths.size():
+		var i := (slot + manifest.index + 1) % visible_paths.size()
+		var route = trade_data.routes[i]
+		if route.get("kind")=="sea":
+			if countries:
+				var port := visible_paths[i].get_point_position(0)
+				draw_circle(port,12/zoom,Color("092631"))
+				draw_texture_rect(preload("res://sea/anchor.svg"),Rect2(port-Vector2.ONE*9/zoom,Vector2.ONE*18/zoom),false,Color(3,3,3))
+			continue
+		var selected := manifest.index == i
+		var active:bool = selected if manifest.index >= 0 else chosen==0 or chosen==int(route.a) or chosen==int(route.b)
+		var flows := Trade.cargo(route,trade_state)
+		var width := Trade.width(Trade.volume(flows),factor)
+		var highlighted := selected or (help.over_map and help.card.visible and i == route_index)
+		if countries:
+			var path := visible_paths[i]
+			var tint := Color("fff2b4") if highlighted else Color("efc66d")
+			if Trade.volume(flows)==0: tint.a = 0.48
+			draw_polyline(path.get_baked_points(),Color("1a2229"),(width+2)/zoom,true)
+			draw_polyline(path.get_baked_points(),tint,width/zoom,true)
+			for way in 2:
+				if not flows[way].get("quantity",0): continue
+				var j := 9 if way==0 else 15
+				var p := path.get_point_position(j)
+				var v := (path.get_point_position(j+1)-p).normalized()*(1 if way==0 else -1)/zoom
+				draw_colored_polygon(PackedVector2Array([p+v*9,p-v*6+v.orthogonal()*6,p-v*6-v.orthogonal()*6]),tint)
+		else: terrain.style_road(i,flows,width,freight_days,highlighted,active)
