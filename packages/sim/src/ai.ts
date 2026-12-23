@@ -1,13 +1,13 @@
 import { BUILDING_BY_ID, buildPointsOf, BUILDING_TYPES, EDUCATION_FLOOR, EDUCATION_RANGE, GOOD_IDS, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, getMethod, regionPerk, tradeEscrowPerLevel, tradeReserveOf } from './data';
 import { withEstimateCache, regionAvgWealth, regionPopulation, wageCostOf,
-  availableMethods, builderOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
+  availableMethods, builderOf, officesOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
   shareWage, collectionRatio, FLOW_ZERO,
 } from './economy';
 import { FLOW_EMA } from './market';
 import { freightSurplus, investInFreight, managedFreight } from './tradingPosts';
 import { MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT, applyCommand } from './commands';
 import { applyStateWages, budgetMult, committedCost, favours, funderWeight, hasReserve, lawRevenue, ownerBuildings, ownerFunds, reserveCap, reserveOf, taxRates, treasuryFree } from './finance';
-import { privatizeLevel } from './production';
+import { RAISE_FILL, privatizeLevel } from './production';
 import { policyStatus } from './policy';
 import { WAGE_LADDER, subsistenceWage } from './labor';
 import { baseValue, longRunWages, marketOutlook, techValue, valueMethod } from './outlook';
@@ -148,8 +148,8 @@ const ownRegions = (w: World, c: Company) => w.regions.filter((r) => r.kingdomId
  */
 function officeStaffable(w: World, c: Company, r: Region, m: MethodDef, byId: Map<number, Building>): number {
   const reach = Math.min(1, TUNE.switchRate * STAFFING_HORIZON);
-  // 사무소가 주는 임금: 그 지역 국영 임금
-  const mine = r.stateWages ?? c.stateWages ?? c.wages;
+  // 사무소가 주는 임금: 왕실은 그 지역 국영 임금, 민간은 지역 시장 임금
+  const mine = wagesAt(c, 'builder', w, r.id);
   let best = Infinity;
   for (const s of SKILLS) {
     const per = m.workers[s] ?? 0;
@@ -162,7 +162,7 @@ function officeStaffable(w: World, c: Company, r: Region, m: MethodDef, byId: Ma
       if (o && b && wagesAt(o, b.typeId, w, b.regionId)[s] * TUNE.switchPremium < mine[s]) n += workforce(p) * reach;
     }
     for (const b of w.buildings) {
-      if (b.companyId !== c.id || b.regionId !== r.id || !getMethod(b.typeId, b.methodId).construction) continue;
+      if (b.regionId !== r.id || !getMethod(b.typeId, b.methodId).construction) continue;
       n -= Math.max(0, (getMethod(b.typeId, b.methodId).workers[s] ?? 0) * b.level * b.utilization - b.employed[s]);
     }
     best = Math.min(best, n / per);
@@ -767,30 +767,35 @@ function planConstruction(w: World, c: Company, o: Outlook) {
   // 밀린 공사는 같은 사무소가 맡은 공사 전부로 센다 (왕실 + 그 왕국 민간)
   const builder = builderOf(w, c);
   const backlog = () => w.constructions.filter((k) => { const o = companyById(w, k.companyId); return !!o && builderOf(w, o) === builder; }).reduce((s, k) => s + (k.required - k.points), 0) / Math.max(1, est.pointsPerDay);
-  // 사무소는 왕실만 늘린다. 사무소는 실제로 쓰인 포인트(buildUsed)로 크기를 정한다: 포인트를 거의 다 쓰고(TUNE.officeUseFull 이상)
+  // 사무소는 왕실도 민간도 늘린다 (2026-12-23 사용자). 민간은 공사가 TUNE.officeTargetDays 일 넘게 밀려 있고, 자재가 들어오고(supplied), 금고에 공사비가 있으면 한 번에 block 레벨까지 늘린다.
+  // 왕실 사무소는 실제로 쓰인 포인트(buildUsed)로 크기를 정한다: 포인트를 거의 다 쓰고(TUNE.officeUseFull 이상)
   // 공사가 한 달 넘게 밀려 있으면, 그 지역에서 채울 수 있는 레벨만큼만 늘린다 (officeStaffable: 사무소의 지금 빈자리를 먼저 뺀다).
   // 남는 포인트와 한 해 내내 빈 레벨은 reviewLevels 가 줄인다.
   // 사무소는 수수료로 운영비를 벌지만 남는 능력에도 임금은 내고(포인트당 수수료가 오른다) 증설비는 국고가 내므로, 국고가 넉넉할 때(지출 TUNE.treasuryHighWeeks 주치 초과, 빚 없음)만 늘린다.
   // 국고 몇 주치의 지출(expenseEma)에는 사무소 손익이 들어 있다 (finance.ts spendBudget)
-  if (builder === c) {
-    const offices = w.buildings.filter((b) => b.companyId === c.id && b.typeId === 'builder');
+  {
+    const offices = officesOf(w, builder);
     const officeLevel = offices.reduce((s, b) => s + b.level, 0);
     const block = Math.max(OFFICE_BLOCK, Math.round(officeLevel * OFFICE_GROWTH));
     const officeCost = constructionEstimate(w, c, 'builder').cost * block;
     const full = (c.buildUsed ?? 0) >= est.pointsPerDay * TUNE.officeUseFull;
     // 국고가 넉넉할 때(treasuryRich, 왕실 공사와 같은 선)만 늘린다. 따로 있던 선 officeRichWeeks(52)는 treasuryHighWeeks(52)와 같아 2026-11-02 wt-simplify 1-F 에서 합쳤다
-    const rich = c.debt <= 0 && treasuryRich(w, c, kingdomById(w, c.kingdomId));
-    if (offices.length && full && rich && backlog() > TUNE.officeTargetDays && c.cash > officeCost * 1.5 && !w.constructions.some((k) => k.companyId === c.id && k.typeId === 'builder')) {
-      const office = offices[0];
+    const funds = c.state || c.isPlayer ? 0 : ownerFunds(w, c.kingdomId);
+    // 자재가 모자라면 사무소를 더 지어도 포인트가 늘지 않고 임금만 나간다: 지금 사무소들의 자재 충족률 이동평균(레벨 가중)이 RAISE_FILL 이상일 때만
+    const supplied = officeLevel > 0 && offices.reduce((s, b) => s + b.level * (b.fillEma ?? 1), 0) >= officeLevel * RAISE_FILL;
+    const canPay = c.state ? full && c.debt <= 0 && treasuryRich(w, c, kingdomById(w, c.kingdomId)) && c.cash > officeCost * 1.5 : funds > officeCost / block && supplied;
+    const waiting = w.constructions.some((k) => k.typeId === 'builder' && regionById(w, k.regionId).kingdomId === c.kingdomId);
+    if (offices.length && canPay && backlog() > TUNE.officeTargetDays && !waiting) {
       // 대기가 TUNE.officeTargetDays 안으로 들어올 만큼 한 번에 늘린다
       const perLevel = est.pointsPerDay / Math.max(1, officeLevel);
       const want = Math.ceil((backlog() * est.pointsPerDay / TUNE.officeTargetDays - est.pointsPerDay) / Math.max(1e-9, perLevel));
       // 한 번에 늘리는 양은 지금 사무소가 목표 일수 안에 지을 수 있는 만큼까지 (증설 공사가 너무 길어지지 않게)
       const byTime = Math.floor((est.pointsPerDay * TUNE.officeTargetDays) / buildPointsOf('builder'));
-      const levels = Math.min(Math.max(block, want), Math.max(block, byTime), MAX_LEVELS_PER_PROJECT);
+      const levels = Math.min(Math.max(block, want), Math.max(block, byTime), MAX_LEVELS_PER_PROJECT, c.state ? Infinity : Math.min(block, Math.floor((funds * block) / officeCost)));
       // 어디에: 늘릴 수 있는 레벨(위 levels, 남은 부지, 채울 수 있는 사람 officeStaffable 중 가장 작은 값)이 가장 큰 자기 지역.
       // 같으면 사무소가 이미 있는 지역, 그다음 부지가 넓은 지역. 어디서도 1레벨을 못 채우면 늘리지 않는다
-      const m = getMethod('builder', office.methodId);
+      const known = availableMethods(c, 'builder');
+      const m = known.find((x) => x.id === offices[0].methodId) ?? known[0];
       const byId = new Map(w.buildings.map((b) => [b.id, b] as const));
       let spot: { regionId: number; fit: number; room: number; has: boolean } | null = null;
       for (const r of ownRegions(w, c)) {
@@ -802,11 +807,11 @@ function planConstruction(w: World, c: Company, o: Outlook) {
         const better = !spot || fit > spot.fit || (fit === spot.fit && (has !== spot.has ? has : room > spot.room));
         if (better) spot = { regionId: r.id, fit, room, has };
       }
-      const here = spot && offices.find((b) => b.regionId === spot.regionId);
+      const here = spot && offices.find((b) => b.companyId === c.id && b.regionId === spot.regionId);
       const err = !spot ? 'no room or staff'
         : applyCommand(w, c.id, { type: 'build', typeId: 'builder', regionId: spot.regionId, methodId: here?.methodId ?? m.id, levels: spot.fit });
       if (!err) toFront(w, c);
-      if (!err && spot) aiTrace.on?.(w, c, 'office', 'builder', m.id, spot.fit);
+      if (!err && spot) aiTrace.on?.(w, c, c.state ? 'office' : 'officePriv', 'builder', m.id, spot.fit);
     }
   }
   reviewLevels(w, c, o, est.pointsPerDay);
@@ -918,21 +923,19 @@ function schoolCash(w: World, c: Company, costPerDay: number): number {
   return c.cash - Math.max(reserveOf(w, c), keep) - committedCost(w, c) - costPerDay * 30;
 }
 
-/** 왕실 사무소 레벨 합 (철거 대기 뺌) */
+/** 왕국 사무소 레벨 합 (철거 대기 뺌) */
 function officeLevels(w: World, c: Company): number {
   let n = 0;
-  for (const x of w.buildings) if (x.companyId === c.id && getMethod(x.typeId, x.methodId).construction) n += x.level - (x.shrinking ?? 0);
+  for (const x of officesOf(w, builderOf(w, c))) n += x.level - (x.shrinking ?? 0);
   return n;
 }
 
 /** 건축사무소가 남기는 하루 포인트: 지금 능력 − 공사에 실제로 쓰인 양(buildUsed) − 이미 철거 대기에 오른 레벨의 몫 */
 function officeSpare(w: World, c: Company, pointsPerDay: number): number {
   let pending = 0;
-  for (const x of w.buildings) {
-    const m = getMethod(x.typeId, x.methodId);
-    if (x.companyId === c.id && m.construction && x.shrinking) pending += m.construction * x.shrinking * x.utilization * efficiency(x);
-  }
-  return pointsPerDay - (c.buildUsed ?? 0) - pending;
+  const builder = builderOf(w, c);
+  for (const x of officesOf(w, builder)) if (x.shrinking) pending += getMethod(x.typeId, x.methodId).construction! * x.shrinking * x.utilization * efficiency(x);
+  return pointsPerDay - (builder.buildUsed ?? 0) - pending;
 }
 
 /** 건축사무소의 빈 레벨: 일하는 사람이 없는 레벨 수 (맡은 공사가 없어 인부를 해산한 사무소는 0) */

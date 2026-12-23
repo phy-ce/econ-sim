@@ -1,5 +1,5 @@
 import { ABS_LIMITS, BUILDING_BY_ID, MAX_POINTS_PER_LEVEL_DAY, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
-import { builderOf, companyById, isBudgetFunded, kingdomGdp, marketWages, officeFeeMult, paysDividend, regionById, slots, wagesAt } from './economy';
+import { builderOf, officesOf, companyById, isBudgetFunded, kingdomGdp, marketWages, officeFeeMult, paysDividend, regionById, slots, wagesAt } from './economy';
 import { DAILY_INTEREST, MINT_RATE } from './finance';
 import { kingdomById, kingdomOf } from './kingdoms';
 import { funderShares } from './production';
@@ -137,7 +137,7 @@ function firmWeek(b: Building): { sales: number; inputs: number } {
  */
 function officeModel(w: World, k: Kingdom) {
   const gov = companyById(w, k.governmentId);
-  const offices = govBuildings(w, k).filter((b) => getMethod(b.typeId, b.methodId).construction);
+  const offices = gov ? officesOf(w, gov) : [];
   const mw = govMarketWages(w, k.governmentId);
   let P = 0, fixedDay = 0, wageDay = 0;
   for (const b of offices) {
@@ -145,7 +145,8 @@ function officeModel(w: World, k: Kingdom) {
     const mult = officeFeeMult(b.methodId);
     P += b.last.points ?? 0;
     fixedDay += b.last.inputCost * mult;
-    wageDay += wageDayAt1(mw, b) * mult;
+    // 민간 사무소 임금은 국영 임금 단계와 상관없다
+    if (b.companyId === k.governmentId) wageDay += wageDayAt1(mw, b) * mult; else fixedDay += b.last.wageCost * mult;
   }
   const feePerPoint = (m: number) => (P > 0 ? (fixedDay + wageDay * m) / P : 0);
   const cache = new Map<number, { crown: number; priv: number }>();

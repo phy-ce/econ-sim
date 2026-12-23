@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, CLASS_DEFS, GOOD_IDS, GOODS, TICKS_PER_WEEK, getMethod } from './data';
-import { alertOnce, builderOf, harvestCondition, harvestLabel, logEvent, regionById } from './economy';
+import { alertOnce, builderOf, officesOf, harvestCondition, harvestLabel, logEvent, regionById } from './economy';
 import { funderShares } from './production';
 import { buildingNameEn, goodNameEn, regionNameEn } from './i18n';
 import type { Building, Region, World } from './types';
@@ -60,19 +60,19 @@ export function weeklyAlerts(w: World) {
   };
   grouped(inputs, 'inputs', '투입재 부족', 'Inputs short');
   // 일손 부족 알림은 없앴다 (2026-11-21 사용자 "일손 부족도 알림에 넣지 마"). 옛 저장의 staff 소식은 RESOLVABLE 이 지운다
-  // 공사가 2주 넘게 포인트를 받지 못하는 까닭. 민간 공사는 왕실 사무소가 짓는다 (builderOf). 멈춘(paused) 공사는 세지 않는다
+  // 공사가 2주 넘게 포인트를 받지 못하는 까닭. 공사는 그 왕국 사무소들이 함께 짓는다 (officesOf). 멈춘(paused) 공사는 세지 않는다
   for (const c of w.companies) {
     const mine = w.constructions.filter((k) => k.companyId === c.id && !k.paused);
     if (mine.length === 0) continue;
     const oldest = mine.reduce((a, k) => (k.ticksElapsed > a.ticksElapsed ? k : a));
     if (oldest.ticksElapsed < 14) continue;
     const builder = builderOf(w, c), own = builder === c;
-    const offices = w.buildings.filter((b) => b.companyId === builder.id && getMethod(b.typeId, b.methodId).construction);
+    const offices = officesOf(w, builder);
     const n = mine.length;
     const head = `공사 ${n}건이 멈췄습니다`, headEn = `${n} project${n === 1 ? ' is' : 's are'} stalled`;
     if (offices.length === 0) {
-      fire(`nobuilder:${c.id}`, COOLDOWN, c.id, `${head}: ${own ? '' : '왕실에 '}건축사무소가 없습니다.`,
-        { kind: 'danger', en: `${headEn}: ${own ? 'you have' : 'the crown has'} no construction office.` });
+      fire(`nobuilder:${c.id}`, COOLDOWN, c.id, `${head}: ${own ? '' : '왕국에 '}건축사무소가 없습니다.`,
+        { kind: 'danger', en: `${headEn}: ${own ? 'you have' : 'the kingdom has'} no construction office.` });
       continue;
     }
     // 민간 공사는 약정한 금고(저택·금융가)가 하나라도 비면 포인트를 받지 못한다 (production.ts officeNeed 와 같은 조건)
@@ -88,7 +88,7 @@ export function weeklyAlerts(w: World) {
     if (offices.every((b) => !b.active || b.last.points <= 0)) {
       const noStaff = offices.some((b) => b.active && b.last.staffing <= 0);
       const noInputs = !noStaff && offices.some((b) => b.active && b.last.inputFill < 0.5);
-      const who = own ? '건축사무소' : '왕실 건축사무소', whoEn = own ? 'Your construction offices' : 'The crown construction offices';
+      const who = own ? '건축사무소' : '왕국 건축사무소', whoEn = own ? 'Your construction offices' : "The kingdom's construction offices";
       const why = noStaff ? `${who}에 일꾼이 없습니다` : noInputs ? `${who}의 투입재(목재 등)가 없습니다` : `${who}가 멈춰 있습니다`;
       const whyEn = noStaff ? `${whoEn} have no workers` : noInputs ? `${whoEn} have no inputs (timber etc.)` : `${whoEn} are stopped`;
       fire(`nopoints:${c.id}`, COOLDOWN, c.id, `${head}: ${why}.`,

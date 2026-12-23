@@ -1,5 +1,5 @@
 import { ABS_LIMITS, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
-import { CARTAGE_RATE, GOODS_PER_FREIGHT, borrow, companyById, harvestFactor, priceFormula, regionById, sellThrough, shareWeight, shippingRate, isSubsistence, wagesAt } from './economy';
+import { builderOf, CARTAGE_RATE, GOODS_PER_FREIGHT, borrow, companyById, harvestFactor, priceFormula, regionById, sellThrough, shareWeight, shippingRate, isSubsistence, wagesAt } from './economy';
 import { choiceYield, isNoble, sellManorUnits, treasuryOver, treasuryTarget, payRent, paySalvage, taxDue, taxRates } from './finance';
 import { borderCost, flow, kingdomById, kingdomOf, payTariff, toTreasury } from './kingdoms';
 import { INVEST_CLASSES } from './policy';
@@ -404,7 +404,7 @@ export function collectOrders(w: World, book: Book) {
       if (b.companyId !== c.id || !b.active) continue;
       const method = getMethod(b.typeId, b.methodId);
       const st = Math.max(b.last.staffing, b.crew ?? 0);
-      const run = method.construction ? (b.idle ? 0 : (load ??= officeLoad(w, c))) : 1;
+      const run = method.construction ? (b.idle ? 0 : (load ??= officeLoad(w, builderOf(w, c)))) : 1;
       if (!(run > 0)) continue;
       const day = planDay(w, b.id);
       if (weekly && (b.procurement?.day !== day || b.procurement.method !== b.methodId)) {

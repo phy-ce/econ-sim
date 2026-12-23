@@ -1,7 +1,7 @@
 import { ownershipAssets } from './policy';
 import { BUILDING_BY_ID, GOOD_IDS, GOODS, TRADING_POST } from './data';
 import { CLASS_DEFS, WORKFORCE_RATIO } from './data';
-import { builderOf, companyById, constructionEstimate, harvestCondition, isGovernment, kingdomGdp, slots, wagesAt } from './economy';
+import { builderOf, officesOf, companyById, constructionEstimate, harvestCondition, isGovernment, kingdomGdp, slots, wagesAt } from './economy';
 import { subsistenceWage } from './labor';
 import { basketCostAt } from './market';
 import { workforce } from './pops';
@@ -204,7 +204,7 @@ export function recordMetrics(w: World) {
       taxRatio: k.taxRatio ?? 0, policy: { ...k.budget }, wageIndex: k.wageIndex ?? 0,
       treasury: r0(gov?.cash ?? 0), debt: r0(gov?.debt ?? 0), privateCash: r0(firms.reduce((a, c) => a + c!.cash, 0)), pool: r0(manorCash + financeCash), manorCash: r0(manorCash), financeCash: r0(financeCash),
       assetsManor: assets?.manor ?? 0, assetsFinance: assets?.finance ?? 0, taxLaw: k.taxLaw, investLaw: k.investLaw, savings: r0(savings),
-      officeLevels: w.buildings.filter((b) => b.companyId === builder?.id && b.typeId === 'builder').reduce((a, b) => a + b.level, 0),
+      officeLevels: (builder ? officesOf(w, builder) : []).reduce((a, b) => a + b.level, 0),
       pointsPerDay: round2(est?.pointsPerDay ?? 0), queuePoints: r0(queuePoints),
       backlogDays: est && est.pointsPerDay > 0 ? r0(queuePoints / est.pointsPerDay) : 0, projects: queue.length,
       levelsState, levelsPrivate, levelsManor, levelsFinance, levelsBy,

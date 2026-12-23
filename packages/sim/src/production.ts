@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, WORKFORCE_RATIO, getMethod, tradeReserveOf } from './data';
-import { addOwnerLevels, ownBuildingAt, builderOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officeFeeMult, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
+import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officeFeeMult, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
 import { SKILLS } from './types';
 import { workforce } from './pops';
 import { flow, kingdomById, toTreasury } from './kingdoms';
@@ -129,13 +129,13 @@ export function updateOwnership(w: World) {
   }
 }
 
-/** 맡은 공사(왕실 것과 그 왕국 민간 것)가 없는 건축사무소는 쉰다 (포인트·자재 없음). TUNE.officeIdleDays 일을 넘게 쉬면 인부를 해산한다 (economy.ts slots) */
+/** 왕국에 공사가 없으면 그 왕국 건축사무소는 모두 쉰다 (포인트·자재 없음). TUNE.officeIdleDays 일을 넘게 쉬면 인부를 해산한다 (economy.ts slots) */
 export function updateIdleOffices(w: World) {
   const busy = new Set<number>();
   for (const k of w.constructions) { const o = companyById(w, k.companyId); if (o) busy.add(builderOf(w, o).id); }
   for (const b of w.buildings) {
     if (!getMethod(b.typeId, b.methodId).construction) continue;
-    b.idle = !busy.has(b.companyId);
+    b.idle = !busy.has(kingdomById(w, regionById(w, b.regionId).kingdomId).governmentId);
     if (b.idle) b.idleDays = (b.idleDays ?? 0) + 1; else if (b.idleDays) b.idleDays = 0;
   }
 }
@@ -205,25 +205,23 @@ export function officeNeed(w: World, builder: Company): number {
 const nextCrew = (b: Building) => { const crew = b.crew ?? b.last.staffing; return crew + (b.last.staffing - crew) * CREW_RATE; };
 
 /**
- * 건축사무소의 오늘 가동 비율 (회사의 사무소 모두 같은 값) = min(1, 필요 포인트(officeNeed) ÷ 능력).
+ * 건축사무소의 오늘 가동 비율 (그 왕국의 사무소 모두 같은 값, builder = 왕실) = min(1, 필요 포인트(officeNeed) ÷ 능력).
  * 능력 = 사무소마다 방식 포인트 × 레벨 × 가동률 × 작업 인원 × 효율 (자재 충족 전). 사무소는 이 비율만큼만 자재를 쓰고 포인트를 만든다. 일자리·임금은 그대로다
  */
 export function officeLoad(w: World, builder: Company): number {
   const need = officeNeed(w, builder);
   if (!(need > 0)) return 0;
   let cap = 0;
-  for (const b of w.buildings) {
-    if (b.companyId !== builder.id || !b.active || b.idle) continue;
-    const m = getMethod(b.typeId, b.methodId);
-    if (!m.construction) continue;
-    cap += m.construction * b.level * b.utilization * nextCrew(b) * harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) * efficiency(b);
+  for (const b of officesOf(w, builder)) {
+    if (!b.active || b.idle) continue;
+    cap += getMethod(b.typeId, b.methodId).construction! * b.level * b.utilization * nextCrew(b) * harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) * efficiency(b);
   }
   return cap > 0 ? Math.min(1, need / cap) : 1;
 }
 
 /** 오늘 왕실 공사가 자기 사무소에 낸 수수료, 왕국 id 별 (저장하지 않는다. 예산 미리보기용) */
 const crownFee = new Map<number, number>();
-/** 오늘 사무소 운영비 × 방식별 수수료 배율의 합, 회사 id 별 (저장하지 않는다) */
+/** 오늘 사무소 운영비 × 방식별 수수료 배율의 합, 왕실 회사 id 별 (저장하지 않는다) */
 const buildFee = new Map<number, number>();
 
 export function produce(w: World) {
@@ -231,13 +229,12 @@ export function produce(w: World) {
   crownFee.clear();
   buildFee.clear();
   const ran: { b: Building; c: Company }[] = [];
-  // 건축사무소 가동 비율은 crew·효율이 바뀌기 전에 회사마다 한 번 센다
+  // 건축사무소 가동 비율은 crew·효율이 바뀌기 전에 왕국마다 한 번 센다
   const load = new Map<number, number>();
   for (const b of w.buildings) {
-    if (b.active && !load.has(b.companyId) && getMethod(b.typeId, b.methodId).construction) {
-      const c = companyById(w, b.companyId);
-      if (c) load.set(c.id, officeLoad(w, c));
-    }
+    if (!b.active || !getMethod(b.typeId, b.methodId).construction) continue;
+    const c = companyById(w, b.companyId), pool = c && builderOf(w, c);
+    if (pool && !load.has(pool.id)) load.set(pool.id, officeLoad(w, pool));
   }
   for (const b of w.buildings) {
     if (!b.active || BUILDING_BY_ID[b.typeId].auto) continue;
@@ -251,7 +248,7 @@ export function produce(w: World) {
     if (st > 1e-4) {
       // 기상 조건은 농지·산림·광맥 건물의 투입과 산출을 함께 줄인다 (빅토리아3 throughput, 일자리는 그대로). 효율은 행정청·사무소도 쓰므로 따로
       // 건축사무소는 맡은 공사에 필요한 만큼(가동 비율 officeLoad)만 자재를 쓰고 포인트를 만든다. 일자리·임금은 기상 조건처럼 그대로다
-      const office = method.construction ? (load.get(c.id) ?? 0) : 1;
+      const office = method.construction ? (load.get(builderOf(w, c).id) ?? 0) : 1;
       const idle = b.idle || !(office > 0);
       const run = b.level * b.utilization * st * harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) * office;
       let fill = 1;
@@ -276,9 +273,11 @@ export function produce(w: World) {
       }
       if (method.construction && !idle) {
         b.last.points = method.construction * scale;
-        c.buildPoints += b.last.points;
-        c.buildCost += b.last.wageCost + b.last.inputCost;
-        buildFee.set(c.id, (buildFee.get(c.id) ?? 0) + (b.last.wageCost + b.last.inputCost) * officeFeeMult(b.methodId));
+        // 포인트는 그 왕국 왕실의 공사 명단에 모은다
+        const pool = builderOf(w, c);
+        pool.buildPoints += b.last.points;
+        pool.buildCost += b.last.wageCost + b.last.inputCost;
+        buildFee.set(pool.id, (buildFee.get(pool.id) ?? 0) + (b.last.wageCost + b.last.inputCost) * officeFeeMult(b.methodId));
       }
       b.exp = Math.min(1, b.exp + EXP_GAIN);
     } else {
@@ -318,10 +317,10 @@ export function produce(w: World) {
 }
 
 /**
- * 건축사무소의 하루 포인트를 그 왕국 공사에 나눈다. 왕실 몫 50%, 민간 몫 50%이고, 각 몫 안에서는 공사 순서대로 쓴다.
+ * 왕국 건축사무소(왕실 것과 민간 것)의 하루 포인트를 그 왕국 공사에 나눈다. 왕실 몫 50%, 민간 몫 50%이고, 각 몫 안에서는 공사 순서대로 쓴다.
  * 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다 (빅토리아3). 한쪽이 다 못 쓴 몫은 다른 쪽이 쓴다.
  * 모든 공사(왕실 것도)는 쓴 포인트 × 포인트당 수수료(사무소마다 운영비 × 수수료 배율 officeFeeMult 의 합 ÷ 포인트)를 사무소에 낸다. 수수료는 그날 포인트를 낸 사무소들의 매출이다.
- * 왕실 공사는 국고가 자기 사무소에 내므로 현금은 움직이지 않는다 (국정 수지에 왕실 공사 줄과 사무소 매출로 함께 적힌다)
+ * 민간 사무소 몫은 그 회사 현금으로 간다. 왕실 공사 중 자기 사무소가 지은 몫은 국고가 자기에게 내므로 현금은 움직이지 않는다 (국정 수지에 왕실 공사 줄과 사무소 매출로 함께 적힌다)
  */
 function allocateConstruction(w: World) {
   for (const c of w.companies) {
@@ -334,7 +333,10 @@ function allocateConstruction(w: World) {
     const mine = w.constructions.filter((k) => { const o = companyById(w, k.companyId); return !!o && builderOf(w, o) === c; });
     const taken = new Map<number, number>();
     const byId = new Map(w.buildings.map((b) => [b.id, b] as const));
-    let fees = 0;
+    const offices = officesOf(w, c).filter((b) => b.last.points > 0);
+    /** 민간 사무소가 지은 몫 */
+    const outside = offices.reduce((s, b) => s + (b.companyId === c.id ? 0 : b.last.points), 0) / c.buildPoints;
+    let fees = 0, privFees = 0;
     const serve = (list: typeof mine, budget: number) => {
       for (const k of list) {
         if (budget <= 1e-9) break;
@@ -353,6 +355,8 @@ function allocateConstruction(w: World) {
           }
           else take = Math.min(take, Math.max(0, owner.cash) / feePerPoint);
         }
+        // 왕실 공사도 민간 사무소 몫은 지금 있는 국고로 낸다 (오늘 민간 사무소에 넘길 돈은 뺀다)
+        if (owner === c && outside > 0 && feePerPoint > 0) take = Math.min(take, Math.max(0, c.cash - fees * outside) / (feePerPoint * outside));
         if (!(take > 0)) continue;
         const fee = take * feePerPoint;
         if (owner !== c) {
@@ -362,9 +366,9 @@ function allocateConstruction(w: World) {
             funds.forEach(([o, sh], i) => { const pay = i === funds.length - 1 ? rest : fee * sh; o.cash = (o.cash ?? 0) - pay; flow(`build.${o.typeId}`, pay); rest -= pay; });
           } else { owner.cash -= fee; owner.ledger.buildPaid += fee; }
           c.cash += fee;
-          if (kd) kd.privateFeeWeek = (kd.privateFeeWeek ?? 0) + fee;
+          privFees += fee;
         } else {
-          // 왕실 공사: 국고가 자기 사무소에 낸다 (현금은 그대로). 장부에는 공사비 지급으로 적고, 손익에서는 사무소 매출과 상쇄한다
+          // 왕실 공사: 국고가 사무소에 낸다 (자기 사무소 몫의 현금은 그대로). 장부에는 공사비 지급으로 적고, 손익에서는 사무소 매출과 상쇄한다
           c.ledger.buildPaid += fee; c.weekProfit -= fee;
           if (kd) {
             const sp = (kd.spentWeek ??= { wages: 0, goods: 0 });
@@ -389,11 +393,13 @@ function allocateConstruction(w: World) {
     c.buildUsed = (c.buildUsed ?? 0) * 0.9 + Math.max(0, c.buildPoints - unused) * 0.1;
     // 수수료를 오늘 포인트를 낸 사무소들에 포인트 비율로 나눈다 (사무소의 매출)
     if (fees <= 0) continue;
-    for (const b of w.buildings) {
-      if (b.companyId !== c.id || !(b.last.points > 0)) continue;
+    if (kd) kd.privateFeeWeek = (kd.privateFeeWeek ?? 0) + privFees * (1 - outside);
+    for (const b of offices) {
       const amt = (fees * b.last.points) / c.buildPoints;
       b.last.revenue += amt;
       b.last.fee = (b.last.fee ?? 0) + amt;
+      const owner = companyById(w, b.companyId)!;
+      if (owner !== c) { c.cash -= amt; owner.cash += amt; }
     }
   }
 }
@@ -479,7 +485,7 @@ export function advanceConstruction(w: World) {
  */
 export function materialsPerLevel(w: World, c: Company | undefined, typeId: string): GoodBag {
   const builder = c ? builderOf(w, c) : undefined;
-  const office = builder ? w.buildings.find((b) => b.companyId === builder.id && b.active && getMethod(b.typeId, b.methodId).construction) : undefined;
+  const office = builder ? officesOf(w, builder).find((b) => b.active) : undefined;
   const m = office ? getMethod(office.typeId, office.methodId) : BUILDING_BY_ID.builder.methods[0];
   const points = buildPointsOf(typeId);
   const out: GoodBag = {};

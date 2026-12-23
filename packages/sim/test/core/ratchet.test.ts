@@ -36,7 +36,7 @@ const EXPECTED: Record<string, [number, number]> = {
   // 자기 시장 clearBasin 과 옆 시장 매입 oceanOrders 에 한 벌씩 (±= 2, 대입 2)
   'market.ts': [12, 5],
   'pops.ts': [8, 0],
-  'production.ts': [6, 8],
+  'production.ts': [7, 8],
   // 무역회사 자동 성장: 민간 회사 현금 → 무역회사 금고, 같은 금액 (±= 1, 대입 1)
   'tradingPosts.ts': [1, 1],
   'welfare.ts': [2, 0],
