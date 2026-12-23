@@ -799,7 +799,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'migration', category: 'labour', title: t('이주', 'Migration'),
-    rule: t('이웃 지역의 같은 직종이 1인당 자산과 생활 충족률(둘의 평균)에서 여기의 {0}를 넘으면 옮기기 시작하고 {1}에서 하루 {2}로 가장 빠르다. 일하는 pop은 그 {3} 속도다. 옮긴 사람은 실업으로 시작한다. 상급 귀족은 옮기지 않는다.', 'If the same class next door is better off by {0} in assets per person and living needs met (averaged), people start moving, fastest at {1} with {2} a day. Employed pops move at {3} that speed. Everyone arrives unemployed. High nobles never move.'),
+    rule: t('이웃 지역의 같은 직종이 1인당 자산과 생활 충족률(둘의 평균)에서 여기의 {0}를 넘으면 옮기기 시작하고 {1}에서 하루 {2}로 가장 빠르다. 일하는 pop은 그 {3} 속도다. 한 주에 한 번 7일치를 옮긴다. 옮긴 사람은 실업으로 시작한다. 상급 귀족은 옮기지 않는다.', 'If the same class next door is better off by {0} in assets per person and living needs met (averaged), people start moving, fastest at {1} with {2} a day. Employed pops move at {3} that speed. People move once a week, covering seven days at a time. Everyone arrives unemployed. High nobles never move.'),
     formula: 'score = (assets there ÷ here + needs met there ÷ here) ÷ 2',
     params: [p('시작 배율', 'Start ratio', () => MIGRATE_START, 'x'), p('최대 배율', 'Full ratio', () => MIGRATE_FULL, 'x'), p('하루 최대', 'Max daily', () => MIGRATE_MAX, 'pct'), tune('employedMigrate', '재직자 속도', 'Employed speed', 'x')],
     related: ['best-seat', 'food'], seenIn: ['pops', 'map'], source: ['labor.ts migrate'], design: ['3.5'],
@@ -942,7 +942,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'growth', category: 'people', title: t('인구 증감', 'Population growth'),
-    rule: t('출생·사망은 생활수준 곡선(빅토리아3)이다. 출생 = 사망이 되는 생활수준이 계층마다 다르다 ({0}). 생활수준 × 5 ÷ 평형점을 곡선에 넣는다. 싼 곡물을 더 먹은 가계는 그 비율 × surplusGrowth 만큼 해마다 더 는다 (싼 곡물과 인구).', 'Births and deaths follow the Victoria 3 SoL curves. The SoL where births equal deaths differs by stratum ({0}); SoL × 5 ÷ equilibrium goes into the curve. Households eating extra cheap grain grow faster each year by that share × surplusGrowth (Cheap grain and population).'),
+    rule: t('출생·사망은 생활수준 곡선(빅토리아3)이다. 출생 = 사망이 되는 생활수준이 계층마다 다르다 ({0}). 생활수준 × 5 ÷ 평형점을 곡선에 넣는다. 한 주에 한 번 7일치를 적용한다. 싼 곡물을 더 먹은 가계는 그 비율 × surplusGrowth 만큼 해마다 더 는다 (싼 곡물과 인구).', 'Births and deaths follow the Victoria 3 SoL curves. The SoL where births equal deaths differs by stratum ({0}); SoL × 5 ÷ equilibrium goes into the curve. It is applied once a week, covering seven days at a time. Households eating extra cheap grain grow faster each year by that share × surplusGrowth (Cheap grain and population).'),
     formula: 'daily growth = (birth(SoL′) − death(SoL′)) ÷ 30 + surplusGrowth × extra food share ÷ 360',
     params: [tune('growthEq', '평형 생활수준', 'Equilibrium SoL')],
     example: () => {

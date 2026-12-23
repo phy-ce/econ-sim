@@ -634,7 +634,7 @@ export function migrationScore(here: ClassLife, there: ClassLife): number {
  * 이주 (2026-12-23 사용자, DECISIONS 7-73): 이웃 지역의 같은 직종이 여기보다 잘살면 조금씩 옮겨 간다. 일자리는 보지 않는다.
  * 같은 직종이 없는 지역은 비교할 값이 없어 가지 않는다. 상급 귀족은 옮기지 않고, 일하는 pop 은 TUNE.employedMigrate 배 속도다
  */
-export function migrate(w: World) {
+export function migrate(w: World, days = 1) {
   const lives = classLives(w);
   const regions = new Map(w.regions.map((r) => [r.id, r]));
   const goal = new Map<number, { region: number; share: number } | null>();
@@ -648,7 +648,7 @@ export function migrate(w: World) {
         const there = lives.get(lifeKey(nb, p.prof)), score = there ? migrationScore(here, there) : 0;
         if (score > bestScore) { best = nb; bestScore = score; }
       }
-      const share = MIGRATE_MAX * clamp((bestScore - MIGRATE_START) / (MIGRATE_FULL - MIGRATE_START), 0, 1);
+      const share = MIGRATE_MAX * days * clamp((bestScore - MIGRATE_START) / (MIGRATE_FULL - MIGRATE_START), 0, 1);
       goal.set(key, (to = share > 0 ? { region: best, share } : null));
     }
     if (to) movePeople(w, p, getPop(w, to.region, p.prof, 0), workforce(p) * to.share * (p.work === 0 ? 1 : TUNE.employedMigrate));

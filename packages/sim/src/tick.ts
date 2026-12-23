@@ -11,7 +11,7 @@ import { applyCommandMsg } from './commands';
 import { beginStep, chargeInterest, collectIncomeTax, doResearch, updateFunds, mintMoney, payDividends, spendBudget, weeklyBanking } from './finance';
 import { laborMarket, migrate, payWages, syncEmployment, updateMarketWages } from './labor';
 import { clearMarkets, collectOrders, harvest, newBook, resetMarkets, updatePrices } from './market';
-import { aggregateHouseholds, matchNobles, prunePops, updateGrowth, updateQualifications, updateSchooling } from './pops';
+import { aggregateHouseholds, matchNobles, prunePops, updateGrowth, updateLiving, updateQualifications, updateSchooling } from './pops';
 import { adjustOutput, advanceConstruction, produce, progressDemolition, updateIdleOffices, updateSubsistence } from './production';
 import { POP_CLASSES, SKILLS, emptyLedger } from './types';
 import type { GoodId, HistoryPoint, PopClass, QueuedCommand, Skill, World } from './types';
@@ -60,10 +60,12 @@ export function step(w: World, commands: QueuedCommand[] = []): string[] {
   updatePrices(w);
 
   if (!warm) {
-    updateQualifications(w);
+    // 천천히 움직이는 셈(신분 자격·인구 증감·이주)은 주의 마지막 날에 7일치를 한 번에 한다
+    const week = (w.tick + 1) % TICKS_PER_WEEK === 0;
+    if (week) updateQualifications(w, TICKS_PER_WEEK);
     matchNobles(w);
-    updateGrowth(w);
-    migrate(w);
+    updateLiving(w);
+    if (week) { updateGrowth(w, TICKS_PER_WEEK); migrate(w, TICKS_PER_WEEK); }
     prunePops(w);
   }
   syncEmployment(w);

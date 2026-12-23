@@ -26,12 +26,12 @@ describe('이주 (DESIGN 3.5)', () => {
     }
     const at = (region: number, prof: string) => w.pops.filter((p) => p.regionId === region && p.prof === prof);
     const work = (l: typeof w.pops, idle: boolean) => l.filter((p) => (p.work === 0) === idle).reduce((a, p) => a + workforce(p), 0);
-    const want = MIGRATE_MAX * (work(at(poor.id, 'unskilled'), true) + work(at(poor.id, 'unskilled'), false) * TUNE.employedMigrate);
+    const want = 7 * MIGRATE_MAX * (work(at(poor.id, 'unskilled'), true) + work(at(poor.id, 'unskilled'), false) * TUNE.employedMigrate);
     const size = (region: number, prof: string) => at(region, prof).reduce((a, p) => a + workforce(p), 0);
     const before = size(poor.id, 'unskilled'), nobles = w.regions.map((r) => size(r.id, 'aristocrat')), farmers = w.regions.map((r) => size(r.id, 'peasant'));
     const n = people(w), money = moneyIdentity(w);
     expect(want).toBeGreaterThan(0);
-    migrate(w);
+    migrate(w, 7);
     expect(before - size(poor.id, 'unskilled')).toBeCloseTo(want, 6);
     expect(w.regions.map((r) => size(r.id, 'aristocrat'))).toEqual(nobles);
     expect(w.regions.map((r) => size(r.id, 'peasant'))).toEqual(farmers);

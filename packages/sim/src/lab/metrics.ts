@@ -489,7 +489,8 @@ export class Collector {
       const scopes = s >= 0 ? [s, nk] : [nk];
       const c = CI[p.prof];
       const r = regionById.get(p.regionId);
-      const nat = p.size > 0 ? p.size * (1 - 1 / dailyFactor(p.growth)) : 0;
+      // 인구 증감은 주의 마지막 날에 7일치가 한 번에 들어간다 (tick.ts)
+      const nat = p.size > 0 && w.tick % TICKS_PER_WEEK === 0 ? p.size * (1 - 1 / ipowBin(dailyFactor(p.growth), TICKS_PER_WEEK)) : 0;
       let gross = 0, tax = 0;
       const br = p.incomeBreakdown;
       if (br) for (const k in br) { const v = br[k as PopIncomeSource] ?? 0; if (k === 'tax') tax += v; else if (k !== 'welfare') gross += v; }

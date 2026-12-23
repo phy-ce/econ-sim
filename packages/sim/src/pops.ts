@@ -3,7 +3,7 @@ import { ABS_LIMITS, CLASS_DEFS, TUNE, WORKFORCE_RATIO, getMethod } from './data
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
 import { clamp } from './rng';
-import { ipowBin } from './rng/ipow';
+import { ipow, ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
 import type { GoodBag, Household, PopIncomeSource, Pop, PopClass, Region, World } from './types';
 
@@ -272,7 +272,8 @@ const QUAL_FNS = QUAL_TARGETS.map((t) => QUAL_FACTOR[t]!);
 /** [대상 순번][출신 직종 순번] 의 출신 직종 배율 */
 const QUAL_FROM_BY = QUAL_TARGETS.map((t) => POP_CLASSES.map((s) => QUAL_FROM[t]?.[s] ?? 1));
 
-export function updateQualifications(w: World) {
+export function updateQualifications(w: World, days = 1) {
+  const gain = QUAL_RATE * TUNE.qualRate * days, keep = ipow(1 - QUAL_DECAY, days);
   for (const p of w.pops) {
     const wf = workforce(p);
     if (wf <= 0) continue;
@@ -283,8 +284,8 @@ export function updateQualifications(w: World) {
       if (target === prof) continue;
       const f = QUAL_FNS[i](W) * QUAL_FROM_BY[i][from];
       const have = quals[target] ?? 0;
-      if (f > 0) quals[target] = Math.min(wf, have + wf * QUAL_RATE * TUNE.qualRate * f);
-      else if (have > 0) quals[target] = have * (1 - QUAL_DECAY);
+      if (f > 0) quals[target] = Math.min(wf, have + wf * gain * f);
+      else if (have > 0) quals[target] = have * keep;
     }
     for (const k in quals) {
       const q = k as PopClass;
@@ -443,13 +444,17 @@ export function growthAt(p: Pop): number {
   return growthWith(p, popSol(p));
 }
 
-export function updateGrowth(w: World) {
+/** 오늘 생활수준을 pop 에 적는다 (매일) */
+export function updateLiving(w: World) {
+  for (const p of w.pops) p.sol = popSol(p);
+}
+
+/** 오늘 생활로 정한 하루 증가율을 days 일치 한 번에 적용한다 */
+export function updateGrowth(w: World, days = 1) {
   for (const p of w.pops) {
-    const sol = popSol(p);
-    const g = p.life ? yearlyGrowth(p.life.food, p.life.living) / DAYS_PER_YEAR : growthWith(p, sol);
-    p.sol = sol;
+    const g = p.life ? yearlyGrowth(p.life.food, p.life.living) / DAYS_PER_YEAR : growthWith(p, p.sol);
     p.growth = (ipowBin(1 + g, DAYS_PER_YEAR) - 1) * 100;
-    p.size = Math.max(0, p.size * (1 + g));
+    p.size = Math.max(0, p.size * ipow(1 + g, days));
   }
 }
 
