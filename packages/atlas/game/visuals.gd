@@ -13,9 +13,28 @@ static func hint(control: Control, title: String, text: String):
 		control.mouse_filter = Control.MOUSE_FILTER_PASS
 	control.set_meta("hint",[title,text])
 
+const TERRAIN_ICONS := {
+	"산맥":"terrain-range", "고원":"terrain-highlands", "평원":"terrain-plains",
+	"삼림":"terrain-forest", "강변":"terrain-river", "해안":"terrain-coast"
+}
+
+static func region_key(city: Dictionary) -> String:
+	var terrain: Dictionary = city.get("terrain",{})
+	var kind: String = terrain.get("type","")
+	if TERRAIN_ICONS.has(kind): return TERRAIN_ICONS[kind]
+	# Older maps can have a generated name without the terrain record.
+	var suffix := str(city.get("name","")).get_slice(" ",1)
+	if TERRAIN_ICONS.has(suffix): return TERRAIN_ICONS[suffix]
+	if terrain.get("mountain",false): return "terrain-range"
+	if terrain.get("river",false): return "terrain-river"
+	if terrain.get("forest",false): return "terrain-forest"
+	if city.get("port") != null: return "terrain-coast"
+	return "terrain-plains"
+
+static func tier_key(key: String, tier: int) -> String:
+	return "b-steam-rail" if key == "b-railway" and tier >= 2 else key
+
 static func icon(key: String) -> Texture2D:
-	if key in ["b-harbor","sea_transport"]: return preload("res://sea/anchor.svg")
-	key = {"b-tailor":"b-textile","b-cabinet":"b-furniture","region-8":"b-lumber","region-9":"b-farm","region-10":"b-smelter"}.get(key,key)
 	if not slots.has(key): return null
 	if not cache.has(key):
 		var sprite := AtlasTexture.new()

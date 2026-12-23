@@ -321,16 +321,21 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
       if (!startLawChange(w, k, 'invest', cmd.law)) return fail('금융가 자산 비율이 모자라 그 투자법을 고를 수 없습니다.', 'The financial share is too low for that investment law.');
       return null;
     }
-    case 'setImportRule': {
+    case 'setImportRule':
+    case 'setExportRule': {
       const k = w.kingdoms.find(x=>x.governmentId===actor);
-      const {good,origin,rule}=cmd;
-      if (!k) return fail('왕실만 수입 정책을 정할 수 있습니다.', 'Only the Crown may set import rules.');
-      if (!GOOD_IDS.includes(good) || GOODS[good].perishable || origin===k.id ||
-          (origin!==0 && !w.kingdoms.some(other=>other.id===origin)))
-        return fail('교역 가능한 상품과 원산국을 선택하세요.', 'Invalid product or country of origin.');
+      const {good,rule}=cmd;
+      const partner=cmd.type==='setExportRule'?cmd.destination:cmd.origin;
+      if (!k) return fail('왕실만 수출입 정책을 정할 수 있습니다.', 'Only the Crown may set trade rules.');
+      if (!GOOD_IDS.includes(good) || GOODS[good].perishable || partner===k.id ||
+          (partner!==0 && !w.kingdoms.some(other=>other.id===partner)))
+        return fail('교역 가능한 상품과 상대국을 선택하세요.', 'Invalid product or trading partner.');
       if (rule!==null && (!rule || typeof rule.blocked!=='boolean' || !Number.isInteger(rule.percent) || rule.percent<0 || rule.percent>100))
         return fail('관세율은 0~100%로 설정하세요.', 'Choose a tariff from 0 to 100%.');
-      if (origin===0) {
+      if (cmd.type==='setExportRule') {
+        if (rule) ((k.exportRules??={})[partner]??={})[good]={rate:rule.percent/100,blocked:rule.blocked};
+        else if (k.exportRules?.[partner]) delete k.exportRules[partner][good];
+      } else if (partner===0) {
         if (rule) {
           k.tariff[good]=rule.percent/100;
           (k.importBans??={})[good]=rule.blocked;
@@ -339,7 +344,7 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
           if (k.importBans) delete k.importBans[good];
         }
       } else {
-        const rules=((k.partnerImports??={})[origin]??={});
+        const rules=((k.partnerImports??={})[partner]??={});
         if (rule) rules[good]={rate:rule.percent/100,blocked:rule.blocked};
         else delete rules[good];
       }

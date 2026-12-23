@@ -13,17 +13,28 @@ export function kingdomOf(w: World, regionId: number): number {
   return w.regions.find((r) => r.id === regionId)?.kingdomId ?? 0;
 }
 
-/**
- * 화물이 from 에서 to 로 갈 때 붙는 관세율 (화물가 대비). 같은 왕국이면 0.
- * 도착 왕국의 상품별 관세율을 쓴다.
- */
-export function borderCost(w: World, from: number, to: number, good: GoodId): number {
+const domestic = { total:0, incoming:0, outgoing:0 };
+/** 양국 모두 같은 화물가에 과세한다. 어느 한쪽이라도 금지하면 거래할 수 없다. */
+export function borderDuties(w: World, from: number, to: number, good: GoodId) {
   const a = kingdomOf(w, from), b = kingdomOf(w, to);
-  if (a === b || b === 0) return 0;
+  if (a === b || b === 0) return domestic;
   const k=kingdomById(w,b);
   const exception=k.partnerImports?.[a]?.[good];
-  if (exception?.blocked ?? k.importBans?.[good]) return Infinity;
-  return exception?.rate ?? k.tariff[good] ?? DEFAULT_TARIFF;
+  const rules=a ? kingdomById(w,a).exportRules : undefined;
+  const sale=rules?.[b]?.[good] ?? rules?.[0]?.[good];
+  const incoming=exception?.rate ?? k.tariff[good] ?? DEFAULT_TARIFF;
+  const outgoing=sale?.rate ?? 0;
+  const blocked=sale?.blocked || (exception?.blocked ?? k.importBans?.[good]);
+  return {total:blocked ? Infinity : incoming+outgoing,incoming,outgoing};
+}
+
+export function borderCost(w: World, from: number, to: number, good: GoodId): number {
+  return borderDuties(w,from,to,good).total;
+}
+
+export function payBorderDuties(w: World, from: number, to: number, good: GoodId, value: number, rates: ReturnType<typeof borderDuties>) {
+  if (rates.incoming) payTariff(w,to,value*rates.incoming,good,from);
+  if (rates.outgoing) payTariff(w,from,value*rates.outgoing,good,to);
 }
 
 /** 진단용 돈 흐름 누계 (저장하지 않고 sim 이 읽지 않는다): '<흐름>.<manor|finance>' → 금액. cli 가 읽고 비운다 */
@@ -44,7 +55,7 @@ export function toFinance(w: World, regionId: number, amount: number, tag = 'oth
   if (f) toTreasury(f, amount, tag); else w.fund += amount;
 }
 
-/** 관세 수입을 받는 곳: 도착 왕국의 국고 (국영 회사 현금) */
+/** 부과한 왕국의 국고에 입금하고 거래 상대국과 품목을 기록한다. */
 export function payTariff(w: World, to: number, amount: number, good?: string, from?: number) {
   if (amount <= 0) return;
   const k = w.kingdoms.find((x) => x.id === kingdomOf(w, to));

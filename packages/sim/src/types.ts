@@ -581,6 +581,8 @@ export interface Kingdom {
   tariff: Partial<Record<GoodId, number>>;
   importBans?: Partial<Record<GoodId,boolean>>;
   partnerImports?: Record<number,Partial<Record<GoodId,{rate:number;blocked:boolean}>>>;
+  /** Destination 0 sets the default for foreign sales. Omitted rules are duty-free. */
+  exportRules?: Record<number,Partial<Record<GoodId,{rate:number;blocked:boolean}>>>;
   /** 화면 표시용 사본 (소수 둘째 자리). sim은 읽지 않는다: 그 왕국 저택·금융가 금고의 합 (투자 풀은 없앴다, round.ts writePool) */
   investmentPool: number;
   /** 세법 (하나만): 'land' 토지세 = 소작농 1인당 정액, 'poll' 인두세 = 소작농을 뺀 1인당 정액, 'income' 소득세 = 소작농을 뺀 소득(임금·배당) × 세율. 세율은 taxRates */
@@ -817,6 +819,7 @@ export type Command =
   | { type: 'setInvestLaw'; law: InvestLaw }
   | { type: 'setWelfareLaw'; law: WelfareLaw }
   | { type: 'setImportRule'; good: GoodId; origin: number; rule: {percent:number;blocked:boolean} | null }
+  | { type: 'setExportRule'; good: GoodId; destination: number; rule: {percent:number;blocked:boolean} | null }
   | { type: 'setAllocationLaw'; law: AllocationLaw }
   /** 정책 단계: 세금 수준, 국영 임금 수준, 복지 수준 (1~5) */
   | { type: 'setBudget'; item: BudgetItem; value: number }

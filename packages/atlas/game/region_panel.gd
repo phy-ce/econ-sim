@@ -136,8 +136,8 @@ func _ready():
 		tabs.append(b)
 	var totals := HBoxContainer.new()
 	body.add_child(totals)
-	Art.stat(totals,"인구","farmer",population,"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
-	Art.stat(totals,"건물 레벨","b-admin",levels,"지역 내 모든 건물의 레벨 합계입니다. 산업 탭에서 개별 건물을 확인하세요.")
+	Art.stat(totals,"인구","population",population,"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
+	Art.stat(totals,"건물 레벨","buildings",levels,"지역 내 모든 건물의 레벨 합계입니다. 산업 탭에서 개별 건물을 확인하세요.")
 	overview.assign([totals])
 	body.add_child(resources)
 	overview.append(resources)
@@ -439,7 +439,6 @@ func show_markets(good: String):
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.custom_minimum_size.y = 40
 			b.add_theme_font_size_override("font_size",12)
-			Art.badge(b,"region-%d" % r.id,36)
 			b.toggle_mode = true
 			var id := int(r.id)
 			b.pressed.connect(func():
@@ -451,6 +450,8 @@ func show_markets(good: String):
 		var r: Dictionary = state.regions[i]
 		var value: Dictionary = r.market[good]
 		var b: Button = compare.get_child(i)
+		var region_key := Art.region_key(locations[int(r.id)-1])
+		if b.icon != Art.icon(region_key): Art.badge(b,region_key,36)
 		b.visible = scope == "world" or r.realm == state.realm
 		if not b.visible: continue
 		b.text = "%s    ƒ%.2f" % [tr(locations[int(r.id)-1].name),value.price]
@@ -507,12 +508,13 @@ func clear_rows(container: Control):
 		child.queue_free()
 
 func select_region(id: int, cities: Array, density: float, in_trade: bool):
+	var map_changed := not is_same(locations,cities)
 	locations = cities
 	trade = in_trade
 	freight.visible = trade and tab < 2 and scope == "local"
 	if scale.x != density:
 		scale = Vector2.ONE * density
-	if selected == id:
+	if selected == id and not map_changed:
 		return
 	pending_scroll = {}
 	selected = id
@@ -546,7 +548,7 @@ func refresh_location():
 	var city: Dictionary = locations[selected-1]
 	title.text = city.name
 	fit_location_name()
-	portrait.texture = Art.icon("region-%d" % (1+(selected-1)%10))
+	portrait.texture = Art.icon(Art.region_key(city))
 	kingdom.text = tr("%s 왕국") % tr(city.kingdom)
 	kingdom.add_theme_color_override("font_color",preload("res://map_controls.gd").REALMS[int(city.realm)])
 	clear_rows(neighbors)
@@ -562,7 +564,7 @@ func refresh_location():
 
 func add_destination(container: Control, id: int, suffix: String):
 	var b := Button.new()
-	Art.badge(b,"region-%d" % id,25)
+	Art.badge(b,Art.region_key(locations[id-1]),25)
 	b.text = tr(locations[id-1].name) + (tr(suffix) if not suffix.is_empty() else "")
 	b.pressed.connect(action.emit.bind(["pick",id,true]))
 	container.add_child(b)
@@ -773,6 +775,14 @@ func update_forecast(data: Dictionary):
 	forecast_chart.update(f.revenue,f.inputs,f.wages)
 	forecast_note.show()
 	forecast_note.text = tr("%s %d레벨  ·  주요 상품 가격 %+.1f%%") % [tr(f.method),quantity,f.priceChange*100]
+	if f.has("fill"):
+		var en := TranslationServer.get_locale() == "en"
+		forecast_note.text += ("\nUtilization %d%% · Inputs %s" if en else "\n가동률 %d%% · 원료 충족 %s") % [roundi(100*f.utilization),UI.percent(100*f.fill)]
+		if f.get("bottleneck"):
+			forecast_note.text += (" · Shortage: " if en else " · 부족 원료 ") + tr(f.bottleneck)
+		if f.revenue == 0 and f.fill > 0:
+			forecast_note.text += "\nNo projected sales demand." if en else "\n예상 판매 수요가 없습니다."
+		Art.hint(forecast_note,"Input estimate" if en else "원료 충족 추정","Assumes proportional sharing with existing orders. Bids and trade can change actual supply." if en else "기존 주문과 새 주문이 공급을 비례 배분한다고 가정합니다. 실제 배분은 입찰과 교역에 따라 달라집니다.")
 
 func update_jobs():
 	var ids := []

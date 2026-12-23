@@ -213,7 +213,7 @@ func update_view(data: Dictionary, cities: Array):
 				members.set_item_metadata(members.item_count-1,item.id)
 				if item.id==data.id:
 					members.select(members.item_count-1)
-					picture.texture = Art.icon("b-"+item.get("type",""))
+					picture.texture = Art.icon(Art.tier_key("b-"+item.get("type",""),item.get("tier",1)))
 		members.visible = members.item_count>1
 	if selected != int(data.id):
 		selected = int(data.id)
