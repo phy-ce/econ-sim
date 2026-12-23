@@ -44,6 +44,19 @@ const FILL = GOOD_IDS.map((g) => { for (const n of NEEDS) for (const o of n.opti
 const TIER_CELLS = (t: Tier) => CELLS.map((_, i) => i).filter((i) => CELLS[i].tier === t);
 const BASIC = TIER_CELLS('basic'), LIVING = TIER_CELLS('living'), LUXURY = TIER_CELLS('luxury');
 
+/** 잠긴 상품 목록 하나에서 정해지는 것: 단계마다 칸의 금액, 칸마다 살 수 있는 상품 (대체는 끝에) */
+interface Menu { basic: number[]; living: number[]; luxury: number[]; goods: number[][]; /** 대체를 뺀 상품 수 */ main: number[] }
+const menus = new WeakMap<readonly GoodId[], Menu>();
+function menuOf(locked: readonly GoodId[]): Menu {
+  let m = menus.get(locked);
+  if (!m) {
+    const open = (g: number) => !locked.includes(GOOD_IDS[g]);
+    m = { basic: amounts(BASIC, locked), living: amounts(LIVING, locked), luxury: amounts(LUXURY, locked), goods: ANY.map((l) => l.filter(open)), main: GI.map((l) => l.filter(open).length) };
+    menus.set(locked, m);
+  }
+  return m;
+}
+
 /** 만들 수 없는 상품의 몫은 같은 단계의 다른 칸이 나눠 갖는다 */
 function amounts(cells: number[], locked: readonly GoodId[]): number[] {
   const open = cells.filter((i) => CELLS[i].goods.some((g) => !locked.includes(g)));
@@ -72,26 +85,38 @@ export interface HouseholdPlan {
  * inKind = 직접 기른 현물, invest(돈) = 실제로 투자한 돈
  */
 export function planHousehold(size: number, money: number, ask: number[], missed: Partial<Record<GoodId, number>>, inKind: number[], locked: readonly GoodId[], invest: (amount: number) => number): HouseholdPlan {
-  const units = size * CONSUMPTION_PER_CAPITA;
-  const plan: HouseholdPlan = { goods: GOOD_IDS.map(() => 0), buys: [], need: CELLS.map(() => 0), kind: CELLS.map(() => 0) };
+  const units = size * CONSUMPTION_PER_CAPITA, n = ask.length, menu = menuOf(locked);
+  const plan: HouseholdPlan = { goods: new Array<number>(n).fill(0), buys: [], need: new Array<number>(CELLS.length).fill(0), kind: new Array<number>(CELLS.length).fill(0) };
   const left = inKind.slice();
   let cash = Math.max(0, money);
-  const unit = (g: number) => ask[g] / FILL[g];
+  for (let g = 0; g < n; g++) UNIT[g] = ask[g] / FILL[g];
   const buy = (ci: number, g: number, want: number) => {
     const qty = Math.min(want, cash / ask[g]);
     if (!(qty > 0)) return;
     cash = Math.max(0, cash - qty * ask[g]);
     plan.goods[g] += qty; plan.buys.push({ cell: ci, gi: g, qty });
   };
-  /** 칸마다 살 물건을 싼 순서로 (대체는 끝에) */
-  const options = (ci: number) => ANY[ci].filter((g) => !locked.includes(GOOD_IDS[g]))
-    .sort((a, b) => Number(!GI[ci].includes(a)) - Number(!GI[ci].includes(b)) || unit(a) - unit(b));
   const fill = (cells: number[], amt: number[]) => {
-    const rows = cells.map((ci, k) => ({ ci, need: amt[k] * units, from: options(ci) })).filter((x) => x.need > 0 && x.from.length);
-    for (const x of rows) plan.need[x.ci] = x.need;
-    // 식량이 늘 먼저, 나머지는 기본가보다 싼 것부터
-    rows.sort((a, b) => Number(b.ci === BASIC[0]) - Number(a.ci === BASIC[0]) || unit(a.from[0]) - unit(b.from[0]));
-    for (const { ci, need, from } of rows) {
+    // 칸마다 살 물건을 싼 순서로 (대체는 끝에). 칸은 식량이 늘 먼저, 나머지는 기본가보다 싼 것부터
+    let rows = 0;
+    for (let k = 0; k < cells.length; k++) {
+      const ci = cells[k], need = amt[k] * units, goods = menu.goods[ci], from = FROM[ci];
+      if (!(need > 0) || !goods.length) continue;
+      plan.need[ci] = need;
+      from.length = goods.length;
+      for (let i = 0; i < goods.length; i++) {
+        const g = goods[i];
+        let at = i;
+        if (i < menu.main[ci]) for (; at > 0 && UNIT[from[at - 1]] > UNIT[g]; at--) from[at] = from[at - 1];
+        from[at] = g;
+      }
+      let at = rows++;
+      if (ci === BASIC[0]) for (; at > 0; at--) ROWS[at] = ROWS[at - 1];
+      else for (; at > 0 && ROWS[at - 1] !== BASIC[0] && UNIT[FROM[ROWS[at - 1]][0]] > UNIT[from[0]]; at--) ROWS[at] = ROWS[at - 1];
+      ROWS[at] = ci;
+    }
+    for (let k = 0; k < rows; k++) {
+      const ci = ROWS[k], from = FROM[ci], need = plan.need[ci];
       let open = need;
       for (const g of from) {
         const use = Math.min(open, left[g] * FILL[g]);
@@ -106,27 +131,29 @@ export function planHousehold(size: number, money: number, ask: number[], missed
       }
     }
   };
-  fill(BASIC, amounts(BASIC, locked));
-  fill(LIVING, amounts(LIVING, locked));
+  fill(BASIC, menu.basic);
+  fill(LIVING, menu.living);
   if (cash > 1e-9) {
     cash -= invest(cash * INVEST_SHARE);
-    const rest = cash, lux = amounts(LUXURY, locked);
-    LUXURY.forEach((ci, k) => buy(ci, GI[ci][0], (rest * lux[k]) / ask[GI[ci][0]]));
+    const rest = cash;
+    for (let k = 0; k < LUXURY.length; k++) { const ci = LUXURY[k], g = GI[ci][0]; buy(ci, g, (rest * menu.luxury[k]) / ask[g]); }
   }
   return plan;
 }
+/** planHousehold 가 도는 동안만 쓰는 자리: 상품의 필요 1당 값, 칸마다 살 순서, 칸 순서 */
+const UNIT = new Float64Array(GOOD_IDS.length);
+const FROM: number[][] = CELLS.map(() => []);
+const ROWS: number[] = CELLS.map(() => 0);
 
 /** 하루 결과: got = 상품마다 실제로 산 비율. 한 상품을 여러 칸이 사면 필수가 먼저 받는다 */
 export function fillHousehold(size: number, plan: HouseholdPlan, bought: number[]): HouseholdFill {
   const left = bought.slice(), got = plan.kind.slice();
   for (const b of plan.buys) { const q = Math.min(b.qty, left[b.gi]); left[b.gi] -= q; got[b.cell] += q * FILL[b.gi]; }
-  const cells = CELLS.map((_, i) => (plan.need[i] > 0 ? Math.min(1, got[i] / plan.need[i]) : 0));
-  const sum = (ids: number[], v: number[]) => ids.reduce((a, i) => a + v[i], 0);
-  const living = sum(LIVING, plan.need);
-  return {
-    cells, food: cells[0], living: living > 0 ? Math.min(1, sum(LIVING, got) / living) : 0,
-    sol: got.reduce((a, v) => a + v, 0) / (size * CONSUMPTION_PER_CAPITA * BASIC_VALUE),
-  };
+  const cells = new Array<number>(CELLS.length);
+  let sol = 0, met = 0, living = 0;
+  for (let i = 0; i < cells.length; i++) { cells[i] = plan.need[i] > 0 ? Math.min(1, got[i] / plan.need[i]) : 0; sol += got[i]; }
+  for (const i of LIVING) { met += got[i]; living += plan.need[i]; }
+  return { cells, food: cells[0], living: living > 0 ? Math.min(1, met / living) : 0, sol: sol / (size * CONSUMPTION_PER_CAPITA * BASIC_VALUE) };
 }
 
 /** 생활 충족률 0..1: 필수와 생활 칸을 기본가 값으로 합쳐 채운 비율 (이주) */

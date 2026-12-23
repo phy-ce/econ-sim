@@ -1,4 +1,4 @@
-import { ABS_LIMITS, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
+import { ABS_LIMITS, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, methodGoods, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
 import { builderOf, CARTAGE_RATE, GOODS_PER_FREIGHT, borrow, companyById, harvestFactor, priceFormula, regionById, sellThrough, shareWeight, shippingRate, isSubsistence, wagesAt } from './economy';
 import { choiceYield, isNoble, sellManorUnits, treasuryOver, treasuryTarget, payRent, paySalvage, taxDue, taxRates } from './finance';
 import { borderCost, flow, kingdomById, kingdomOf, payTariff, toTreasury } from './kingdoms';
@@ -116,7 +116,7 @@ const NEED_CAPPED = NEEDS.map((n) => n.options.filter((o) => o.max != null));
 /** 비중 한 칸: 상품 위치, 필요 단위, 비중, 그 단계의 가격 */
 interface Pick { gi: number; good: GoodId; units: number; share: number; price: number }
 interface NeedCache { prices: number[]; weights: number[] | null; one: Pick[] | null; byKey: Map<number | string, Pick[]> }
-interface RegionDay { band?: number; /** 새 가계 규칙: 가격 범위 PRICE_RANGE */ free?: boolean; r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
+interface RegionDay { flat?: number[]; band?: number; /** 새 가계 규칙: 가격 범위 PRICE_RANGE */ free?: boolean; r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
 const regionDayCache = new WeakMap<Region, RegionDay>();
 
 /** 지역별 표를 지금 가격에 맞춰 지역 id 위치에 담아 돌려준다 (regionById 처럼 같은 id 는 앞의 지역) */
@@ -133,6 +133,7 @@ function regionDays(w: World): RegionDay[] {
     const k = kingdomById(w, r.kingdomId);
     d.band = k.allocationLaw ? k.priceBand ?? DEFAULT_PRICE_BAND : undefined;
     d.free = d.band !== undefined && !!w.config.households;
+    d.flat = undefined;
     if (d.locked !== r.lockedGoods) { d.locked = r.lockedGoods; for (const nc of d.needs) { nc.one = null; nc.byKey.clear(); } }
     for (let ni = 0; ni < NEED_COUNT; ni++) {
       const nc = d.needs[ni], opts = NEEDS[ni].options;
@@ -161,6 +162,11 @@ function askPrice(d: RegionDay, gi: number, missed = 0, cap = Infinity): number 
   const p = Math.min(ref * bidFactor(missed, d.mg[gi].unsold ?? 0, band), Math.max(cap, ref * (1 - band / 100)));
   const [min, max] = d.free ? PRICE_RANGE : [PRICE_MIN, PRICE_MAX];
   return clamp(p, base * min, base * max);
+}
+
+/** 어제 다 산 사람이 부르는 값 (같은 지역·같은 시장 단계에서는 누구나 같다) */
+function askFlat(d: RegionDay): number[] {
+  return (d.flat ??= d.price.map((_, i) => askPrice(d, i)));
 }
 
 /** 못 산 비율을 적는다 (0 이면 지운다) */
@@ -213,7 +219,7 @@ export function resetMarkets(w: World) {
     for (const g of GOOD_IDS) {
       const mg = r.market[g];
       mg.demand = 0; mg.supply = 0; mg.sold = 0; mg.shippedIn = 0; mg.shippedOut = 0;
-      if (mg.auction) delete mg.auction;
+      if (mg.auction) mg.auction = null; // 지우면(delete) 그 객체가 느려진다
       mg.demandBy = {}; mg.supplyBy = {};
     }
     for (const s of POP_CLASSES) if (r.households[s]) r.households[s].consumed = {};
@@ -392,11 +398,19 @@ function planDay(w: World, id: number) {
   return w.tick - ((w.tick + id) % TICKS_PER_WEEK);
 }
 
+function loadOf(w: World, builder: Company, seen: Map<number, number>): number {
+  let v = seen.get(builder.id);
+  if (v === undefined) seen.set(builder.id, (v = officeLoad(w, builder)));
+  return v;
+}
+
 export function collectOrders(w: World, book: Book) {
   const weekly = w.config.atlasTiers && w.tick >= 0;
   const days = regionDays(w);
   // 기업: 투입재 (2일분 보유 목표). 모자라면 왕실은 국채로 빌리고, 그래도 모자라면(민간은 바로) 현금만큼 줄인다
   // 건축사무소는 오늘 가동 비율(production.ts officeLoad)의 2일분만 채운다 (맡은 공사가 없으면 사지 않는다. 있는 재고는 그대로 둔다)
+  /** 공사 명단의 주인(왕실 회사 id) → 그 왕국 사무소의 오늘 가동 비율 */
+  const loads = new Map<number, number>();
   for (const c of w.companies) {
     const operating: Order[] = [];
     let load: number | undefined;
@@ -404,7 +418,7 @@ export function collectOrders(w: World, book: Book) {
       if (b.companyId !== c.id || !b.active) continue;
       const method = getMethod(b.typeId, b.methodId);
       const st = Math.max(b.last.staffing, b.crew ?? 0);
-      const run = method.construction ? (b.idle ? 0 : (load ??= officeLoad(w, builderOf(w, c)))) : 1;
+      const run = method.construction ? (b.idle ? 0 : (load ??= loadOf(w, builderOf(w, c), loads))) : 1;
       if (!(run > 0)) continue;
       const day = planDay(w, b.id);
       if (weekly && (b.procurement?.day !== day || b.procurement.method !== b.methodId)) {
@@ -421,10 +435,12 @@ export function collectOrders(w: World, book: Book) {
       let worth = Infinity;
       if (rd.band !== undefined) {
         let out = 0, inp = 0;
-        for (const g of GOOD_IDS) { out += (method.outputs[g] ?? 0) * rd.price[GOOD_INDEX[g]]; inp += (method.inputs[g] ?? 0) * rd.price[GOOD_INDEX[g]]; }
+        const io = methodGoods(method);
+        for (const g of io.out) out += method.outputs[g]! * rd.price[GOOD_INDEX[g]];
+        for (const g of io.in) inp += method.inputs[g]! * rd.price[GOOD_INDEX[g]];
         if (out > 0 && inp > 0) worth = out / inp;
       }
-      for (const g of GOOD_IDS) {
+      for (const g of methodGoods(method).in) {
         const per = method.inputs[g];
         if (!per) continue;
         const room = Math.max(0, per * b.level * b.utilization * st * 2 * run - (b.stock[g] ?? 0));
@@ -562,8 +578,12 @@ export function collectOrders(w: World, book: Book) {
 
 /** 새 가계 규칙의 하루 주문 (household.ts) */
 function householdOrder(w: World, book: Book, p: Pop, d: RegionDay) {
-  const ask = d.price.map((_, i) => askPrice(d, i, p.missed?.[GOOD_IDS[i]]));
-  const inKind = GOOD_IDS.map((g) => p.inKind[g] ?? 0);
+  const flat = askFlat(d), miss = p.missed, ask = new Array<number>(NG), inKind = new Array<number>(NG);
+  for (let i = 0; i < NG; i++) {
+    const g = GOOD_IDS[i], m = miss?.[g];
+    ask[i] = m ? askPrice(d, i, m) : flat[i];
+    inKind[i] = p.inKind[g] ?? 0;
+  }
   // 필수를 살 현금이 없으면 가진 지분부터 판다
   const base = p.size * CONSUMPTION_PER_CAPITA;
   if (p.fund) sellManorUnits(w, p, base * BASIC_VALUE * SPEND_DAYS - p.savings, true);
@@ -1270,7 +1290,9 @@ export function clearMarkets(w: World, book: Book) {
     p.savings -= spent;
     p.lastSpend += spent;
     if (plan.life) {
-      const life = p.life = fillHousehold(p.size, plan.life, plan.bids!.length ? Array.from({ length: NG }, (_, i) => plan.bids![i]?.filled ?? 0) : new Array(NG).fill(0));
+      const bought = new Array<number>(NG);
+      for (let i = 0; i < NG; i++) bought[i] = plan.bids![i]?.filled ?? 0;
+      const life = p.life = fillHousehold(p.size, plan.life, bought);
       p.food = life.food;
       let want = plan.inKindValue;
       for (let i = 0; i < NG; i++) want += plan.goods[i] * d.price[i];

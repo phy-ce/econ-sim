@@ -90,7 +90,7 @@ function nobleSeatsOf(w: World, regionId: number, b: Building, own: number): num
 export function updateOwnership(w: World) {
   // 소유 건물 id → 가진 레벨 (어느 지역 건물이든)
   const owned = new Map<number, number>();
-  for (const b of w.buildings) for (const [id, n] of Object.entries(b.owners ?? {})) owned.set(Number(id), (owned.get(Number(id)) ?? 0) + n);
+  for (const b of w.buildings) for (const id in b.owners) owned.set(+id, (owned.get(+id) ?? 0) + b.owners[+id]);
   for (const r of w.regions) {
     const owner = kingdomById(w, r.kingdomId).privateIds[0];
     for (const typeId of ['manor', 'finance']) {
@@ -168,8 +168,8 @@ export function adjustOutput(w: World) {
     if (!b.active || BUILDING_BY_ID[b.typeId].auto || b.typeId === TRADING_POST) continue;
     const sd = outputSD(w, b);
     if (sd === null) continue;
-    const fell = b.probeProfit !== undefined && b.profitEma < b.probeProfit;
-    delete b.probeProfit;
+    const fell = b.probeProfit != null && b.profitEma < b.probeProfit;
+    if (b.probeProfit != null) b.probeProfit = null;
     if (sd > 1 + TUNE.outputBand || fell || (b.profitEma < 0 && !b.reserve)) {
       b.utilization = Math.max(MIN_UTILIZATION, b.utilization - TUNE.outputStep);
     } else if (b.utilization < 1 && b.last.inputFill >= RAISE_FILL) {
@@ -192,13 +192,26 @@ export function officeNeed(w: World, builder: Company): number {
     if (!owner || builderOf(w, owner) !== builder) continue;
     if (owner !== builder) {
       if (k.funders) {
-        const funds = funderShares(k, (byId ??= new Map(w.buildings.map((b) => [b.id, b] as const))));
-        if (!funds.length || funds.some(([o]) => !((o.cash ?? 0) > 0))) continue;
+        if (!byId) { byId = new Map(); for (const b of w.buildings) byId.set(b.id, b); }
+        if (!fundersPay(k.funders, byId)) continue;
       } else if (!(owner.cash > 0)) continue;
     }
     need += Math.min(MAX_POINTS_PER_LEVEL_DAY * (k.levels ?? 1), Math.max(0, k.required - k.points));
   }
   return need;
+}
+
+/** 공사 돈을 내기로 한 금고가 있고, 모두 돈이 남아 있다 (funderShares 와 같은 금고를 본다) */
+function fundersPay(f: Record<number, number>, byId: Map<number, Building>): boolean {
+  let any = false, total = 0;
+  for (const id in f) {
+    total += f[id];
+    const o = f[id] > 0 ? byId.get(+id) : undefined;
+    if (!o) continue;
+    if (!((o.cash ?? 0) > 0)) return false;
+    any = true;
+  }
+  return any && total > 0;
 }
 
 /** 오늘 produce 에서 쓸 작업 인원 (produce 가 b.crew 를 이 값으로 옮긴다) */
@@ -545,11 +558,12 @@ function removeBuilding(w: World, b: Building) {
 
 /** 공사 k 의 약정 금고와 그 비율 (소유 건물 id 순) */
 export function funderShares(k: Construction, byId: Map<number, Building>): [Building, number][] {
-  const ids = Object.keys(k.funders!).map(Number).sort((a, b) => a - b);
+  // 정수 키는 늘 작은 수부터 나온다
+  const f = k.funders!;
   let total = 0;
-  for (const id of ids) total += k.funders![id];
+  for (const id in f) total += f[id];
   const out: [Building, number][] = [];
-  for (const id of ids) { const o = byId.get(id); if (o && total > 0 && k.funders![id] > 0) out.push([o, k.funders![id] / total]); }
+  if (total > 0) for (const id in f) if (f[id] > 0) { const o = byId.get(+id); if (o) out.push([o, f[id] / total]); }
   return out;
 }
 

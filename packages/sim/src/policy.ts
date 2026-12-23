@@ -33,7 +33,10 @@ export interface AssetRow { manor: number; finance: number; ratio: number }
 export function ownershipAssets(w: World): { kingdoms: (AssetRow & { kingdomId: number })[]; regions: (AssetRow & { regionId: number; kingdomId: number })[] } {
   const byOwner = new Map<number, number>();
   for (const b of w.buildings) {
-    if (b.owners) for (const [id, n] of Object.entries(b.owners)) byOwner.set(Number(id), (byOwner.get(Number(id)) ?? 0) + n * weeklyOutputValue(b.typeId, b.methodId));
+    if (b.owners) {
+      const v = weeklyOutputValue(b.typeId, b.methodId);
+      for (const id in b.owners) byOwner.set(+id, (byOwner.get(+id) ?? 0) + b.owners[+id] * v);
+    }
     if (b.typeId === 'subsistence') {
       const manor = w.buildings.find((x) => x.regionId === b.regionId && x.typeId === 'manor');
       let v = 0;

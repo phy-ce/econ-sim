@@ -1,6 +1,6 @@
 import { BUILDING_BY_ID, TUNE } from './data';
 import { paysDividend } from './economy';
-import { workforce } from './pops';
+import { popsIn, workforce } from './pops';
 import { SKILLS, isLowerJob } from './types';
 import type { Building, MethodDef, Region, Skill, World } from './types';
 
@@ -18,8 +18,7 @@ export function labourPool(w: World, r: Region, s: Skill): number {
   // 소유 건물(저택·금융가) id: 저택의 하급 귀족도 몫 자리에서 임금 자리로 옮겨 올 사람이다
   const seats = new Set<number>();
   for (const b of w.buildings) if (b.regionId === r.id && BUILDING_BY_ID[b.typeId].ownership) seats.add(b.id);
-  for (const p of w.pops) {
-    if (p.regionId !== r.id) continue;
+  for (const p of popsIn(w, r.id)) {
     // 같은 직종: 실업자 전부. 소유 건물에 앉은 사람(귀족·자본가·저택의 하급 귀족)은 몫 자리에서 임금 자리로 옮겨 오는 몫을 센다
     if (p.prof === s) { n += p.work === 0 ? workforce(p) : s === 'capitalist' || s === 'aristocrat' || seats.has(p.work) ? workforce(p) * reach : 0; continue; }
     if (p.prof === 'capitalist' || p.prof === 'aristocrat') continue;

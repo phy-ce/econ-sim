@@ -62,8 +62,20 @@ export function getPop(w: World, regionId: number, prof: PopClass, work: number)
   return p;
 }
 
-export function popsIn(w: World, regionId: number): Pop[] {
-  return w.pops.filter((p) => p.regionId === regionId);
+/** 지역 → pop 목록 (w.pops 순서). w.pops 는 끝에 붙거나 통째로 바뀌므로, 같은 배열이면 새로 붙은 것만 더한다 */
+const byRegion = new WeakMap<World, { list: Pop[]; seen: number; of: Map<number, Pop[]> }>();
+const NO_POPS: readonly Pop[] = [];
+
+/** 그 지역의 pop (w.pops 순서, 읽기 전용). 돌려준 목록은 getPop 이 새 pop 을 만든 뒤 다시 부르면 길어질 수 있다 */
+export function popsIn(w: World, regionId: number): readonly Pop[] {
+  const pops = w.pops;
+  let c = byRegion.get(w);
+  if (!c || c.list !== pops || c.seen > pops.length) byRegion.set(w, (c = { list: pops, seen: 0, of: new Map() }));
+  for (; c.seen < pops.length; c.seen++) {
+    const p = pops[c.seen], l = c.of.get(p.regionId);
+    if (l) l.push(p); else c.of.set(p.regionId, [p]);
+  }
+  return c.of.get(regionId) ?? NO_POPS;
 }
 
 /** 금융가 b 의 지분 수 (없으면 0) */
@@ -71,7 +83,7 @@ export function fundOf(p: Pop, b: number): number {
   const f = p.fund;
   if (!f) return 0;
   const ids = f.id;
-  for (let i = 0; i < ids.length; i++) if (ids[i] === b) return f.u[i];
+  for (let i = 0; i < ids.length && ids[i] <= b; i++) if (ids[i] === b) return f.u[i];
   return 0;
 }
 
@@ -204,33 +216,36 @@ export function payPops(w: World, pops: Pop[], amount: number, weight: (p: Pop) 
   return true;
 }
 
+/** payPops 와 같은 계산에 몫을 미리 센 배열로 (weights[i] = pops[i] 의 몫) */
+export function payByWeights(pops: Pop[], weights: number[], amount: number, source: PopIncomeSource): void {
+  if (amount <= 0) return;
+  let total = 0;
+  for (const v of weights) total += v;
+  if (total <= 0) return;
+  for (let i = 0; i < pops.length; i++) {
+    const p = pops[i], amt = (amount * weights[i]) / total;
+    p.savings += amt;
+    p.lastIncome += amt;
+    recordPopIncome(p, source, amt);
+  }
+}
+
 /** 지역의 그 직종에게 돈을 준다. 그 직종이 없으면 지역 전체, 그것도 없으면 주인 없는 돈 */
 export function payProf(w: World, regionId: number, prof: PopClass, amount: number, source:PopIncomeSource = 'wages') {
   if (amount <= 0) return;
   // payPops 와 같은 계산을 목록 없이 한다
   let mine = 0, all = 0;
-  for (const p of w.pops) {
-    if (p.regionId !== regionId) continue;
-    if (p.prof === prof) mine += p.size;
-    all += p.size;
+  const local = popsIn(w, regionId);
+  for (const p of local) { if (p.prof === prof) mine += p.size; all += p.size; }
+  const only = !(mine <= 0), total = only ? mine : all;
+  if (total <= 0) { w.fund += amount; return; }
+  for (const p of local) {
+    if (only && p.prof !== prof) continue;
+    const amt = (amount * p.size) / total;
+    p.savings += amt;
+    p.lastIncome += amt;
+    recordPopIncome(p, source, amt);
   }
-  if (!(mine <= 0)) {
-    for (const p of w.pops) {
-      if (p.regionId !== regionId || p.prof !== prof) continue;
-      const amt = (amount * p.size) / mine;
-      p.savings += amt;
-      p.lastIncome += amt;
-    recordPopIncome(p, source, amt);
-    }
-  } else if (!(all <= 0)) {
-    for (const p of w.pops) {
-      if (p.regionId !== regionId) continue;
-      const amt = (amount * p.size) / all;
-      p.savings += amt;
-      p.lastIncome += amt;
-    recordPopIncome(p, source, amt);
-    }
-  } else w.fund += amount;
 }
 
 // ---------------------------------------------------------------- 자격 (빅토리아3 Qualifications)

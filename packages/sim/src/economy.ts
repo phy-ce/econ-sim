@@ -1,6 +1,6 @@
 import {
   ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOOD_IDS, GOODS, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, LAND_NAMES, LAND_NAMES_EN,
-MAX_POINTS_PER_LEVEL_DAY, ATLAS_REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, regionPerk, scaleBonus, TUNE,
+MAX_POINTS_PER_LEVEL_DAY, ATLAS_REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, methodGoods, regionPerk, scaleBonus, TUNE,
   buildPointsOf, TRADING_POST, TICKS_PER_YEAR, lockedGoodsFor,
 } from './data';
 import { regionNameEn } from './i18n';
@@ -14,9 +14,8 @@ import type {
 // ---------------------------------------------------------------- 지역·시장
 
 export function regionById(w: World, id: number): Region {
-  const r = w.regions.find((x) => x.id === id);
-  if (!r) throw new Error(`unknown region ${id}`);
-  return r;
+  for (const r of w.regions) if (r.id === id) return r;
+  throw new Error(`unknown region ${id}`);
 }
 
 export const priceIn = (w: World, regionId: number, g: GoodId) => regionById(w, regionId).market[g].price;
@@ -585,10 +584,12 @@ export function estimateMethod(w: World, regionId: number, typeId: string, metho
     }
   }
   let inputCost = 0;
-  for (const g of GOOD_IDS) {
-    revenue += (method.outputs[g] ?? 0) * (1 + regionPerk(regionId, typeId, w)) * mk[g].price * sellThrough(mk[g]);
-    inputCost += (method.inputs[g] ?? 0) * mk[g].price;
+  const io = methodGoods(method);
+  if (io.out.length) {
+    const perk = 1 + regionPerk(regionId, typeId, w);
+    for (const g of io.out) revenue += method.outputs[g]! * perk * mk[g].price * sellThrough(mk[g]);
   }
+  for (const g of io.in) inputCost += method.inputs[g]! * mk[g].price;
   const wageCost = wageCostOf(method, wages, stateOwned);
   const cost = inputCost + wageCost;
   const profit = revenue - cost;
@@ -697,14 +698,17 @@ export function builderOf(w: World, c: Company): Company {
 
 /** 공사 명단의 주인 builder(왕실)의 왕국에 있는 건축사무소 모두 (왕실 것과 민간 것, 2026-12-23 사용자) */
 export function officesOf(w: World, builder: Company): Building[] {
-  return w.buildings.filter((b) => !!getMethod(b.typeId, b.methodId).construction && regionById(w, b.regionId).kingdomId === builder.kingdomId);
+  const out: Building[] = [];
+  for (const b of w.buildings) if (getMethod(b.typeId, b.methodId).construction && regionById(w, b.regionId).kingdomId === builder.kingdomId) out.push(b);
+  return out;
 }
 
 /** withEstimateCache 안에서는 사무소 합계를 사무소마다 한 번만 센다 (그동안 건물이 안 바뀌는 구간에서만 쓴다) */
 let officeCache: Map<number, { pointsPerDay: number; costPerDay: number; feePerDay: number; ownPoints: number }> | null = null;
 export function withEstimateCache<T>(fn: () => T): T {
+  const outer = officeCache;
   officeCache = new Map();
-  try { return fn(); } finally { officeCache = null; }
+  try { return fn(); } finally { officeCache = outer; }
 }
 
 function officeTotals(w: World, builder: Company) {
@@ -744,7 +748,7 @@ export function constructionEstimate(w: World, c: Company, typeId: string): Cons
 
 export function hasBuilder(w: World, c: Company): boolean {
   const builder = builderOf(w, c);
-  return officesOf(w, builder).length > 0;
+  return w.buildings.some((b) => getMethod(b.typeId, b.methodId).construction && regionById(w, b.regionId).kingdomId === builder.kingdomId);
 }
 
 // ---------------------------------------------------------------- 임금·고용
@@ -899,7 +903,8 @@ export function ownBuildingAt(w: World, companyId: number, regionId: number, typ
 }
 
 export function companyById(w: World, id: number): Company | undefined {
-  return w.companies.find((c) => c.id === id);
+  for (const c of w.companies) if (c.id === id) return c;
+  return undefined;
 }
 
 export function playerCompany(w: World): Company | undefined {

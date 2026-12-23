@@ -450,11 +450,18 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
 export const BUILDING_BY_ID: Record<string, BuildingTypeDef> = Object.fromEntries(BUILDING_TYPES.map((b) => [b.id, b]));
 
 export function getMethod(typeId: string, methodId: string): MethodDef {
-  const method = BUILDING_BY_ID[typeId]?.methods.find((x) => x.id === methodId);
-  if (!method) throw new Error(`unknown method ${typeId}/${methodId}`);
-  return method;
+  const type = BUILDING_BY_ID[typeId];
+  if (type) for (const m of type.methods) if (m.id === methodId) return m;
+  throw new Error(`unknown method ${typeId}/${methodId}`);
 }
 
+/** 방식의 원료와 산출 상품 (GOOD_IDS 순서). 양은 방식에서 읽는다 (마이크로 축소가 양을 바꾼다) */
+const methodIo = new WeakMap<MethodDef, { in: GoodId[]; out: GoodId[] }>();
+export function methodGoods(m: MethodDef): { in: GoodId[]; out: GoodId[] } {
+  let io = methodIo.get(m);
+  if (!io) methodIo.set(m, (io = { in: GOOD_IDS.filter((g) => m.inputs[g] !== undefined), out: GOOD_IDS.filter((g) => m.outputs[g] !== undefined) }));
+  return io;
+}
 
 /** 규모의 경제: 같은 지역 같은 건물 레벨당 +1%, 최대 +20% */
 export function scaleBonus(level: number): number {
@@ -1025,6 +1032,13 @@ export function goodTechs(g: GoodId): string[] {
 export const GATED_GOODS: GoodId[] = [...new Set(NEEDS.flatMap((n) => n.options.filter((o) => o.gated).map((o) => o.good)))];
 /** 선택지가 다 gated 인 필요: 그 상품이 다 잠기면 필요가 통째로 없다 (needsAt) */
 const GATED_NEEDS = NEEDS.filter((n) => n.options.every((o) => o.gated));
+/** 잠긴 상품 목록마다, 살 수 있는 상품이 하나도 없는 필요 */
+const closedBy = new WeakMap<readonly GoodId[], NeedId[]>();
+function closedNeeds(locked: readonly GoodId[]): NeedId[] {
+  let ids = closedBy.get(locked);
+  if (!ids) closedBy.set(locked, (ids = GATED_NEEDS.filter((n) => n.options.every((o) => locked.includes(o.good))).map((n) => n.id)));
+  return ids;
+}
 /**
  * 주민 수요 조건 (사용자 2026-11-05 "그 국가에서 그걸 생산할 수 있는 기술이 뚫려야 비로소 수요가 발생"): 왕국이 아는 기술(known)로 만들 수 없는 gated 상품.
  * 잠긴 상품은 주민이 사지 않는다. 대체재면 다른 선택지가 몫을 맡고 (market.ts capsOf 상한 0), 혼자 채우는 필요는 없는 필요로 본다 (needsAt)
@@ -1077,7 +1091,7 @@ export function needsAt(wealth: number, locked: readonly GoodId[] = NO_LOCK): Re
     travel: TUNE.travelLinear * up,
     meat: TUNE.meatLinear * fed + TUNE.meatQuad * fed * fed,
   };
-  if (locked.length) for (const n of GATED_NEEDS) if (n.options.every((o) => locked.includes(o.good))) out[n.id] = 0;
+  if (locked.length) for (const id of closedNeeds(locked)) out[id] = 0;
   // 묶음 합계는 부마다 정해져 있다 (2026-10-25 사용자 "그렇게 해봐": 합계는 그대로, 구성만 바꾼다). 합계 = 그 전(main) 곡선의 합.
   // 식량은 위 값 그대로 두고, 나머지 필요를 위 비율대로 늘리거나 줄여 합계를 맞춘다. 잘살수록 식량 몫이 줄고 나머지 몫이 는다
   const u5 = Math.max(0, L - 5), r10 = Math.max(0, L - 10), f8 = Math.max(0, L - 8);

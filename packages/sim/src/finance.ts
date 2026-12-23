@@ -1,9 +1,9 @@
 import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, BUILDING_BY_ID, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TUNE, WORKFORCE_RATIO, getMethod } from './data';
-import { collectionRatio, companyById, estimateMethod, marketWages, levelOwnersOf, slots, regionById, constructionEstimate, efficiency, isBudgetFunded, isOwnerBuilding, isSubsistence, kingdomGdp, logEvent, officeFeeMult, paysDividend, repay, wagesAt, sellThrough, shareWeight } from './economy';
+import { collectionRatio, companyById, estimateMethod, marketWages, levelOwnersOf, slots, regionById, constructionEstimate, withEstimateCache, efficiency, isBudgetFunded, isOwnerBuilding, isSubsistence, kingdomGdp, logEvent, officeFeeMult, paysDividend, repay, wagesAt, sellThrough, shareWeight } from './economy';
 import { techNameEn } from './i18n';
 import { flow, kingdomById, kingdomOf, toFinance, toTreasury } from './kingdoms';
-import { addFund, basicOf, fundOf, higherOf, payPops, workforce } from './pops';
+import { addFund, basicOf, fundOf, higherOf, payByWeights, payPops, workforce } from './pops';
 import { round2 } from './rng';
 import { LOWER_JOBS, SKILLS, crewOf } from './types';
 import { ensureWages, kingdomWageMean, subsistenceWage } from './labor';
@@ -432,14 +432,12 @@ function payFinance(w: World, o: Building, amount: number) {
   const bonus = staff.length ? amount * TUNE.financeBonus : 0;
   if (bonus > 0) payPops(w, staff, bonus, undefined, 'wages');
   const rest = amount - bonus;
-  const holders: Pop[] = [];
-  let units = 0;
-  for (const p of w.pops) { const u = fundOf(p, o.id); if (u > 0) { holders.push(p); units += u; } }
+  const { pops: holders, held, units } = holdersOf(w, o);
   if (units <= 0) { toTreasury(o, rest, 'noSeat'); return; }
   const keep = rest * (KEEP_SHARE.finance ?? 0);
   toTreasury(o, keep, 'keep');
   flow('toPops.finance', rest - keep);
-  payPops(w, holders, rest - keep, (p) => fundOf(p, o.id), 'dividends');
+  payByWeights(holders, held, rest - keep, 'dividends');
 }
 
 // ---------------------------------------------------------------- 저택 지분 (TUNE.manorShares, docs/overhaul/MANOR_SHARES.md 1단계)
@@ -450,21 +448,21 @@ function payFinance(w: World, o: Building, amount: number) {
 export const isNoble = (prof: PopClass) => prof === 'aristocrat' || prof === 'gentry';
 
 /** 저택 o 의 지분 주인과 지분 합 */
-function holdersOf(w: World, o: Building): { pops: Pop[]; units: number } {
-  const pops: Pop[] = [];
+function holdersOf(w: World, o: Building): { pops: Pop[]; held: number[]; units: number } {
+  const pops: Pop[] = [], held: number[] = [];
   let units = 0;
-  for (const p of w.pops) { const u = fundOf(p, o.id); if (u > 0) { pops.push(p); units += u; } }
-  return { pops, units };
+  for (const p of w.pops) { if (!p.fund) continue; const u = fundOf(p, o.id); if (u > 0) { pops.push(p); held.push(u); units += u; } }
+  return { pops, held, units };
 }
 
 /** 저택 배당·지대 (지분 켬): KEEP_SHARE 는 금고, 나머지는 지분 주인에게 지분 수대로. 지분이 없으면 금고로 */
 function payHolders(w: World, o: Building, amount: number, source: 'dividends' | 'rent') {
-  const { pops, units } = holdersOf(w, o);
+  const { pops, held, units } = holdersOf(w, o);
   if (units <= 0) { toTreasury(o, amount, 'noSeat'); return; }
   const keep = amount * (KEEP_SHARE[o.typeId] ?? 0);
   toTreasury(o, keep, 'keep');
   flow(`toPops.${o.typeId}`, amount - keep);
-  payPops(w, pops, amount - keep, (p) => fundOf(p, o.id), source);
+  payByWeights(pops, held, amount - keep, source);
 }
 
 type LevelsOf = Map<number, { typeId: string; n: number }[]>;
@@ -587,6 +585,10 @@ const viewCache = new WeakMap<World, { step: number; m: Map<number, OwnerView> }
 export function ownerViews(w: World): Map<number, OwnerView> {
   const c = viewCache.get(w);
   if (c && c.step === stepOf(w)) return c.m;
+  // 세는 동안 세계가 바뀌지 않으므로 사무소 합계는 한 번만 센다
+  return withEstimateCache(() => countViews(w));
+}
+function countViews(w: World): Map<number, OwnerView> {
   const costs = new Map<string, number>();
   const costOf = (kid: number, typeId: string): number => {
     const key = `${kid}|${typeId}`;
@@ -604,11 +606,12 @@ export function ownerViews(w: World): Map<number, OwnerView> {
   for (const b of w.buildings) {
     if (!b.owners) continue;
     let owned = 0;
-    for (const [id, n] of Object.entries(b.owners)) {
+    for (const id in b.owners) {
+      const n = b.owners[+id];
       owned += n;
-      const l = levelsOf.get(Number(id)) ?? [];
+      let l = levelsOf.get(+id);
+      if (!l) levelsOf.set(+id, (l = []));
       l.push({ typeId: b.typeId, n });
-      levelsOf.set(Number(id), l);
     }
     if (!(owned > 0) || !(b.level > 0)) continue;
     const kid = kingdomOf(w, b.regionId);
@@ -919,7 +922,7 @@ function pledgeLeft(k: Construction, ownerId: number): number {
   const f = k.funders;
   if (!f || !f[ownerId]) return 0;
   let total = 0;
-  for (const v of Object.values(f)) total += v;
+  for (const id in f) total += f[id];
   return total > 0 ? Math.max(0, f[ownerId] - (k.spent * f[ownerId]) / total) : 0;
 }
 

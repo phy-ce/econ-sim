@@ -332,7 +332,7 @@ export interface Building {
   /** 쓰지 않는다 (2026-11-07 adjustOutput 로 바뀌며 끝남, 옛 저장용) */
   lossWeeks: number;
   /** 생산량 탐색: 가동률을 올리기 직전의 이익 이동평균 (production.ts adjustOutput). 올린 뒤에만 있다 */
-  probeProfit?: number;
+  probeProfit?: number | null;
   pausedWeeks: number;
   /** 철거 대기 레벨: 매주 1레벨씩 헐린다 */
   shrinking?: number;
@@ -349,7 +349,7 @@ export interface Building {
   /** 공사로 새로 생긴 날 (AI: 사람을 뽑는 동안의 적자를 철거 판단에서 빼는 데 쓴다). 시작 건물에는 없다 (0으로 본다, 18판에서 생겼다) */
   builtTick?: number;
   /** 건축사무소: 그 연속 주 동안 일하던 주의 가장 높은 충원율 (한 번도 사람이 차지 않은 레벨을 센다) */
-  staffPeak?: number;
+  staffPeak?: number | null;
   /** 1레벨을 지을 때 들어간 자재 (철거하면 TUNE.salvageShare 만큼 돌려받는다) */
   materials?: GoodBag;
 }
@@ -496,7 +496,7 @@ export interface FlowSample {
 export interface MarketGood {
   recentFlows?: FlowSample[];
   price: number;
-  auction?: { reference: number; price: number; reserved: number; household: number };
+  auction?: { reference: number; price: number; reserved: number; household: number } | null;
   /** 어제 내놓은 것 중 팔리지 않은 비율 (0..1). 다 산 구매자가 이만큼 내려 부른다 */
   unsold?: number;
   /** 지역 생산자들의 팔리지 않은 재고 합 */

@@ -627,7 +627,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
     // 굶은 주 수 (TUNE.starveWeeks): 지금 방식으로 투입 충족 < STARVE_FILL 인 주를 센다 (방식을 바꾸면 처음부터)
     if (TUNE.starveWeeks > 0) {
       const n = starved && b.methodId === cur.id ? (b.starvedWeeks ?? 0) + 1 : 0;
-      if (n > 0) b.starvedWeeks = n; else delete b.starvedWeeks;
+      if (n > 0) b.starvedWeeks = n; else clearWeeks(b, 'starvedWeeks');
     }
     // 왕실 정부 건물(행정청)은 늘 다 가동한다. 남길지는 reviewLevels 가 레벨 단위로 정한다
     if (c.state && isGovernment(b.typeId)) continue;
@@ -1001,11 +1001,11 @@ function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: number) {
     if (reserveRuled(b) || managedFreight(w,b)) continue;
     if (b.typeId === TRADING_POST && b.level === 1 &&
       (w.constructions.some(k => k.funders?.[b.id]) || w.buildings.some(x => x.owners?.[b.id]))) continue;
-    if (w.constructions.some((k) => k.targetBuildingId === b.id)) { b.negWeeks = 0; delete b.staffPeak; continue; }
+    if (w.constructions.some((k) => k.targetBuildingId === b.id)) { b.negWeeks = 0; clearPeak(b); continue; }
     const v = levelValue(w, c, o, b, pointsPerDay);
     if (b.shrinking) {
       if (v > 0 && !b.swap) b.shrinking = 0;
-      delete b.staffPeak;
+      clearPeak(b);
       continue;
     }
     b.swap = false;
@@ -1023,7 +1023,7 @@ function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: number) {
       }
       continue;
     }
-    if (b.negWeeks === 0) delete b.staffPeak;
+    if (b.negWeeks === 0) clearPeak(b);
     else if (!b.idle) b.staffPeak = Math.max(b.staffPeak ?? 0, b.last.staffing);
     if (b.negWeeks >= TUNE.officeShrinkWeeks) {
       const quarter = Math.max(1, Math.round(b.level * 0.25));
@@ -1032,7 +1032,7 @@ function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: number) {
       const n = Math.min(Math.max(empty, spare), officeLevels(w, c) - 1);
       if (n >= 1 && !applyCommand(w, c.id, { type: 'demolish', buildingId: b.id, levels: n })) { noteDemolish(w, b); aiTrace.on?.(w, c, 'officeShrink', b.typeId, b.methodId, -n, undefined, b.regionId); }
       b.negWeeks = 0;
-      delete b.staffPeak;
+      clearPeak(b);
     }
   }
 }
@@ -1287,6 +1287,10 @@ function latentPioneer(w: World, b: Building): boolean {
   return goods.some((g) => !w.buildings.some((x) => x !== b && x.level > 0 && regionById(w, x.regionId).kingdomId === k && (getMethod(x.typeId, x.methodId).outputs[g] ?? 0) > 0));
 }
 
+/** 센 주 수를 0으로 (delete 는 그 객체를 느리게 만들고, undefined 는 저장하면 칸 순서가 달라진다) */
+const clearWeeks = (b: Building, k: 'richWeeks' | 'brokeWeeks' | 'starvedWeeks') => { if (b[k]) b[k] = 0; };
+const clearPeak = (b: Building) => { if (b.staffPeak != null) b.staffPeak = null; };
+
 /**
  * 유보 기준 증설·철거 (매주 배당 정산 뒤): 생산 건물마다 증설 확률이 뽑힌 주(Building.richWeeks)와
  * 바닥난 적자 주(유보 자산 0, 주간 손익 = profitEma × 7 < 0. 기상 조건이 걸린 주와 공사로 생긴 지(시작 건물은 0일부터) RAMP_WEEKS 주 안은 세지 않는다)를 센다.
@@ -1304,7 +1308,7 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     const idx = order.get(group) ?? 0;
     order.set(group, idx + 1);
     if (!reserveRuled(b) || managedFreight(w,b)) continue;
-    if (b.shrinking || w.constructions.some((k) => k.targetBuildingId === b.id)) { delete b.richWeeks; delete b.brokeWeeks; continue; }
+    if (b.shrinking || w.constructions.some((k) => k.targetBuildingId === b.id)) { clearWeeks(b, 'richWeeks'); clearWeeks(b, 'brokeWeeks'); continue; }
     const res = b.reserve ?? 0, cap = reserveCap(b);
     // 증설은 확률로 (2026-10-25 사용자 "확률분포로"): 유보 자산이 상한의 TUNE.reserveGrowFrom 을 넘은 만큼 확률이 오르고, 가득 차면 주에 TUNE.reserveGrowMax
     const fillR = cap > 0 ? res / cap : 0;
@@ -1321,12 +1325,12 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     const broke = res <= 0 && b.profitEma < 0 && !ramping && harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) >= 1;
     // richWeeks 는 지운 reserveGrowMax 0 갈래만 읽던 상태 칸이다. 지우면 세계 해시가 바뀌어 남긴다 (SIMPLIFY_AUDIT 1-D′)
     const nr = rich ? (b.richWeeks ?? 0) + 1 : 0, nb = broke ? (b.brokeWeeks ?? 0) + 1 : 0;
-    if (nr) b.richWeeks = nr; else delete b.richWeeks;
-    if (nb) b.brokeWeeks = nb; else delete b.brokeWeeks;
-    if (nb >= TUNE.shrinkWeeks && keepLast(w, b)) { aiTrace.on?.(w, c, 'keepLast', b.typeId, b.methodId, 0, undefined, b.regionId); delete b.brokeWeeks; continue; }
+    if (nr) b.richWeeks = nr; else clearWeeks(b, 'richWeeks');
+    if (nb) b.brokeWeeks = nb; else clearWeeks(b, 'brokeWeeks');
+    if (nb >= TUNE.shrinkWeeks && keepLast(w, b)) { aiTrace.on?.(w, c, 'keepLast', b.typeId, b.methodId, 0, undefined, b.regionId); clearWeeks(b, 'brokeWeeks'); continue; }
     if (nb >= TUNE.shrinkWeeks) {
       if (!applyCommand(w, c.id, { type: 'demolish', buildingId: b.id, levels: 1 })) { noteDemolish(w, b); aiTrace.on?.(w, c, 'reserveShrink', b.typeId, b.methodId, -1, undefined, b.regionId); }
-      delete b.brokeWeeks;
+      clearWeeks(b, 'brokeWeeks');
       continue;
     }
     if (!rich || inDebt || !canStart()) continue;
@@ -1337,7 +1341,7 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     if (!Number.isFinite(cost) || free() < cost) continue;
     const outs = getMethod(b.typeId, b.methodId).outputs, main = (Object.keys(outs) as GoodId[]).sort((x, y) => outs[y]! * GOODS[y].basePrice - outs[x]! * GOODS[x].basePrice)[0], land = regionById(w, at);
     const levels = w.config.households && main && land.market[main].price >= GOODS[main].basePrice * TRIAL_PRICE ? gapLevels(w, c, land, b.typeId, getMethod(b.typeId, b.methodId), main, free(), cost) : 1;
-    if (start({ regionId: at, typeId: b.typeId, methodId: b.methodId, levels, score: 0 }, 'reserve')) delete b.richWeeks;
+    if (start({ regionId: at, typeId: b.typeId, methodId: b.methodId, levels, score: 0 }, 'reserve')) clearWeeks(b, 'richWeeks');
   }
 }
 

@@ -3,14 +3,14 @@ import type { Building, GoodId, Kingdom, World } from './types';
 /** 관세율 기본값 (도착 왕국이 따로 정하지 않은 상품) */
 export const DEFAULT_TARIFF = 0.1;
 export function kingdomById(w: World, id: number): Kingdom {
-  const k = w.kingdoms.find((x) => x.id === id);
-  if (!k) throw new Error(`unknown kingdom ${id}`);
-  return k;
+  for (const k of w.kingdoms) if (k.id === id) return k;
+  throw new Error(`unknown kingdom ${id}`);
 }
 
 /** 지역이 속한 왕국 id (없는 지역은 0) */
 export function kingdomOf(w: World, regionId: number): number {
-  return w.regions.find((r) => r.id === regionId)?.kingdomId ?? 0;
+  for (const r of w.regions) if (r.id === regionId) return r.kingdomId ?? 0;
+  return 0;
 }
 
 /**

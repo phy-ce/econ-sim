@@ -3,7 +3,7 @@ import { ABS_LIMITS, BUILDING_BY_ID, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod
 import { borrow, disbanded, emptyJobs, emptyStats, isGovernment, isSubsistence, manorGentrySeats, offsetWages, paysDividend, paysShare, peasantSlots, shareWage, wagesAt } from './economy';
 import { comfortOf } from './household';
 import { tenantIncomePerWorker } from './market';
-import { findPop, getPop, movePeople, workforce } from './pops';
+import { findPop, getPop, movePeople, popsIn, workforce } from './pops';
 import { clamp } from './rng';
 import { POP_CLASSES, SKILLS, WEALTH_MIN, isLowerJob, wealthOf } from './types';
 import type { Building, Company, MethodDef, Pop, PopClass, Region, Skill, World } from './types';
@@ -49,30 +49,6 @@ function groupBuildings(w: World, keyOf: (b: Building) => number): Map<number, B
     if (list) list.push(b); else m.set(k, [b]);
   }
   return m;
-}
-
-/**
- * 지역별 pop 목록 (w.pops 순서). getPop 은 새 pop 을 w.pops 끝에 붙이므로, catchUp() 이 그 뒤에 생긴 pop 을 지역 목록 끝에 더하면
- * 늘 popsIn(w, 지역) 과 같은 목록·순서가 된다 (pop 의 지역은 바뀌지 않는다)
- */
-class RegionPops {
-  private lists = new Map<number, Pop[]>();
-  private seen = 0;
-  constructor(private w: World) { this.catchUp(); }
-  catchUp() {
-    const pops = this.w.pops;
-    for (; this.seen < pops.length; this.seen++) {
-      const p = pops[this.seen];
-      const list = this.lists.get(p.regionId);
-      if (list) list.push(p); else this.lists.set(p.regionId, [p]);
-    }
-  }
-  /** 그 지역 목록 (없으면 빈 목록을 만들어 둔다: 나중에 생기는 pop 도 같은 배열에 붙는다) */
-  of(regionId: number): Pop[] {
-    let list = this.lists.get(regionId);
-    if (!list) this.lists.set(regionId, (list = []));
-    return list;
-  }
 }
 
 /** 가동 중인 건물의 방식 (slots 가 0 이 아닌 건물). 아니면 null */
@@ -162,14 +138,12 @@ export function laborMarket(w: World) {
   const byId = buildingMap(w);
   const comp = companyMap(w);
   const localOf = groupBuildings(w, (b) => b.regionId);
-  const regionPops = new RegionPops(w);
   const premium = TUNE.switchPremium;
   for (const r of w.regions) {
     const seats = seatsIn(w, r, localOf.get(r.id) ?? NO_BUILDINGS, comp);
     const seatOf = new Map<number, Seat>();
     for (const s of seats) seatOf.set(seatKey(s.b.id, s.prof), s);
-    regionPops.catchUp();
-    const all = regionPops.of(r.id);
+    const all = popsIn(w, r.id);
 
     // 1) 해고: 건물이 사라졌거나, 자리가 줄었거나, 임금을 못 받았으면 실업자가 된다 (이 단계에서 새로 생긴 실업 pop 은 돌지 않는다)
     const n0 = all.length;
@@ -199,7 +173,7 @@ export function laborMarket(w: World) {
     /** 이번 채용이 대신하는 날 수 */
     const days = w.config.atlasTiers && w.tick > 0 ? TICKS_PER_WEEK : 1;
     // 2) 채용. 후보는 지금 있는 pop 만 (채용으로 새로 생기는 pop 은 그 자리보다 나은 자리가 남아 있지 않으므로 오늘 다시 옮기지 않는다)
-    regionPops.catchUp();
+    popsIn(w, r.id); // 위에서 새로 생긴 실업 pop 을 목록(all)에 더한다
     const n = all.length;
     seats.sort((a, b) => b.wage - a.wage || a.b.id - b.b.id);
     const lists = new Map<PopClass, Cand[]>();
@@ -396,7 +370,7 @@ export interface LabourCell { jobs: number; willing: number; qualified: number; 
  * - 오려는 사람: 그 직종 재직자 + 자격 있는 실업자 + 다른 자리에서 일하는 자격자 × switchShare(지금 소득, wageOf(s)) ÷ switchMax.
  *   자격은 채용(laborMarket)과 같다: 노동자·농부 자리는 isOwnerClass(상급 귀족·자본가, TUNE.manorShares 이면 하급 귀족도) 말고 누구나, 그 밖은 그 직종 pop 과 그 자격(quals)을 가진 사람
  */
-export function labourTable(w: World, r: Region, local: Building[], pops: Pop[], comp: Map<number, Company>, tenant: number, wageOf: (s: Skill) => number, curves?: Record<Skill, WillingCurve>): Record<Skill, LabourCell> {
+export function labourTable(w: World, r: Region, local: Building[], pops: readonly Pop[], comp: Map<number, Company>, tenant: number, wageOf: (s: Skill) => number, curves?: Record<Skill, WillingCurve>): Record<Skill, LabourCell> {
   const out = {} as Record<Skill, LabourCell>;
   for (const s of SKILLS) out[s] = { jobs: 0, willing: 0, qualified: 0, employed: 0 };
   const here = new Map<number, Building>();
@@ -495,7 +469,6 @@ export function clearingWage(cv: WillingCurve, jobs: number, lo: number, hi: num
 export function updateMarketWages(w: World) {
   const comp = companyMap(w);
   const localOf = groupBuildings(w, (b) => b.regionId);
-  const regionPops = new RegionPops(w);
   for (const r of w.regions) {
     const tenant = subsistenceWage(w, r);
     // ① 임금 바닥의 소작 소득 이동평균 (TUNE.wageFloorWeeks > 0, 이슈 #11 후보, 기본 끔)
@@ -503,7 +476,7 @@ export function updateMarketWages(w: World) {
     const wages = ensureWages(w, r, tenant);
     const avg = (r.wageAvg ??= { ...wages });
     if (!w.config.atlasTiers || w.tick <= 0 || (w.tick + r.id) % TICKS_PER_WEEK === 0)
-      moveRegionWages(w, r, wages, localOf.get(r.id) ?? NO_BUILDINGS, regionPops.of(r.id), comp, tenant);
+      moveRegionWages(w, r, wages, localOf.get(r.id) ?? NO_BUILDINGS, popsIn(w, r.id), comp, tenant);
     for (const s of SKILLS) avg[s] += (wages[s] - avg[s]) / WAGE_AVG_DAYS;
   }
   syncCompanyWages(w);
@@ -516,7 +489,7 @@ export interface WageTarget { target: number; lo: number; hi: number; jobs: numb
  * 한 지역의 하루 시장 임금 움직임 (updateMarketWages 의 지역 하나, marketWageTargets 도 같은 길을 쓴다). wages 를 SKILLS 순서로 새 값으로 바꾼다:
  * 아래 직종의 새 값이 위 직종의 아래 끝(startWage)에 들어간다. targets 를 주면 직종별 목표(맞는 임금)를 적는다 (그 밖에는 바꾸지 않는다)
  */
-function moveRegionWages(w: World, r: Region, wages: Record<Skill, number>, local: Building[], pops: Pop[], comp: Map<number, Company>, tenant: number, targets?: Record<Skill, WageTarget>) {
+function moveRegionWages(w: World, r: Region, wages: Record<Skill, number>, local: Building[], pops: readonly Pop[], comp: Map<number, Company>, tenant: number, targets?: Record<Skill, WageTarget>) {
   const speed = TUNE.wageTargetSpeed;
   const curves = emptyCurves();
   const tab = labourTable(w, r, local, pops, comp, tenant, (s) => wages[s], curves);

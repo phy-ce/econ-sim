@@ -72,9 +72,11 @@ function award(bids: Bid[], amount: number): number {
  */
 export function clearAuction(bids: Bid[], offered: number, share: number) {
   bids.sort((a, b) => b.price - a.price);
-  const reserved = award(bids.filter((b) => b.household && !b.extra), (offered * share) / 100);
-  const second = award(bids.filter((b) => !b.extra), offered - reserved);
-  if (offered - reserved - second > 1e-10) award(bids.filter((b) => b.extra), offered - reserved - second);
+  const homes: Bid[] = [], needs: Bid[] = [], extras: Bid[] = [];
+  for (const b of bids) { if (b.extra) extras.push(b); else { needs.push(b); if (b.household) homes.push(b); } }
+  const reserved = award(homes, (offered * share) / 100);
+  const second = award(needs, offered - reserved);
+  if (offered - reserved - second > 1e-10) award(extras, offered - reserved - second);
   let sold = 0, paid = 0, household = 0, want = 0, asked = 0;
   for (const b of bids) {
     sold += b.filled; paid += b.filled * b.price;
