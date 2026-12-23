@@ -7,7 +7,7 @@ import { addFund, findPop, payPops, payProf, workforce } from './pops';
 import { officeLoad } from './production';
 import { clamp } from './rng';
 import { ipow } from './rng/ipow';
-import { BASIC_VALUE, SPEND_DAYS, fillHousehold, oldWealthOf, ownUse, planHousehold, priceLevel, type HouseholdPlan } from './household';
+import { BASIC_VALUE, SPEND_DAYS, fillHousehold, oldWealthOf, cutQty, maxPay, ownUse, planHousehold, type HouseholdPlan } from './household';
 import { bidFactor, clearAuction, type Bid } from './allocation';
 import { DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, WEALTH_MAX, WEALTH_MIN, crewOf, wealthOf } from './types';
 import type { Building, Company, GoodBag, GoodId, MarketGood, NeedDef, NeedId, Pop, Region, SalvageLot, Shipment, World } from './types';
@@ -559,25 +559,25 @@ export function collectOrders(w: World, book: Book) {
   addTraderOrders(w, book, days);
 }
 
-/** 아무도 안 파는 상품의 값은 물가의 이 배까지만 오른다 (팔리기 시작하면 한도가 없다) */
-const QUOTE_MAX = 2;
-const levelOf = (r: Region) => priceLevel(GOOD_IDS.map((x) => r.market[x].price), GOOD_IDS.map((x) => r.market[x].supplyEma), r.lockedGoods);
-
 /** 새 가계 규칙의 하루 주문 (household.ts) */
 function householdOrder(w: World, book: Book, p: Pop, d: RegionDay) {
-  const ask = d.price.map((_, i) => askPrice(d, i, p.missed?.[GOOD_IDS[i]]));
+  // 낼 수 있는 값까지만 부르고, 시장이 그보다 훨씬 비싸면 주문하지 않는다
+  const limit = d.price.map((_, i) => maxPay(i, d.price));
+  const ask = limit.map((x, i) => Math.min(x, askPrice(d, i, p.missed?.[GOOD_IDS[i]])));
+  const refused = limit.map((x, i) => d.price[i] * (1 - (d.band ?? 0) / 100) > x);
   const inKind = GOOD_IDS.map((g) => p.inKind[g] ?? 0);
   // 필수를 살 현금이 없으면 가진 지분부터 판다
   const base = p.size * CONSUMPTION_PER_CAPITA;
   if (p.fund) sellManorUnits(w, p, base * BASIC_VALUE * SPEND_DAYS - p.savings, true);
-  const life = planHousehold(p.size, p.savings / SPEND_DAYS, ask, d.mg.map((m) => m.supplyEma), inKind, d.locked, (amt) => investCash(w, p, amt));
+  const life = planHousehold(p.size, p.savings / SPEND_DAYS, ask, d.mg.map((m) => m.supplyEma), inKind, d.locked, refused, (amt) => investCash(w, p, amt));
   const goods = life.goods;
   let inKindValue = 0;
   for (let i = 0; i < NG; i++) inKindValue += inKind[i] * d.price[i];
   book.plans.push({ pop: p, life, basketCost: 0, inKindValue, ask, goods, foodNeed: 0, foodInKind: 0, foodBuy: [], extraGrain: 0, grainBase: 0 });
   const src = POP_SRC[p.prof] ?? `pop:${p.prof}`;
   for (let i = 0; i < NG; i++) {
-    if (goods[i] <= 1e-9) { goods[i] = 0; continue; }
+    goods[i] = cutQty(goods[i]);
+    if (!(goods[i] > 0)) continue;
     d.mg[i].demand += goods[i];
     addBy(d.mg[i].demandBy, src, goods[i]);
   }
@@ -688,6 +688,9 @@ function charge(_w: World, payer: Payer, amount: number) {
     }
   }
 }
+
+/** 사용할 수 있는 물품 목록에 없는 상품은 그 지역에 팔지도 않는다 */
+const unknownGood = (w: World, r: Region, g: GoodId) => !!w.config.households && r.lockedGoods.includes(g);
 
 /** Atlas charges for settled units. Legacy simulations pass their historical order value. */
 function transportOrder(w: World, regionId: number, units: number, payer: Payer, src: string, good: 'transport' | 'sea_transport' = 'transport'): Order {
@@ -830,7 +833,7 @@ function clearBasin(w: World, book: Book, days: RegionDay[], ports: Region[], in
       const gap = (m.price-d.rate) / price - 1;
       const target = tradeTarget(w,d.r,'buy:'+good,Math.min(unmet + m.demandEma*.05,Math.max(0,gap)*m.demandEma*SHIP_RATE));
       const wish = gap > 0 ? Math.min(d.funds/(price+d.rate),target) : 0;
-      const qty = Math.min(d.capacity,wish);
+      const qty = unknownGood(w, d.r, good) ? 0 : Math.min(d.capacity,wish);
       d.wish += wish; d.cut += wish-qty;
       quote.demand += qty;
       return { d, qty, gap };
@@ -930,7 +933,7 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
       const b = dayOf(days, w, nb).r;
       for (let gi = 0; gi < NG; gi++) {
         const g = GOOD_IDS[gi];
-        if (GOODS[g].perishable) continue;
+        if (GOODS[g].perishable || unknownGood(w, b, g)) continue;
         const ma = a.market[g], mb = b.market[g];
         const ship = a.tradeLinks ? baseRate / ma.price : baseRate;
         const tariff = borderCost(w, a.id, b.id, g);
@@ -1101,6 +1104,7 @@ export function clearMarkets(w: World, book: Book) {
   }
   w.salvage = w.salvage.filter((l) => l.days > 0 && l.q > 1e-6);
 
+  if (w.config.households) book.orders = book.orders.filter((o) => (o.qty = cutQty(o.qty)) > 0);
   for (const o of book.orders) {
     const mg = dayOf(days, w, o.regionId).r.market[o.good];
     mg.demand += o.qty;
@@ -1135,6 +1139,8 @@ export function clearMarkets(w: World, book: Book) {
         const q = o.bid?.filled ?? o.qty * buyFill[mkey(r.id, o.good)];
         if (!(q > 0)) continue;
         const order = transportOrder(w, r.id, q, o.payer, 'trader', o.freight);
+        // 운송이 아직 없으면 모두 짐꾼이 나른다
+        if (gi === transport && unknownGood(w, r, g)) { order.miss!(order.qty); continue; }
         book.orders.push(order);
         mg.demand += order.qty;
         addBy(mg.demandBy, order.src, order.qty);
@@ -1648,7 +1654,7 @@ export function updatePrices(w: World) {
       if (law.allocationLaw) {
         // 입찰 시장: 오늘 체결된 값의 평균이 내일의 기준이다. 사려는 사람이 없으면 변동폭만큼 내린다
         mg.unsold = mg.supply > 1e-9 ? clamp(1 - mg.sold / mg.supply, 0, 1) : 0;
-        const next = mg.auction ? (w.config.households && !(mg.sold > 0) ? Math.min(mg.auction.price, Math.max(mg.price, QUOTE_MAX * base * levelOf(r))) : mg.auction.price) : mg.price * bidFactor(0, mg.unsold, law.priceBand ?? DEFAULT_PRICE_BAND);
+        const next = mg.auction ? mg.auction.price : mg.price * bidFactor(0, mg.unsold, law.priceBand ?? DEFAULT_PRICE_BAND);
         mg.price = clamp(next, base * PRICE_MIN, w.config.households ? Infinity : base * PRICE_MAX);
       } else mg.price = clamp(mg.price + (target - mg.price) * PRICE_SPEED, base * PRICE_MIN, base * PRICE_MAX);
     }

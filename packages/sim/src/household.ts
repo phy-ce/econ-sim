@@ -49,10 +49,10 @@ function amounts(cells: number[], locked: readonly GoodId[]): number[] {
 }
 
 /** 선택지마다의 몫 ∝ 시장에 나오는 양 × 단위 비용^-10: 나온 것 중 거의 다 싼 쪽으로 간다. 아무것도 안 나오면 첫 상품을 찾는다 */
-function shares(ci: number, ask: number[], offered: number[], locked: readonly GoodId[]): number[] {
+function shares(ci: number, ask: number[], offered: number[], locked: readonly GoodId[], refused: boolean[]): number[] {
   const gi = GI[ci];
   if (gi.length === 1) return [1];
-  const rel = gi.map((g, i) => (locked.includes(CELLS[ci].goods[i]) ? Infinity : ask[g] / FILL[g]));
+  const rel = gi.map((g, i) => (locked.includes(CELLS[ci].goods[i]) || refused[g] ? Infinity : ask[g] / FILL[g]));
   const out = gi.map((g, i) => (rel[i] === Infinity ? 0 : Math.max(0, offered[g]) * FILL[g]));
   if (!out.some((x) => x > 1e-6)) { const first = rel.findIndex((x) => x !== Infinity); return gi.map((_, i) => (i === first ? 1 : 0)); }
   const low = Math.min(...rel.filter((_, i) => out[i] > 1e-6));
@@ -61,21 +61,13 @@ function shares(ci: number, ask: number[], offered: number[], locked: readonly G
   return wt.map((x) => x / sum);
 }
 
-/** 물가: 필수·생활 묶음을 사는 값 ÷ 그 묶음의 기본가 (칸마다 나온 것 중 싼 쪽) */
-export function priceLevel(price: number[], offered: number[], locked: readonly GoodId[]): number {
-  let v = 0, n = 0;
-  for (const ids of [BASIC, LIVING]) {
-    const amt = amounts(ids, locked);
-    ids.forEach((ci, k) => {
-      // 아무도 안 파는 물건은 물가에 넣지 않는다
-      if (!(amt[k] > 0) || !GI[ci].some((g) => offered[g] > 1e-6)) return;
-      const sh = shares(ci, price, offered, locked);
-      GI[ci].forEach((g, i) => { v += (amt[k] * sh[i] * price[g]) / GOODS[GOOD_IDS[g]].basePrice; });
-      n += amt[k];
-    });
-  }
-  return n > 0 ? v / n : 1;
-}
+/** 곡물 말고는 시세의 이 배보다 비싸게 사지 않는다. 시세 = 기본가 × max(1, 곡물값 ÷ 곡물 기본가) */
+export const MAX_PAY = 5;
+const GRAIN = GOOD_IDS.indexOf('grain');
+export const maxPay = (g: number, price: number[]) => (g === GRAIN ? Infinity : MAX_PAY * GOODS[GOOD_IDS[g]].basePrice * Math.max(1, price[GRAIN] / GOODS.grain.basePrice));
+
+/** 주문량은 소수 둘째 자리에서 자른다 */
+export const cutQty = (q: number) => Math.floor(q * 100 + 1e-9) / 100;
 
 export interface HouseholdPlan {
   /** 살 수량 (GOOD_IDS 순서) */
@@ -90,12 +82,11 @@ export interface HouseholdPlan {
 /**
  * 하루 계획. money = 오늘 쓸 돈, ask = 부르는 값, inKind = 직접 기른 현물, invest(돈) = 실제로 투자한 돈
  */
-export function planHousehold(size: number, money: number, ask: number[], offered: number[], inKind: number[], locked: readonly GoodId[], invest: (amount: number) => number): HouseholdPlan {
+export function planHousehold(size: number, money: number, ask: number[], offered: number[], inKind: number[], locked: readonly GoodId[], refused: boolean[], invest: (amount: number) => number): HouseholdPlan {
   const units = size * CONSUMPTION_PER_CAPITA;
   const plan: HouseholdPlan = { goods: GOOD_IDS.map(() => 0), buys: [], need: CELLS.map(() => 0), kind: CELLS.map(() => 0) };
   const left = inKind.slice();
   let cash = Math.max(0, money);
-  const level = priceLevel(ask, offered, locked);
   /** 칸들을 같은 비율로 채운다. 쓴 돈을 cash 에서 뺀다 */
   const fill = (cells: number[], amt: number[]) => {
     const want: HouseholdPlan['buys'] = [];
@@ -111,11 +102,9 @@ export function planHousehold(size: number, money: number, ask: number[], offere
       }
       plan.kind[ci] = need - open;
       if (!(open > 0)) return;
-      const sh = shares(ci, ask, offered, locked);
-      GI[ci].forEach((g, i) => { 
-        // 식량이 아니면 물가보다 k배 비쌀 때 1/k 만 산다
-        const thrift = ci === BASIC[0] ? 1 : Math.min(1, (level * GOODS[GOOD_IDS[g]].basePrice) / ask[g]);
-        const qty = (open * sh[i] * thrift) / FILL[g];
+      const sh = shares(ci, ask, offered, locked, refused);
+      GI[ci].forEach((g, i) => {
+        const qty = refused[g] ? 0 : (open * sh[i]) / FILL[g];
         if (qty > 0) { want.push({ cell: ci, gi: g, qty }); cost += qty * ask[g]; } });
     });
     const f = cost > cash ? cash / cost : 1;
@@ -131,7 +120,7 @@ export function planHousehold(size: number, money: number, ask: number[], offere
     const lux = amounts(LUXURY, locked);
     LUXURY.forEach((ci, k) => {
       const g = GI[ci][0], qty = (cash * lux[k]) / ask[g];
-      if (!(qty > 0)) return;
+      if (!(qty > 0) || refused[g]) return;
       plan.goods[g] += qty; plan.buys.push({ cell: ci, gi: g, qty });
     });
   }

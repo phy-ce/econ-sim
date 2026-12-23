@@ -1033,8 +1033,9 @@ const GATED_NEEDS = NEEDS.filter((n) => n.options.every((o) => o.gated));
  * 주민 수요 조건 (사용자 2026-11-05 "그 국가에서 그걸 생산할 수 있는 기술이 뚫려야 비로소 수요가 발생"): 왕국이 아는 기술(known)로 만들 수 없는 gated 상품.
  * 잠긴 상품은 주민이 사지 않는다. 대체재면 다른 선택지가 몫을 맡고 (market.ts capsOf 상한 0), 혼자 채우는 필요는 없는 필요로 본다 (needsAt)
  */
-export function lockedGoodsFor(known: readonly string[]): GoodId[] {
-  return GATED_GOODS.filter((g) => { const t = goodTechs(g); return t.length > 0 && !t.some((x) => known.includes(x)); });
+export function lockedGoodsFor(known: readonly string[], all = false): GoodId[] {
+  // all (WorldConfig.households): 만드는 기술이 열리기 전의 상품은 모두 없는 것으로 본다
+  return (all ? GOOD_IDS : GATED_GOODS).filter((g) => { const t = goodTechs(g); return t.length > 0 && !t.some((x) => known.includes(x)); });
 }
 
 /**

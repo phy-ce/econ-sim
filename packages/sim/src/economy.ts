@@ -305,7 +305,7 @@ export function syncLockedGoods(w: World) {
   for (const k of w.kingdoms) {
     const gov = w.companies.find((c) => c.id === k.governmentId);
     if (!gov) continue;
-    const locked = lockedGoodsFor(gov.research.known);
+    const locked = lockedGoodsFor(gov.research.known, w.config.households);
     for (const r of w.regions) if (r.kingdomId === k.id && r.lockedGoods.join() !== locked.join()) r.lockedGoods = locked;
   }
 }

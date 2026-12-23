@@ -1115,6 +1115,14 @@ function countHotPrices(w: World) {
   }
 }
 
+/** 그 지역에서 g 가 모자란 양(수요 − 공급 − 공사 중)을 채울 레벨 수. 땅·돈·일손이 되는 만큼, 최소 1 (WorldConfig.households) */
+function gapLevels(w: World, c: Company, r: Region, typeId: string, m: MethodDef, g: GoodId, money: number, cost: number, pools?: Map<string, number>): number {
+  const sd = projectedSD(w, r.id, g), gap = sd === null ? 0 : (1 - sd) * r.market[g].demandEma;
+  let n = Math.max(1, Math.min(Math.floor(gap / m.outputs[g]!), Math.floor(roomFor(w, r.id, typeId)), Math.floor(money / cost)));
+  while (n > 1 && laborAvailability(w, r, m, n, c.state, pools) < MIN_STAFFING()) n--;
+  return n;
+}
+
 /** 상품 g 를 내는 건물(자동 건물 제외, 지금 방식 기준)이나 공사가 regionIds 안에 있는가 */
 function makes(w: World, regionIds: Set<number>, g: GoodId): boolean {
   for (const b of w.buildings) if (b.level > 0 && regionIds.has(b.regionId) && !BUILDING_BY_ID[b.typeId].auto && (getMethod(b.typeId, b.methodId).outputs[g] ?? 0) > 0) return true;
@@ -1140,6 +1148,9 @@ function planTrials(w: World, c: Company, canStart: () => boolean, free: () => n
     if ((r.hotWeeks?.[g] ?? 0) < RESERVE_STREAK || seen.has(g) || makes(w, new Set([r.id]), g)) continue;
     seen.add(g); wants.push({ g, regions: [r] });
   }
+  // 비싼 것부터 짓는다
+  const dear = (x: { g: GoodId; regions: Region[] }) => x.regions[0].market[x.g].price / GOODS[x.g].basePrice;
+  if (w.config.households) wants.sort((x, y) => dear(y) - dear(x));
   for (const b of w.buildings) {
     if (!kingdom.has(b.regionId) || (b.starvedWeeks ?? 0) < RESERVE_STREAK) continue;
     const mk = regionById(w, b.regionId).market;
@@ -1175,7 +1186,7 @@ function planTrials(w: World, c: Company, canStart: () => boolean, free: () => n
           const v = estimateMethod(w, r.id, t.id, m.id, wagesAt(c, t.id, w, r.id), c.state).profit;
           if (!best || v > best.score) {
             // 잠재 수요(qty)는 그 양을 낼 레벨까지, 땅·돈·일손이 되는 만큼 짓는다. 다른 갈래는 1레벨
-            let levels = qty ? Math.max(1, Math.min(Math.ceil(qty / m.outputs[g]!), Math.floor(roomFor(w, r.id, t.id)), Math.floor(money() / cost))) : 1;
+            let levels = qty ? Math.max(1, Math.min(Math.ceil(qty / m.outputs[g]!), Math.floor(roomFor(w, r.id, t.id)), Math.floor(money() / cost))) : w.config.households ? gapLevels(w, c, r, t.id, m, g, money(), cost, pools) : 1;
             while (!pay && levels > 1 && laborAvailability(w, r, m, levels, c.state, pools) < MIN_STAFFING()) levels--;
             best = { regionId: r.id, typeId: t.id, methodId: m.id, levels, score: v };
           }
@@ -1323,7 +1334,9 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     const cost = constructionEstimate(w, c, b.typeId).cost;
     if (!c.state && !c.isPlayer && Number.isFinite(cost) && free() < cost) fundFromReserve(w, c, b, at, cost - free());
     if (!Number.isFinite(cost) || free() < cost) continue;
-    if (start({ regionId: at, typeId: b.typeId, methodId: b.methodId, levels: 1, score: 0 }, 'reserve')) delete b.richWeeks;
+    const outs = getMethod(b.typeId, b.methodId).outputs, main = (Object.keys(outs) as GoodId[]).sort((x, y) => outs[y]! * GOODS[y].basePrice - outs[x]! * GOODS[x].basePrice)[0], land = regionById(w, at);
+    const levels = w.config.households && main && land.market[main].price >= GOODS[main].basePrice * TRIAL_PRICE ? gapLevels(w, c, land, b.typeId, getMethod(b.typeId, b.methodId), main, free(), cost) : 1;
+    if (start({ regionId: at, typeId: b.typeId, methodId: b.methodId, levels, score: 0 }, 'reserve')) delete b.richWeeks;
   }
 }
 
