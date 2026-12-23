@@ -36,8 +36,6 @@ export const START_TECHS = ['spinning', 'guilds'];
 export const START_OFFICE_LEVELS = 20;
 /** 왕실마다 시작 학교 레벨 (인구가 가장 많은 지역, 귀족 가정교사) */
 export const START_SCHOOL_LEVELS = 1;
-/** 상층의 시작 문해력 */
-export const UPPER_LITERACY = 0.6;
 
 export interface CreateWorldOptions {
   atlasBorders?: number[][];
@@ -122,7 +120,7 @@ function newMarket(): Record<GoodId, MarketGood> {
 }
 
 /** 시드로 정한 지역 시작값: 티어, 인구(계층별), 교육, 경작지·부지 칸, 시작 농장 레벨 */
-interface RegionStart { tier: number; population: Record<PopClass, number>; education: number; arable: number; plot: number; farms: number; /** TUNE.startPopScale 을 곱하기 전 인구 (시작 생산 건물·돈을 센다) */ people0: number }
+interface RegionStart { tier: number; population: Record<PopClass, number>; arable: number; plot: number; farms: number; /** TUNE.startPopScale 을 곱하기 전 인구 (시작 생산 건물·돈을 센다) */ people0: number }
 
 /**
  * 지역 티어를 시드로 배정하고(TIER_COUNTS, 각 왕국에 티어 2 이상 하나 이상), 티어 수치에 ±TIER_JITTER 를 준다.
@@ -160,10 +158,11 @@ export function regionStarts(seed: number, owner: Record<number, number>): Map<n
     // 소작지를 채울 하층 (소작농 + 자격만 가진 기술자·전문가): startPopLand 1 이면 원래 인구의 하층
     const lower = TUNE.startPopLand && people !== total ? total - Math.round(total * t.aristocrat * TUNE.aristStart * ja) - Math.round(total * t.gentry) : peasant + skilled + expert;
     const arable = Math.ceil((lower * WORKFORCE_RATIO / SUBSISTENCE.workersPerCell) * t.arableSlack * jit()) + farms;
+    rnd(); // 옛 시작 교육 값의 자리: 지역 인구가 전과 같은 난수로 나오게 한 번 넘긴다
     out.set(id, {
       tier: tierOf[id] + 1,
       population: { peasant, unskilled: 0, farmer: 0, skilled, expert, gentry, capitalist: 0, aristocrat },
-      education: Math.round(t.education * jit() * 100) / 100, arable, plot: Math.round((def.plot * jit(PLOT_JITTER)) / 10) * 10, farms, people0: total,
+      arable, plot: Math.round((def.plot * jit(PLOT_JITTER)) / 10) * 10, farms, people0: total,
     });
   }
   return out;
@@ -182,7 +181,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
       id: def.id, name: def.name, description: def.description, spaceport: def.spaceport, neighbors: [...(opts.atlasBorders?.[def.id-1] ?? def.neighbors)],
       kingdomId: owner[def.id], lockedGoods: lockedGoodsFor(START_TECHS), tier: st.tier,
       land: { arable: st.arable, forest: def.forest, plot: st.plot, ore: deposits.iron + deposits.coal }, deposits,
-      education: st.education, households: {} as Region['households'], market: newMarket(),
+      households: {} as Region['households'], market: newMarket(),
     };
   });
 
@@ -197,7 +196,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
   }
 
   const w: World = {
-    version: 18, config: { ai, aiSalt }, tick: 0, seed, rngState: seed | 0, nextId: 1000,
+    version: 19, config: { ai, aiSalt }, tick: 0, seed, rngState: seed | 0, nextId: 1000,
     regions, kingdoms, pops: [], fund: 0, metrics: [],
     traders: { cash: 0, capital: 0, shipments: [] },
     mint: { minted: 0, issued: 0, retired: 0, interest: 0 },
@@ -216,7 +215,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
     const people = mine.reduce((a, r) => a + Object.values(starts.get(r.id)!.population).reduce((x, y) => x + y, 0), 0);
     const admin = getMethod('admin', 'admin_hereditary');
     w.buildings.push(newBuilding(w.nextId++, 'admin', capital.id, c.id, admin.id, Math.max(1, Math.ceil((people * TUNE.adminStart) / (admin.taxCapacity! * TUNE.adminScale))), true));
-    // 학교 START_SCHOOL_LEVELS 레벨 (귀족 가정교사, 기술 없이 여는 방식): 수도. 문해력이 연구 속도를 정한다
+    // 학교 START_SCHOOL_LEVELS 레벨 (귀족 가정교사, 기술 없이 여는 방식): 수도. 고등 졸업자가 연구 속도를 정한다
     w.buildings.push(newBuilding(w.nextId++, 'school', capital.id, c.id, 'school_tutor', START_SCHOOL_LEVELS, true));
     // 무역소 START_TRADE_LEVELS 레벨: 수도, 그 왕국 민간 상회 것. 금고는 레벨 × 기본 유보액 (새 돈이 아니라 시작 세계의 돈이다)
     const firm = companies.find((x) => !x.state && x.kingdomId === c.kingdomId);
@@ -277,14 +276,14 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
       if (size <= 0) continue;
       const p = getPop(w, r.id, 'peasant', work);
       const share = size / peasants;
-      p.size = size; p.savings = savings * share; p.literacy = r.education;
-      p.quals = { skilled: def.population.skilled * WORKFORCE_RATIO * share, expert: def.population.expert * WORKFORCE_RATIO * share };
+      p.size = size; p.savings = savings * share;
+      p.quals = { skilled: (def.population.skilled + def.population.expert) * WORKFORCE_RATIO * share, expert: def.population.expert * WORKFORCE_RATIO * share };
     }
     for (const cls of ['gentry', 'capitalist', 'aristocrat'] as const) {
       const size = def.population[cls];
       if (size <= 0) continue;
       const p = getPop(w, r.id, cls, 0);
-      p.size = size; p.savings = size * START_SAVINGS[cls]; p.literacy = UPPER_LITERACY;
+      p.size = size; p.savings = size * START_SAVINGS[cls];
     }
   }
   // 귀족은 저택에서 일하며 시작한다 (자본가 자리는 없다. 저택 상급 귀족 자리는 시작 귀족이 다 앉을 만큼에서 시작한다)

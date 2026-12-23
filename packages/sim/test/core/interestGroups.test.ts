@@ -2,12 +2,12 @@
 // 세계를 바꾸지 않는 것은 readonly.test.ts 가 본다. 경제 결과로는 실패하지 않는다.
 import { describe, expect, it } from 'vitest';
 import {
-  IG_APPROVAL_CAP, IG_IDS, IG_MOOD_AT, POP_CLASSES, VOTING_LAWS, IG_FUND_MAX, IG_FUND_WEIGHT, LAW_OPPOSE_MULT, VOTE_LITERACY, VOTE_MOD, createWorld, igChangeShock, igFundAttraction, igMembership, igMood, igVoteMod, interestGroups, lawChance, step,
+  IG_APPROVAL_CAP, IG_IDS, IG_MOOD_AT, POP_CLASSES, VOTING_LAWS, IG_FUND_MAX, IG_FUND_WEIGHT, LAW_OPPOSE_MULT, VOTE_SCHOOLED, VOTE_MOD, createWorld, igChangeShock, igFundAttraction, igMembership, igMood, igVoteMod, interestGroups, lawChance, step,
 } from '../../src/index';
 import type { Pop } from '../../src/index';
 
-const pop = (prof: Pop['prof'], literacy: number): Pop => ({
-  id: 1, regionId: 1, prof, work: 0, size: 100, savings: 0, wealth: 2, literacy, quals: {}, incomeEma: 0, lastIncome: 0, lastSpend: 0,
+const pop = (prof: Pop['prof'], schooled: number): Pop => ({
+  id: 1, regionId: 1, prof, work: 0, size: 100, savings: 0, wealth: 2, quals: { skilled: schooled * 25 }, incomeEma: 0, lastIncome: 0, lastSpend: 0,
   fulfillment: 1, food: 1, sol: 2, growth: 0, inKind: {},
 });
 
@@ -18,7 +18,7 @@ describe('이익집단 (단계 0)', () => {
       const sum = Object.values(s).reduce((a, x) => a + (x ?? 0), 0);
       expect(sum, `${c} ${lit}`).toBeCloseTo(1, 12);
     }
-    // 문해력 0.5 미만이면 지식인 몫 없음, 넘으면 생긴다
+    // 기초 졸업자 0.5 미만이면 지식인 몫 없음, 넘으면 생긴다
     expect(igMembership(pop('peasant', 0.4)).intelligentsia).toBeUndefined();
     expect(igMembership(pop('peasant', 0.8)).intelligentsia).toBeGreaterThan(0);
   });
@@ -56,11 +56,11 @@ describe('이익집단 (단계 0)', () => {
     expect(at(1800)).toBe(0);
   });
 
-  it('선거 보정치: 표의 값, 인구 조사 선거는 문해력을 더한다', () => {
+  it('선거 보정치: 표의 값, 인구 조사 선거는 졸업자 비율을 더한다', () => {
     const p = pop('skilled', 0.6);
     expect(igVoteMod('autocracy', p)).toBe(VOTE_MOD.autocracy.skilled);
-    expect(igVoteMod('census', p)).toBeCloseTo(VOTE_MOD.census.skilled + 0.6, 12);
-    expect(VOTE_LITERACY.census).not.toContain('peasant');
+    expect(igVoteMod('census', p)).toBeCloseTo(VOTE_MOD.census.skilled + 1, 12);
+    expect(VOTE_SCHOOLED.census).not.toContain('peasant');
     expect(igVoteMod('census', pop('peasant', 0.6))).toBe(VOTE_MOD.census.peasant);
   });
 

@@ -9,7 +9,7 @@
 //   TUNE 의 모든 키가 어느 항목에 실렸는지 확인한다. 규칙을 바꾸면 여기 항목도 같이 고친다.
 
 import {
-  BUILDING_BY_ID, BUILDING_TYPES, CLASS_DEFS, CONSUMPTION_PER_CAPITA, DEPENDENT_CONSUMPTION, EDUCATION_FLOOR, EDUCATION_RANGE, GOODS, GOOD_IDS,
+  BUILDING_BY_ID, BUILDING_TYPES, CLASS_DEFS, CONSUMPTION_PER_CAPITA, DEPENDENT_CONSUMPTION, GOODS, GOOD_IDS,
   HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, MAX_POINTS_PER_LEVEL_DAY, NEEDS, OWNERSHIP_SEATS,
 OWNER_SEATS_PER_LEVEL, REGIONS, ATLAS_REGIONS, EXPANDED_REGIONS, STEP_PROFIT_MULT, BUILD_POINT_FACTOR, INDUSTRIES, INDUSTRY_SKILL_TOL, INDUSTRY_UPPER_INPUT_TOL, industryOf, SKILL_DEFS, SUBSISTENCE, tenantIncomeAtBase, tenantYield, TAX_PEOPLE_PER_LEVEL, TECHS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR,
   GATED_GOODS, NEED_LUXURY_FROM, NEED_STANDARD_FROM, PLOT_JITTER, TIER_JITTER, TUNE, WORKFORCE_RATIO, getMethod, goodTechs, needsAt, rawMax, regionPerk, scaleBonus,
@@ -26,13 +26,13 @@ import {
   basketCostAt, harvestShares, manorNeed, needSharesAt, splitHarvest, tenantIncomePerWorker, tenantSlackMult,
 } from './market';
 import {
-  LITERACY_DOWN, LITERACY_PER_WEALTH, LITERACY_UP, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE, SEVERE_STARVATION, STARVATION_LINE,
+  BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, basicOf, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE, SEVERE_STARVATION, STARVATION_LINE,
   birthRateAt, mortalityAt, workforce,
 } from './pops';
 import { HIRE_RATE, MARKET_WAGE_RANGE, MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, UNPAID_QUIT, WAGE_AVG_DAYS, subsistenceWage, switchShare } from './labor';
 import { CREW_RATE, EXP_GAIN, MIN_UTILIZATION, RAISE_FILL, officeLoad } from './production';
 import {
-  DAILY_INTEREST, KEEP_SHARE, TREASURY_RELEASE, MINT_BASE, MINT_RATE, RESERVE_SHARE, kingdomLiteracy, researchPoints, adminCapacityOf, reserveCap, taxCapacity, taxRates,
+  DAILY_INTEREST, KEEP_SHARE, TREASURY_RELEASE, MINT_BASE, MINT_RATE, RESERVE_SHARE, kingdomSchooled, researchPoints, adminCapacityOf, reserveCap, taxCapacity, taxRates,
   weeklyOutputValue, RENT_ASSET_WEEKS,
 } from './finance';
 import { AI_JITTER, CHUNKS, INPUT_SUPPLY_MIN, MIXED_LEVELS, RESERVE_STREAK, STARVE_FILL, TRIAL_PRICE, LAW_COOLDOWN, LAW_SWITCH, WELFARE_COOLDOWN, WELFARE_SWITCH, OFFICE_BLOCK, OFFICE_GROWTH, STAFFING_HORIZON, SWITCH_COOLDOWN, SWITCH_GAIN, SWITCH_FLOOR, ADMIN_SWITCH_GAIN, ADMIN_STAFFED, PREMIUM_MAX, PREMIUM_STEP, RAMP_WEEKS, RESTART_MARGIN, RESTART_UTILIZATION, STATE_HIRE_PULL, TRIM_WAIT_WEEKS } from './ai';
@@ -40,7 +40,7 @@ import { budgetPreview } from './budget';
 import { ownershipAssets } from './policy';
 import { welfareCapDaily, welfareIncome, welfareTarget, welfareWeekly } from './welfare';
 import {
-  DEFAULT_VOTING_LAW, IG_APPROVAL_CAP, IG_CHANGE_CAP, IG_CHANGE_DAYS, IG_CHANGE_STEPS, IG_FUND_MAX, IG_FUND_WEIGHT, IG_LITERACY_MIN, IG_LITERACY_WEIGHT, IG_MARGINAL,
+  DEFAULT_VOTING_LAW, IG_APPROVAL_CAP, IG_CHANGE_CAP, IG_CHANGE_DAYS, IG_CHANGE_STEPS, IG_FUND_MAX, IG_FUND_WEIGHT, IG_SCHOOLED_MIN, IG_SCHOOLED_WEIGHT, IG_MARGINAL,
   IG_MOOD_AT, IG_POWERFUL, IG_SOL_CAP, IG_SOL_PER, IG_STANCE_CAP, LAW_CROWN_PER_STEP, LAW_OPPOSE_MULT, VOTE_MOD, VOTING_LAWS, VOTING_NAMES, interestGroups, lawChance,
 } from './interestGroups';
 import type { BudgetLineKey } from './budget';
@@ -49,7 +49,7 @@ import { START_CASH, START_FIRM_CASH, START_OFFICE_LEVELS, START_SCHOOL_LEVELS, 
 import { warmUp } from './tick';
 import { regionNameEn } from './i18n';
 import { bidFactor, clearAuction } from './allocation';
-import { BUDGET_STEPS, DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, educationOf, literacyOf, wealthOf } from './types';
+import { BUDGET_STEPS, DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, wealthOf } from './types';
 import type { Building, Company, GoodId, Kingdom, PopClass, Region, Skill, World } from './types';
 
 // ---------------------------------------------------------------- 타입
@@ -202,7 +202,7 @@ export const DESIGN_SECTIONS: Record<string, string> = {
   '3': '인구',
   '3.1': 'pop과 노동 인구',
   '3.2': '직종 8개',
-  '3.3': '교육·문해력·자격',
+  '3.3': '교육과 자격',
   '3.4': '인구 증감',
   '3.5': '이주',
   '4': '소작지와 지대·토지세',
@@ -279,7 +279,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   {
     id: 'day-order', category: 'basics', title: t('하루 순서', 'Order of a day'),
     rule: t('임금과 세금은 시장 전에 오간다. 그래서 그날 받은 임금으로 그날 산다. 오늘 만든 산출은 내일 팔린다. {0}일마다 주간 일(배당·AI·예산)을 한다.', 'Wages and taxes move before the market, so people spend today what they earned today. Today\'s output sells tomorrow. Every {0} days the weekly steps (dividends, AI, budget) run.'),
-    formula: '명령 → 고용 → 임금 → 세금 → 수확 → 주문 → 체결 → 생산 → 완공 → 가격 → 자격 → 인구·이주 → 복지 → 교육·문해력 → (주간)',
+    formula: '명령 → 고용 → 임금 → 세금 → 수확 → 주문 → 체결 → 생산 → 완공 → 가격 → 자격 → 인구·이주 → 복지 → 교육 → (주간)',
     params: [p('주간 단계 간격', 'Weekly step interval', () => TICKS_PER_WEEK, 'day')],
     related: ['time-money', 'rounding', 'clearing'], seenIn: [], source: ['tick.ts'], design: ['2'],
   },
@@ -826,15 +826,15 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'qualifications', category: 'people', title: t('자격', 'Qualifications'),
-    rule: t('노동자·소작농 자리 위로는 그 직종 자격이 있어야 들어간다. 자격은 하루 노동 인구 × {0} × {1} × 계수 × 출신 배율만큼 쌓이고, 계수가 0이면 하루 {2}씩 준다. 기술자 자격은 문해력 {3}, 전문가는 {4}부터 쌓인다.', 'Above labourer and tenant seats, a qualification is needed. It grows by workforce × {0} × {1} × factor × origin multiple a day, and decays {2} a day when the factor is 0. Skilled starts at literacy {3}, expert at {4}.'),
-    formula: 'skilled: 20 × max(0, L − {3});  expert: L > {4} ? 10(L − {4}) + W/20 : 0',
-    params: [p('기본 속도', 'Base rate', () => QUAL_RATE), tune('qualRate', '속도 배율', 'Rate multiple', 'x'), p('감소', 'Decay', () => QUAL_DECAY, 'pct'), tune('qualSkilledL', '기술자 문해력 문턱', 'Skilled literacy threshold'), tune('qualExpertL', '전문가 문해력 문턱', 'Expert literacy threshold')],
+    rule: t('노동자·소작농 자리 위로는 그 직종 자격이 있어야 들어간다. 기술자 자격은 기초 과정, 전문가 자격은 고등 과정을 마치면 생긴다 (교육). 귀족과 자본가 자격은 재산만 본다: 하루 노동 인구 × {0} × {1} × 계수 × 출신 배율만큼 쌓이고, 계수가 0이면 하루 {2}씩 준다.', 'Above labourer and tenant seats, a qualification is needed. Finishing the basic course makes people skilled workers and the higher course makes them experts (Education). Noble and capitalist qualifications look only at wealth: they grow by workforce × {0} × {1} × factor × origin multiple a day, and decay {2} a day when the factor is 0.'),
+    formula: 'gentry: W > 10 ? W/20 : 0;  capitalist: W > 10 ? (W − 10)/5 : 0',
+    params: [p('기본 속도', 'Base rate', () => QUAL_RATE), tune('qualRate', '속도 배율', 'Rate multiple', 'x'), p('감소', 'Decay', () => QUAL_DECAY, 'pct')],
     example: () => {
-      const L = 0.5, W = 5, f = QUAL_FACTOR.skilled!(L, W), from = QUAL_FROM.skilled?.unskilled ?? 1, wf = 1000;
+      const W = 15, f = QUAL_FACTOR.capitalist!(W), from = QUAL_FROM.capitalist?.expert ?? 1, wf = 1000;
       return {
-        inputs: [row('노동자 노동 인구', 'Labourer workforce', wf, 'people'), row('문해력', 'Literacy', L, 'pct'), row('부', 'Wealth', W)],
-        steps: [row('기술자 계수', 'Skilled factor', r2(f)), row('출신 배율 (노동자)', 'Origin multiple (labourer)', from, 'x')],
-        result: [row('하루 새 기술자 자격', 'New skilled qualifications per day', r4(wf * QUAL_RATE * TUNE.qualRate * f * from), 'people')],
+        inputs: [row('전문가 노동 인구', 'Expert workforce', wf, 'people'), row('부', 'Wealth', W)],
+        steps: [row('자본가 계수', 'Capitalist factor', r2(f)), row('출신 배율 (전문가)', 'Origin multiple (expert)', from, 'x')],
+        result: [row('하루 새 자본가 자격', 'New capitalist qualifications per day', r4(wf * QUAL_RATE * TUNE.qualRate * f * from), 'people')],
       };
     },
     live: {
@@ -844,23 +844,22 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: (Object.keys(q) as PopClass[]).map((c) => bar(classLabel(c), Math.round(q[c] ?? 0), 'people')) };
       },
     },
-    related: ['literacy', 'best-seat', 'schools'], seenIn: ['pops', 'workforce'], source: ['pops.ts updateQualifications'], design: ['3.3'],
+    related: ['education', 'best-seat', 'schools'], seenIn: ['pops', 'workforce'], source: ['pops.ts updateQualifications', 'pops.ts updateSchooling'], design: ['3.3'],
   },
   {
-    id: 'literacy', category: 'people', title: t('교육과 문해력', 'Education and literacy'),
-    rule: t('교육 접근도 목표 = {0} + {1} × min(1, 학교 정원 ÷ 인구). 문해력 목표 = 교육 접근도 + {2} × 부. 둘 다 매일 오를 때 {3}, 내릴 때 {4}씩 다가간다. 왕국 문해력이 연구 속도를 정한다.', 'Education target = {0} + {1} × min(1, school seats ÷ population). Literacy target = education + {2} × wealth. Both approach daily at {3} going up and {4} going down. Kingdom literacy sets the research pace.'),
-    formula: 'edu* = {0} + {1} × coverage;  lit* = edu + {2} × W',
-    params: [p('교육 바닥', 'Education floor', () => EDUCATION_FLOOR), p('교육 폭', 'Education range', () => EDUCATION_RANGE), p('부 1단계당', 'Per wealth step', () => LITERACY_PER_WEALTH), p('오를 때', 'Rising', () => LITERACY_UP, 'pct'), p('내릴 때', 'Falling', () => LITERACY_DOWN, 'pct')],
+    id: 'education', category: 'people', title: t('교육', 'Education'),
+    rule: t('학생은 일하지 않는 부양가족이라 일손이 줄지 않는다. 학교 정원의 {0}는 기초 과정({1}년), 나머지는 고등 과정({2}년)이다. 고등 과정은 기초를 마친 사람만 다닌다. 졸업자 가운데 일할 수 있는 사람은 기술자나 전문가 자격을 갖고 원래 일을 하다가 자리가 나면 옮긴다. 자격은 세대교체로 해마다 {3}씩 준다. 일하고 있는 기술자와 전문가의 자격은 줄지 않는다.', 'Pupils are dependants, so schooling takes nobody from work. {0} of school seats go to the basic course ({1} years) and the rest to the higher course ({2} years), which needs the basic one first. Graduates of working age hold a skilled or expert qualification, keep their old job, and move when a seat opens. Qualifications shrink {3} a year as generations change; people working as skilled or expert keep theirs.'),
+    params: [p('기초 과정 몫', 'Basic course share', () => BASIC_SEAT_SHARE, 'pct'), p('기초 햇수', 'Basic years', () => BASIC_YEARS), p('고등 햇수', 'Higher years', () => HIGHER_YEARS), p('세대교체', 'Generation loss', () => GENERATION_LOSS, 'pct')],
     live: {
-      pick: [], run: (w) => ({
-        bars: w.regions.flatMap((r) => {
-          const ps = w.pops.filter((x) => x.regionId === r.id), n = ps.reduce((a, x) => a + x.size, 0);
-          const lit = n > 0 ? ps.reduce((a, x) => a + literacyOf(x) * x.size, 0) / n : 0;
-          return [bar(t(`${r.name} 교육`, `${regionNameEn(r.id)} education`), r2(educationOf(r)), 'pct', 1), bar(t(`${r.name} 문해력`, `${regionNameEn(r.id)} literacy`), r2(lit), 'pct', 1)];
-        }),
-      }),
+      pick: [], run: (w) => {
+        const all = schooling(w);
+        return { bars: w.regions.flatMap((r) => {
+          const s = all.get(r.id)!, n = Math.max(1, s.workforce);
+          return [bar(t(`${r.name} 기초`, `${regionNameEn(r.id)} basic`), r4(s.basic / n), 'pct', 1), bar(t(`${r.name} 고등`, `${regionNameEn(r.id)} higher`), r4(s.higher / n), 'pct', 1)];
+        }) };
+      },
     },
-    related: ['schools', 'qualifications', 'ai-schools', 'research'], seenIn: ['region', 'pops'], source: ['tick.ts updateEducation', 'pops.ts updateLiteracy'], design: ['3.3'],
+    related: ['schools', 'qualifications', 'ai-schools', 'research'], seenIn: ['region', 'pops'], source: ['pops.ts schooling', 'pops.ts updateSchooling'], design: ['3.3'],
   },
   {
     id: 'needs', category: 'people', title: t('필요 묶음', 'Needs basket'),
@@ -943,14 +942,14 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'growth', category: 'people', title: t('인구 증감', 'Population growth'),
-    rule: t('출생·사망은 생활수준 곡선(빅토리아3)이다. 출생 = 사망이 되는 생활수준이 계층마다 다르다 ({0}). 생활수준 × 5 ÷ 평형점을 곡선에 넣는다. 문해력 100%면 출생 −10%. 싼 곡물을 더 먹은 가계는 그 비율 × surplusGrowth 만큼 해마다 더 는다 (싼 곡물과 인구).', 'Births and deaths follow the Victoria 3 SoL curves. The SoL where births equal deaths differs by stratum ({0}); SoL × 5 ÷ equilibrium goes into the curve. Full literacy cuts births 10%. Households eating extra cheap grain grow faster each year by that share × surplusGrowth (Cheap grain and population).'),
+    rule: t('출생·사망은 생활수준 곡선(빅토리아3)이다. 출생 = 사망이 되는 생활수준이 계층마다 다르다 ({0}). 생활수준 × 5 ÷ 평형점을 곡선에 넣는다. 싼 곡물을 더 먹은 가계는 그 비율 × surplusGrowth 만큼 해마다 더 는다 (싼 곡물과 인구).', 'Births and deaths follow the Victoria 3 SoL curves. The SoL where births equal deaths differs by stratum ({0}); SoL × 5 ÷ equilibrium goes into the curve. Households eating extra cheap grain grow faster each year by that share × surplusGrowth (Cheap grain and population).'),
     formula: 'daily growth = (birth(SoL′) − death(SoL′)) ÷ 30 + surplusGrowth × extra food share ÷ 360',
     params: [tune('growthEq', '평형 생활수준', 'Equilibrium SoL')],
     example: () => {
       const sol = 2, eq = TUNE.growthEq.lower, s = sol * 5 / eq;
-      const b = birthRateAt(s, 0.2), d = mortalityAt(s);
+      const b = birthRateAt(s), d = mortalityAt(s);
       return {
-        inputs: [row('소작농 생활수준', 'Tenant SoL', sol), row('하층 평형점', 'Lower-stratum equilibrium', eq), row('문해력', 'Literacy', 0.2, 'pct')],
+        inputs: [row('소작농 생활수준', 'Tenant SoL', sol), row('하층 평형점', 'Lower-stratum equilibrium', eq)],
         steps: [row('곡선 입력', 'Curve input', r2(s)), row('달 출생', 'Monthly births', r4(b), 'pct'), row('달 사망', 'Monthly deaths', r4(d), 'pct')],
         result: [row('연 증감', 'Yearly change', r4((1 + (b - d) / 30) ** 360 - 1), 'pct')],
       };
@@ -1289,13 +1288,13 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'research', category: 'state', title: t('연구', 'Research'),
-    rule: t('연구는 돈이 들지 않는다. 주간 연구 포인트 = {0} + {1} × 왕국 문해력(%, 인구 가중 평균). 포인트는 고른 기술에 쌓이고, 기술을 바꿔도 쌓인 만큼 남는다. 고른 기술이 없으면 그 주 포인트는 사라진다. 문해력은 학교와 부로 오른다.', 'Research costs no money. Weekly research points = {0} + {1} × kingdom literacy (%, population-weighted). Points build up on the chosen tech and stay there if you switch. With no tech chosen, that week\'s points are lost. Literacy rises with schools and wealth.'),
-    formula: 'points/week = {0} + {1} × literacy%',
-    params: [tune('researchBase', '기본 포인트', 'Base points', 'pt'), tune('researchPerLiteracy', '문해력 1%당', 'Per literacy %', 'pt')],
+    rule: t('연구는 돈이 들지 않는다. 주간 연구 포인트 = {0} + {1} × 왕국 노동 인구의 고등 졸업자 비율(%). 포인트는 고른 기술에 쌓이고, 기술을 바꿔도 쌓인 만큼 남는다. 고른 기술이 없으면 그 주 포인트는 사라진다. 고등 졸업자는 학교에서 나온다.', 'Research costs no money. Weekly research points = {0} + {1} × the share of the kingdom workforce with higher schooling (%). Points build up on the chosen tech and stay there if you switch. With no tech chosen, that week\'s points are lost. Schools produce those graduates.'),
+    formula: 'points/week = {0} + {1} × higher%',
+    params: [tune('researchBase', '기본 포인트', 'Base points', 'pt'), tune('researchPerHigher', '고등 졸업자 1%당', 'Per 1% higher schooled', 'pt')],
     example: () => {
-      const w = exampleWorld(), k = w.kingdoms[0], lit = kingdomLiteracy(w, k.id), pts = researchPoints(w, k.id);
+      const w = exampleWorld(), k = w.kingdoms[0], higher = kingdomSchooled(w, k.id).higher, pts = researchPoints(w, k.id);
       return {
-        inputs: [row('시작 왕국 문해력', 'Starting kingdom literacy', r2(lit), 'pct'), row('1단계 기술', 'Tier-1 tech', TECH_COST[1], 'pt')],
+        inputs: [row('시작 고등 졸업자', 'Starting higher schooled', r4(higher), 'pct'), row('1단계 기술', 'Tier-1 tech', TECH_COST[1], 'pt')],
         steps: [row('주간 연구 포인트', 'Points per week', r2(pts), 'pt')],
         result: [row('1단계 기술까지', 'Weeks to a tier-1 tech', Math.ceil(TECH_COST[1] / pts), 'week')],
       };
@@ -1304,10 +1303,10 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       pick: ['kingdom'], run: (w, ctx) => {
         const k = kingdomOfCtx(w, ctx), gov = govOf(w, k), cur = gov?.research.current, pts = researchPoints(w, k.id);
         const left = cur ? Math.max(0, (TECHS.find((x) => x.id === cur)?.cost ?? 0) - (gov!.research.progress[cur] ?? 0)) : 0;
-        return { rows: [row('문해력', 'Literacy', r2(kingdomLiteracy(w, k.id)), 'pct'), row('주간 연구 포인트', 'Points per week', r2(pts), 'pt'), row('남은 주', 'Weeks left', cur ? Math.ceil(left / pts) : '-', 'week')] };
+        return { rows: [row('고등 졸업자', 'Higher schooled', r4(kingdomSchooled(w, k.id).higher), 'pct'), row('주간 연구 포인트', 'Points per week', r2(pts), 'pt'), row('남은 주', 'Weeks left', cur ? Math.ceil(left / pts) : '-', 'week')] };
       },
     },
-    related: ['tech', 'literacy', 'schools', 'ai-research'], seenIn: ['finance'], source: ['finance.ts researchPoints', 'finance.ts advanceResearch'], design: ['3.3', '9.2'],
+    related: ['tech', 'education', 'schools', 'ai-research'], seenIn: ['finance'], source: ['finance.ts researchPoints', 'finance.ts advanceResearch'], design: ['3.3', '9.2'],
   },
   {
     id: 'treasury', category: 'state', title: t('국고와 수지', 'Treasury and balance'),
@@ -1342,9 +1341,9 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'interest-groups', category: 'state', title: t('이익집단 (읽기 전용)', 'Interest groups (read-only)'),
-    rule: t('아직 효과가 없는 읽기 전용 층이다. pop 은 끌림 가중치 비율대로 이익집단 여섯(지주·자본가·소시민·농민·노동조합·지식인)을 나눠 지지한다. 끌림 = 직종별 가중치 + 지식인 문해력 × {0} (문해력 {1} 미만이면 0) + 자본가 {16} × 금융가 지분 가치 ÷ 1년 생활비 ({17}까지, 생활비 = 그 지역 값으로 부 단계 묶음을 1년 사는 비용). 정치 힘 = 인구 × 부 단계 × 선거 보정치 (투표법·직종별), 영향력 = 집단의 정치 힘 ÷ 모든 집단의 합. 투표법은 지금 모든 왕국이 {2}. 승인 = 지금 법 입장의 합(±{3}까지) + 제안 중이거나 최근에 바뀐 법(1·2·3칸 이상 {4}, 바뀐 뒤 {5}일 동안 줄어듦, ±{6}까지) + 1년 생활수준 변화율 × {7}(±{8}까지), 합 ±{9}까지. 영향력 {10} 이상은 힘셈, {11} 미만은 소외. 승인 {12} 이하 성남, {13} 이하 불만, {14} 이상 만족, {15} 이상 충성. 법이 바뀔 확률(아직 쓰지 않음) = 찬성 ÷ (찬성 + 반대): 찬성 = 새 법을 더 좋아하는 집단의 영향력 + 왕실 칸당 {18}, 반대 = 덜 좋아하는 집단의 영향력 × (충성·만족·중립 {19}, 불만 {20}, 성남 {21}), 소외된 집단은 세지 않는다.', 'A read-only layer with no effect yet. Pops split their support over six interest groups (landowners, industrialists, petite bourgeoisie, rural folk, trade unions, intelligentsia) by attraction weights. Attraction = per-profession weight + intelligentsia literacy × {0} (0 below {1} literacy) + industrialists {16} × finance-house holdings ÷ a year of living costs (up to {17}; living costs = a year of the wealth-level basket at local prices). Political strength = size × wealth level × voting modifier (per voting law and profession); clout = a group\'s strength ÷ the sum over all groups. Every kingdom now has {2}. Approval = sum of stances on current laws (cap ±{3}) + proposed or recent law changes (1 / 2 / 3+ steps {4}, fading over {5} days after enactment, cap ±{6}) + one-year living-standard change × {7} (cap ±{8}), total cap ±{9}. Clout {10} or more is powerful, below {11} marginalised. Approval {12} or less angry, {13} or less unhappy, {14} or more happy, {15} or more loyal. Chance a law passes (not used yet) = support ÷ (support + opposition): support = clout of groups preferring the new law + the crown {18} per step, opposition = clout of groups preferring the old one × (loyal, happy or neutral {19}, unhappy {20}, angry {21}); marginalised groups do not count.'),
+    rule: t('아직 효과가 없는 읽기 전용 층이다. pop 은 끌림 가중치 비율대로 이익집단 여섯(지주·자본가·소시민·농민·노동조합·지식인)을 나눠 지지한다. 끌림 = 직종별 가중치 + 기초 졸업자 비율 × {0} (비율이 {1} 미만이면 0) + 자본가 {16} × 금융가 지분 가치 ÷ 1년 생활비 ({17}까지, 생활비 = 그 지역 값으로 부 단계 묶음을 1년 사는 비용). 정치 힘 = 인구 × 부 단계 × 선거 보정치 (투표법·직종별), 영향력 = 집단의 정치 힘 ÷ 모든 집단의 합. 투표법은 지금 모든 왕국이 {2}. 승인 = 지금 법 입장의 합(±{3}까지) + 제안 중이거나 최근에 바뀐 법(1·2·3칸 이상 {4}, 바뀐 뒤 {5}일 동안 줄어듦, ±{6}까지) + 1년 생활수준 변화율 × {7}(±{8}까지), 합 ±{9}까지. 영향력 {10} 이상은 힘셈, {11} 미만은 소외. 승인 {12} 이하 성남, {13} 이하 불만, {14} 이상 만족, {15} 이상 충성. 법이 바뀔 확률(아직 쓰지 않음) = 찬성 ÷ (찬성 + 반대): 찬성 = 새 법을 더 좋아하는 집단의 영향력 + 왕실 칸당 {18}, 반대 = 덜 좋아하는 집단의 영향력 × (충성·만족·중립 {19}, 불만 {20}, 성남 {21}), 소외된 집단은 세지 않는다.', 'A read-only layer with no effect yet. Pops split their support over six interest groups (landowners, industrialists, petite bourgeoisie, rural folk, trade unions, intelligentsia) by attraction weights. Attraction = per-profession weight + basic-schooled share × {0} for the intelligentsia (0 below {1}) + industrialists {16} × finance-house holdings ÷ a year of living costs (up to {17}; living costs = a year of the wealth-level basket at local prices). Political strength = size × wealth level × voting modifier (per voting law and profession); clout = a group\'s strength ÷ the sum over all groups. Every kingdom now has {2}. Approval = sum of stances on current laws (cap ±{3}) + proposed or recent law changes (1 / 2 / 3+ steps {4}, fading over {5} days after enactment, cap ±{6}) + one-year living-standard change × {7} (cap ±{8}), total cap ±{9}. Clout {10} or more is powerful, below {11} marginalised. Approval {12} or less angry, {13} or less unhappy, {14} or more happy, {15} or more loyal. Chance a law passes (not used yet) = support ÷ (support + opposition): support = clout of groups preferring the new law + the crown {18} per step, opposition = clout of groups preferring the old one × (loyal, happy or neutral {19}, unhappy {20}, angry {21}); marginalised groups do not count.'),
     formula: '영향력(집단) = Σ pop 인구 × 부 단계 × 선거 보정치 × 그 집단 몫 ÷ 모든 집단의 합',
-    params: [p('지식인 끌림 (문해력 1당)', 'Intelligentsia per literacy', () => IG_LITERACY_WEIGHT), p('지식인 문해력 하한', 'Intelligentsia literacy floor', () => IG_LITERACY_MIN, 'pct'), p('투표법', 'Voting law', () => VOTING_NAMES[DEFAULT_VOTING_LAW].ko),
+    params: [p('지식인 끌림 (졸업자 비율 1당)', 'Intelligentsia per schooled share', () => IG_SCHOOLED_WEIGHT), p('지식인 졸업자 비율 하한', 'Intelligentsia schooled floor', () => IG_SCHOOLED_MIN, 'pct'), p('투표법', 'Voting law', () => VOTING_NAMES[DEFAULT_VOTING_LAW].ko),
       p('법 입장 한도', 'Stance cap', () => IG_STANCE_CAP), p('법 바꾸기 충격', 'Law change shock', () => IG_CHANGE_STEPS.join(' / ')), p('충격이 줄어드는 날', 'Shock fades over', () => IG_CHANGE_DAYS, 'day'), p('충격 한도', 'Shock cap', () => IG_CHANGE_CAP),
       p('생활수준 항 배율', 'Living standard factor', () => IG_SOL_PER, 'x'), p('생활수준 항 한도', 'Living standard cap', () => IG_SOL_CAP), p('승인 한도', 'Approval cap', () => IG_APPROVAL_CAP),
       p('힘셈', 'Powerful', () => IG_POWERFUL, 'pct'), p('소외', 'Marginalised', () => IG_MARGINAL, 'pct'),
@@ -1354,7 +1353,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     example: () => {
       const m = VOTE_MOD[DEFAULT_VOTING_LAW];
       return {
-        inputs: VOTING_LAWS.map((v) => row(VOTING_NAMES[v].ko, VOTING_NAMES[v].en, `${VOTE_MOD[v].peasant} / ${VOTE_MOD[v].unskilled} / ${VOTE_MOD[v].skilled} / ${VOTE_MOD[v].gentry} / ${VOTE_MOD[v].aristocrat}${v === 'census' ? ' (+ 문해력)' : ''}`)),
+        inputs: VOTING_LAWS.map((v) => row(VOTING_NAMES[v].ko, VOTING_NAMES[v].en, `${VOTE_MOD[v].peasant} / ${VOTE_MOD[v].unskilled} / ${VOTE_MOD[v].skilled} / ${VOTE_MOD[v].gentry} / ${VOTE_MOD[v].aristocrat}${v === 'census' ? ' (+ 기초 졸업자 비율)' : ''}`)),
         steps: [row('선거 보정치 (소작농 / 노동자 / 기술자 / 하급 귀족 / 상급 귀족)', 'Voting modifier (tenant / labourer / skilled / gentry / high noble)', '-')],
         result: [row('지금 투표법의 상급 귀족 ÷ 노동자', 'High noble ÷ labourer under the current law', r2(m.aristocrat / m.unskilled), 'x')],
       };
@@ -1374,18 +1373,16 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'schools', category: 'state', title: t('학교', 'Schools'),
-    rule: t('학교는 왕실만 짓고 땅을 쓰지 않는다. 귀족 가정교사는 레벨당 {0}명, 공립 학교(인쇄술)는 {1}명을 가르친다. 정원은 교육 접근도를 올리고, 문해력과 연구 속도를 올린다. 왕실마다 인구가 가장 많은 지역에 귀족 가정교사 {2}레벨로 시작한다.', 'Only crowns build schools, which use no land. Noble tutors teach {0} per level, public schools (printing press) {1}. Seats raise education access, and so literacy and research. Each crown starts with {2} level(s) of noble tutors in its most populous region.'),
+    rule: t('학교는 왕실만 짓고 땅을 쓰지 않는다. 귀족 가정교사는 레벨당 {0}명, 공립 학교(인쇄술)는 {1}명을 가르친다. 졸업자는 기술자와 전문가가 되고, 고등 졸업자가 많을수록 연구가 빠르다. 학비는 없고 임금은 왕실이 낸다. 왕실마다 인구가 가장 많은 지역에 귀족 가정교사 {2}레벨로 시작한다.', 'Only crowns build schools, which use no land. Noble tutors teach {0} per level, public schools (printing press) {1}. Graduates become skilled workers and experts, and higher graduates speed up research. There are no fees; the crown pays the wages. Each crown starts with {2} level(s) of noble tutors in its most populous region.'),
     params: [p('가정교사 정원', 'Tutor seats', () => getMethod('school', 'school_tutor').seats ?? 0, 'people'), p('공립 정원', 'Public seats', () => getMethod('school', 'school_basic').seats ?? 0, 'people'), p('시작 학교', 'Starting school', () => START_SCHOOL_LEVELS, 'level')],
     live: {
       pick: [], run: (w) => ({
         bars: w.regions.map((r) => {
-          const seats = w.buildings.filter((b) => b.regionId === r.id && b.typeId === 'school').reduce((a, b) => a + b.level * b.utilization * b.last.staffing * b.last.inputFill * (getMethod(b.typeId, b.methodId).seats ?? 0), 0);
-          const n = regionPeople(w, r.id);
-          return bar(regionLabel(r), r4(n > 0 ? Math.min(1, seats / n) : 0), 'pct', 1);
+          return bar(regionLabel(r), Math.round(schooling(w).get(r.id)!.seats), 'people');
         }),
       }),
     },
-    related: ['literacy', 'ai-schools', 'research'], seenIn: ['region', 'finance'], source: ['tick.ts updateEducation', 'data.ts school'], design: ['3.3', '7.1'],
+    related: ['education', 'ai-schools', 'research'], seenIn: ['region', 'finance'], source: ['pops.ts schooling', 'data.ts school'], design: ['3.3', '7.1'],
   },
 
   // ================================================================ AI
@@ -1482,9 +1479,9 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'ai-schools', category: 'ai', title: t('학교 판단', 'School decisions'),
-    rule: t('목표 자리 = 인구 × (문해력 목표 {0} − 교육 바닥 − 부 × 0.005) ÷ 0.8. 자리 가치 = {1} × (1 + 문해력 부족 + 숙련 일자리 부족). 공익 − 인건비로 짓고, 세금이 {2}단계를 넘으면 새로 짓지 않는다.', 'Target seats = population × (literacy target {0} − education floor − wealth × 0.005) ÷ 0.8. Seat value = {1} × (1 + literacy gap + skilled-job gap). Built on public value − wages; none when tax is above step {2}.'),
-    params: [tune('schoolTarget', '문해력 목표', 'Literacy target', 'pct'), tune('schoolValue', '자리 가치', 'Seat value', 'florin'), tune('schoolTaxMax', '세금 상한', 'Tax step cap')],
-    related: ['schools', 'literacy', 'ai-budget'], seenIn: ['finance'], source: ['ai.ts schoolValuation', 'ai.ts schoolWanted'], design: ['10'],
+    rule: t('AI 왕실은 기술자·전문가 일자리(공사 중 포함) 1개마다 졸업자 {0}명을 두려 한다. 5년 안에 모자랄 만큼만 자리를 센다. 자리 가치 = {1} × (1 + 숙련 일자리 부족). 공익 − 인건비로 짓고, 세금이 {2}단계를 넘으면 새로 짓지 않는다.', 'AI crowns want {0} graduates per skilled or expert job, counting jobs under construction, and count only the seats needed to close the gap within 5 years. Seat value = {1} × (1 + skilled-job gap). Built on public value − wages; none when tax is above step {2}.'),
+    params: [tune('schoolTarget', '일자리당 졸업자', 'Graduates per job'), tune('schoolValue', '자리 가치', 'Seat value', 'florin'), tune('schoolTaxMax', '세금 상한', 'Tax step cap')],
+    related: ['schools', 'education', 'ai-budget'], seenIn: ['finance'], source: ['ai.ts schoolValuation', 'ai.ts schoolWanted'], design: ['10'],
   },
   {
     id: 'ai-gov-inputs', category: 'ai', title: t('정부 원료 확보', 'Securing government inputs'),

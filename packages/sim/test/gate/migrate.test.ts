@@ -39,7 +39,7 @@ describe('T11 고정 저장 파일 불러오기', () => {
       // 0a 선택 칸: 옛 저장에는 없고, 불러오면 기본값(소금 0, 규칙 판 0 = 이력 전, 규칙 해시 '' = 모름)으로 채워진다. 판은 그대로다
       // (0a 뒤에 만든 파일에 칸이 있으면 그 값이 그대로 남는다)
       const rawConfig = raw.config as Record<string, unknown>;
-      expect(w.version).toBe(18);
+      expect(w.version).toBe(19);
       for (const [k, def] of Object.entries(OPTIONAL_DEFAULTS)) expect(w.config[k as keyof typeof OPTIONAL_DEFAULTS], `config.${k}`).toBe(rawConfig[k] ?? def);
       const tick0 = w.tick;
       const m0 = moneyIdentity(w);

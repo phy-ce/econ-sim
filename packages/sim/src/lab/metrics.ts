@@ -10,12 +10,12 @@ import {
   quakeAt, quakeLostCells, slots, totalMoney, wagesAt,
 } from '../economy';
 import { perCapitaIncome } from '../ai';
-import { kingdomLiteracy, lawRevenue, taxRates } from '../finance';
+import { lawRevenue, taxRates } from '../finance';
 import { FLOW } from '../kingdoms';
 import { labourTable, subsistenceWage } from '../labor';
 import { PRICE_MAX, PRICE_MIN, basketCostAt, needSharesAt, postUsable } from '../market';
 import { financeRatio, lawUnlocked } from '../policy';
-import { workforce } from '../pops';
+import { basicOf, higherOf, workforce } from '../pops';
 import { ipowBin } from '../rng/ipow';
 import { INVEST_LAWS, POP_CLASSES, SKILLS, TAX_LAWS, WEALTH_MIN, WELFARE_LAWS, isLowerJob } from '../types';
 import type { Building, Company, GoodId, Kingdom, PopClass, PopIncomeSource, Skill, World } from '../types';
@@ -771,14 +771,14 @@ export class Collector {
     const ks = isAll ? this.kingdoms.map((_, j) => j) : [i];
     // pop 연말 값
     const n = new Float64Array(NC), sol = new Float64Array(NC), food = new Float64Array(NC), ful = new Float64Array(NC), jobless = new Float64Array(NC), wf = new Float64Array(NC), sav = new Float64Array(NC);
-    let lit = 0, money = 0, k4n = 0, k4d = 0;
+    let basic = 0, higher = 0, money = 0, k4n = 0, k4d = 0;
     const regionSol = new Map<number, [number, number]>();
     for (const p of w.pops) {
       if (!inScope(p.regionId)) continue;
       const c = CI[p.prof];
       n[c] += p.size; sol[c] += p.sol * p.size; food[c] += p.food * p.size; ful[c] += p.fulfillment * p.size; wf[c] += workforce(p); sav[c] += p.savings;
       if (p.work === 0) jobless[c] += p.size;
-      lit += p.literacy * p.size;
+      basic += basicOf(p); higher += higherOf(p);
       if (!isAll) money += p.savings;
       const rs = regionSol.get(p.regionId) ?? [0, 0];
       rs[0] += p.sol * p.size; rs[1] += p.size;
@@ -974,7 +974,7 @@ export class Collector {
       foodUnsk: sig(div(food[CI.unskilled], n[CI.unskilled]) ?? NaN), foodUnskMin: a.foodUN ? sig(a.foodUMin) : null, foodUnskAvg: sig(div(a.foodU, a.foodUN) ?? NaN),
       grain: sig(grainEnd), grainAvg: sig(div(a.grain, a.grainN) ?? NaN), gdp: sig(gdp / M), gdpPre: sig(gdpPre / M),
       'stock.gov': sig(cash / M), 'stock.govDebt': sig(debt / M), treasury: sig((cash - debt) / M), debtLimit: sig(div(debtLim, limSum) ?? NaN),
-      taxRatio: sig(div(taxRatioW, pop) ?? NaN), lit: sig(isAll ? (div(lit, pop) ?? NaN) : kingdomLiteracy(w, k!.id)),
+      taxRatio: sig(div(taxRatioW, pop) ?? NaN), basic: sig(div(basic, pop * WORKFORCE_RATIO) ?? NaN), higher: sig(div(higher, pop * WORKFORCE_RATIO) ?? NaN),
       classGap: sig(upN > 0 && loN > 0 && lo > 0 ? up / upN / (lo / loN) : NaN), regionGap: sig(rsol.length && Math.min(...rsol) > 0 ? Math.max(...rsol) / Math.min(...rsol) : NaN),
       welShare: sig(div(welLow, grossLow) ?? NaN),
       // 04 L6·L7

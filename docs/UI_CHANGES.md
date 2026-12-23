@@ -20,6 +20,8 @@ UI-15·UI-16 의 줄 번호는 커밋 1f014e9 (main 체크아웃의 커밋 안 �
 UI-18·UI-19 (2026-11-18 추가)는 줄 번호 없이 창·기능 단위로 적었다.
 
 ### 할 일 (위에서부터)
+UI-25 (2026-12-23, wt-bids, sim 19판): sim 에서 `Pop.literacy`·`Region.education`·`literacyOf`·`educationOf`·`MetricPoint` 의 `literacy` 가 없어졌다. 컴파일을 맞추려고 Claude 가 `strings.ts`(문해력 라벨), `views/BuildingPops.tsx`·`PopTable.tsx`(기초 졸업 비율 `basicShare`), `EconomyCharts.tsx`(`higherPct`), `RegionExplorer.tsx`·`RegionPanel.tsx`(`schooling`), `ResearchPanel.tsx`(`kingdomSchooled`)의 문해력 칸만 졸업자 비율로 바꿨다. 화면은 보지 않았다.
+
 UI-24 그래픽 점검을 완료했다. UI_DONE·UI_STATUS 참조.
 
 UI-1~UI-9 는 끝났다 (2026-11-09, UI_DONE). UI-17 은 main 체크아웃의 커밋 안 한 변경을 커밋하며 풀렸다 (2026-11-18, 3c5a4a7 까지, 클라이언트 시험 130개 통과, UI_DONE). UI-20 (CSS 역할별 정리, Claude) 은 끝났다 (2026-11-20, UI_DONE). 화면 작업자는 이제 `ui/index.css` 의 파일 순서를 보고 고칠 파일을 찾는다.

@@ -4,7 +4,7 @@ import { LedgerTable as UITable } from '../ui/primitives';
 import { t as uiCopy } from '../i18n';
 import { useId } from 'react';
 import { useNavigationState } from '../NavigationHistory';
-import { GOOD_IDS, POP_CLASSES } from '@econ/sim';
+import { GOOD_IDS, POP_CLASSES, basicShare } from '@econ/sim';
 import type { Building, World, PopClass, GoodId } from '@econ/sim';
 import { className, regionName, goodName, useLang, useT } from '../i18n';
 import { NumericValue } from '../NumericValue';
@@ -37,8 +37,8 @@ export function BuildingPops({
     size = rows.reduce((n, p) => n + p.size, 0);
   const drivers = wealthSummary(world, rows);
   const sum = (key: 'lastIncome' | 'lastSpend' | 'savings' | 'incomeEma') => rows.reduce((n, p) => n + p[key], 0);
-  const avg = (key: 'sol' | 'food' | 'fulfillment' | 'literacy' | 'growth' | 'wealth') =>
-    size ? rows.reduce((n, p) => n + p[key] * p.size, 0) / size : 0;
+  const avg = (key: 'sol' | 'food' | 'fulfillment' | 'basic' | 'growth' | 'wealth') =>
+    size ? rows.reduce((n, p) => n + (key === 'basic' ? basicShare(p) : p[key]) * p.size, 0) / size : 0;
   const [perHead, setPerHead] = useNavigationState(scope + ':per-head', true),
     divisor = perHead ? Math.max(1, size) : 1;
   const region = world.regions.find((r) => r.id === (pops[0]?.regionId ?? buildings[0]?.regionId));
@@ -130,14 +130,14 @@ export function BuildingPops({
               ))}
             </tbody>
           </UITable>
-          {(['food', 'fulfillment', 'literacy'] as const).map((key) => (
+          {(['food', 'fulfillment', 'basic'] as const).map((key) => (
             <div className="workforce-row" key={key}>
               <span>
                 {
                   {
                     food: uiCopy().screenText['food'],
                     fulfillment: uiCopy().screenText['needs'],
-                    literacy: uiCopy().screenText['literacy'],
+                    basic: uiCopy().screenText['literacy'],
                   }[key]
                 }
               </span>

@@ -93,6 +93,6 @@ func workers(current: Dictionary):
 		var pair: Array = fields[group.id]
 		pair[0].text = tr("%s  %s명\n생활수준 %.1f  ·  수지 ƒ%.2f") % [
 			tr(group.name),UI.number(group.size),group.sol,group.income-group.spend]
-		pair[1].text = tr("소득 ƒ%.2f  ·  지출 ƒ%.2f\n문해력 %.1f%%  ·  식량 충족 %.1f%%") % [
-			group.income,group.spend,group.literacy*100,group.food*100]
+		pair[1].text = tr("소득 ƒ%.2f  ·  지출 ƒ%.2f\n기초 졸업 %.1f%%  ·  식량 충족 %.1f%%") % [
+			group.income,group.spend,group.basic*100,group.food*100]
 		if group.get("fulfillment") != null: pair[1].text += tr("\n소비 충족률 %.1f%%") % (group.fulfillment*100)

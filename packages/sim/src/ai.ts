@@ -1,4 +1,4 @@
-import { BUILDING_BY_ID, buildPointsOf, BUILDING_TYPES, EDUCATION_FLOOR, EDUCATION_RANGE, GOOD_IDS, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, getMethod, regionPerk, tradeEscrowPerLevel, tradeReserveOf } from './data';
+import { BUILDING_BY_ID, buildPointsOf, BUILDING_TYPES, GOOD_IDS, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, regionPerk, tradeEscrowPerLevel, tradeReserveOf } from './data';
 import { withEstimateCache, regionAvgWealth, regionPopulation, wageCostOf,
   availableMethods, builderOf, officesOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
   shareWage, collectionRatio, FLOW_ZERO,
@@ -14,10 +14,10 @@ import { baseValue, longRunWages, marketOutlook, techValue, valueMethod } from '
 import type { Outlook } from './outlook';
 import { kingdomById, toTreasury } from './kingdoms';
 import { STAFFING_HORIZON, labourPool, laborAvailability, takeFromPool } from './staffing';
-import { LITERACY_PER_WEALTH, workforce } from './pops';
+import { BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, schooling, workforce } from './pops';
 import { clamp } from './rng';
 import { aiRand, keyCompany, keyIdx, keyRegion, keyStr, keyWeek } from './rng/aiRand';
-import { BUDGET_STEPS, INVEST_LAWS, SKILLS, isLowerJob, literacyOf } from './types';
+import { BUDGET_STEPS, INVEST_LAWS, SKILLS, isLowerJob } from './types';
 import type { BudgetItem, Building, Company, GoodId, Kingdom, MethodDef, Pop, Region, Skill, TaxLaw, WelfareLaw, World } from './types';
 import { welfareShortOf, welfareWeekly } from './welfare';
 
@@ -652,65 +652,63 @@ function schoolSeats(w: World, regionId: number): number {
   return n;
 }
 
-/**
- * 학교 목표 자리 (AI 왕실): 지역 문해력이 TUNE.schoolTarget 에 닿는 교육 접근도를 만드는 자리 수.
- * 문해력 목표 = 교육 접근도 + 부 × LITERACY_PER_WEALTH, 교육 접근도 = 바닥 + 범위 × 자리/인구 (tick.ts updateEducation) 를 거꾸로 푼다.
- * 기술자 자격은 문해력이 문턱(qualSkilledL)을 넘어야 쌓이므로, 문턱 아래에서 조금씩 짓는 자리는 자격자를 만들지 못한다
- */
-function schoolWanted(r: Region): number {
-  const cover = (TUNE.schoolTarget - EDUCATION_FLOOR - LITERACY_PER_WEALTH * regionAvgWealth(r)) / EDUCATION_RANGE;
-  return regionPopulation(r) * Math.min(1, Math.max(0, cover));
-}
-
-/** 학교 판단 재료 (틱마다 한 번 센다): 지역 문해력(인구 가중), 왕국 숙련 일자리 부족 */
-interface SchoolNeed { tick: number; literacy: Map<number, number>; shortage: Map<number, number> }
+/** 학교 판단 재료 (틱마다 한 번 센다): 지역마다 필요한 자리, 왕국 숙련 일자리 부족 */
+interface SchoolNeed { tick: number; seats: Map<number, number>; shortage: Map<number, number> }
 const schoolNeedCache = new WeakMap<World, SchoolNeed>();
-/** 문해력으로 자격이 쌓이는 임금 직종 (pops.ts QUAL_FACTOR) */
-const LETTERED: Skill[] = ['skilled', 'expert', 'gentry'];
+/** 학교가 자격을 주는 직종 */
+const LETTERED: Skill[] = ['skilled', 'expert'];
+/** 모자란 졸업자를 이 햇수 안에 채울 만큼 짓는다 */
+const SCHOOL_HORIZON = 5;
 
 /**
- * 왕국 숙련 부족 0..1 = 그 왕국 건물의 기술자·전문가·하급 귀족 빈자리 ÷ 그 자리 전체 (민간 건물의 배당 자리는 빼고).
- * 지역 문해력 = 인구 가중 평균
+ * 필요한 자리: 왕국 기술자·전문가 일자리(공사 중 포함) × TUNE.schoolTarget 을 둘 졸업자 수로 보고, 지역마다 노동 인구 몫만큼 나눈다.
+ * 지금 졸업자에서 SCHOOL_HORIZON 해의 세대교체를 뺀 것이 그보다 적으면, 그 차이를 그동안 졸업시킬 정원이 필요하다.
+ * 왕국 숙련 부족 0..1 = 기술자·전문가 빈자리 ÷ 그 자리 전체 (민간 건물의 배당 자리는 빼고)
  */
 function schoolNeed(w: World): SchoolNeed {
   const hit = schoolNeedCache.get(w);
   if (hit && hit.tick === w.tick) return hit;
-  const size = new Map<number, number>(), lit = new Map<number, number>();
-  for (const p of w.pops) {
-    size.set(p.regionId, (size.get(p.regionId) ?? 0) + p.size);
-    lit.set(p.regionId, (lit.get(p.regionId) ?? 0) + p.size * literacyOf(p));
-  }
-  const literacy = new Map<number, number>();
-  for (const r of w.regions) { const n = size.get(r.id) ?? 0; literacy.set(r.id, n > 0 ? (lit.get(r.id) ?? 0) / n : 0); }
   const kingdomOf = new Map(w.regions.map((r) => [r.id, r.kingdomId] as const));
-  const total = new Map<number, number>(), vacant = new Map<number, number>();
+  const jobs = new Map<number, { skilled: number; expert: number; vacant: number; people: number }>(w.kingdoms.map((k) => [k.id, { skilled: 0, expert: 0, vacant: 0, people: 0 }]));
   for (const b of w.buildings) {
-    const k = kingdomOf.get(b.regionId);
-    if (k == null) continue;
+    const k = jobs.get(kingdomOf.get(b.regionId) ?? -1);
+    if (!k) continue;
     for (const s of LETTERED) {
       if (paysShare(b, s)) continue;
       const n = slots(b, s);
       if (!(n > 0)) continue;
-      total.set(k, (total.get(k) ?? 0) + n);
-      vacant.set(k, (vacant.get(k) ?? 0) + Math.max(0, n - b.employed[s]));
+      k[s as 'skilled' | 'expert'] += n;
+      k.vacant += Math.max(0, n - b.employed[s]);
     }
   }
   const shortage = new Map<number, number>();
-  for (const [k, n] of total) shortage.set(k, n > 0 ? (vacant.get(k) ?? 0) / n : 0);
-  const out = { tick: w.tick, literacy, shortage };
+  for (const [id, k] of jobs) { const n = k.skilled + k.expert; shortage.set(id, n > 0 ? k.vacant / n : 0); }
+  for (const x of w.constructions) {
+    const k = jobs.get(kingdomOf.get(x.regionId) ?? -1);
+    if (!k) continue;
+    const m = getMethod(x.typeId, x.methodId);
+    for (const s of LETTERED) k[s as 'skilled' | 'expert'] += (m.workers[s] ?? 0) * (x.levels ?? 1);
+  }
+  const now = schooling(w), seats = new Map<number, number>();
+  for (const [id, s] of now) { const k = jobs.get(kingdomOf.get(id) ?? -1); if (k) k.people += s.workforce; }
+  const keep = 1 - GENERATION_LOSS * SCHOOL_HORIZON;
+  for (const [id, s] of now) {
+    const k = jobs.get(kingdomOf.get(id) ?? -1);
+    if (!k || !(k.people > 0)) { seats.set(id, 0); continue; }
+    const part = (s.workforce / k.people) * TUNE.schoolTarget;
+    const basic = ((k.skilled + k.expert) * part - s.basic * keep) * BASIC_YEARS / (BASIC_SEAT_SHARE * WORKFORCE_RATIO * SCHOOL_HORIZON);
+    const higher = (k.expert * part - s.higher * keep) * HIGHER_YEARS / ((1 - BASIC_SEAT_SHARE) * WORKFORCE_RATIO * SCHOOL_HORIZON);
+    seats.set(id, Math.max(0, basic, higher));
+  }
+  const out = { tick: w.tick, seats, shortage };
   schoolNeedCache.set(w, out);
   return out;
 }
+const schoolWanted = (w: World, r: Region): number => schoolNeed(w).seats.get(r.id) ?? 0;
 
-/**
- * 학교 자리 1개의 하루 가치 (AI 왕실). 학교는 앞으로의 자격자를 만든다:
- * TUNE.schoolValue × (1 + 지역 문해력 부족 + 왕국 숙련 부족).
- * 문해력 부족 = (목표 − 지역 문해력) ÷ (목표 − 교육 바닥), 0..1. 숙련 부족은 schoolNeed
- */
+/** 학교 자리 1개의 하루 가치 (AI 왕실) = TUNE.schoolValue × (1 + 왕국 숙련 부족) */
 function seatValue(w: World, r: Region): number {
-  const need = schoolNeed(w);
-  const gap = Math.min(1, Math.max(0, (TUNE.schoolTarget - (need.literacy.get(r.id) ?? 0)) / Math.max(1e-9, TUNE.schoolTarget - EDUCATION_FLOOR)));
-  return TUNE.schoolValue * (1 + gap + (need.shortage.get(r.kingdomId) ?? 0));
+  return TUNE.schoolValue * (1 + (schoolNeed(w).shortage.get(r.kingdomId) ?? 0));
 }
 
 /**
@@ -720,7 +718,7 @@ function seatValue(w: World, r: Region): number {
  */
 function schoolValuation(w: World, c: Company, r: Region, m: MethodDef, levels: number, others: number): { wageCost: number; profit: number } {
   const add = levels * (m.seats ?? 0);
-  const benefit = Math.min(add, Math.max(0, schoolWanted(r) - others)) * seatValue(w, r);
+  const benefit = Math.min(add, Math.max(0, schoolWanted(w, r) - others)) * seatValue(w, r);
   const wageCost = wageCostOf(m, c.stateWages ?? c.wages, c.state) * levels;
   return { wageCost, profit: benefit - wageCost };
 }
@@ -739,7 +737,7 @@ function planResearch(w: World, c: Company, o: Outlook) {
     }
     // 학교를 여는 기술: 자기 왕국에서 목표 자리(schoolWanted)까지 모자란 자리의 가치 (seatValue)
     let uncovered = 0;
-    for (const reg of ownRegions(w, c)) uncovered += Math.max(0, schoolWanted(reg) - schoolSeats(w, reg.id)) * seatValue(w, reg);
+    for (const reg of ownRegions(w, c)) uncovered += Math.max(0, schoolWanted(w, reg) - schoolSeats(w, reg.id)) * seatValue(w, reg);
     for (const t of BUILDING_TYPES) for (const m of t.methods) if (m.seats && m.tech) direct.set(m.tech, (direct.get(m.tech) ?? 0) + uncovered);
     const memo = new Map<string, number>();
     const deep = (id: string): number => {

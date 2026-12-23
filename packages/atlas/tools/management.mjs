@@ -1,7 +1,7 @@
 import {buildingTier} from '../../sim/src/data.ts'
 import {weeklyBudget} from './budget.mjs'
 import {DEFAULT_TARIFF,TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,playerCompany,policyStatus,companyNameEn} from '../../sim/src/index.ts'
-import {kingdomLiteracy} from '../../sim/src/finance.ts'
+import {kingdomSchooled} from '../../sim/src/finance.ts'
 import {production,workplace} from './workplace.mjs'
 import {materialsPerLevel} from '../../sim/src/production.ts'
 import {privatizePrice,sellsShares,TUNE,GOODS,creditLimit,isOwnerBuilding,holdingsOf} from '../../sim/src/index.ts'
@@ -153,7 +153,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
   const me=playerCompany(w)
   switch(page){
     case 'research':
-      return {...me.research,available:researchableTechs(me),literacy:kingdomLiteracy(w,me.kingdomId)}
+      return {...me.research,available:researchableTechs(me),higher:kingdomSchooled(w,me.kingdomId).higher}
     case 'projects': {
       const entries=activity?.tick===w.tick ? activity.entries : null
       const byId=new Map(entries?.map(e=>[e.id,e]))

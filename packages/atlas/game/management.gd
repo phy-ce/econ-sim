@@ -455,7 +455,7 @@ func research():
 		signature = JSON.stringify([data.known,data.current,data.available,selected_tech,tech_filter])
 		clear()
 		var stats := row()
-		fields.literacy = Art.stat(stats,tr("문해력"),"b-school",Label.new(),tr("인구수를 반영한 왕국의 평균 문해력입니다."))
+		fields.higher = Art.stat(stats,tr("고등 졸업자"),"b-school",Label.new(),tr("왕국 노동 인구 가운데 고등 과정을 마친 비율입니다. 높을수록 연구가 빠릅니다."))
 		fields.known = Art.stat(stats,"완료","ev-research",Label.new(),tr("완료한 기술 수와 전체 기술 수입니다. 완료 필터로 해금한 기술을 확인하세요."))
 		fields.rate = Art.stat(stats,tr("지난주"),"expert",Label.new(),tr("지난주 획득한 연구점입니다. 남은 기간은 이 속도가 유지된다고 가정한 추정치입니다."))
 		if data.current and data.current != selected_tech:
@@ -521,7 +521,7 @@ func research():
 		tech_links("후속 기술",successors[selected_tech])
 		build_path()
 	update_path()
-	fields.literacy.text = "%.1f%%" % (data.literacy*100)
+	fields.higher.text = "%.2f%%" % (data.higher*100)
 	fields.known.text = "%d / %d" % [data.known.size(),techs.size()]
 	fields.rate.text = tr("%.1f점") % data.points
 	var total: float = techs[selected_tech].cost

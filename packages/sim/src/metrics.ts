@@ -6,7 +6,7 @@ import { subsistenceWage } from './labor';
 import { basketCostAt } from './market';
 import { workforce } from './pops';
 import { kingdomOf } from './kingdoms';
-import { kingdomLiteracy } from './finance';
+import { kingdomSchooled } from './finance';
 import { round2 } from './rng';
 import { roundAll } from './round';
 import { POP_CLASSES, wealthOf } from './types';
@@ -30,13 +30,15 @@ export interface KingdomMetrics {
   solBy: Record<PopClass, number>;
   foodBy: Record<PopClass, number>;
   growthBy: Record<PopClass, number>;
-  /** 연 GDP, 지난주 국정 수지: 세입, 민간 공사 수수료(건축사무소 매출, 국고 수입 아님, 지표용), 행정청·학교 운영비(임금 + 원료, 건축사무소 빠짐), 국채 이자. researchPts = 지난주 연구 포인트, literacy = 왕국 문해력(인구 가중 0..1) */
+  /** 연 GDP, 지난주 국정 수지: 세입, 민간 공사 수수료(건축사무소 매출, 국고 수입 아님, 지표용), 행정청·학교 운영비(임금 + 원료, 건축사무소 빠짐), 국채 이자. researchPts = 지난주 연구 포인트 */
   gdp: number;
   revenueWeek: number;
   feesWeek: number;
   govSpendWeek: number;
   researchPts: number;
-  literacy: number;
+  /** 노동 인구 가운데 기초·고등 졸업자 (%) */
+  basicPct: number;
+  higherPct: number;
   interest: number;
   /** 징수율 */
   taxRatio: number;
@@ -193,6 +195,7 @@ export function recordMetrics(w: World) {
       va += b.last.revenue - b.last.inputCost; wages += b.last.wageCost;
       workers += b.employed.unskilled + b.employed.farmer + b.employed.skilled + b.employed.expert;
     }
+    const schooled = kingdomSchooled(w, k.id);
     kingdoms[k.id] = {
       labor, peasantIncome: pw > 0 ? round2(pi / pw) : 0, livingCost5: lw > 0 ? round2(lc / lw) : 0,
       valueAddedPerWorker: workers > 0 ? round2(va / workers) : 0, wageShare: va > 0 ? round2(wages / va) : 0,
@@ -200,7 +203,7 @@ export function recordMetrics(w: World) {
       peasantShare: pop > 0 ? round2(n.peasant / pop) : 0, joblessShare: pop > 0 ? round2(jobless / pop) : 0,
       wealthBy: avg(wealth), solBy: avg(sol), foodBy: avg(food), growthBy: avg(growth),
       gdp: r0(kingdomGdp(w, k.id)), revenueWeek: r0(k.lastBudget?.revenue ?? 0), feesWeek: r0(k.lastBudget?.fees ?? 0),
-      govSpendWeek: r0((k.lastBudget?.wages ?? 0) + (k.lastBudget?.goods ?? 0)), researchPts: round2(gov?.research.points ?? 0), literacy: round2(kingdomLiteracy(w, k.id)), interest: r0(k.lastBudget?.interest ?? 0),
+      govSpendWeek: r0((k.lastBudget?.wages ?? 0) + (k.lastBudget?.goods ?? 0)), researchPts: round2(gov?.research.points ?? 0), basicPct: round2(schooled.basic * 100), higherPct: round2(schooled.higher * 100), interest: r0(k.lastBudget?.interest ?? 0),
       taxRatio: k.taxRatio ?? 0, policy: { ...k.budget }, wageIndex: k.wageIndex ?? 0,
       treasury: r0(gov?.cash ?? 0), debt: r0(gov?.debt ?? 0), privateCash: r0(firms.reduce((a, c) => a + c!.cash, 0)), pool: r0(manorCash + financeCash), manorCash: r0(manorCash), financeCash: r0(financeCash),
       assetsManor: assets?.manor ?? 0, assetsFinance: assets?.finance ?? 0, taxLaw: k.taxLaw, investLaw: k.investLaw, savings: r0(savings),

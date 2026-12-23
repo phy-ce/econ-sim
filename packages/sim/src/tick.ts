@@ -1,4 +1,4 @@
-import { EDUCATION_FLOOR, EDUCATION_RANGE, GOOD_IDS, TICKS_PER_WEEK, getMethod } from './data';
+import { GOOD_IDS, TICKS_PER_WEEK, getMethod } from './data';
 import { roundAll, writePool } from './round';
 import { colonyPopulation, colonySol, prospect, syncLockedGoods, totalMoney, unemploymentRate } from './economy';
 import { runAi } from './ai';
@@ -11,9 +11,9 @@ import { applyCommandMsg } from './commands';
 import { beginStep, chargeInterest, collectIncomeTax, doResearch, updateFunds, mintMoney, payDividends, spendBudget, weeklyBanking } from './finance';
 import { laborMarket, migrate, payWages, syncEmployment, updateMarketWages } from './labor';
 import { clearMarkets, collectOrders, harvest, newBook, resetMarkets, updatePrices } from './market';
-import { aggregateHouseholds, matchNobles, prunePops, toward, updateGrowth, updateLiteracy, updateQualifications } from './pops';
+import { aggregateHouseholds, matchNobles, prunePops, updateGrowth, updateQualifications, updateSchooling } from './pops';
 import { adjustOutput, advanceConstruction, produce, progressDemolition, updateIdleOffices, updateSubsistence } from './production';
-import { POP_CLASSES, SKILLS, educationOf, emptyLedger } from './types';
+import { POP_CLASSES, SKILLS, emptyLedger } from './types';
 import type { GoodId, HistoryPoint, PopClass, QueuedCommand, Skill, World } from './types';
 
 export { needSplit } from './market';
@@ -69,10 +69,7 @@ export function step(w: World, commands: QueuedCommand[] = []): string[] {
   syncEmployment(w);
   payWelfare(w);
   aggregateHouseholds(w);
-  if (!warm) {
-    updateEducation(w);
-    updateLiteracy(w);
-  }
+  if (!warm) updateSchooling(w);
 
   w.tick += 1;
   if (w.tick % TICKS_PER_WEEK === 0) weekly(w);
@@ -103,23 +100,6 @@ export function warmUp(w: World, days: number): World {
   return w;
 }
 
-/** 교육 접근도(0..1)는 매일 학교가 감당하는 인구 비율을 향해 천천히 움직인다 (문해력과 같은 속도) */
-function updateEducation(w: World) {
-  const seats = new Map<number, number>();
-  for (const b of w.buildings) {
-    const m = getMethod(b.typeId, b.methodId);
-    if (!b.active || !m.seats) continue;
-    seats.set(b.regionId, (seats.get(b.regionId) ?? 0) + b.level * b.utilization * b.last.staffing * b.last.inputFill * m.seats);
-  }
-  const pop = new Map<number, number>();
-  for (const p of w.pops) pop.set(p.regionId, (pop.get(p.regionId) ?? 0) + p.size);
-  for (const r of w.regions) {
-    const n = pop.get(r.id) ?? 0;
-    const coverage = n > 0 ? Math.min(1, (seats.get(r.id) ?? 0) / n) : 0;
-    r.education = toward(r.education, EDUCATION_FLOOR + EDUCATION_RANGE * coverage);
-  }
-}
-
 function weekly(w: World) {
   mintMoney(w);
   spendBudget(w);
@@ -144,13 +124,11 @@ export function recordHistory(w: World) {
   const prices: HistoryPoint['prices'] = {};
   const inventory: HistoryPoint['inventory'] = {};
   const regionSol: Record<number, number> = {};
-  const regionEducation: Record<number, number> = {};
   for (const r of w.regions) {
     prices[r.id] = {} as Record<GoodId, number>;
     inventory[r.id] = {} as Record<GoodId, number>;
     for (const g of GOOD_IDS) { prices[r.id][g] = r.market[g].price; inventory[r.id][g] = r.market[g].inventory; }
     regionSol[r.id] = r.households.unskilled.population > 0 ? r.households.unskilled.wealth : r.households.peasant.wealth;
-    regionEducation[r.id] = educationOf(r);
   }
   const sol = {} as Record<PopClass, number>;
   const population = {} as Record<PopClass, number>;
@@ -160,7 +138,7 @@ export function recordHistory(w: World) {
   const companyCash: Record<number, number> = {};
   const companyDebt: Record<number, number> = {};
   for (const c of w.companies) { companyCash[c.id] = c.cash; companyDebt[c.id] = c.debt; }
-  const point: HistoryPoint = { tick: w.tick, prices, inventory, sol, unemployment, population, regionSol, regionEducation, companyCash, companyDebt, totalMoney: totalMoney(w) };
+  const point: HistoryPoint = { tick: w.tick, prices, inventory, sol, unemployment, population, regionSol, companyCash, companyDebt, totalMoney: totalMoney(w) };
   roundAll(point);
   w.history.push(point);
   if (w.history.length > HISTORY_CAP) w.history.splice(0, w.history.length - HISTORY_CAP);

@@ -8,7 +8,7 @@ import { committedCost } from '../src/finance';
 import { aiTrace, treasuryTight } from '../src/ai';
 import { FLOW } from '../src/kingdoms';
 import { kingdomGdp } from '../src/economy';
-import { createWorld, financeRatio, investThreshold, literacyOf, step, taxThreshold } from '../src/index';
+import { basicOf, createWorld, financeRatio, investThreshold, step, taxThreshold } from '../src/index';
 import type { MetricPoint } from '../src/index';
 import { workforce } from '../src/pops';
 import { applyWorld } from './worldtune';
@@ -413,7 +413,7 @@ for (let d = 0; d < years * 360; d++) {
   }
   if (w.tick % 1800 === 0 || w.tick === years * 360) {
     let n = 0, lit = 0, qs = 0;
-    for (const p of w.pops) { n += p.size; lit += p.size * literacyOf(p); qs += p.prof === 'skilled' ? workforce(p) : (p.quals.skilled ?? 0); }
+    for (const p of w.pops) { n += p.size; lit += basicOf(p) / 0.25; qs += p.prof === 'skilled' ? workforce(p) : (p.quals.skilled ?? 0); }
     const sch = w.buildings.filter((b) => b.typeId === 'school').reduce((a, b) => a + b.level, 0);
     // veins: 찾은 광맥 레벨 합 (모든 지역·자원)
     const veins = w.regions.reduce((a, r) => a + Object.values(r.deposits).reduce((b, x) => b + x, 0), 0);
@@ -530,7 +530,7 @@ out.traj = yearPts.map((m) => {
     ...(classInc[m.tick / 360] ?? {}),
     // 연구: resPts 왕국 평균 주간 연구 포인트, lit 인구 가중 문해력, techs 왕국 평균 아는 기술 수, techsMin 가장 적은 왕국
     resPts: +(Object.values(m.kingdoms).reduce((a, k) => a + k.researchPts, 0) / Object.keys(m.kingdoms).length).toFixed(1),
-    lit: +(sum(m, (k) => k.literacy * k.pop) / pop).toFixed(3),
+    basic: +(sum(m, (k) => k.basicPct * k.pop) / pop / 100).toFixed(4), higher: +(sum(m, (k) => k.higherPct * k.pop) / pop / 100).toFixed(4),
     techs: +(Object.values(m.kingdoms).reduce((a, k) => a + k.techs, 0) / Object.keys(m.kingdoms).length).toFixed(2),
     techsMin: Math.min(...Object.values(m.kingdoms).map((k) => k.techs)),
     taxRatio: +(sum(m, (k) => k.taxRatio * k.pop) / pop).toFixed(2), revWk: Math.round(sum(m, (k) => k.revenueWeek) / 1e3),

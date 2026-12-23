@@ -24,7 +24,9 @@ export { isDistressed, SEIZURE_WEEKS, DISTRESS_DEBT_RATIO, landlordJobs, migrate
 export { applyCommand, applyCommandMsg, MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT } from './commands';
 export type { CommandError } from './commands';
 export { borderCost, kingdomById, kingdomOf, DEFAULT_TARIFF } from './kingdoms';
-export { workforce, QUAL_RATE } from './pops';
+export { workforce, QUAL_RATE, basicOf, basicShare, higherOf, schooling, updateSchooling, BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS } from './pops';
+export type { Schooling } from './pops';
+export { kingdomSchooled, researchPoints } from './finance';
 export * from './i18n';
 export { estimateAfterEntry } from './outlook';
 export { taxRates, taxCapacity, reserveCap, hasReserve, weeklyOutputValue, treasuryFree, buildingEcon, KEEP_SHARE, RESERVE_SHARE } from './finance';

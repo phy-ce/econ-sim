@@ -21,7 +21,7 @@ var signature := ""
 func _ready():
 	var header := HBoxContainer.new()
 	add_child(header)
-	for title in ["가계","임금"]:
+	for title in ["가계","임금","교육"]:
 		var b := Button.new()
 		b.text = title
 		b.toggle_mode = true
@@ -86,6 +86,9 @@ func label():
 	rows.add_child(text)
 
 func render():
+	if page == 2:
+		render_schools()
+		return
 	var entries: Array = data.get("households" if page == 0 else "wages",[])
 	var slices := []
 	var total := 0.0
@@ -161,6 +164,31 @@ func render():
 			details.select(restore_section)
 			restore_section = -1
 		details.update_view(h,share)
+
+func render_schools():
+	var courses: Array = data.get("education",{}).get("courses",[])
+	ring.total_text = ""
+	ring.update_view([],"")
+	if signature != "schools":
+		signature = "schools"
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		if courses.is_empty():
+			signature = ""
+			return
+		label()
+		for course in courses:
+			label()
+			rows.add_child(Art.meter(ring.palette[course.id]))
+	if courses.is_empty(): return
+	rows.get_child(0).text = tr("학교 정원  %s명") % UI.full_number(data.education.seats)
+	for i in courses.size():
+		var course: Dictionary = courses[i]
+		var text: Label = rows.get_child(1+i*2)
+		text.text = tr("%s   %.2f%%\n졸업자 %s명  ·  한 해 +%s명\n%s 일자리 %s개") % [tr(course.name),course.share*100,
+			UI.full_number(course.done),UI.full_number(course.year),tr("기술자" if course.id == "skilled" else "전문가"),UI.full_number(course.jobs)]
+		rows.get_child(2+i*2).value = course.share*100
 
 func money(value) -> String:
 	return "ƒ%.2f" % value if value != null else "—"

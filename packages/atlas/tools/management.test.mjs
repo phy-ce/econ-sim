@@ -298,7 +298,7 @@ test('building flows and household members are scoped to one workplace',()=>{
   assert.equal(flows.inputs[0].amount,flows.inputs[0].capacity*farm.last.inputFill)
   const stopped=production(w,{...farm,active:false})
   assert.ok([...stopped.inputs,...stopped.outputs].every(item=>item.amount===0))
-  const row={prof:'farmer',work:12,literacy:0.3,food:1,lastSpend:2,lastIncome:8}
+  const row={prof:'farmer',work:12,quals:{},food:1,lastSpend:2,lastIncome:8}
   const groups=workplace({pops:[{...row,size:1,sol:4},{...row,size:3,sol:8},{...row,work:13,size:99,sol:11}]},12)
   assert.equal(groups[0].size,4)
   assert.equal(groups[0].sol,7)

@@ -17,7 +17,7 @@ const measures={
   budget:[['세입','money','revenueWeek'],['행정청·학교 운영비','money','govSpendWeek'],['국채 이자','money','interest'],['민간 공사 수수료','money','feesWeek'],['징수율','percent','taxRatio']],
   assets:[['민간 상회 현금','money','privateCash'],['저택 금고','money','manorCash'],['금융가 금고','money','financeCash'],['저택 자산','money','assetsManor'],['금융가 자산','money','assetsFinance'],['저택 보유 레벨','levels','levelsManor'],['금융가 보유 레벨','levels','levelsFinance']],
   productivity:[['가구 생활비','wage','livingCost5'],['소작농 1인 소득','wage','peasantIncome'],['일꾼 1인당 부가가치','wage','valueAddedPerWorker'],['부가가치 중 임금 비율','percent','wageShare']],
-  royal:[['연간 GDP','money'],['인구','people'],['실업 인구 비율','percent'],['문해력','percent'],['국고','money'],['국채','money'],['가계 저축','money']],
+  royal:[['연간 GDP','money'],['인구','people'],['실업 인구 비율','percent'],['기초 졸업자 비율','percent'],['고등 졸업자 비율','percent'],['국고','money'],['국채','money'],['가계 저축','money']],
   good:[['기본가 대비 평균 가격','percent'],['하루 공급','amount'],['하루 수요','amount'],['하루 판매','amount']],
   class:[['인구','people'],['생활수준','decimal'],['부 단계','decimal'],['식량 충족률','percent'],['연 인구 증감률','percent']],
   building:[['총 레벨','levels'],['고용 인원','people'],['일자리','slots'],['하루 손익','money'],['적자 레벨','levels']],
@@ -54,7 +54,7 @@ export function trends(w,selection='royal'){
         return labor?[labor.wage,labor.employed,labor.slots,labor.jobless]:null
       }
       return kind==='class'?[m.popBy?.[id],m.solBy?.[id],m.wealthBy?.[id],m.foodBy?.[id]*100,m.growthBy?.[id]]:
-        [m.gdp,m.pop,m.joblessShare*100,m.literacy*100,m.treasury,m.debt,m.savings]
+        [m.gdp,m.pop,m.joblessShare*100,m.basicPct,m.higherPct,m.treasury,m.debt,m.savings]
     })
     if(!rows.every(row=>row?.every(Number.isFinite)))continue
     ticks.push(point.tick)

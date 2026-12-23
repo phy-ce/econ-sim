@@ -3,7 +3,7 @@ import { Button as UIButton } from '../ui/controls';
 import { t as uiCopy } from '../i18n';
 import { DetailExplorer } from './DetailExplorer';
 import { OwnershipBar } from './OwnershipBar';
-import { educationOf, literacyOf, regionPopulation } from '@econ/sim';
+import { regionPopulation, schooling } from '@econ/sim';
 import type { PopClass, Region, World } from '@econ/sim';
 import { useLang, useT, buildingName } from '../i18n';
 import { compact, pct } from '../format';
@@ -33,8 +33,9 @@ export function RegionExplorer({
   buildings.forEach((b) => groups.set(b.typeId, (groups.get(b.typeId) ?? 0) + b.level));
   const pops = world.pops.filter((p) => p.regionId === region.id);
   const people = pops.reduce((sum, p) => sum + p.size, 0);
-  const literacy = people ? pops.reduce((sum, p) => sum + p.size * literacyOf(p), 0) / people : 0;
-  const education = educationOf(region);
+  const school = schooling(world).get(region.id);
+  const literacy = school?.workforce ? school.basic / school.workforce : 0;
+  const education = school?.workforce ? school.higher / school.workforce : 0;
   const rate = (label: string, value: number, help: string) => (
     <div className="explorer-rate" data-help={`${label}: ${pct(value)}\n${help}`} tabIndex={0}>
       <div
@@ -80,12 +81,12 @@ export function RegionExplorer({
           )}
         </DetailExplorer>
       </DetailWindow>
-      <DetailWindow title={T.education} summary={pct(education)} help={T.help.education + '\n' + T.help.literacy}>
+      <DetailWindow title={T.education} summary={pct(literacy)} help={T.help.education + '\n' + T.help.literacy}>
         <DetailExplorer world={world} regionId={region.id}>
           {(go) => (
             <>
               <div className="explorer-rates">
-                {rate(T.education, education, T.help.education)}
+                {rate(T.higherSchooled, education, T.help.education)}
                 {rate(T.popLiteracy, literacy, T.help.literacy)}
               </div>
               <div className="explorer-facts">

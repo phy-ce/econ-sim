@@ -139,7 +139,7 @@ export function ownUse(size: number, out: number[]): number[] {
   return own;
 }
 
-// 다리 (다음 단계에서 지운다): 자격·문해력·정치가 아직 읽는 옛 부 단계. 옛 묶음 금액이 지금 소비 금액과 같은 단계다
+// 다리 (다음 단계에서 지운다): 신분 자격·정치가 아직 읽는 옛 부 단계. 옛 묶음 금액이 지금 소비 금액과 같은 단계다
 let bundle: number[] | undefined;
 export function oldWealthOf(sol: number): number {
   bundle ??= Array.from({ length: 99 }, (_, i) => Object.values(needsAt(i + 1)).reduce((a, v) => a + v, 0));

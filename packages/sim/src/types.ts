@@ -227,8 +227,6 @@ export interface Pop {
   savings: number;
   /** 부 단계 1..99 (소수, 하루에 조금씩 움직인다) */
   wealth: number;
-  /** 문해력 0..1 */
-  literacy: number;
   /** 다른 직종의 자격을 갖춘 노동 인구 수 */
   quals: Partial<Record<PopClass, number>>;
   incomeEma: number;
@@ -258,10 +256,8 @@ export interface Pop {
 /** 금융가 지분 묶음: id[i] 건물의 지분 u[i]. id 는 오름차순 (객체 키 대신 배열: 사전형 객체보다 몇 배 빠르다) */
 export interface FundUnits { id: number[]; u: number[] }
 
-/** 부 단계 1..99, 문해력 0..1, 교육 접근도 0..1 */
+/** 부 단계 1..99 */
 export const wealthOf = (p: Pop) => p.wealth;
-export const literacyOf = (p: Pop) => p.literacy;
-export const educationOf = (r: { education: number }) => r.education;
 /** 건물 숙련도 0..1, 작업 인원 0..1 (작업 인원이 아직 없으면 충원율) */
 export const expOf = (b: { exp: number }) => b.exp;
 export const crewOf = (b: { crew?: number; last: { staffing: number } }) => b.crew ?? b.last.staffing;
@@ -410,7 +406,7 @@ export interface Construction {
 }
 
 export interface Research {
-  /** 지난주에 쌓은 연구 포인트 (주간, 화면용 기록). 왕국 문해력으로 정한다 (finance.ts researchPoints). 고른 기술이 없으면 0 */
+  /** 지난주에 쌓은 연구 포인트 (주간, 화면용 기록). 왕국 고등 졸업자 비율로 정한다 (finance.ts researchPoints). 고른 기술이 없으면 0 */
   points: number;
   current: string | null;
   /** 기술별로 쌓은 연구 포인트 (기술을 바꿔도 남는다) */
@@ -543,8 +539,6 @@ export interface Region {
   land: Record<LandType, number>;
   /** 찾은 광맥 레벨 수 (자원별). 잠재량(RegionDef.veins)까지 탐광으로 늘어난다 */
   deposits: Record<DepositId, number>;
-  /** 교육 접근도 0..1 (학교 정원 비율을 따라간다). pop 의 문해력이 이것을 따라간다 */
-  education: number;
   /** pop 합산 (화면용). 매 틱 다시 채운다 */
   households: Record<PopClass, Household>;
   market: Record<GoodId, MarketGood>;
@@ -678,7 +672,7 @@ export const DEFAULT_ALLOCATION: AllocationLaw = { share: 50 };
 export const DEFAULT_PRICE_BAND = 10;
 export const WELFARE_LAWS: WelfareLaw[] = ['none', 'poor', 'wage', 'universal'];
 export interface LawChange<L> { to: L; startTick: number; endTick: number }
-/** 정책 손잡이: 세금 수준, 국영 임금 수준, 복지 수준 (각각 1~5단계). 연구는 돈이 들지 않는다 (문해력으로 정한다) */
+/** 정책 손잡이: 세금 수준, 국영 임금 수준, 복지 수준 (각각 1~5단계). 연구는 돈이 들지 않는다 (고등 졸업자 비율로 정한다) */
 export const BUDGET_ITEMS = ['tax', 'wages', 'welfare'] as const;
 export const BUDGET_STEPS = 5;
 export type BudgetItem = (typeof BUDGET_ITEMS)[number];
@@ -720,7 +714,6 @@ export interface HistoryPoint {
   unemployment: Record<Skill, number>;
   population: Record<PopClass, number>;
   regionSol: Record<number, number>;
-  regionEducation: Record<number, number>;
   companyCash: Record<number, number>;
   companyDebt: Record<number, number>;
   totalMoney: number;
@@ -770,6 +763,7 @@ export interface MintLedger {
 export interface World {
   /**
    * 저장 형식 버전: 저장되는 모양이 바뀌면 올린다. 옛 저장은 compat.ts migrateWorld
+   * (19: 문해력·교육 접근도가 없다. 전문가 자격자는 기초 졸업자(기술자 자격)에도 든다.)
    * (8: 레벨 소유·소유 건물 금고. 11: 금융가 지분 Pop.fund 를 배열 묶음으로. 12: 반올림 없음, 100배 값(wealth100·literacy100·education100·exp100·crew100) 대신 규칙 단위 값.
    * 13: 화면 전용 기록(Building.payout·firmEma, Kingdom.tariffWeekBy·budgetBase.tariffsBy·welfareNeedBy, lastBudget.firms·spentWeek.firms)이 생겼다, 없어도 되므로 12판은 그대로 불러온다.
    * 14: 연구가 돈 대신 문해력 포인트다 (연구비 수준·연구비 장부·Research.budget 없음, Research.points, 진행은 포인트).
@@ -780,7 +774,7 @@ export interface World {
    * 18: 유보 기준 AI 의 연속 주 수(Building.richWeeks·brokeWeeks, Region.hotWeeks)와 건물이 생긴 날(Building.builtTick)이 생겼다. 없어도 되므로 17판은 그대로 받는다.
    * 10~17판은 불러올 때 바꾼다, 그보다 옛 저장은 불러오지 않는다)
    */
-  version: 18;
+  version: 19;
   config: WorldConfig;
   tick: number;
   seed: number;

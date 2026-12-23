@@ -124,8 +124,8 @@ export const CLASS_DEFS: Record<PopClass, ClassDef> = {
 const tech = (id: string, name: string, nameEn: string, tier: number, requires: string[], description: string, descriptionEn: string): TechDef =>
   ({ id, name, nameEn, cost: TECH_COST[tier], requires, description, descriptionEn });
 /**
- * 단계별 연구 포인트 (예전 연구비 12:24:40:70 비율 그대로). 연구 포인트는 왕국 문해력으로 정한다 (finance.ts researchPoints).
- * 값 배율 ×1·×1.5 × 문해력 1%당 1·2·3 비교 (20년 × 시드 1·2, 2026-10-22-research): ×1.5와 3이 기술 전부를 23~30년(가운데 27년)에 열어 지금 속도(19~33년, 27년)와 같다
+ * 단계별 연구 포인트 (예전 연구비 12:24:40:70 비율 그대로). 연구 포인트는 왕국 고등 졸업자 비율로 정한다 (finance.ts researchPoints).
+ * (옛 문해력 규칙에서 고른 값) 값 배율 ×1·×1.5 × 문해력 1%당 1·2·3 비교 (20년 × 시드 1·2, 2026-10-22-research): ×1.5와 3이 기술 전부를 23~30년(가운데 27년)에 열어 지금 속도(19~33년, 27년)와 같다
  */
 export const TECH_COST = [0, 4_500, 9_000, 15_000, 26_250];
 
@@ -415,12 +415,12 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 정부 건물: 왕실만 짓고 국고가 임금을 낸다. 땅을 쓰지 않는다 (행정청도 같다). 1인당 하루 인건비(기본 임금): 가정교사 1,050 ÷ 2만 = 0.05, 공립 4,500 ÷ 10만 = 0.045.
+    // 정부 건물: 왕실만 짓고 국고가 임금을 낸다. 땅을 쓰지 않는다 (행정청도 같다). 1인당 하루 인건비(기본 임금): 가정교사 1,050 ÷ 2천 = 0.53, 공립 4,500 ÷ 1만 = 0.45.
     // 공사 포인트 300: 이익이 없어 규칙 밖. 그 전 800 을 기준 임금 재계산(2026-11-01)의 공사 포인트 배율 약 0.35 로 줄여 50 단위로 (행정청 400 → 150, 사무소 200 → 50 도 같다)
     id: 'school', name: '학교', nameEn: 'School', buildPoints: 300, stateOnly: true,
     methods: [
-      m({ id: 'school_tutor', name: '귀족 가정교사', nameEn: 'Noble tutors', workers: { gentry: 100 }, inputs: {}, outputs: {}, seats: 20_000 }),
-      m({ id: 'school_basic', name: '공립 학교', nameEn: 'Public school', tech: 'printing', workers: jobs(500, 500), inputs: {}, outputs: {}, seats: 100_000 }),
+      m({ id: 'school_tutor', name: '귀족 가정교사', nameEn: 'Noble tutors', workers: { gentry: 100 }, inputs: {}, outputs: {}, seats: 2_000 }),
+      m({ id: 'school_basic', name: '공립 학교', nameEn: 'Public school', tech: 'printing', workers: jobs(500, 500), inputs: {}, outputs: {}, seats: 10_000 }),
     ],
   },
   {
@@ -527,14 +527,13 @@ export function scaleBonus(level: number): number {
  * - salvageShare, salvageDays: 철거한 레벨 자재 중 회수하는 비율, 회수 자재를 나눠 파는 날 수
  * - swapMult: 땅이 꽉 찼을 때 새 후보 수익률이 자기 건물 마지막 레벨 수익률의 이 배수를 넘으면 그 레벨을 헌다
  * - employedMigrate: 일하는 pop 의 이주 속도 (실업 pop 대비 비율)
- * - qualSkilledL, qualExpertL: 기술자·전문가 자격이 쌓이기 시작하는 문해력
  * - qualRate: 자격이 쌓이는 속도 배율
- * - schoolValue: AI 왕실이 보는 학교 자리 1개의 기본 하루 가치 (학교 1레벨 인건비 15,000 ÷ 10만 명 = 0.15).
- *   실제 가치는 × (1 + 지역 문해력 부족 + 왕국 숙련 일자리 부족)이고, 목표(schoolTarget)까지의 자리만 센다 (ai.ts seatValue)
- * - schoolTarget: AI 왕실의 지역 문해력 목표. 학교 자리를 이 문해력에 닿을 만큼까지 짓는다 (기술자 자격 문턱 qualSkilledL 위여야 자격자가 나온다)
+ * - schoolValue: AI 왕실이 보는 학교 자리 1개의 기본 하루 가치 (공립 학교 인건비는 자리당 0.45).
+ *   실제 가치는 × (1 + 왕국 숙련 일자리 부족)이고, 필요한 자리(schoolWanted)까지만 센다 (ai.ts seatValue)
+ * - schoolTarget: AI 왕실이 기술자·전문가 일자리 1개마다 두려는 졸업자 수. 모자랄 만큼 학교를 짓는다
  * - schoolTaxMax: AI 왕실은 세금 수준이 이 단계 이하일 때만 새 학교를 짓는다 (운영비를 낼 세금 칸을 남긴다)
  * - govWageLevels: 국영 임금 수준 1~5단계의 배율. 국영 임금 = 그 지역 시장 임금 × 이 배율 (AI 왕실은 × (1 + 국영 웃돈))
- * - researchBase, researchPerLiteracy: 주간 연구 포인트 = researchBase + researchPerLiteracy × 왕국 문해력(%, 인구 가중 평균). 돈은 들지 않는다 (finance.ts researchPoints)
+ * - researchBase, researchPerHigher: 주간 연구 포인트 = researchBase + researchPerHigher × 왕국 노동 인구의 고등 졸업자 비율(%). 돈은 들지 않는다 (finance.ts researchPoints)
  * - welfareLevels: 복지 수준 1~5단계의 목표 생활수준. 복지법이 덮는 pop 중 생활수준이 이보다 낮은 pop 의 소득을 목표 소득까지 채운다 (welfare.ts)
  * - welfareWeeks: (AI) 복지를 올리거나 켜는 조건: 국고 ≥ (복지를 뺀 주간 국정 지출 + 그 복지의 주간 예상액, 복지 상한을 넘지 않는다) × 이 주 수. 이 주 수의 절반 아래로 줄면서 국고가 줄면 내린다
  * - doneWageMax: 기술을 다 연 AI 왕국이 풂 조건에서 국영 임금을 올리는 상한 단계 (임금 지수 1 이하일 때만)
@@ -634,8 +633,6 @@ export const TUNE = {
   travelLinear: 0.2, // 이동 필요 = 이 값 × (부 − NEED_STANDARD_FROM). 합계 안에서 나눈다 (DESIGN 11)
   instrumentShare: 0.5, // 정밀 기기 필요 = 이 값 × 사치품 곡선. 합계 안에서 나눈다 (DESIGN 11)
   intoxLinear: 0.1, // 기호품(술) 필요 = 이 값 × min(부, 10). 식량에서 떼지 않고 따로 더한다 (DESIGN 11 "기호품", 재검증 필요 (조건 바뀜: 소작 산출 ×0.9, aiBuildNow 1, 2026-10-23), 재검증 필요 (조건 바뀜: 2026-11-05 이동·정밀 기기가 묶음 몫을 나눠 갖는다, 5장))
-  qualSkilledL: 0.4,
-  qualExpertL: 0.6,
   qualRate: 0.25,
   // 저택 상급 귀족 자리 규칙 (DECISIONS 7-17. production.ts nobleSeatsOf, pops.ts matchNobles). 'econ' 이 지금 규칙(nobleEconPer, nobleAdjust), 나머지 값과 키는 비교용. aristStart 는 시작 귀족 배율
   nobleSeats: 'econ' as 'fit' | 'owned' | 'income' | 'land' | 'pop' | 'econ',
@@ -647,8 +644,8 @@ export const TUNE = {
   noblePerMille: 2,
   nobleAdjust: 0.01,
   aristStart: 0.2,
-  schoolValue: 0.3,
-  schoolTarget: 0.6, // 0.45·0.5·0.6 비교 (DECISIONS.md 7-4): 0.6이 20년차 소작농·건물 레벨·자격자가 가장 낫다
+  schoolValue: 3,
+  schoolTarget: 2, // DECISIONS 7-72
   schoolTaxMax: 4,
   taxLaw: 'land' as TaxLaw,
   landTax: 0.02, // 토지세: 소작농 1인당 하루 (세금 수준 3단계)
@@ -665,8 +662,8 @@ export const TUNE = {
   rawCapWealth: 10,
   taxLevels: [0.6, 0.8, 1, 1.2, 1.4],
   govWageLevels: [0.7, 0.85, 1, 1.15, 1.3],
-  researchBase: 50,
-  researchPerLiteracy: 3, // 1·2·3 × 기술 값 ×1·×1.5 비교 (TECH_COST 주석, DESIGN 11)
+  researchBase: 100,
+  researchPerHigher: 50, // DECISIONS 7-72
   welfareLevels: [2, 2.5, 3, 3.5, 4],
   welfareWeeks: 40, // 26·39·52·78 (시드 1·2), 30·40·50 (시드 1~3) 비교: 40이 11~20년차 총생산·노동자 생활수준이 가장 높다. 30은 10년차 총생산이 1/3 줄고, 50은 40과 비슷하다
   // 복지 예산 상한 (이슈 #9, DECISIONS 7-47, 2026-11-05 사용자 결정 2). 하루 복지 지급 ≤ 지난주 세입 ÷ 7 × welfareCap × 복지 단계 ÷ 5
@@ -901,18 +898,18 @@ export function regionPerk(regionId: number, typeId: string, w?: Pick<import('./
 // ---------------------------------------------------------------- 지역
 
 /**
- * 지역 티어 (발전 단계). 시작 인구·계층 구성·교육·경작지·시작 농장은 티어와 시드로 정한다 (world.ts regionStart).
+ * 지역 티어 (발전 단계). 시작 인구·계층 구성·경작지·시작 농장은 티어와 시드로 정한다 (world.ts regionStart).
  * 산림과 광맥 잠재량(veins)은 지역마다 고정(지형)이다. 공장 부지(plot)도 지역 정의 값이고 시드는 ±PLOT_JITTER 만 흔든다 (인구와 묶지 않는다). 광맥은 처음에 잠재량 × TUNE.prospectStart 만 알려져 있고 나머지는 탐광으로 찾는다 (economy.ts prospect). 비율은 총인구 대비, farms 는 인구 10만 명당 레벨이다.
- * - pop: 인구 범위 / aristocrat·gentry·skilled·expert: 계층 비율 (나머지는 소작농) / education: 교육 접근도
+ * - pop: 인구 범위 / aristocrat·gentry·skilled·expert: 계층 비율 (나머지는 소작농)
  * - arableSlack: 소작농 노동 인구를 다 앉힐 칸 × 이 배율이 경작지 / farms: 시작 민간 곡물 농장 레벨
  * farms 는 1레벨이 일꾼 1,000명에서 약 500명이 될 때(2026-10-22) 두 배로 했다
  */
-export interface TierDef { pop: [number, number]; aristocrat: number; gentry: number; skilled: number; expert: number; education: number; arableSlack: number; farms: number }
+export interface TierDef { pop: [number, number]; aristocrat: number; gentry: number; skilled: number; expert: number; arableSlack: number; farms: number }
 export const TIERS: TierDef[] = [
-  { pop: [1_000_000, 1_300_000], aristocrat: 0.007, gentry: 0.01, skilled: 0.06, expert: 0.01, education: 0.35, arableSlack: 1, farms: 0.6 },
-  { pop: [700_000, 1_000_000], aristocrat: 0.015, gentry: 0.015, skilled: 0.03, expert: 0.004, education: 0.25, arableSlack: 1.1, farms: 0.4 },
-  { pop: [400_000, 700_000], aristocrat: 0.02, gentry: 0.02, skilled: 0.015, expert: 0.001, education: 0.15, arableSlack: 1.2, farms: 0.2 },
-  { pop: [200_000, 400_000], aristocrat: 0.015, gentry: 0.015, skilled: 0.01, expert: 0, education: 0.1, arableSlack: 1.2, farms: 0 },
+  { pop: [1_000_000, 1_300_000], aristocrat: 0.007, gentry: 0.01, skilled: 0.06, expert: 0.01, arableSlack: 1, farms: 0.6 },
+  { pop: [700_000, 1_000_000], aristocrat: 0.015, gentry: 0.015, skilled: 0.03, expert: 0.004, arableSlack: 1.1, farms: 0.4 },
+  { pop: [400_000, 700_000], aristocrat: 0.02, gentry: 0.02, skilled: 0.015, expert: 0.001, arableSlack: 1.2, farms: 0.2 },
+  { pop: [200_000, 400_000], aristocrat: 0.015, gentry: 0.015, skilled: 0.01, expert: 0, arableSlack: 1.2, farms: 0 },
 ];
 /** 티어별 지역 수 (합 = 지역 수). 각 왕국은 티어 2 이상 지역을 하나 이상 갖는다 */
 export const TIER_COUNTS = [1, 2, 3, 1];
@@ -1100,6 +1097,3 @@ export function needsAt(wealth: number, locked: readonly GoodId[] = NO_LOCK): Re
 export const TICKS_PER_YEAR = 360;
 export const TICKS_PER_WEEK = 7;
 
-/** 교육 접근도의 바닥값과 학교가 모든 인구를 감당할 때의 최대 상승폭 (tick.ts updateEducation, AI 학교 목표 ai.ts schoolWanted) */
-export const EDUCATION_FLOOR = 0.1;
-export const EDUCATION_RANGE = 0.8;

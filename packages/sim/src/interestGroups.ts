@@ -2,12 +2,13 @@
 // 세계를 바꾸지 않는다. sim 은 이 파일을 부르지 않는다 (화면·사전·진단 CLI 만 부른다). 그래서 이 층이 있어도 결과는 비트까지 같다.
 //
 // 한 줄 규칙:
-// - 회원: pop 은 끌림 가중치(직종별 IG_ATTRACT + 지식인은 문해력 + 자본가는 금융가 지분) 비율대로 이익집단을 나눠 지지한다.
+// - 회원: pop 은 끌림 가중치(직종별 IG_ATTRACT + 지식인은 졸업자 비율 + 자본가는 금융가 지분) 비율대로 이익집단을 나눠 지지한다.
 // - 영향력: 이익집단의 정치 힘 = Σ pop (인구 × 부 단계 × 선거 보정치(VOTE_MOD) × 그 집단 몫). 영향력 = 정치 힘 ÷ 모든 집단의 합.
 // - 승인: 지금 법 입장의 합(±5까지) + 제안 중이거나 최근에 바뀐 법(5년 동안 줄어듦, ±20까지) + 1년 생활수준 변화(±15까지), 합 ±20까지.
 // - 법이 바뀔 확률 (단계 2 규칙의 읽기용 값, lawChance): 찬성 ÷ (찬성 + 반대).
 // 투표법은 아직 법이 아니다 (단계 0): 모든 왕국이 DEFAULT_VOTING_LAW 이고, 진단은 opts.votingLaw 로 바꿔 본다.
 import { basketCostAt } from './market';
+import { basicShare } from './pops';
 import { INVEST_LAWS, POP_CLASSES, TAX_LAWS, WELFARE_LAWS } from './types';
 import type { InvestLaw, Pop, PopClass, Region, TaxLaw, WelfareLaw, World } from './types';
 
@@ -36,9 +37,9 @@ export const IG_ATTRACT: Record<PopClass, Partial<Record<IgId, number>>> = {
   capitalist: { industrialists: 250 },
   aristocrat: { landowners: 250 },
 };
-/** 지식인 끌림 = IG_LITERACY_WEIGHT × 문해력(0..1), 문해력이 IG_LITERACY_MIN 미만이면 0 (빅토리아3: 문해력 1%당 +0.2, 50% 미만 0) */
-export const IG_LITERACY_WEIGHT = 20;
-export const IG_LITERACY_MIN = 0.5;
+/** 지식인 끌림 = IG_SCHOOLED_WEIGHT × 기초 졸업자 비율(0..1), 그 비율이 IG_SCHOOLED_MIN 미만이면 0 (빅토리아3: 문해력 1%당 +0.2, 50% 미만 0) */
+export const IG_SCHOOLED_WEIGHT = 20;
+export const IG_SCHOOLED_MIN = 0.5;
 /**
  * 자본가 지분 끌림 (사용자 결정 7-45: "금융가 지분 가진 사람에게 끌림") = IG_FUND_WEIGHT × (금융가 지분 가치 ÷ 1년 생활비), IG_FUND_MAX 까지.
  * 1년 생활비 = 그 지역 값으로 그 pop 의 부 단계 묶음을 1년 사는 비용 (basketCostAt × 360).
@@ -62,7 +63,7 @@ export const VOTING_NAMES: Record<VotingLaw, { ko: string; en: string }> = {
 export const DEFAULT_VOTING_LAW: VotingLaw = 'autocracy';
 /**
  * 선거 보정치 (사용자 결정 7-45: "총 부에 선거 보정치를 곱한다"). 값 = 계층 지위 (하층 0.05, 중층 0.2, 상층 1) × 빅토리아3 정치 힘 배율 + 표.
- * 근거는 INTEREST_GROUPS.md 5.2. 인구 조사 선거는 VOTE_LITERACY 의 직종에 문해력을 더한다 (표 × 문해력)
+ * 근거는 INTEREST_GROUPS.md 5.2. 인구 조사 선거는 VOTE_SCHOOLED 의 직종에 기초 졸업자 비율을 더한다
  */
 export const VOTE_MOD: Record<VotingLaw, Record<PopClass, number>> = {
   autocracy: { peasant: 0.05, unskilled: 0.05, farmer: 0.05, skilled: 0.2, expert: 0.2, gentry: 0.3, capitalist: 1, aristocrat: 1.5 },
@@ -72,8 +73,8 @@ export const VOTE_MOD: Record<VotingLaw, Record<PopClass, number>> = {
   census: { peasant: 0.05, unskilled: 0.05, farmer: 0.05, skilled: 0.2, expert: 0.2, gentry: 0.2, capitalist: 1, aristocrat: 1 },
   universal: { peasant: 1.05, unskilled: 1.05, farmer: 1.05, skilled: 1.2, expert: 1.2, gentry: 1.2, capitalist: 2, aristocrat: 2 },
 };
-/** 표가 문해력만큼인 투표법과 직종 (빅토리아3 인구 조사 선거: 표당 정치 힘 × 문해력. 부 문턱 10 을 소작농 제외로 옮김) */
-export const VOTE_LITERACY: Partial<Record<VotingLaw, PopClass[]>> = {
+/** 표가 기초 졸업자 비율만큼인 투표법과 직종 (빅토리아3 인구 조사 선거: 표당 정치 힘 × 문해력. 부 문턱 10 을 소작농 제외로 옮김) */
+export const VOTE_SCHOOLED: Partial<Record<VotingLaw, PopClass[]>> = {
   census: ['unskilled', 'farmer', 'skilled', 'expert', 'gentry', 'capitalist', 'aristocrat'],
 };
 
@@ -209,7 +210,7 @@ export function igFundAttraction(fundValue: number, yearCost: number): number {
 /** pop 의 이익집단 몫 (합 1, 끌림이 모두 0 이면 빈 값). fundValue = 금융가 지분 가치 (igFundValue), yearCost = 1년 생활비 (igYearCost) */
 export function igMembership(p: Pop, fundValue = 0, yearCost = 0): Partial<Record<IgId, number>> {
   const base = IG_ATTRACT[p.prof];
-  const lit = p.literacy >= IG_LITERACY_MIN ? IG_LITERACY_WEIGHT * p.literacy : 0;
+  const taught = basicShare(p), lit = taught >= IG_SCHOOLED_MIN ? IG_SCHOOLED_WEIGHT * taught : 0;
   const fund = igFundAttraction(fundValue, yearCost);
   let total = lit + fund;
   for (const g of IG_IDS) total += base[g] ?? 0;
@@ -222,9 +223,9 @@ export function igMembership(p: Pop, fundValue = 0, yearCost = 0): Partial<Recor
   return out;
 }
 
-/** 선거 보정치 (투표법·직종, 인구 조사 선거는 + 문해력) */
+/** 선거 보정치 (투표법·직종, 인구 조사 선거는 + 기초 졸업자 비율) */
 export function igVoteMod(law: VotingLaw, p: Pop): number {
-  return VOTE_MOD[law][p.prof] + (VOTE_LITERACY[law]?.includes(p.prof) ? p.literacy : 0);
+  return VOTE_MOD[law][p.prof] + (VOTE_SCHOOLED[law]?.includes(p.prof) ? basicShare(p) : 0);
 }
 
 /** 정치 힘에 쓰는 부 = 인구 × 부 단계 */

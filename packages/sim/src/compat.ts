@@ -1,5 +1,5 @@
 import { splitOldLaw } from './allocation';
-import { GOOD_IDS, TECH_BY_ID, TECH_COST, lockedGoodsFor } from './data';
+import { GOOD_IDS, TECH_BY_ID, TECH_COST, WORKFORCE_RATIO, lockedGoodsFor } from './data';
 import { newMarketGood } from './world';
 import { writePool } from './round';
 import type { Building, Company, World } from './types';
@@ -22,12 +22,12 @@ export function landlordJobs(_b: Building): number {
 const OLD_TECH_COST = [0, 12_000_000, 24_000_000, 40_000_000, 70_000_000];
 
 /**
- * 저장 파일을 불러온다 (불러오기 직후에 부른다). 지금 형식(18판)과 10~17판(레벨 소유·저택·금융가 금고·세법 셋·투자법·금융가 지분·복지법·국영 임금표)을 받고,
- * 그보다 옛 판은 받지 않는다 (null). 10판은 금융가 지분 모양을, 10·11판은 100배 값을, 13판까지는 돈 연구를, 14판까지는 옛 공사 수수료 기준값을, 16판까지는 왕실 국영 임금표를 바꾼다. 화면 표시용 사본은 다시 쓴다
+ * 저장 파일을 불러온다 (불러오기 직후에 부른다). 지금 형식(19판)과 10~18판(레벨 소유·저택·금융가 금고·세법 셋·투자법·금융가 지분·복지법·국영 임금표)을 받고,
+ * 그보다 옛 판은 받지 않는다 (null). 10판은 금융가 지분 모양을, 10·11판은 100배 값을, 13판까지는 돈 연구를, 14판까지는 옛 공사 수수료 기준값을, 16판까지는 왕실 국영 임금표를, 18판까지는 문해력을 바꾼다. 화면 표시용 사본은 다시 쓴다
  */
 export function migrateWorld(input: unknown): World | null {
   const w = input as Omit<World, 'version'> & { version: number };
-  if (!w || typeof w !== 'object' || w.version < 10 || w.version > 18) return null;
+  if (!w || typeof w !== 'object' || w.version < 10 || w.version > 19) return null;
   for (const facility of [...(w.buildings ?? []), ...(w.constructions ?? [])]) {
     if (facility.typeId === 'textile' && facility.methodId?.startsWith('textile_tailor')) facility.typeId = 'tailor';
     if (facility.typeId === 'furniture' && facility.methodId?.startsWith('furniture_luxury')) facility.typeId = 'cabinet';
@@ -45,13 +45,14 @@ export function migrateWorld(input: unknown): World | null {
   }
   if (w.version === 11) {
     // 11판까지: 부·문해력·교육 접근도·숙련도·작업 인원을 100배 값으로 저장했다 (소수 둘째 자리 반올림에서 멈추지 않게). 12판은 규칙 단위 값이다
-    type Old = { wealth100?: number; literacy100?: number; education100?: number; exp100?: number; crew100?: number };
+    type Old = { literacy?: number; education?: number; wealth100?: number; literacy100?: number; education100?: number; exp100?: number; crew100?: number };
     for (const p of w.pops) {
       const o = p as typeof p & Old;
-      p.wealth = (o.wealth100 ?? p.wealth * 100) / 100; p.literacy = (o.literacy100 ?? p.literacy * 100) / 100;
+      p.wealth = (o.wealth100 ?? p.wealth * 100) / 100;
+      if (o.literacy100 !== undefined) o.literacy = o.literacy100 / 100;
       delete o.wealth100; delete o.literacy100;
     }
-    for (const r of w.regions) { const o = r as typeof r & Old; r.education = (o.education100 ?? r.education * 100) / 100; delete o.education100; }
+    for (const r of w.regions) { const o = r as typeof r & Old; delete o.education100; }
     for (const b of w.buildings) {
       const o = b as typeof b & Old;
       b.exp = (o.exp100 ?? 0) / 100;
@@ -105,6 +106,19 @@ export function migrateWorld(input: unknown): World | null {
   if (w.version === 17) {
     // 18판: 유보 기준 AI 의 연속 주 수(Building.richWeeks·brokeWeeks·builtTick, Region.hotWeeks)가 생겼다. 없으면 0이고 다음 주부터 센다
     w.version = 18;
+  }
+  if (w.version === 18) {
+    // 19판: 문해력과 교육 접근도를 없앴다. 자격이 곧 졸업자다: 전문가 자격자는 기초 졸업자에도 든다
+    for (const p of w.pops) {
+      delete (p as { literacy?: number }).literacy;
+      if (p.quals.expert) p.quals.skilled = Math.min(p.size * WORKFORCE_RATIO, (p.quals.skilled ?? 0) + p.quals.expert);
+    }
+    for (const r of w.regions) delete (r as { education?: number }).education;
+    for (const row of w.metrics ?? []) for (const m of Object.values(row.kingdoms ?? {})) {
+      delete (m as { literacy?: number }).literacy;
+      m.basicPct ??= 0; m.higherPct ??= 0;
+    }
+    w.version = 19;
   }
   // 선택 칸 (오버홀 0a, 판은 그대로): AI 난수 소금은 0, 규칙 판·해시가 없는 옛 저장은 이력 전(0)·모름('')
   w.config.aiSalt ??= 0;

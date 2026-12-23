@@ -65,7 +65,7 @@ test('research, finance thresholds and law review work from a new kingdom withou
   const laws=()=>management(world,'laws')
   const proposed=[]
   let restored=false
-  for(let month=0;month<144;month++){
+  for(let month=0;month<180;month++){
     const research=management(world,'research')
     if(!research.current){
       const techId=['printing','bloomery','ironworking','accounting','census','poll_register','milling','wagonway','coking','iron_tools','steam_engine','steam_pump','power_loom'].find(id=>!research.known.includes(id))

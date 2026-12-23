@@ -11,7 +11,7 @@ import { HelpText } from '../TooltipLayer';
 import { NumericValue } from '../NumericValue';
 import type { Game } from '../useGame';
 import { Projects } from './ConstructionProjects';
-import { playerCompany, educationOf } from '@econ/sim';
+import { playerCompany, schooling } from '@econ/sim';
 import { OwnerBadge } from './OwnerBadge';
 import { regionLivingStandard, lowerJobUnemployment } from '../systemMetrics';
 import { HarvestBadge } from './HarvestBadge';
@@ -80,6 +80,8 @@ function RegionPanelView({
   };
   const me = playerCompany(world);
   const r = region;
+  const school = schooling(world).get(r.id);
+  const taught = school?.workforce ? school.basic / school.workforce : 0;
   const lang = useLang();
   const T = useT();
   const pop = regionPopulation(r);
@@ -182,8 +184,8 @@ function RegionPanelView({
               <span className="stat-label">
                 <HelpText text={T.help.education}>{T.education}</HelpText>
               </span>
-              <span className="stat-value">{pct(educationOf(r))}</span>
-              <Bar value={educationOf(r)} tone="pos" size="sm" label={T.education} />
+              <span className="stat-value">{pct(taught)}</span>
+              <Bar value={taught} tone="pos" size="sm" label={T.education} />
             </div>
             <div className="stat">
               <span className="stat-label">

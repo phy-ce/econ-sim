@@ -419,6 +419,20 @@ func run():
 	check(not ring.visible,"no population shares on wages")
 	people.rows.get_child(1).pressed.emit()
 	check(people.rows.get_child(2).text.contains("상승") and people.rows.get_child(1).text.contains("국영 —"),"regional wages")
+	people.change_page(2)
+	check(people.rows.get_child_count() == 0 and not ring.visible,"no school data yet")
+	people.data.education = {"seats":4000,"courses":[
+		{"id":"skilled","name":"기초 과정","done":1500,"share":0.03,"year":400,"jobs":900},
+		{"id":"expert","name":"고등 과정","done":120,"share":0.0024,"year":50,"jobs":80}]}
+	people.render()
+	check(people.rows.get_child(0).text.contains("4,000") and people.rows.get_child(1).text.contains("3.00%")
+		and people.rows.get_child(1).text.contains("400") and people.rows.get_child(3).text.contains("0.24%"),"regional schooling")
+	preload("res://language.gd").select("en")
+	people.render()
+	check(people.rows.get_child(1).text.contains("Basic course") and people.rows.get_child(1).text.contains("graduates"),"schooling in English")
+	preload("res://language.gd").select("ko")
+	people.change_page(1)
+	check(people.rows.get_child(1).text.contains("국영 —"),"back to wages")
 	panel.set_tab(3)
 	var facility := {"regionId":2,"id":7,"active":true,"canToggle":false,"editable":true,
 		"list":[{"id":7,"name":"행정청","level":1,"owner":"왕실"}],
@@ -505,7 +519,7 @@ func run():
 	facility_controls.cancel.pressed.emit()
 	check(JSON.parse_string(sent.pop_back()[1]).type == "cancelDemolish","cancel demolition")
 	facility.production = {"inputs":[],"outputs":[{"id":"grain","name":"곡물","price":2,"amount":25,"capacity":50}],"points":null}
-	facility.workers = [{"id":"farmer","name":"농부","size":40,"sol":3,"income":4,"spend":2,"literacy":0.3,"food":1,"fulfillment":0.75}]
+	facility.workers = [{"id":"farmer","name":"농부","size":40,"sol":3,"income":4,"spend":2,"basic":0.3,"food":1,"fulfillment":0.75}]
 	panel.industry.show_page(2)
 	var farmer = panel.industry.report.fields.farmer
 	check(not farmer[1].visible and farmer[0].text.contains("수지 ƒ2"),"worker compact row")
@@ -543,7 +557,7 @@ func run():
 		{"id":"b","name":"후속","cost":120,"requires":["a"],"unlocks":["제지소 건설"]}],cities)
 	office.locked = false
 	office.open("research")
-	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":20},"points":10,"literacy":0.3})
+	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":20},"points":10,"higher":0.003})
 	check(office.fields.progress.value == 20 and office.fields.points.text.contains("8주"),"research")
 	check(office.fields.filters["완료"].disabled,"empty research filter")
 	office.fields.filters["잠김"].pressed.emit()
@@ -583,7 +597,7 @@ func run():
 		{"id":"c","name":"둘째","cost":130,"requires":["a"],"unlocks":[]},
 		{"id":"d","name":"목표","cost":140,"requires":["b","c"],"unlocks":[]}],cities)
 	office.choose_tech("d")
-	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":10},"points":0,"literacy":0.3})
+	office.update("research",{"known":[],"current":"a","available":["a"],"progress":{"a":10},"points":0,"higher":0.003})
 	check(office.fields.path == ["a","b","c","d"] and office.fields.path_summary.text.contains("480점"),"shared prerequisite counted once")
 	office.fields.graph_button.pressed.emit()
 	await process_frame

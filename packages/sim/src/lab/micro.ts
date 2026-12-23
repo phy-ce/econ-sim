@@ -23,7 +23,7 @@ import { affordableTenantWealth, affordableWealth } from '../market';
 import { addFund, aggregateHouseholds, findPop, getPop, movePeople, workforce } from '../pops';
 import { updateOwnership, updateSubsistence } from '../production';
 import { writePool } from '../round';
-import { START_CASH, START_FIRM_CASH, START_SAVINGS, UPPER_LITERACY, startTreasury } from '../world';
+import { START_CASH, START_FIRM_CASH, START_SAVINGS, startTreasury } from '../world';
 import { newMarketGood } from '../world';
 import type { Building, GoodId, MethodDef, NeedId, PopClass, Region, Skill, World } from '../types';
 import { SKILLS, isLowerJob } from '../types';
@@ -223,7 +223,7 @@ export function createMicroWorld(opts: MicroOptions = {}): World {
     return {
       ...structuredClone(src), neighbors: src.neighbors.filter((n) => ids.includes(n)), kingdomId: k0.id, tier,
       land: { arable, forest: opts.forest ?? levelsOn(i, 'forest') + 2, plot: opts.plot ?? levelsOn(i, 'plot') + 5, ore: 0 }, deposits: { iron: 0, coal: 0 },
-      education: td.education, households: {} as Region['households'], market,
+      households: {} as Region['households'], market,
     };
   });
   const gov = structuredClone(base.companies.find((c) => c.id === k0.governmentId)!);
@@ -277,14 +277,14 @@ export function createMicroWorld(opts: MicroOptions = {}): World {
       if (size <= 0) continue;
       const p = getPop(w, r.id, 'peasant', work);
       const share = size / peasants;
-      p.size = size; p.savings = savings * share; p.literacy = r.education;
-      p.quals = { skilled: st.skilled * WORKFORCE_RATIO * share, expert: st.expert * WORKFORCE_RATIO * share };
+      p.size = size; p.savings = savings * share;
+      p.quals = { skilled: (st.skilled + st.expert) * WORKFORCE_RATIO * share, expert: st.expert * WORKFORCE_RATIO * share };
     }
     for (const cls of ['gentry', 'aristocrat'] as const) {
       const size = st[cls];
       if (size <= 0) continue;
       const p = getPop(w, r.id, cls, 0);
-      p.size = size; p.savings = size * START_SAVINGS[cls]; p.literacy = UPPER_LITERACY;
+      p.size = size; p.savings = size * START_SAVINGS[cls];
     }
   });
   for (const b of w.buildings) if (b.typeId === 'manor') delete b.nobleSeats;

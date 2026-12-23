@@ -20,7 +20,7 @@ CORE = [('solPeas', '소작농 생활수준'), ('solUnsk', '노동자 생활수�
 # 기준 단위 (08 3.3.1, 사전 등록 3장: 단위 없는 비율 지표 0.25, 비중 지표 5%p). 지표 값의 단위: pop 백만, gdp·국고 백만
 UNIT = {
     'peas': 0.05, 'solPeas': 0.25, 'solUnsk': 0.25, 'grain': 0.25, 'jobless': 0.05, 'pop': 0.1, 'gdp': 100, 'stock.gov': 100,
-    'taxRatio': 0.05, 'lit': 0.05, 'classGap': 0.5, 'regionGap': 0.5, 'welShare': 0.05,
+    'taxRatio': 0.05, 'basic': 0.02, 'higher': 0.005, 'classGap': 0.5, 'regionGap': 0.5, 'welShare': 0.05,
     'gdpPre': 100, 'debtLimit': 0.25, 'labShare': 0.05, 'wagePeas': 0.25, 'lowInc': 0.25, 'solLower': 0.25, 'fulfil': 0.25,
     'hub.tools': 0.25, 'hub.fuel': 0.25, 'hub.timber': 0.25, 'hub.metal': 0.25, 'hub.electronics': 0.25, 'hub.paper': 0.25,
     'realW.unskilled': None, 'backlog': None,
@@ -28,12 +28,12 @@ UNIT = {
 E7_GROUPS = [
     ('상단 바 후보 (04 S6)', ['pop', 'peas', 'wagePeas', 'lowInc']),
     ('비교용', ['solLower', 'fulfil', 'jobless']),
-    ('카드 13 (08 3.3.1)', ['peas', 'solPeas', 'solUnsk', 'grain', 'jobless', 'pop', 'gdp', 'stock.gov', 'taxRatio', 'lit', 'classGap', 'regionGap', 'welShare']),
+    ('카드 13 (08 3.3.1)', ['peas', 'solPeas', 'solUnsk', 'grain', 'jobless', 'pop', 'gdp', 'stock.gov', 'taxRatio', 'basic', 'higher', 'classGap', 'regionGap', 'welShare']),
     ('검토 후보', ['realW.unskilled', 'gdpPre', 'debtLimit', 'hub.tools', 'hub.fuel', 'hub.timber', 'hub.metal', 'hub.electronics', 'hub.paper', 'labShare', 'backlog']),
     ('빈 해 다섯 (08 3.0)', ['peas', 'taxRatio', 'jobless', 'grain', 'solUnsk']),
 ]
 EMPTY5 = ['peas', 'taxRatio', 'jobless', 'grain', 'solUnsk']
-NAME = dict(CORE) | {'peas': '소작 비율', 'jobless': '실업', 'pop': '인구', 'taxRatio': '징수율', 'lit': '문해력', 'classGap': '계급 격차', 'regionGap': '지역 격차',
+NAME = dict(CORE) | {'peas': '소작 비율', 'jobless': '실업', 'pop': '인구', 'taxRatio': '징수율', 'basic': '기초 졸업', 'higher': '고등 졸업', 'classGap': '계급 격차', 'regionGap': '지역 격차',
                      'welShare': '하층 소득 중 복지 비율', 'gdpPre': '세전 총생산', 'debtLimit': '한도 대비 부채', 'labShare': '노동 몫', 'wagePeas': '임금 ÷ 소작 소득',
                      'lowInc': '하층 소득 ÷ 생활비', 'solLower': '하층 생활수준', 'fulfil': '충족률', 'realW.unskilled': '실질 임금 (노동자, 고정 묶음)', 'backlog': '대기 일수'}
 FALSE_ALARM = '0a null 에서 5지표 × 5년 가족 오경보율 45% (docs/overhaul/0A_PROBE.md)'

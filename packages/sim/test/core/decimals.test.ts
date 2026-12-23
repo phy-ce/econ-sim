@@ -88,10 +88,12 @@ describe('보이는 값은 소수 둘째 자리, 저장값은 그대로', () => 
     const now = JSON.parse(save(w));
     for (const v of [3, 4, 5, 6, 7, 8, 9]) expect(migrateWorld({ ...now, version: v })).toBeNull();
     expect(save(migrateWorld(JSON.parse(save(w)))!)).toBe(save(w));
+    // 19판: 전문가 자격자는 기초 졸업자에도 더한다 (옛 저장은 따로 셌다). 이 세계는 이미 새 셈이라 자격은 원래 값으로 맞추고 나머지를 비교한다
+    const sameQuals = (got: World) => { got.pops.forEach((p, i) => { p.quals = { ...w.pops[i].quals }; }); return got; };
     // 15판: 굶은 주 수(Building.starvedWeeks)가 없었다 (없어도 된다)
     const o15 = JSON.parse(save(w));
     o15.version = 15;
-    expect(save(migrateWorld(o15)!)).toBe(save(w));
+    expect(save(sameQuals(migrateWorld(o15)!))).toBe(save(w));
     // 술이 없던 저장: 지역 시장에 술이 기본가로 들어가고 이어 돌릴 수 있다
     const noLiquor = JSON.parse(save(w));
     for (const r of noLiquor.regions) delete r.market.liquor;
@@ -102,7 +104,7 @@ describe('보이는 값은 소수 둘째 자리, 저장값은 그대로', () => 
     const o14 = JSON.parse(save(w));
     o14.version = 14;
     for (const k of o14.kingdoms) { k.feeWageWeek = 12.5; k.budgetBase = { ...(k.budgetBase ?? {}), feesWage: 1, feesOther: 2 }; }
-    expect(save(migrateWorld(o14)!)).toBe(save(w));
+    expect(save(sameQuals(migrateWorld(o14)!))).toBe(save(w));
     // 13판까지: 연구가 돈이었다 (연구비 수준·연구비 장부·Research.budget, 진행은 연구비, 기술 값은 지금의 8,000/3배)
     const toOldResearch = (o: any) => {
       o.version = 13;
@@ -114,16 +116,17 @@ describe('보이는 값은 소수 둘째 자리, 저장값은 그대로', () => 
     const to11 = () => {
       const o = toOldResearch(JSON.parse(save(w)));
       o.version = 11;
-      for (const p of o.pops) { p.wealth100 = p.wealth * 100; p.literacy100 = p.literacy * 100; p.wealth = Math.round(p.wealth * 100) / 100; p.literacy = Math.round(p.literacy * 100) / 100; }
-      for (const r of o.regions) { r.education100 = r.education * 100; r.education = Math.round(r.education * 100) / 100; }
+      for (const p of o.pops) { p.wealth100 = p.wealth * 100; p.literacy100 = 20; p.wealth = Math.round(p.wealth * 100) / 100; }
+      for (const r of o.regions) { r.education100 = 20; }
       for (const b of o.buildings) { b.exp100 = b.exp * 100; delete b.exp; if (b.crew !== undefined) { b.crew100 = b.crew * 100; b.crew = Math.round(b.crew * 100) / 100; } }
       return o;
     };
     // 100배 했다가 나누면 마지막 자리가 다를 수 있다: 바꾼 값이 원래 값과 거의 같은지 보고, 원래 값으로 맞춘 뒤 나머지가 모두 같은지 본다
     const same = (got: World) => {
       const close = (x: number, y: number) => Math.abs(x - y) <= 1e-12 * Math.max(1, Math.abs(y));
-      got.pops.forEach((p, i) => { expect(close(p.wealth, w.pops[i].wealth) && close(p.literacy, w.pops[i].literacy)).toBe(true); p.wealth = w.pops[i].wealth; p.literacy = w.pops[i].literacy; });
-      got.regions.forEach((r, i) => { expect(close(r.education, w.regions[i].education)).toBe(true); r.education = w.regions[i].education; });
+      got.pops.forEach((p, i) => { expect(close(p.wealth, w.pops[i].wealth)).toBe(true); p.wealth = w.pops[i].wealth; });
+      expect(got.pops.some((p) => 'literacy' in p) || got.regions.some((r) => 'education' in r)).toBe(false);
+      sameQuals(got);
       got.buildings.forEach((b, i) => {
         const x = w.buildings[i];
         expect(close(b.exp, x.exp) && (x.crew === undefined ? b.crew === undefined : close(b.crew!, x.crew))).toBe(true);

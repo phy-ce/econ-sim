@@ -1,4 +1,4 @@
-import {BUILDING_BY_ID, CLASS_DEFS, GOODS, GOOD_IDS, POP_CLASSES, crewOf, getMethod, harvestFactor} from '../../sim/src/index.ts'
+import {BUILDING_BY_ID, CLASS_DEFS, GOODS, GOOD_IDS, POP_CLASSES, crewOf, basicShare, getMethod, harvestFactor} from '../../sim/src/index.ts'
 import {officeLoadFor} from '../../client/src/officeLoad.ts'
 
 // Same display estimate as buildingRow.ts. Only the expense and outputs are logged.
@@ -26,10 +26,10 @@ export function workplace(world, id) {
   const groups = new Map()
   for (const p of world.pops) {
     if (p.work!==id || !(p.size>0)) continue
-    const group = groups.get(p.prof) ?? {id:p.prof,name:CLASS_DEFS[p.prof].name,size:0,sol:0,literacy:0,food:0,income:0,spend:0,fulfillment:0}
+    const group = groups.get(p.prof) ?? {id:p.prof,name:CLASS_DEFS[p.prof].name,size:0,sol:0,basic:0,food:0,income:0,spend:0,fulfillment:0}
     group.size += p.size
     group.sol += p.sol*p.size
-    group.literacy += p.literacy*p.size
+    group.basic += basicShare(p)*p.size
     group.food += p.food*p.size
     if(p.fulfillment==null)group.fulfillment=null
     else if(group.fulfillment!==null)group.fulfillment+=p.fulfillment*p.size
@@ -40,7 +40,7 @@ export function workplace(world, id) {
   return POP_CLASSES.filter(key=>groups.has(key)).map(key=>{
     const group=groups.get(key)
     if(group.fulfillment!==null)group.fulfillment/=group.size
-    for(const field of ['sol','literacy','food','income','spend']) group[field] /= group.size
+    for(const field of ['sol','basic','food','income','spend']) group[field] /= group.size
     return group
   })
 }

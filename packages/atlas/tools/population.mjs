@@ -1,4 +1,4 @@
-import {CLASS_DEFS, GOODS, SKILLS, marketWageTargets, regionUnemployment, subsistenceWage} from '../../sim/src/index.ts'
+import {CLASS_DEFS, GOODS, SKILLS, marketWageTargets, regionUnemployment, schooling, slots, subsistenceWage} from '../../sim/src/index.ts'
 import {wageDirection} from '../../client/src/wageDirection.ts'
 import {usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
 
@@ -68,6 +68,12 @@ export function populationReader() {
       consumed:h.consumed ? Object.entries(h.consumed).filter(([,qty])=>qty>0)
         .map(([id,qty])=>({id,name:GOODS[id]?.name??id,qty})).sort((a,b)=>b.qty-a.qty) : null
     }))
-    return {id, households, tenant:sample.tenant, wages}
+    const school = schooling(world).get(id)
+    const jobs = skill => world.buildings.reduce((n,b)=>n+(b.regionId===id ? slots(b,skill) : 0),0)
+    const course = (key,name,done,day,skill) => ({id:skill,name,done,share:school.workforce ? done/school.workforce : 0,year:day*360,jobs:jobs(skill)})
+    const education = {seats:school.seats,courses:[
+      course('basic','기초 과정',school.basic,school.basicDay,'skilled'),
+      course('higher','고등 과정',school.higher,school.higherDay,'expert')]}
+    return {id, households, tenant:sample.tenant, wages, education}
   }
 }

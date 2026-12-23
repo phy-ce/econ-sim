@@ -6,7 +6,7 @@ import { memo, useCallback } from 'react';
 import { useNavigationState } from '../NavigationHistory';
 import { BuildingPops } from './BuildingPops';
 import { useEffect, useMemo, useState } from 'react';
-import { GOOD_IDS, POP_CLASSES, wealthOf, literacyOf } from '@econ/sim';
+import { GOOD_IDS, POP_CLASSES, wealthOf, basicShare } from '@econ/sim';
 import type { PopClass, World } from '@econ/sim';
 import { buildingName, className, goodName, regionName, useT, useLang } from '../i18n';
 import { exactNumber, pct } from '../format';
@@ -127,7 +127,7 @@ function PopTableView({
         sol: p.sol,
         food: p.food,
         fulfillment: p.fulfillment,
-        literacy: literacyOf(p),
+        literacy: basicShare(p),
         growth: p.growth,
         incomeEma: p.incomeEma * per,
         kind: GOOD_IDS.reduce((sum, g) => sum + (p.inKind[g] ?? 0) * r.market[g].price, 0) * per,

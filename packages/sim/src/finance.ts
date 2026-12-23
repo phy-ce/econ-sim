@@ -3,7 +3,7 @@ import { ABS_LIMITS, BUILDING_BY_ID, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WE
 import { collectionRatio, companyById, estimateMethod, marketWages, levelOwnersOf, slots, regionById, constructionEstimate, efficiency, isBudgetFunded, isOwnerBuilding, isSubsistence, kingdomGdp, logEvent, officeFeeMult, paysDividend, repay, wagesAt, sellThrough, shareWeight } from './economy';
 import { techNameEn } from './i18n';
 import { flow, kingdomById, kingdomOf, toFinance, toTreasury } from './kingdoms';
-import { addFund, fundOf, payPops } from './pops';
+import { addFund, basicOf, fundOf, higherOf, payPops, workforce } from './pops';
 import { round2 } from './rng';
 import { LOWER_JOBS, SKILLS, crewOf } from './types';
 import { ensureWages, kingdomWageMean, subsistenceWage } from './labor';
@@ -50,16 +50,16 @@ export function doResearch(w: World) {
   shareTechs(w);
 }
 
-/** 왕국 문해력 0..1: 그 왕국 pop 의 인구 가중 평균 */
-export function kingdomLiteracy(w: World, kingdomId: number): number {
-  let n = 0, lit = 0;
-  for (const p of w.pops) if (kingdomOf(w, p.regionId) === kingdomId) { n += p.size; lit += p.size * p.literacy; }
-  return n > 0 ? lit / n : 0;
+/** 왕국 노동 인구 가운데 졸업자 비율 0..1 (고등 졸업자는 기초에도 들어간다) */
+export function kingdomSchooled(w: World, kingdomId: number): { basic: number; higher: number } {
+  let n = 0, basic = 0, higher = 0;
+  for (const p of w.pops) if (kingdomOf(w, p.regionId) === kingdomId) { n += workforce(p); basic += basicOf(p); higher += higherOf(p); }
+  return n > 0 ? { basic: basic / n, higher: higher / n } : { basic: 0, higher: 0 };
 }
 
-/** 주간 연구 포인트 = TUNE.researchBase + TUNE.researchPerLiteracy × 왕국 문해력(%). 돈은 들지 않는다 */
+/** 주간 연구 포인트 = TUNE.researchBase + TUNE.researchPerHigher × 왕국 고등 졸업자 비율(%). 돈은 들지 않는다 */
 export function researchPoints(w: World, kingdomId: number): number {
-  return TUNE.researchBase + TUNE.researchPerLiteracy * kingdomLiteracy(w, kingdomId) * 100;
+  return TUNE.researchBase + TUNE.researchPerHigher * kingdomSchooled(w, kingdomId).higher * 100;
 }
 
 /** 연구 (매주, 왕실): 이번 주 포인트를 고른 기술에 쌓는다. 고른 기술이 없으면 포인트는 사라진다. 다 차면 기술이 열리고 남는 포인트도 사라진다 */

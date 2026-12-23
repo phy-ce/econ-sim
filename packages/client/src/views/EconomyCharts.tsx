@@ -167,7 +167,7 @@ export function EconomyCharts({
       const m = p.kingdoms[k.id];
       if (m) {
         row[k.id + ':jobs'] = m.joblessShare;
-        row[k.id + ':literacy'] = m.literacy;
+        row[k.id + ':literacy'] = m.higherPct / 100;
       }
     }
     return row;

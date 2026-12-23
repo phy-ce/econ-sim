@@ -10,7 +10,7 @@ import {
   researchableTechs,
   unlocksOf,
   getMethod,
-  literacyOf,
+  kingdomSchooled,
   GOOD_IDS,
   SKILLS,
   methodMarginAtBase,
@@ -126,9 +126,7 @@ export function ResearchPanel({
     if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
     else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
   }, [tech.id, filter, search, request?.sequence]);
-  const pops = world.pops.filter((p) => world.regions.find((x) => x.id === p.regionId)?.kingdomId === me.kingdomId),
-    n = pops.reduce((sum, p) => sum + p.size, 0),
-    lit = n ? pops.reduce((sum, p) => sum + p.size * literacyOf(p), 0) / n : 0;
+  const lit = kingdomSchooled(world, me.kingdomId).higher;
   const detail = (
     <section className="research-dossier" aria-label={uiCopy().screenText['selectedTechnology']}>
       <header>

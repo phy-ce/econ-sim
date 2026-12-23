@@ -1,5 +1,5 @@
 import {recordPopIncome} from './popIncome';
-import { ABS_LIMITS, CLASS_DEFS, TUNE, WORKFORCE_RATIO } from './data';
+import { ABS_LIMITS, CLASS_DEFS, TUNE, WORKFORCE_RATIO, getMethod } from './data';
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
 import { clamp } from './rng';
@@ -53,7 +53,7 @@ export function getPop(w: World, regionId: number, prof: PopClass, work: number)
   const found = findPop(w, regionId, prof, work);
   if (found) return found;
   const p: Pop = {
-    id: w.nextId++, regionId, prof, work, size: 0, savings: 0, wealth: 5, literacy: 0, quals: {}, sol: 0, growth: 0,
+    id: w.nextId++, regionId, prof, work, size: 0, savings: 0, wealth: 5, quals: {}, sol: 0, growth: 0,
     incomeEma: 0, lastIncome: 0, lastSpend: 0, fulfillment: 1, food: 1, inKind: {},
   };
   w.pops.push(p);
@@ -101,7 +101,7 @@ function track(w: World, from: PopClass, to: PopClass, people: number) {
 
 /**
  * 노동 인구 workers 명(과 그 부양가족)을 from 에서 to 로 옮긴다. 저축·소득·자격은 사람 수에 비례해 들고 가고,
- * 부·문해력·충족률은 도착 pop 에서 인구 가중 평균이 된다.
+ * 부·충족률은 도착 pop 에서 인구 가중 평균이 된다.
  * qualified 를 주면 옮겨 가는 사람은 그 직종 자격자 중에서 뽑힌 것이다 (그 자격은 쓰여서 줄어든다).
  * 직종이 바뀌면 원래 직종의 자격은 들고 간다 (빅토리아3).
  */
@@ -118,26 +118,27 @@ export function movePeople(w: World, from: Pop, to: Pop, workers: number, qualif
   const fq = from.quals, tq = to.quals;
   const change = toProf !== fromProf;
   let ownCarried = false;
+  // 고등 졸업자는 모두 기초 졸업자다: 전문가로 뽑히면 기초도 함께 가고, 기술자로 뽑히면 그 가운데 고등 졸업자 몫만큼 간다
+  const basic = fq.skilled ?? 0;
   for (const k in fq) {
     const q = k as PopClass;
     const have = fq[q] ?? 0;
-    const amt = q === qualified ? Math.min(have, moved) : have * frac;
+    const amt = q === qualified || (qualified === 'expert' && q === 'skilled') ? Math.min(have, moved)
+      : qualified === 'skilled' && q === 'expert' ? have * (basic > 0 ? Math.min(1, moved / basic) : frac) : have * frac;
     fq[q] = have - amt;
     if (!change) tq[q] = Math.min(cap, (tq[q] ?? 0) + amt);
     else if (q === fromProf) { ownCarried = true; tq[q] = Math.min(cap, (tq[q] ?? 0) + (amt + moved)); }
     else if (q !== toProf) tq[q] = Math.min(cap, (tq[q] ?? 0) + amt);
   }
   if (change && !ownCarried) tq[fromProf] = Math.min(cap, (tq[fromProf] ?? 0) + moved);
-  // 부·문해력·충족률은 인구 가중 평균
+  // 부·충족률은 인구 가중 평균
   const before = to.size;
   if (total > 0) {
     to.wealth = (to.wealth * before + from.wealth * people) / total;
-    to.literacy = (to.literacy * before + from.literacy * people) / total;
     to.food = (to.food * before + from.food * people) / total;
     to.fulfillment = (to.fulfillment * before + from.fulfillment * people) / total;
   } else {
     to.wealth = from.wealth;
-    to.literacy = from.literacy;
     to.food = from.food;
     to.fulfillment = from.fulfillment;
   }
@@ -239,18 +240,14 @@ export const QUAL_RATE = 0.00002;
 /** 조건을 못 맞춘 자격이 사라지는 하루 비율 */
 export const QUAL_DECAY = 0.001;
 
-/** 대상 직종별 기본 계수 (L = 문해력, W = 부). 0 이하면 자격이 쌓이지 않고 줄어든다 */
-export const QUAL_FACTOR: Partial<Record<PopClass, (L: number, W: number) => number>> = {
-  skilled: (L) => Math.max(0, (L - TUNE.qualSkilledL) * 20),
-  expert: (L, W) => (L > TUNE.qualExpertL ? (L - TUNE.qualExpertL) * 10 + W / 20 : 0),
-  gentry: (L, W) => (L > TUNE.qualSkilledL ? (L - TUNE.qualSkilledL) * 10 + W / 20 : 0),
-  capitalist: (L, W) => (W > 10 ? (W - 10) / 5 + 2 * L : 0),
-  aristocrat: (L, W) => (W >= 15 ? ((W - 14) / 20 + Math.max(0, (W - 20) / 5)) * (0.5 + L / 2) : 0),
+/** 신분 직종의 기본 계수 (W = 부). 재산만 본다. 0 이하면 자격이 쌓이지 않고 줄어든다. 기술자·전문가 자격은 학교가 준다 (updateSchooling) */
+export const QUAL_FACTOR: Partial<Record<PopClass, (W: number) => number>> = {
+  gentry: (W) => (W > 10 ? W / 20 : 0),
+  capitalist: (W) => (W > 10 ? (W - 10) / 5 : 0),
+  aristocrat: (W) => (W >= 15 ? (W - 14) / 20 + Math.max(0, (W - 20) / 5) : 0),
 };
 /** 출신 직종 배율: 가까운 직종에서 더 잘 옮겨 간다 */
 export const QUAL_FROM: Partial<Record<PopClass, Partial<Record<PopClass, number>>>> = {
-  skilled: { unskilled: 2, farmer: 2 },
-  expert: { skilled: 5 },
   gentry: { aristocrat: 5, expert: 2 },
   capitalist: { aristocrat: 5, skilled: 5, expert: 5 },
   aristocrat: { capitalist: 5, gentry: 5 },
@@ -265,11 +262,11 @@ export function updateQualifications(w: World) {
     const wf = workforce(p);
     if (wf <= 0) continue;
     const quals = p.quals, prof = p.prof, from = PROF_INDEX[prof];
-    const L = p.literacy, W = wealthOf(p);
+    const W = wealthOf(p);
     for (let i = 0; i < QUAL_TARGETS.length; i++) {
       const target = QUAL_TARGETS[i];
       if (target === prof) continue;
-      const f = QUAL_FNS[i](L, W) * QUAL_FROM_BY[i][from];
+      const f = QUAL_FNS[i](W) * QUAL_FROM_BY[i][from];
       const have = quals[target] ?? 0;
       if (f > 0) quals[target] = Math.min(wf, have + wf * QUAL_RATE * TUNE.qualRate * f);
       else if (have > 0) quals[target] = have * (1 - QUAL_DECAY);
@@ -309,25 +306,77 @@ export function matchNobles(w: World) {
   }
 }
 
-// ---------------------------------------------------------------- 문해력
+// ---------------------------------------------------------------- 학교
 
-/** 문해력 목표에 더하는 부 1단계의 몫 */
-export const LITERACY_PER_WEALTH = 0.005;
-/** 문해력과 교육 접근도가 목표로 다가가는 하루 비율 (오를 때, 내릴 때) */
-export const LITERACY_UP = 0.002;
-export const LITERACY_DOWN = 0.0005;
+/** 학교 정원 가운데 기초 과정의 몫. 나머지는 고등 과정이다 */
+export const BASIC_SEAT_SHARE = 0.8;
+/** 과정 햇수: 기초를 마치면 기술자 자격, 그 뒤 고등을 마치면 전문가 자격 */
+export const BASIC_YEARS = 2;
+export const HIGHER_YEARS = 4;
+/** 세대교체로 해마다 사라지는 졸업자 비율 (기술자·전문가로 일하는 사람은 그대로다) */
+export const GENERATION_LOSS = 0.02;
+const YEAR = 360;
 
-/** value 를 target 쪽으로 하루치 움직인다 (문해력·교육 접근도, 0..1) */
-export function toward(value: number, target: number): number {
-  return value + (target - value) * (target > value ? LITERACY_UP : LITERACY_DOWN);
+/** 졸업자 (노동 인구). 고등 졸업자는 기초 졸업자에도 들어간다 */
+export function basicOf(p: Pop): number {
+  const wf = workforce(p);
+  return p.prof === 'skilled' || p.prof === 'expert' ? wf : Math.min(wf, Math.max(p.quals.skilled ?? 0, p.quals.expert ?? 0));
+}
+export function higherOf(p: Pop): number {
+  const wf = workforce(p);
+  return p.prof === 'expert' ? wf : Math.min(wf, p.quals.expert ?? 0);
+}
+/** 졸업자 비율 0..1 */
+export const basicShare = (p: Pop) => { const wf = workforce(p); return wf > 0 ? basicOf(p) / wf : 0; };
+
+/** 하층만 기초 과정에 다닌다. 고등 과정은 기초를 마친 하층과 기술자 */
+const pupil = (p: Pop) => p.prof === 'peasant' || p.prof === 'unskilled' || p.prof === 'farmer';
+
+export interface Schooling {
+  /** 노동 인구, 그 가운데 기초·고등 졸업자 */
+  workforce: number; basic: number; higher: number;
+  /** 교사와 원료가 찬 만큼 열린 정원 (명) */
+  seats: number;
+  /** 하루에 새로 나오는 졸업자 (노동 인구) */
+  basicDay: number; higherDay: number;
+  /** 아직 다니지 않은 사람 (노동 인구): 기초, 고등 */
+  basicLeft: number; higherLeft: number;
 }
 
-/** 문해력은 매일 지역 교육 접근도 + 부 단계 × 0.5% 를 향해 천천히 움직인다 (오를 땐 빠르고 내릴 땐 느리다) */
-export function updateLiteracy(w: World) {
-  const edu = new Map(w.regions.map((r) => [r.id, r.education]));
+/** 지역마다 졸업자와 열린 정원. 학생은 부양가족이라 일손을 줄이지 않고, 졸업자 가운데 노동 인구 몫만 자격이 된다 */
+export function schooling(w: World): Map<number, Schooling> {
+  const out = new Map<number, Schooling>();
+  for (const r of w.regions) out.set(r.id, { workforce: 0, basic: 0, higher: 0, seats: 0, basicDay: 0, higherDay: 0, basicLeft: 0, higherLeft: 0 });
   for (const p of w.pops) {
-    const target = clamp((edu.get(p.regionId) ?? 0) + LITERACY_PER_WEALTH * wealthOf(p), 0, 1);
-    p.literacy = toward(p.literacy, target);
+    const s = out.get(p.regionId);
+    if (!s) continue;
+    const wf = workforce(p), b = basicOf(p), h = higherOf(p);
+    s.workforce += wf; s.basic += b; s.higher += h;
+    if (pupil(p)) s.basicLeft += wf - b;
+    if (pupil(p) || p.prof === 'skilled') s.higherLeft += b - h;
+  }
+  for (const b of w.buildings) {
+    const seats = b.active ? getMethod(b.typeId, b.methodId).seats : undefined, s = out.get(b.regionId);
+    if (seats && s) s.seats += b.level * b.utilization * b.last.staffing * b.last.inputFill * seats;
+  }
+  for (const s of out.values()) {
+    s.basicDay = Math.min(s.basicLeft, (s.seats * BASIC_SEAT_SHARE * WORKFORCE_RATIO) / (BASIC_YEARS * YEAR));
+    s.higherDay = Math.min(s.higherLeft, (s.seats * (1 - BASIC_SEAT_SHARE) * WORKFORCE_RATIO) / (HIGHER_YEARS * YEAR));
+  }
+  return out;
+}
+
+/** 매일: 졸업자가 세대교체로 줄고, 새 졸업자가 아직 다니지 않은 사람 수대로 pop 에 나뉜다 */
+export function updateSchooling(w: World) {
+  const all = schooling(w), keep = 1 - GENERATION_LOSS / YEAR;
+  for (const p of w.pops) {
+    const s = all.get(p.regionId), q = p.quals, wf = workforce(p);
+    if (!s || !(wf > 0)) continue;
+    const b = basicOf(p), h = higherOf(p);
+    const newB = pupil(p) && s.basicLeft > 0 ? (s.basicDay * (wf - b)) / s.basicLeft : 0;
+    const newH = (pupil(p) || p.prof === 'skilled') && s.higherLeft > 0 ? (s.higherDay * (b - h)) / s.higherLeft : 0;
+    if (p.prof !== 'skilled' && (newB > 0 || q.skilled)) q.skilled = Math.min(wf, (q.skilled ?? 0) * keep + newB);
+    if (p.prof !== 'expert' && (newH > 0 || q.expert)) q.expert = Math.min(wf, (q.expert ?? 0) * keep + newH);
   }
 }
 
@@ -344,9 +393,9 @@ const lerp = (x: number, x0: number, x1: number, y0: number, y1: number) => y0 +
 const BIRTH_AT_GROWTH_MAX = lerp(SOL_GROWTH_MAX, SOL_TRANSITION, SOL_STABLE, MAX_BIRTH, MIN_BIRTH);
 const MORTALITY_AT_GROWTH_MAX = BIRTH_AT_GROWTH_MAX * GROWTH_MAX_MORTALITY_MULT;
 
-/** 달마다 출생률: SoL 10 까지 최대, 25 까지 최소로 내려간다. 문해력 100% 면 −10% */
-export function birthRateAt(sol: number, literacy = 0): number {
-  return lerp(sol, SOL_TRANSITION, SOL_STABLE, MAX_BIRTH, MIN_BIRTH) * (1 - 0.1 * clamp(literacy, 0, 1));
+/** 달마다 출생률: SoL 10 까지 최대, 25 까지 최소로 내려간다 */
+export function birthRateAt(sol: number): number {
+  return lerp(sol, SOL_TRANSITION, SOL_STABLE, MAX_BIRTH, MIN_BIRTH);
 }
 
 /** 달마다 사망률: SoL 0~5 굶주림 구간, 5~15 빠르게, 15~25 천천히 내려간다 */
@@ -368,7 +417,7 @@ function growthWith(p: Pop, sol0: number): number {
   const birth = 1 - 0.35 * mild - 0.55 * severe, mortality = 1 + 0.3 * mild + 0.7 * severe;
   // ⑦ 남는 식량 (TUNE.surplusGrowth): 더 먹은 비율 × surplusGrowth 를 해마다 증가율에 더한다 (끔이면 foodSurplus 가 없어 0)
   const extra = p.foodSurplus ? (TUNE.surplusGrowth * p.foodSurplus) / DAYS_PER_YEAR : 0;
-  return (birthRateAt(sol, p.literacy) * birth - mortalityAt(sol) * mortality) / DAYS_PER_MONTH + extra;
+  return (birthRateAt(sol) * birth - mortalityAt(sol) * mortality) / DAYS_PER_MONTH + extra;
 }
 
 /**

@@ -69,9 +69,9 @@ describe('저장/불러오기 왕복 (T4)', () => {
 
   it('migrateWorld 는 판 범위 밖 저장을 거부한다', () => {
     const s = JSON.parse(JSON.stringify(createWorld(1))) as { version: number };
-    expect(s.version).toBe(18);
+    expect(s.version).toBe(19);
     expect(migrateWorld({ ...s, version: 9 })).toBeNull();
-    expect(migrateWorld({ ...s, version: 19 })).toBeNull();
+    expect(migrateWorld({ ...s, version: 20 })).toBeNull();
     expect(migrateWorld(null)).toBeNull();
   });
 });
