@@ -129,6 +129,13 @@ export function fillHousehold(size: number, plan: HouseholdPlan, bought: number[
   };
 }
 
+/** 생활 충족률 0..1: 필수와 생활 칸을 기본가 값으로 합쳐 채운 비율 (이주) */
+export function comfortOf(life: HouseholdFill): number {
+  let got = 0;
+  for (const ids of [BASIC, LIVING]) for (const i of ids) got += life.cells[i] * CELLS[i].amount;
+  return got / (BASIC_VALUE + LIVING_VALUE);
+}
+
 /** 소작농이 수확에서 직접 쓰는 양: 필수의 식·의·주만 (GOOD_IDS 순서) */
 export function ownUse(size: number, out: number[]): number[] {
   const own = out.map(() => 0);

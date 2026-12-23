@@ -799,10 +799,10 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'migration', category: 'labour', title: t('이주', 'Migration'),
-    rule: t('이웃 지역의 매력도(기대 하루 소득 × 식량 충족)가 {0}를 넘으면 옮기기 시작하고 {1}에서 하루 {2}로 가장 빠르다. 일하는 pop은 그 {3} 속도다. 옮긴 사람은 실업으로 시작한다.', 'If a neighbour\'s attractiveness (expected daily income × food) exceeds {0}×, people start moving, fastest at {1}× with {2} a day. Employed pops move at {3}× that speed and arrive unemployed.'),
-    formula: 'expected income = Σ best vacancies ÷ job seekers (Harris–Todaro)',
+    rule: t('이웃 지역의 같은 직종이 1인당 자산과 생활 충족률(둘의 평균)에서 여기의 {0}를 넘으면 옮기기 시작하고 {1}에서 하루 {2}로 가장 빠르다. 일하는 pop은 그 {3} 속도다. 옮긴 사람은 실업으로 시작한다. 상급 귀족은 옮기지 않는다.', 'If the same class next door is better off by {0} in assets per person and living needs met (averaged), people start moving, fastest at {1} with {2} a day. Employed pops move at {3} that speed. Everyone arrives unemployed. High nobles never move.'),
+    formula: 'score = (assets there ÷ here + needs met there ÷ here) ÷ 2',
     params: [p('시작 배율', 'Start ratio', () => MIGRATE_START, 'x'), p('최대 배율', 'Full ratio', () => MIGRATE_FULL, 'x'), p('하루 최대', 'Max daily', () => MIGRATE_MAX, 'pct'), tune('employedMigrate', '재직자 속도', 'Employed speed', 'x')],
-    related: ['best-seat', 'food', 'tenant-income'], seenIn: ['pops', 'map'], source: ['labor.ts migrate'], design: ['3.5'],
+    related: ['best-seat', 'food'], seenIn: ['pops', 'map'], source: ['labor.ts migrate'], design: ['3.5'],
   },
 
   // ================================================================ 인구

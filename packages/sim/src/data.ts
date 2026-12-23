@@ -28,11 +28,10 @@ const cells = (n: number) => Math.round(n * LEVELS_PER_BLOCK);
  * - popMin: 이보다 작은 pop 은 지우고 소비하지 않는다 (pops.ts prunePops, market.ts), hireRoom: 빈자리가 이 인원 이하면 그날 뽑지 않는다 (labor.ts laborMarket)
  * - hireMin: 건물 하나가 하루에 뽑는 최소 인원 (labor.ts laborMarket, 자리 × HIRE_RATE 가 이보다 작을 때)
  * - shareMin: 소유 건물 1인 몫 추정에서 그 직종을 적어도 이만큼으로 센다 (economy.ts shareWage)
- * - seekMin: 이주 매력도에서 구직자를 적어도 이만큼으로 센다 (labor.ts migrate)
  * - unsuppliedQty: 대륙 공급·수요가 이 양보다 작으면 아무도 만들지 않는 상품으로 본다 (outlook.ts)
  * - baseCredit: 국채 기본 한도 (economy.ts creditLimit), mintBase: 주조 기본액 (finance.ts mintMoney), reserveBase: 회사 기본 준비금 (finance.ts reserveOf)
  */
-export const ABS_LIMITS = { popMin: 1e-3, hireRoom: 0.01, hireMin: 3, shareMin: 1, seekMin: 1, unsuppliedQty: 1, baseCredit: 300_000, mintBase: 1_000, reserveBase: 50_000 };
+export const ABS_LIMITS = { popMin: 1e-3, hireRoom: 0.01, hireMin: 3, shareMin: 1, unsuppliedQty: 1, baseCredit: 300_000, mintBase: 1_000, reserveBase: 50_000 };
 
 export const GOOD_IDS: GoodId[] = [
   'grain', 'fiber', 'timber', 'ore', 'fuel',

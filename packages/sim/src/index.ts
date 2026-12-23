@@ -16,7 +16,8 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}) {
 }
 export { postCap, postUsable, wealthDrivers } from './market';
 export { subsistenceWage, marketWageTargets } from './labor';
-export type { WageTarget } from './labor';
+export { MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, migrationScore } from './labor';
+export type { ClassLife, WageTarget } from './labor';
 export { officeLoad } from './production';
 export type { CreateWorldOptions } from './world';
 export { step, recordHistory, needSplit, birthRateAt, mortalityAt, growthAt, STARVATION_LINE } from './tick';

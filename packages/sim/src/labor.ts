@@ -1,10 +1,11 @@
 import {recordPopIncome} from './popIncome';
-import { ABS_LIMITS, BUILDING_BY_ID, CLASS_DEFS, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
+import { ABS_LIMITS, BUILDING_BY_ID, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
 import { borrow, disbanded, emptyJobs, emptyStats, isGovernment, isSubsistence, manorGentrySeats, offsetWages, paysDividend, paysShare, peasantSlots, shareWage, wagesAt } from './economy';
+import { comfortOf } from './household';
 import { tenantIncomePerWorker } from './market';
 import { findPop, getPop, movePeople, workforce } from './pops';
 import { clamp } from './rng';
-import { LOWER_JOBS, POP_CLASSES, SKILLS, WEALTH_MIN, isLowerJob, wealthOf } from './types';
+import { POP_CLASSES, SKILLS, WEALTH_MIN, isLowerJob, wealthOf } from './types';
 import type { Building, Company, MethodDef, Pop, PopClass, Region, Skill, World } from './types';
 
 // 노동시장: 사람은 자격이 되는 자리 중 1인당 소득이 가장 높은 곳으로 옮긴다 (조금 나은 정도로는 안 옮긴다).
@@ -622,115 +623,61 @@ export function kingdomWageMean(w: World, kingdomId: number, table: (r: Region) 
 
 // ---------------------------------------------------------------- 이주
 
-/** 이주가 시작되는 매력도 배율과 최대가 되는 배율, 하루 최대 이주 비율 */
+/** 이주가 시작되는 점수와 가장 빠른 점수, 하루 최대 이주 비율 */
 export const MIGRATE_START = 1.3;
 export const MIGRATE_FULL = 2;
 export const MIGRATE_MAX = 0.001;
 
+export interface ClassLife { size: number; /** 1인당 자산 (현금 + 지분 값) */ assets: number; /** 생활 충족률 0..1 (필수 + 생활) */ comfort: number }
+
+/** 지역·직종마다 1인당 평균 자산과 생활 충족률. 키 = 지역 id × 직종 수 + 직종 번호 */
+function classLives(w: World): Map<number, ClassLife> {
+  const nav = new Map<number, number>();
+  for (const b of w.buildings) if (b.nav !== undefined) nav.set(b.id, b.nav);
+  const out = new Map<number, ClassLife>();
+  for (const p of w.pops) {
+    if (!(p.size > 0)) continue;
+    const key = lifeKey(p.regionId, p.prof);
+    let v = out.get(key);
+    if (!v) out.set(key, (v = { size: 0, assets: 0, comfort: 0 }));
+    let assets = p.savings;
+    if (p.fund) for (let i = 0; i < p.fund.id.length; i++) assets += p.fund.u[i] * (nav.get(p.fund.id[i]) ?? 1);
+    v.size += p.size;
+    v.assets += assets;
+    v.comfort += (p.life ? comfortOf(p.life) : p.fulfillment) * p.size;
+  }
+  for (const v of out.values()) { v.assets /= v.size; v.comfort /= v.size; }
+  return out;
+}
+const lifeKey = (region: number, prof: PopClass) => region * POP_CLASSES.length + PROF_INDEX[prof];
+
+/** 이주 점수 = 자산 비율과 생활 충족률 비율의 평균. 비율마다 MIGRATE_FULL 까지만 센다 (여기가 0 이면 그 값) */
+export function migrationScore(here: ClassLife, there: ClassLife): number {
+  const ratio = (a: number, b: number) => (b <= 1e-9 ? 0 : a > 1e-9 ? Math.min(MIGRATE_FULL, b / a) : MIGRATE_FULL);
+  return (ratio(here.assets, there.assets) + ratio(here.comfort, there.comfort)) / 2;
+}
+
 /**
- * 이주: 이웃 지역 매력도가 여기보다 30% 넘게 높으면 조금씩 옮겨 간다 (모든 계급).
- * 실업 pop 은 이 지역 매력도와, 일하는 pop 은 지금 소득 × 식량 충족과 비교하고 TUNE.employedMigrate 배 속도로 옮긴다
- *
- * 이주 중에는 건물(고용·자리·임금)과 가격·지대가 바뀌지 않으므로 소작지 임금은 지역마다 한 번만 센다.
- * pop 은 바뀌므로 매력도는 처음 필요할 때 그때의 pop 으로 센다
+ * 이주 (2026-12-23 사용자, DECISIONS 7-73): 이웃 지역의 같은 직종이 여기보다 잘살면 조금씩 옮겨 간다. 일자리는 보지 않는다.
+ * 같은 직종이 없는 지역은 비교할 값이 없어 가지 않는다. 상급 귀족은 옮기지 않고, 일하는 pop 은 TUNE.employedMigrate 배 속도다
  */
 export function migrate(w: World) {
-  const regions = new Map<number, Region>();
-  for (const r of w.regions) if (!regions.has(r.id)) regions.set(r.id, r);
-  const region = (id: number): Region => {
-    const r = regions.get(id);
-    if (!r) throw new Error(`unknown region ${id}`);
-    return r;
-  };
-  const comp = companyMap(w);
-  const byId = buildingMap(w);
-  const localOf = groupBuildings(w, (b) => b.regionId);
-  /** 건물 주인이 그 자리에 주는 임금 (왕실 정부 건물은 국영 임금) */
-  const seatPay = (b: Building, s: Skill): number => { const c = comp.get(b.companyId); return c ? wagesAt(c, b.typeId, w, b.regionId)[s] : 0; };
-  const regionPops = new RegionPops(w);
-  const subWage = new Map<number, number>();
-  const subsistence = (r: Region): number => {
-    let v = subWage.get(r.id);
-    if (v === undefined) { v = subsistenceWage(w, r); subWage.set(r.id, v); }
-    return v;
-  };
-
-  /**
-   * 지역 매력도: 그 직종 실업자 한 사람이 이 지역에서 기대할 수 있는 하루 소득 × 식량 충족률.
-   * 빈자리를 임금이 높은 순으로 그 지역 실업자(하층은 소작농 + 노동자, 그 밖은 같은 직종)에게 나눠 준 1인당 소득이다.
-   * 실업자가 빈자리보다 많으면 자리를 못 얻는 사람은 0으로 센다. 실업자가 없으면 가장 좋은 빈자리 임금이다.
-   * 빈자리: 하층은 노동자·농부 자리와 소작지 여유, 그 밖은 그 직종 자리. 실제로 뽑을 수 있는 자리만 센다 (fillable, 채용과 같은 규칙).
-   */
-  const attraction = (r: Region, prof: PopClass): number => {
-    const lower = prof === 'peasant' || isLowerJob(prof);
-    const kinds: Skill[] = lower ? LOWER_JOBS : [prof as Skill];
-    const open: { wage: number; n: number }[] = [];
-    for (const b of localOf.get(r.id) ?? NO_BUILDINGS) {
-      if (isSubsistence(b.typeId)) {
-        const n = lower ? peasantSlots(b) - (b.tenants ?? 0) : 0;
-        if (n > 0) open.push({ wage: subsistence(r), n });
-        continue;
+  const lives = classLives(w);
+  const regions = new Map(w.regions.map((r) => [r.id, r]));
+  const goal = new Map<number, { region: number; share: number } | null>();
+  for (const p of w.pops.filter((x) => x.size > 0 && x.prof !== 'aristocrat')) {
+    const key = lifeKey(p.regionId, p.prof);
+    let to = goal.get(key);
+    if (to === undefined) {
+      const here = lives.get(key)!;
+      let best = 0, bestScore = 0;
+      for (const nb of regions.get(p.regionId)!.neighbors) {
+        const there = lives.get(lifeKey(nb, p.prof)), score = there ? migrationScore(here, there) : 0;
+        if (score > bestScore) { best = nb; bestScore = score; }
       }
-      const m = methodOf(b);
-      for (const s of kinds) {
-        const jobs = slotsWith(b, m, s);
-        const n = fillableWith(b, m, s, jobs) - b.employed[s];
-        if (n > 0) open.push({ wage: paysShare(b, s) ? dividendWage(b, s) : seatPay(b, s), n });
-      }
+      const share = MIGRATE_MAX * clamp((bestScore - MIGRATE_START) / (MIGRATE_FULL - MIGRATE_START), 0, 1);
+      goal.set(key, (to = share > 0 ? { region: best, share } : null));
     }
-    regionPops.catchUp();
-    let food = 0, size = 0, seekers = 0;
-    for (const p of regionPops.of(r.id)) {
-      food += p.food * p.size; size += p.size;
-      if (p.work === 0 && (lower ? p.prof === 'peasant' || isLowerJob(p.prof) : p.prof === prof)) seekers += workforce(p);
-    }
-    open.sort((a, b) => b.wage - a.wage);
-    const want = Math.max(ABS_LIMITS.seekMin, seekers);
-    let left = want, income = 0;
-    for (const o of open) {
-      if (left <= 0) break;
-      const t = Math.min(left, o.n);
-      income += t * o.wage;
-      left -= t;
-    }
-    return (income / want) * (size > 0 ? food / size : 1);
-  };
-
-  const cache = new Map<number, number>();
-  const attr = (r: Region, prof: PopClass) => {
-    // 소작농·노동자·농부는 같은 빈자리를 두고 다투므로 매력도가 같다
-    const k = r.id * POP_CLASSES.length + PROF_INDEX[prof === 'peasant' || isLowerJob(prof) ? 'unskilled' : prof];
-    let v = cache.get(k);
-    if (v === undefined) { v = attraction(r, prof); cache.set(k, v); }
-    return v;
-  };
-
-  /** 일하는 pop 이 지금 자리에서 받는 1인당 하루 소득 (소작지는 수확 가치, 소유 자리는 배당 추정) */
-  const seatWage = (r: Region, p: Pop, b: Building | undefined): number => {
-    if (!b) return 0;
-    if (isSubsistence(b.typeId)) return subsistence(r);
-    const s = p.prof as Skill;
-    return paysShare(b, s) ? dividendWage(b, s) : seatPay(b, s);
-  };
-
-  const foodOf = new Map<number, number>();
-  const people = new Map<number, number>();
-  for (const p of w.pops) { foodOf.set(p.regionId, (foodOf.get(p.regionId) ?? 0) + p.food * p.size); people.set(p.regionId, (people.get(p.regionId) ?? 0) + p.size); }
-  const movers = w.pops.filter((p) => p.size > 0 && (p.work === 0 || CLASS_DEFS[p.prof].stratum !== 'upper'));
-  for (const p of movers) {
-    const r = region(p.regionId);
-    const wf = workforce(p);
-    const food = (foodOf.get(r.id) ?? 0) / Math.max(1, people.get(r.id) ?? 0);
-    const here = p.work === 0 ? attr(r, p.prof) : seatWage(r, p, byId.get(p.work)) * food;
-    let best: Region | null = null, bestA = 0;
-    for (const nb of r.neighbors) {
-      const a = attr(region(nb), p.prof);
-      if (a > bestA) { best = region(nb); bestA = a; }
-    }
-    if (!best || bestA <= 0) continue;
-    const ratio = here > 1e-9 ? bestA / here : MIGRATE_FULL;
-    const share = MIGRATE_MAX * clamp((ratio - MIGRATE_START) / (MIGRATE_FULL - MIGRATE_START), 0, 1) * (p.work === 0 ? 1 : TUNE.employedMigrate);
-    if (share <= 0) continue;
-    movePeople(w, p, getPop(w, best.id, p.prof, 0), wf * share);
+    if (to) movePeople(w, p, getPop(w, to.region, p.prof, 0), workforce(p) * to.share * (p.work === 0 ? 1 : TUNE.employedMigrate));
   }
 }
