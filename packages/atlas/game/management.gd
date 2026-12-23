@@ -853,8 +853,8 @@ func toggle_law(key: String):
 		if not fields.has("options_"+id): continue
 		fields["options_"+id].visible = expanded_law == id
 		fields["law_"+id].set_pressed_no_signal(expanded_law == id)
-	if fields.has("allocation"):
-		fields.allocation.set_expanded(expanded_law == "allocation")
+	for id in ["allocation","priceBand"]:
+		if fields.has(id): fields[id].set_expanded(expanded_law == id)
 
 func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
 	var text: String = tr(LAW_EFFECTS[opt.id])
@@ -960,7 +960,7 @@ func send_import(reset_rule: bool):
 	order({"type":"setImportRule","good":import_good,"origin":import_origin,"rule":rule})
 
 func laws():
-	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("imports")]
+	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("priceBand"),data.get("imports")]
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		states.append([policy.current,policy.get("pending")])
@@ -977,13 +977,14 @@ func laws():
 		fields.asset_bar = Art.meter(Art.GOLD)
 		body.add_child(fields.asset_bar)
 		if data.has("imports"): import_form()
-		if data.has("allocation"):
-			var allocation := preload("res://allocation_law.gd").new()
-			fields.allocation = allocation
-			body.add_child(allocation)
-			allocation.toggled.connect(toggle_law.bind("allocation"))
-			allocation.requested.connect(order)
-			allocation.configure(data.allocation,data.lawDays,expanded_law == "allocation")
+		for id in ["allocation","priceBand"]:
+			if not data.has(id): continue
+			var law := preload("res://allocation_law.gd").new()
+			fields[id] = law
+			body.add_child(law)
+			law.toggled.connect(toggle_law.bind(id))
+			law.requested.connect(order)
+			law.configure(data[id],data.lawDays,expanded_law == id,id)
 		for key in LAW_TYPES:
 			var policy: Dictionary = data[key]
 			var pending = policy.get("pending")
@@ -1020,7 +1021,8 @@ func laws():
 					b.disabled = active or (current and not pending) or not opt.eligible
 	fields.ratio.text = tr("금융가 자산 비율 %.1f%%") % (data.financeRatio*100)
 	fields.asset_bar.value = data.financeRatio*100
-	if fields.has("allocation"): fields.allocation.update_days(data.tick)
+	for id in ["allocation","priceBand"]:
+		if fields.has(id): fields[id].update_days(data.tick)
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		if policy.has("pending"):

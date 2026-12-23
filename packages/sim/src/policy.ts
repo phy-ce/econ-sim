@@ -191,11 +191,17 @@ export function updateLaws(w: World) {
     }
     if (ch.allocation && w.tick >= ch.allocation.endTick) {
       k.allocationLaw = ch.allocation.to;
-      const { share, spread } = k.allocationLaw;
+      const { share } = k.allocationLaw;
       delete ch.allocation;
-      logEvent(w, k.governmentId, `${k.name} 생필품 배분법 시행 · 가계 우선 ${share}% · 가격 범위 ±${spread}%`,
-        { topic: 'lawChanged', en: `${k.nameEn} distribution law enacted · Household reserve ${share}% · Price band ±${spread}%` });
+      logEvent(w, k.governmentId, `${k.name} 생필품 배분법 시행 · 가계 먼저 ${share}%`,
+        { topic: 'lawChanged', en: `${k.nameEn} distribution law enacted · Households first ${share}%` });
     }
-    if (!ch.tax && !ch.invest && !ch.welfare && !ch.allocation) delete k.lawChange;
+    if (ch.priceBand && w.tick >= ch.priceBand.endTick) {
+      const band = k.priceBand = ch.priceBand.to;
+      delete ch.priceBand;
+      logEvent(w, k.governmentId, `${k.name} 가격 변동폭법 시행 · 하루 ±${band}%`,
+        { topic: 'lawChanged', en: `${k.nameEn} price band law enacted · ±${band}% a day` });
+    }
+    if (!ch.tax && !ch.invest && !ch.welfare && !ch.allocation && !ch.priceBand) delete k.lawChange;
   }
 }

@@ -240,6 +240,8 @@ export interface Pop {
   food: number;
   /** ⑦ 남는 식량 (TUNE.grainSurplusCap > 0): 직전 틱 필요 밖으로 더 사 먹은 곡물 ÷ 식량 필요를 곡물로 채울 양 (0~grainSurplusCap). 끔이면 생기지 않는다 */
   foodSurplus?: number;
+  /** 어제 주문 중 못 산 비율 (0..1). 다음 주문가를 그만큼 올려 부른다 */
+  missed?: GoodBag;
   /** 직전 틱 생활수준 */
   sol: number;
   /** 직전 틱 인구 증감률 (연 %) */
@@ -308,6 +310,8 @@ export interface Building {
   stock: GoodBag;
   /** 어제 만든 산출물. 오늘 시장에 내놓고, 못 판 것은 사라진다 (재고 없음) */
   outStock: GoodBag;
+  /** 어제 주문 중 못 산 비율 (0..1). 다음 주문가를 그만큼 올려 부른다 */
+  missed?: GoodBag;
   unpaid: boolean;
   last: BuildingStats;
   profitEma: number;
@@ -494,6 +498,8 @@ export interface MarketGood {
   recentFlows?: FlowSample[];
   price: number;
   auction?: { reference: number; price: number; reserved: number; household: number };
+  /** 어제 내놓은 것 중 팔리지 않은 비율 (0..1). 다 산 구매자가 이만큼 내려 부른다 */
+  unsold?: number;
   /** 지역 생산자들의 팔리지 않은 재고 합 */
   inventory: number;
   /** 오늘 구매 주문량, 판매 제안량 */
@@ -513,6 +519,8 @@ export interface MarketGood {
 }
 
 export interface Region {
+  /** 무역회사·운송 주문이 어제 못 산 비율 (주문 이름별) */
+  missed?: Record<string, number>;
   tradePlan?: { day: number; started: number; quantities: Record<string, number> };
   traits?: {name:string; nameEn:string; types:string[]; percent:number}[];
   perks?: Record<string,number>;
@@ -588,8 +596,9 @@ export interface Kingdom {
   /** 투자법: 금융가 지분을 살 수 있는 계층 (INVEST_CLASSES). 시작 'nobles' */
   investLaw: InvestLaw;
   /** 바뀌는 중인 법 (TUNE.lawDays 일 뒤에 바뀐다. 그동안은 지금 법) */
-  lawChange?: { tax?: LawChange<TaxLaw>; invest?: LawChange<InvestLaw>; welfare?: LawChange<WelfareLaw>; allocation?: LawChange<AllocationLaw> };
+  lawChange?: { tax?: LawChange<TaxLaw>; invest?: LawChange<InvestLaw>; welfare?: LawChange<WelfareLaw>; allocation?: LawChange<AllocationLaw>; priceBand?: LawChange<number> };
   allocationLaw?: AllocationLaw;
+  priceBand?: number;
   /** 마지막으로 세법을 바꾼 틱 */
   lawTick?: number;
   /** 법 바꾸기가 끝날 때 조건이 안 맞아 실패한 마지막 틱 (AI는 LAW_COOLDOWN 동안 다시 시작하지 않는다) */
@@ -658,13 +667,12 @@ export const INVEST_LAWS: InvestLaw[] = ['nobles', 'upper', 'middle', 'lower'];
 /** 복지법: 없음 → 구빈법(소작농·실업자) → 임금 보조(임금 일자리) → 보편 보장(귀족을 뺀 모두) */
 export type WelfareLaw = 'none' | 'poor' | 'wage' | 'universal';
 export interface AllocationLaw {
-  mode: 'auction' | 'quota' | 'priority';
-  /** Percent of actual offers reserved for household needs. */
+  /** Percent of the day's offers put to a households-only round first. */
   share: number;
-  /** Maximum movement above or below the opening price, in percent. */
-  spread: number;
 }
-export const DEFAULT_ALLOCATION: AllocationLaw = { mode: 'quota', share: 50, spread: 10 };
+export const DEFAULT_ALLOCATION: AllocationLaw = { share: 50 };
+/** 가격 변동폭법: 주문가가 어제 시장 가격에서 하루에 오르내릴 수 있는 폭 (%) */
+export const DEFAULT_PRICE_BAND = 10;
 export const WELFARE_LAWS: WelfareLaw[] = ['none', 'poor', 'wage', 'universal'];
 export interface LawChange<L> { to: L; startTick: number; endTick: number }
 /** 정책 손잡이: 세금 수준, 국영 임금 수준, 복지 수준 (각각 1~5단계). 연구는 돈이 들지 않는다 (문해력으로 정한다) */
@@ -818,6 +826,7 @@ export type Command =
   | { type: 'setWelfareLaw'; law: WelfareLaw }
   | { type: 'setImportRule'; good: GoodId; origin: number; rule: {percent:number;blocked:boolean} | null }
   | { type: 'setAllocationLaw'; law: AllocationLaw }
+  | { type: 'setPriceBand'; band: number }
   /** 정책 단계: 세금 수준, 국영 임금 수준, 복지 수준 (1~5) */
   | { type: 'setBudget'; item: BudgetItem; value: number }
   /** 왕실 건물 민영화 켜기·끄기: 켜 두면 저택·금융가가 매주 1레벨씩 사 갈 수 있다 */

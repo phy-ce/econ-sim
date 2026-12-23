@@ -412,7 +412,7 @@ func show_quote(value: Dictionary):
 	var text := tr("현재 시장가")
 	if value.get("auction") != null:
 		var result: Dictionary = value.auction
-		text = tr("기준가 ƒ%.2f → 낙찰가 ƒ%.2f\n가계 우선 배분 %s  ·  가계 낙찰 합계 %s") % [result.reference,result.price,UI.number(result.reserved),UI.number(result.household)]
+		text = tr("어제 ƒ%.2f → 오늘 평균 체결가 ƒ%.2f\n가계 먼저 입찰 %s  ·  가계 구매 합계 %s") % [result.reference,result.price,UI.number(result.reserved),UI.number(result.household)]
 	Art.hint(price,price.text,text)
 	volume.text = tr("공급 ") + UI.number(value.supply)
 	demand.text = tr("수요 ") + UI.number(value.demand)

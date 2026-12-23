@@ -1,3 +1,4 @@
+import { splitOldLaw } from './allocation';
 import { GOOD_IDS, TECH_BY_ID, TECH_COST, lockedGoodsFor } from './data';
 import { newMarketGood } from './world';
 import { writePool } from './round';
@@ -31,6 +32,7 @@ export function migrateWorld(input: unknown): World | null {
     if (facility.typeId === 'textile' && facility.methodId?.startsWith('textile_tailor')) facility.typeId = 'tailor';
     if (facility.typeId === 'furniture' && facility.methodId?.startsWith('furniture_luxury')) facility.typeId = 'cabinet';
   }
+  for (const k of w.kingdoms ?? []) splitOldLaw(k);
   if (w.version === 10) {
     // 10판: 금융가 지분이 건물 id → 지분 수 객체였다 (정수 키는 오름차순으로 나온다)
     for (const p of w.pops) {

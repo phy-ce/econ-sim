@@ -615,7 +615,7 @@ const EN := {
 	"서해양 시장":"Western Ocean Market",
 	"동해양 시장":"Eastern Ocean Market",
 	"현재 시장가":"Current market price",
-	"기준가 ƒ%.2f → 낙찰가 ƒ%.2f\n가계 우선 배분 %s  ·  가계 낙찰 합계 %s":"Opening ƒ%.2f → Clearing ƒ%.2f\nReserved %s  ·  Household purchases %s",
+	"어제 ƒ%.2f → 오늘 평균 체결가 ƒ%.2f\n가계 먼저 입찰 %s  ·  가계 구매 합계 %s":"Yesterday ƒ%.2f → Average paid ƒ%.2f\nHousehold round %s  ·  Household purchases %s",
 	"연구 선택 필요  ·  시간 정지\n기술을 고르고 ‘연구 시작’을 누르세요.":"Research required  ·  Paused\nChoose a technology and press Start research.",
 	"직통 교역로  ·  항구 적합지":"Direct routes  ·  Suitable harbor",
 	" · 육로":" · Land",

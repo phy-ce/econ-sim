@@ -1,13 +1,19 @@
-import { DEFAULT_ALLOCATION, POP_CLASSES } from './types';
-import type { AllocationLaw, PopClass } from './types';
+import { DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND, POP_CLASSES } from './types';
+import type { AllocationLaw, Kingdom, PopClass } from './types';
 
-export function validAllocation(law: AllocationLaw): boolean {
-  return !!law && Number.isInteger(law.spread) && law.spread >= 0 && law.spread <= 50 &&
-    Number.isInteger(law.share) && (
-      (law.mode === 'auction' && law.share === 0) ||
-      (law.mode === 'quota' && law.share > 0 && law.share < 100) ||
-      (law.mode === 'priority' && law.share === 100)
-    );
+export const PRICE_BAND_MAX = 50;
+export const validAllocation = (law: AllocationLaw): boolean => !!law && Number.isInteger(law.share) && law.share >= 0 && law.share <= 100;
+export const validBand = (band: number): boolean => Number.isInteger(band) && band >= 0 && band <= PRICE_BAND_MAX;
+
+/** Older saves kept the price band inside the distribution law. */
+export function splitOldLaw(k: Kingdom) {
+  const split = (law: AllocationLaw & { mode?: string; spread?: number }) => {
+    const { spread } = law;
+    delete law.mode; delete law.spread;
+    return spread;
+  };
+  if (k.allocationLaw) k.priceBand ??= split(k.allocationLaw) ?? DEFAULT_PRICE_BAND;
+  if (k.lawChange?.allocation) split(k.lawChange.allocation.to);
 }
 
 // Approval points at full priority. A half reserve is politically neutral.
@@ -27,46 +33,54 @@ export function allocationApproval(members: Partial<Record<PopClass, number>>, l
 
 export interface Bid {
   qty: number;
-  /** Maximum unit price covered by the buyer's uncommitted budget. */
-  limit: number;
+  /** Unit price this buyer offers, and pays for whatever it wins. */
+  price: number;
   household: boolean;
+  /** Extra purchases beyond need: served only after every ordinary order. */
+  extra?: boolean;
   filled: number;
 }
 
-/** One region, one good. All winners pay the lowest accepted bid. */
-export function clearAuction(bids: Bid[], offered: number, reference: number, law: AllocationLaw, floor: number, ceiling: number) {
-  let needed = 0, total = 0;
-  const upper = Math.min(ceiling, reference * (1 + law.spread / 100));
-  const lower = Math.max(floor, reference * (1 - law.spread / 100));
-  for (const b of bids) {
-    total += b.qty;
-    if (b.household) needed += b.qty;
-  }
-  const reserved = Math.min(needed, offered * law.share / 100);
-  // If all demand can clear, buyers discount their bids by the unsold fraction.
-  const ask = offered >= total ? reference - (reference - lower) * (1 - total / offered) : upper;
-  let price = upper, remaining = Math.min(offered, total) - reserved;
-  for (const b of bids) {
-    b.limit = Math.min(b.limit, ask);
-    b.filled = b.household && needed ? b.qty * (reserved / needed) : 0;
-    if (b.filled > 0) price = Math.min(price, b.limit);
-  }
-  bids.sort((a, b) => b.limit - a.limit);
-  for (let i = 0; i < bids.length && remaining > 1e-10;) {
-    let j = i, quantity = 0;
-    while (j < bids.length && bids[j].limit === bids[i].limit) {
-      quantity += bids[j].qty - bids[j].filled;
-      j++;
-    }
-    if (quantity > 0) {
-      const fraction = Math.min(1, remaining / quantity);
-      for (let k = i; k < j; k++) bids[k].filled += (bids[k].qty - bids[k].filled) * fraction;
-      remaining -= Math.min(remaining, quantity);
-      price = Math.min(price, bids[i].limit);
+/**
+ * Next bid relative to yesterday's market price: raise by the share you missed,
+ * or, having bought everything, lower by the share sellers were left with.
+ */
+export function bidFactor(missed: number, unsold: number, band: number): number {
+  return 1 + (band / 100) * (missed > 0 ? missed : -unsold);
+}
+
+/** Highest price first. Equal prices share in proportion to what they still want. */
+function award(bids: Bid[], amount: number): number {
+  let left = amount;
+  for (let i = 0; i < bids.length && left > 1e-10;) {
+    let j = i, want = 0;
+    while (j < bids.length && bids[j].price === bids[i].price) { want += bids[j].qty - bids[j].filled; j++; }
+    if (want > 0) {
+      const fraction = Math.min(1, left / want);
+      for (let k = i; k < j; k++) bids[k].filled = fraction === 1 ? bids[k].qty : bids[k].filled + (bids[k].qty - bids[k].filled) * fraction;
+      left = Math.max(0, left - want);
     }
     i = j;
   }
-  let household = 0;
-  for (const b of bids) if (b.household) household += b.filled;
-  return { reference, price, reserved, household };
+  return amount - left;
+}
+
+/**
+ * One region, one good. Round 1: households only, up to the legal share of the offers.
+ * Round 2: everyone, including households still short, for all that remains.
+ * Winners pay their own bid. The market price is the average paid.
+ */
+export function clearAuction(bids: Bid[], offered: number, share: number) {
+  bids.sort((a, b) => b.price - a.price);
+  const reserved = award(bids.filter((b) => b.household && !b.extra), (offered * share) / 100);
+  const second = award(bids.filter((b) => !b.extra), offered - reserved);
+  if (offered - reserved - second > 1e-10) award(bids.filter((b) => b.extra), offered - reserved - second);
+  let sold = 0, paid = 0, household = 0, want = 0, asked = 0;
+  for (const b of bids) {
+    sold += b.filled; paid += b.filled * b.price;
+    want += b.qty; asked += b.qty * b.price;
+    if (b.household) household += b.filled;
+  }
+  // Without a sale the average bid still tells sellers what the good is worth.
+  return { price: sold > 0 ? paid / sold : want > 0 ? asked / want : 0, sold, paid, reserved, household };
 }

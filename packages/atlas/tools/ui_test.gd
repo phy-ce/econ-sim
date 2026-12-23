@@ -678,7 +678,23 @@ func run():
 		{"id":"poll","threshold":0.35,"eligible":false,"reactions":[{"name":"농민","points":5}]}]},
 		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
 	policies.imports = {"partners":[{"id":2,"name":"벨로니아"}],"goods":[{"id":"grain","name":"곡물","rate":0.1,"custom":false,"blocked":false,"partners":{}}]}
+	policies.allocation = {"current":50,"classes":[{"name":"농민","points":2.0}]}
+	policies.priceBand = {"current":10,"pending":{"to":20,"startTick":0,"endTick":180}}
+	policies.tick = 30
 	office.update("laws",policies)
+	office.fields.allocation.header.pressed.emit()
+	check(office.fields.allocation.form.visible and not office.fields.priceBand.form.visible,"separate allocation and price band drawers")
+	office.fields.allocation.slider.value = 40
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	office.fields.allocation.submit.pressed.emit()
+	var share_order = JSON.parse_string(sent.pop_back()[1])
+	check(share_order.type=="setAllocationLaw" and share_order.law.share==40,"allocation order "+str(share_order))
+	check(office.fields.priceBand.pending.visible and office.fields.priceBand.pending.text.contains("150"),"price band pending days")
+	office.fields.priceBand.slider.value = 5
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	office.fields.priceBand.submit.pressed.emit()
+	var band_order = JSON.parse_string(sent.pop_back()[1])
+	check(band_order.type=="setPriceBand" and band_order.band==5,"price band order "+str(band_order))
 	office.fields.trade_header.pressed.emit()
 	office.fields.partners.select(1)
 	office.read_import()

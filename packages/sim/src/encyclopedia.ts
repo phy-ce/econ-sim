@@ -48,7 +48,8 @@ import { MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT } from './commands
 import { START_CASH, START_FIRM_CASH, START_OFFICE_LEVELS, START_SCHOOL_LEVELS, START_TECHS, START_TRADE_LEVELS, createWorld } from './world';
 import { warmUp } from './tick';
 import { regionNameEn } from './i18n';
-import { BUDGET_STEPS, POP_CLASSES, SKILLS, educationOf, literacyOf, wealthOf } from './types';
+import { bidFactor, clearAuction } from './allocation';
+import { BUDGET_STEPS, DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, educationOf, literacyOf, wealthOf } from './types';
 import type { Building, Company, GoodId, Kingdom, PopClass, Region, Skill, World } from './types';
 
 // ---------------------------------------------------------------- 타입
@@ -327,6 +328,23 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       },
     },
     related: ['price-formula', 'trade', 'day-order', 'surplus-food'], seenIn: ['market', 'resource'], source: ['market.ts clearMarkets'], design: ['6'],
+  },
+  {
+    id: 'bidding', category: 'market', title: t('입찰과 가격 변동폭', 'Bidding and the price band'),
+    rule: t('생필품 배분법이 있는 왕국은 하루 두 번 입찰한다. 먼저 가계끼리 물건의 {0}까지, 그다음 모두가 남은 물건을 비싸게 부른 순서로 산다. 산 쪽은 부른 값을 내고, 그 평균이 시장 가격이며 판 쪽이 받는 값이다. 어제 못 산 비율만큼 올려 부르고, 다 샀으면 시장에 남은 비율만큼 내려 부른다. 하루 폭은 가격 변동폭법(±{1})이다.', 'Kingdoms with a distribution law hold two rounds a day. Households bid among themselves for up to {0} of the goods, then everyone bids for the rest, highest price first. Winners pay their bid; the average is the market price and what sellers receive. Buyers bid higher by the share they missed yesterday, or lower by the share left unsold if they got everything, within the price band law (±{1}).'),
+    formula: 'bid = price × (1 + band × missed)  or  price × (1 − band × unsold)',
+    params: [p('기본 배분율', 'Default household share', () => DEFAULT_ALLOCATION.share / 100, 'pct'), p('기본 변동폭', 'Default price band', () => DEFAULT_PRICE_BAND / 100, 'pct')],
+    example: () => {
+      const home = { qty: 60, price: 2 * bidFactor(0.5, 0, DEFAULT_PRICE_BAND), household: true, filled: 0 };
+      const mill = { qty: 60, price: 2, household: false, filled: 0 };
+      const result = clearAuction([home, mill], 100, DEFAULT_ALLOCATION.share);
+      return {
+        inputs: [row('공급', 'Supply', 100, 'good'), row('어제 가격', 'Yesterday price', 2, 'florin'), row('가계가 어제 못 산 비율', 'Household miss yesterday', 0.5, 'pct')],
+        steps: [row('가계 주문가', 'Household bid', r2(home.price), 'florin'), row('가계 구매', 'Households buy', home.filled, 'good'), row('공장 구매', 'Factory buys', mill.filled, 'good')],
+        result: [row('오늘 가격', 'Price today', r2(result.price), 'florin')],
+      };
+    },
+    related: ['clearing', 'price-formula', 'surplus-food'], seenIn: ['market'], source: ['allocation.ts clearAuction', 'market.ts askPrice'], design: ['6'],
   },
   {
     id: 'price-formula', category: 'market', title: t('가격 공식', 'Price formula'),

@@ -12,7 +12,7 @@ import {trends} from './trends.mjs'
 import {ownershipPeople,ownerUnitStats,usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
 import {CLASS_DEFS} from '../../sim/src/index.ts'
 import {ALLOCATION_SUPPORT} from '../../sim/src/allocation.ts'
-import {DEFAULT_ALLOCATION} from '../../sim/src/types.ts'
+import {DEFAULT_ALLOCATION,DEFAULT_PRICE_BAND} from '../../sim/src/types.ts'
 
 function ownershipGroups(w,b){
   const groups=new Map()
@@ -192,13 +192,15 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
         }
       }
       const k=w.kingdoms.find(k=>k.id===me.kingdomId)
-      const allocation={current:k.allocationLaw??DEFAULT_ALLOCATION,pending:k.lawChange?.allocation,
+      const pending=(change,to)=>change&&{...change,to}
+      const allocation={current:(k.allocationLaw??DEFAULT_ALLOCATION).share,pending:pending(k.lawChange?.allocation,k.lawChange?.allocation?.to.share),
         classes:Object.entries(ALLOCATION_SUPPORT).map(([id,points])=>({name:CLASS_DEFS[id].name,points}))}
       const imports={defaultRate:DEFAULT_TARIFF,partners:w.kingdoms.filter(o=>o.id!==k.id).map(o=>({id:o.id,name:o.name})),
         goods:Object.values(GOODS).filter(g=>!g.perishable).map(g=>({id:g.id,name:g.name,
           rate:k.tariff[g.id]??DEFAULT_TARIFF,blocked:!!k.importBans?.[g.id],custom:k.tariff[g.id]!=null,
           partners:Object.fromEntries(Object.entries(k.partnerImports??{}).filter(([,r])=>r[g.id]).map(([id,r])=>[id,r[g.id]]))}))}
-      return {...laws,imports,allocation,tick:w.tick,lawDays:TUNE.lawDays}
+      const priceBand={current:k.priceBand??DEFAULT_PRICE_BAND,pending:k.lawChange?.priceBand}
+      return {...laws,imports,allocation,priceBand,tick:w.tick,lawDays:TUNE.lawDays}
     }
     case 'news': {
       if(news.companyId!=null){

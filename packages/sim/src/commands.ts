@@ -4,9 +4,9 @@ import { applyStateWages, chooseFunders } from './finance';
 import { kingdomById, toTreasury } from './kingdoms';
 import { buildingNameEn, landNameEn, regionNameEn, techNameEn } from './i18n';
 import { round2 } from './rng';
-import { validAllocation } from './allocation';
+import { validAllocation, validBand } from './allocation';
 import { GOODS, GOOD_IDS, buildingTier } from './data';
-import { DEFAULT_ALLOCATION } from './types';
+import { DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND } from './types';
 import { writePool } from './round';
 import { BUDGET_ITEMS, BUDGET_STEPS, INVEST_LAWS, TAX_LAWS, WELFARE_LAWS } from './types';
 import { lawSteer, lawUnlocked, startLawChange } from './policy';
@@ -348,17 +348,29 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     case 'setAllocationLaw': {
       const k = w.kingdoms.find((x) => x.governmentId === actor);
       if (!k) return fail('왕실만 배분법을 정할 수 있습니다.', 'Only the Crown can set distribution law.');
-      if (!validAllocation(cmd.law)) return fail('배분율 또는 가격 범위가 잘못되었습니다.', 'Invalid reserve or price band.');
-      const { mode, share, spread } = cmd.law;
+      if (!validAllocation(cmd.law)) return fail('배분율이 잘못되었습니다.', 'Invalid household share.');
+      const { share } = cmd.law;
       const current = k.allocationLaw ?? DEFAULT_ALLOCATION;
-      if (mode === current.mode && share === current.share && spread === current.spread) {
+      if (share === current.share) {
         if (k.lawChange) {
           delete k.lawChange.allocation;
           if (!Object.keys(k.lawChange).length) delete k.lawChange;
         }
       } else {
-        (k.lawChange ??= {}).allocation = { to: { mode, share, spread }, startTick: w.tick, endTick: w.tick + TUNE.lawDays };
+        (k.lawChange ??= {}).allocation = { to: { share }, startTick: w.tick, endTick: w.tick + TUNE.lawDays };
       }
+      return null;
+    }
+    case 'setPriceBand': {
+      const k = w.kingdoms.find((x) => x.governmentId === actor);
+      if (!k) return fail('왕실만 가격 변동폭법을 정할 수 있습니다.', 'Only the Crown can set the price band.');
+      if (!validBand(cmd.band)) return fail('가격 변동폭이 잘못되었습니다.', 'Invalid price band.');
+      if (cmd.band === (k.priceBand ?? DEFAULT_PRICE_BAND)) {
+        if (k.lawChange) {
+          delete k.lawChange.priceBand;
+          if (!Object.keys(k.lawChange).length) delete k.lawChange;
+        }
+      } else (k.lawChange ??= {}).priceBand = { to: cmd.band, startTick: w.tick, endTick: w.tick + TUNE.lawDays };
       return null;
     }
     case 'setWelfareLaw': {

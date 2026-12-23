@@ -7,8 +7,8 @@ import { addFund, findPop, payPops, payProf, workforce } from './pops';
 import { officeLoad } from './production';
 import { clamp } from './rng';
 import { ipow } from './rng/ipow';
-import { clearAuction, type Bid } from './allocation';
-import { POP_CLASSES, SKILLS, WEALTH_MAX, WEALTH_MIN, crewOf, wealthOf } from './types';
+import { bidFactor, clearAuction, type Bid } from './allocation';
+import { DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, WEALTH_MAX, WEALTH_MIN, crewOf, wealthOf } from './types';
 import type { Building, Company, GoodBag, GoodId, MarketGood, NeedDef, NeedId, Pop, Region, SalvageLot, Shipment, World } from './types';
 
 // 시장 (지역마다 하나): 그날 나온 구매 주문과 판매 제안을 한 가격으로 체결한다.
@@ -20,7 +20,6 @@ type Payer = { kind: 'company'; c: Company } | { kind: 'posts'; posts: Building[
 
 interface Order {
   freight?: 'transport' | 'sea_transport';
-  bidFactor?: number;
   bid?: Bid;
   src: string;
   regionId: number;
@@ -28,6 +27,10 @@ interface Order {
   qty: number;
   payer: Payer;
   fill?: (q: number, cost: number) => void;
+  /** 부르는 값 (입찰 시장에서만. 없으면 어제 시장 가격) */
+  price?: number;
+  /** 못 산 비율을 적어 둔다 (다음 주문가에 쓴다) */
+  note?: (missed: number) => void;
   /** 못 산 수량 (운송: 모자란 만큼 짐꾼 운임) */
   miss?: (q: number) => void;
 }
@@ -47,7 +50,8 @@ interface PopPlan {
   pop: Pop;
   basketCost: number;
   inKindValue: number;
-  budget: number;
+  /** 상품마다 부르는 값 (GOOD_IDS 순서) */
+  ask: number[];
   /** 살 수량 (GOOD_IDS 순서) */
   goods: number[];
   foodNeed: number;
@@ -109,7 +113,7 @@ const NEED_CAPPED = NEEDS.map((n) => n.options.filter((o) => o.max != null));
 /** 비중 한 칸: 상품 위치, 필요 단위, 비중, 그 단계의 가격 */
 interface Pick { gi: number; good: GoodId; units: number; share: number; price: number }
 interface NeedCache { prices: number[]; weights: number[] | null; one: Pick[] | null; byKey: Map<number | string, Pick[]> }
-interface RegionDay { r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
+interface RegionDay { band?: number; r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
 const regionDayCache = new WeakMap<Region, RegionDay>();
 
 /** 지역별 표를 지금 가격에 맞춰 지역 id 위치에 담아 돌려준다 (regionById 처럼 같은 id 는 앞의 지역) */
@@ -123,6 +127,8 @@ function regionDays(w: World): RegionDay[] {
     }
     for (let i = 0; i < NG; i++) { const mg = r.market[GOOD_IDS[i]]; d.mg[i] = mg; d.price[i] = mg.price; }
     // 잠금이 바뀌면 비중을 다시 센다 (무게는 가격으로만 정해져 그대로 둔다)
+    const k = kingdomById(w, r.kingdomId);
+    d.band = k.allocationLaw ? k.priceBand ?? DEFAULT_PRICE_BAND : undefined;
     if (d.locked !== r.lockedGoods) { d.locked = r.lockedGoods; for (const nc of d.needs) { nc.one = null; nc.byKey.clear(); } }
     for (let ni = 0; ni < NEED_COUNT; ni++) {
       const nc = d.needs[ni], opts = NEEDS[ni].options;
@@ -143,6 +149,18 @@ function dayOf(days: RegionDay[], w: World, id: number): RegionDay {
   if (d) return d;
   regionById(w, id); // 없는 지역: regionById 와 같은 오류
   throw new Error(`unknown region ${id}`);
+}
+
+/** 부르는 값: 어제 시장 가격에서 못 산 비율만큼 올리고, 다 샀으면 시장에 남은 비율만큼 내린다 (폭은 가격 변동폭법). cap = 이보다 비싸면 손해인 값 */
+function askPrice(d: RegionDay, gi: number, missed = 0, cap = Infinity): number {
+  const ref = d.price[gi], base = GOODS[GOOD_IDS[gi]].basePrice, band = d.band ?? 0;
+  const p = Math.min(ref * bidFactor(missed, d.mg[gi].unsold ?? 0, band), Math.max(cap, ref * (1 - band / 100)));
+  return clamp(p, base * PRICE_MIN, base * PRICE_MAX);
+}
+
+/** 못 산 비율을 적는다 (0 이면 지운다) */
+function noteMiss(bag: Record<string, number>, key: string, missed: number) {
+  if (missed > 1e-3) bag[key] = missed; else delete bag[key];
 }
 
 /** needSplit(r, 필요, wealth) 와 같은 비중 (가격·상한이 같으면 같은 결과) */
@@ -391,6 +409,14 @@ export function collectOrders(w: World, book: Book) {
         }
         b.procurement = {day, method: b.methodId, daily};
       }
+      const rd = dayOf(days, w, b.regionId);
+      // 원료값이 산출값을 넘으면 만들수록 손해다: 그 배율까지만 올려 부른다 (임금은 이미 나간 돈이라 빼지 않는다)
+      let worth = Infinity;
+      if (rd.band !== undefined) {
+        let out = 0, inp = 0;
+        for (const g of GOOD_IDS) { out += (method.outputs[g] ?? 0) * rd.price[GOOD_INDEX[g]]; inp += (method.inputs[g] ?? 0) * rd.price[GOOD_INDEX[g]]; }
+        if (out > 0 && inp > 0) worth = out / inp;
+      }
       for (const g of GOOD_IDS) {
         const per = method.inputs[g];
         if (!per) continue;
@@ -400,17 +426,20 @@ export function collectOrders(w: World, book: Book) {
         operating.push({
           src: bldSrc(b.typeId), regionId: b.regionId, good: g, qty: want, payer: { kind: 'company', c },
           fill: (q, cost) => { b.stock[g] = (b.stock[g] ?? 0) + q; b.last.inputCost += cost; },
+          ...(rd.band === undefined ? {} : {
+            price: askPrice(rd, GOOD_INDEX[g], b.missed?.[g], rd.price[GOOD_INDEX[g]] * worth),
+            note: (m: number) => noteMiss(b.missed ??= {}, g, m),
+          }),
         });
       }
     }
     let cost = 0;
-    for (const o of operating) cost = cost + o.qty * dayOf(days, w, o.regionId).price[GOOD_INDEX[o.good]];
+    for (const o of operating) cost = cost + o.qty * (o.price ?? dayOf(days, w, o.regionId).price[GOOD_INDEX[o.good]]);
     if (c.cash < cost) borrow(w, c, cost - c.cash);
     const scale = cost > 0 ? clamp(c.cash / cost, 0, 1) : 1;
     for (const o of operating) {
       o.qty *= scale;
       if (o.qty <= 1e-9) continue;
-      o.bidFactor = Math.max(1, c.cash / cost);
       book.orders.push(o);
     }
   }
@@ -446,7 +475,9 @@ export function collectOrders(w: World, book: Book) {
     // 현물이 없으면 (소작농 말고는 늘) 현물 쓰기를 건너뛴다: 다 0 이면 useKind 는 필요를 그대로 돌려준다
     let inKind: number[] | null = null;
     for (const _g in p.inKind) { inKind = GOOD_IDS.map((g) => p.inKind[g] ?? 0); break; }
-    let cashCost = 0, foodNeed = 0, foodInKind = 0;
+    // 부르는 값이 오르면 같은 예산으로 사는 양이 준다
+    const ask = d.band === undefined ? d.price : d.price.map((_, i) => askPrice(d, i, p.missed?.[GOOD_IDS[i]]));
+    let cashCost = 0, payCost = 0, foodNeed = 0, foodInKind = 0;
     const foodBuy: PopPlan['foodBuy'] = [];
     for (let ni = 0; ni < NEED_COUNT; ni++) {
       const per = need[NEED_IDS[ni]];
@@ -460,6 +491,7 @@ export function collectOrders(w: World, book: Book) {
         const qty = units * opt.units * opt.share;
         if (qty <= 0) continue;
         cashCost += qty * d.price[opt.gi];
+        payCost += qty * ask[opt.gi];
         if (isFood) foodBuy.push({ good: opt.good, gi: opt.gi, qty, units: opt.units });
         goods[opt.gi] += qty;
       }
@@ -479,9 +511,9 @@ export function collectOrders(w: World, book: Book) {
     const budget = Math.max(0, Math.min(p.savings, dailyLimit));
     // 돈이 모자라면 식량부터 산다: 식량 몫을 먼저 채우고 남는 돈으로 나머지를 같은 비율로 산다
     let foodCost = 0;
-    for (const f of foodBuy) foodCost = foodCost + f.qty * d.price[f.gi];
+    for (const f of foodBuy) foodCost = foodCost + f.qty * ask[f.gi];
     const foodFrac = foodCost > 0 ? Math.min(1, budget / foodCost) : 1;
-    const restCost = cashCost - foodCost;
+    const restCost = payCost - foodCost;
     const restFrac = restCost > 1e-9 ? clamp((budget - foodCost) / restCost, 0, 1) : 1;
     for (const f of foodBuy) { FOOD_Q[f.gi] = FOOD_Q[f.gi] + f.qty; f.qty *= foodFrac; }
     for (let i = 0; i < NG; i++) {
@@ -499,13 +531,13 @@ export function collectOrders(w: World, book: Book) {
       const s = pg > 0 ? Math.min(plan?.extraLimit ?? TUNE.grainSurplusCap, GOODS.grain.basePrice / pg - 1) : 0;
       if (s > 0) {
         grainBase = foodNeed * GRAIN_UNITS;
-        const left = budget - cashCost;
-        extraGrain = Math.max(0, Math.min(grainBase * s, left / pg));
+        const left = budget - payCost;
+        extraGrain = Math.max(0, Math.min(grainBase * s, left / ask[GRAIN_I]));
         goods[GRAIN_I] += extraGrain;
         if (extraGrain > 0) { const ek = p.regionId * NG + GRAIN_I; (book.extra ??= new Map()).set(ek, (book.extra.get(ek) ?? 0) + extraGrain); }
       }
     }
-    book.plans.push({ pop: p, basketCost, inKindValue, budget, goods, foodNeed, foodInKind, foodBuy, extraGrain, grainBase });
+    book.plans.push({ pop: p, basketCost, inKindValue, ask, goods, foodNeed, foodInKind, foodBuy, extraGrain, grainBase });
     const src = POP_SRC[p.prof] ?? `pop:${p.prof}`;
     for (let i = 0; i < NG; i++) {
       const q = goods[i];
@@ -679,15 +711,22 @@ function tradeTarget(w: World, r: Region, key: string, target: number) {
   return quantities[key] ?? 0;
 }
 
+/** 무역회사의 주문가: 어제 같은 거래에서 못 산 비율로 정하고, cap(도착지 값에서 운임·관세를 뺀 값)을 넘기지 않는다 */
+function deskBid(d: RegionDay, g: GoodId, route: string, cap: number): { price?: number; note?: (missed: number) => void } {
+  if (d.band === undefined) return {};
+  const key = `${route}:${g}`;
+  return { price: askPrice(d, GOOD_INDEX[g], d.r.missed?.[key], cap), note: (m) => noteMiss(d.r.missed ??= {}, key, m) };
+}
+
 // Each port uses its island's exchange. Older campaigns share a single market.
-function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) {
+function oceanOrders(w: World, book: Book, days: RegionDay[], ports: Region[], incoming: number[]) {
   const west=ports.filter(r=>r.tradeLinks?.island!==2);
   const east=ports.filter(r=>r.tradeLinks?.island===2);
   const a: NonNullable<World["traders"]["ocean"]> = w.traders.ocean??={market:{},lots:[]};
-  const local=clearBasin(w,book,west,incoming,a);
+  const local=clearBasin(w,book,days,west,incoming,a);
   if (!east.length) return;
   const b: NonNullable<World["traders"]["ocean"]> = w.traders.eastOcean??={market:{},lots:[]};
-  const remote=clearBasin(w,book,east,incoming,b);
+  const remote=clearBasin(w,book,days,east,incoming,b);
   // Both local auctions clear first. A buyer can then cover unmet demand
   // from yesterday's foreign listings, paying for both legs of the voyage.
   for (const [origin,source,destination,orders] of [[0,a,b,remote],[-1,b,a,local]] as const) {
@@ -725,14 +764,14 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
   }
 }
 
-function clearBasin(w: World, book: Book, ports: Region[], incoming: number[], ocean: NonNullable<World['traders']['ocean']>) {
+function clearBasin(w: World, book: Book, days: RegionDay[], ports: Region[], incoming: number[], ocean: NonNullable<World['traders']['ocean']>) {
   const agents = w.buildings.filter(b => b.typeId === TRADING_POST && postUsable(b) > 0);
   const desks = ports.flatMap(r => {
     const post = agents.find(b => b.regionId === r.id);
     if (!post) return [];
     const payer: Payer = { kind: 'posts', posts: [post], shares: [1] };
     const capacity = w.buildings.filter(b=>b.regionId===r.id && b.typeId==='harbor').reduce((n,b)=>n+(b.outStock.sea_transport??0),0)*GOODS_PER_FREIGHT;
-    return [{ r, post, payer, funds: postUsable(post)*0.4, rate: r.market.sea_transport.price/GOODS_PER_FREIGHT, capacity }];
+    return [{ r, post, payer, wish: 0, cut: 0, funds: postUsable(post)*0.4, rate: r.market.sea_transport.price/GOODS_PER_FREIGHT, capacity }];
   });
   const unfilled: {d: typeof desks[number];good:GoodId;missing:number}[]=[];
   if (!ports.length) return unfilled;
@@ -750,7 +789,9 @@ function clearBasin(w: World, book: Book, ports: Region[], incoming: number[], o
       const unmet = Math.max(0,m.demandEma-m.supplyEma-(incoming[mkey(d.r.id,good)]??0));
       const gap = (m.price-d.rate) / price - 1;
       const target = tradeTarget(w,d.r,'buy:'+good,Math.min(unmet + m.demandEma*.05,Math.max(0,gap)*m.demandEma*SHIP_RATE));
-      const qty = gap > 0 ? Math.min(d.capacity,d.funds/(price+d.rate),target) : 0;
+      const wish = gap > 0 ? Math.min(d.funds/(price+d.rate),target) : 0;
+      const qty = Math.min(d.capacity,wish);
+      d.wish += wish; d.cut += wish-qty;
       quote.demand += qty;
       return { d, qty, gap };
     }).sort((a,b) => b.gap-a.gap);
@@ -791,11 +832,14 @@ function clearBasin(w: World, book: Book, ports: Region[], incoming: number[], o
       const need = Math.max(0, quote.demand-quote.inventory);
       const target = tradeTarget(w,d.r,'sell:'+good,Math.min(m.supplyEma*.5, need + Math.max(0,m.supplyEma*.03-quote.inventory),
         SHIP_RATE*gap*m.supplyEma));
-      const qty = Math.min(target,d.funds/price,d.capacity);
+      const wish = Math.min(target,d.funds/price);
+      const qty = Math.min(wish,d.capacity);
+      d.wish += wish; d.cut += wish-qty;
       if (qty < CARGO_MIN) continue;
       d.funds -= qty*price;
       d.capacity -= qty;
-      book.orders.push({src:'trader',regionId:d.r.id,good,qty,payer:d.payer,bidFactor:1+gap,freight:'sea_transport',
+      book.orders.push({src:'trader',regionId:d.r.id,good,qty,payer:d.payer,freight:'sea_transport',
+        ...deskBid(dayOf(days,w,d.r.id),good,'sea',price-d.rate),
         fill(q) {
           ocean.lots.push({from:d.r.id,post:d.post.id,good,q,tick:w.tick});
           m.shippedOut += q;
@@ -803,6 +847,8 @@ function clearBasin(w: World, book: Book, ports: Region[], incoming: number[], o
         }});
     }
   }
+  // 배가 모자라 못 실은 비율이 다음 날 해상 운송의 주문가를 올린다
+  for (const d of desks) if (d.wish > 0 || d.r.missed) noteMiss(d.r.missed ??= {}, 'freight:sea_transport', d.wish > 0 ? d.cut/d.wish : 0);
   ocean.lots = ocean.lots.filter(l => l.q > 0);
   return unfilled;
 }
@@ -832,7 +878,7 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
   }
   const inTransitOf = shipmentSums(w);
   const ports = w.regions.filter(r => r.tradeLinks?.port);
-  if (ports.length) oceanOrders(w, book, ports, inTransitOf);
+  if (ports.length) oceanOrders(w, book, days, ports, inTransitOf);
   for (const a of w.regions) {
     const pending: { o: Order; tariff: number; ship: number; multiplier: number; ma: MarketGood; gap: number }[] = [];
     const here = postsOf.get(a.id);
@@ -861,6 +907,7 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
           tariff, ship, multiplier, ma, gap,
           o: {
             src: 'trader', regionId: a.id, good: g, qty: q, payer,
+            ...deskBid(dayOf(days, w, a.id), g, String(b.id), ma.price * (1 + gap)),
             fill: (qq, cost) => {
               // 같은 시장으로 가는 오늘 화물은 산 무역소마다 하나로 합친다 (팔리는 비율·공급 신호·재고가 합과 같다)
               const k = b.id * NG + gi;
@@ -885,7 +932,7 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
     }
     // 이 지역 주문 전체의 값(매입 + 운임 + 관세)과 기대 이익. 금고가 모자라면 같은 비율로 줄인다
     let cost = 0, gain = 0;
-    for (const { o, tariff, ship: sr, ma, gap } of pending) { const v = o.qty * ma.price; cost = cost + v * (1 + sr + tariff); gain = gain + v * gap; }
+    for (const { o, tariff, ship: sr, ma, gap } of pending) { const v = o.qty * ma.price; cost = cost + (o.price === undefined ? v * (1 + sr + tariff) : v * sr * (1 + (dayOf(days, w, a.id).band ?? 0) / 100) + o.qty * o.price * (1 + tariff)); gain = gain + v * gap; }
     const total = (here?.total ?? 0) * (a.tradeLinks?.port && w.buildings.some(b=>b.regionId===a.id && b.typeId==='harbor' && b.active) ? .6 : 1);
     const scale = cost > 0 ? Math.min(1, total / cost) : 1;
     // AI 판단용 기록: 산 주문액, 금고가 모자라 잘린 주문액, 기대 이익률 (하루 이동평균)
@@ -899,10 +946,9 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
       if (cost > 0) t.margin = t.margin * (1 - TRADE_EMA) + (gain / cost) * TRADE_EMA;
     }
     if (!here) continue;
-    for (const { o, ma, multiplier, gap } of pending) {
+    for (const { o, ma, multiplier } of pending) {
       o.qty *= scale;
       if (o.qty <= 1e-6) continue;
-      o.bidFactor = Math.min(1 + gap, Math.max(1, total / cost));
       book.orders.push(o);
       if (a.tradeLinks) o.freight = 'transport';
       else book.orders.push(transportOrder(w, o.regionId, o.qty * ma.price * multiplier, payer, 'trader'));
@@ -934,39 +980,28 @@ export const STALE_SIGNAL = 0.02;
 /** 한 시장의 무역소 화물 합계 (clearMarkets 안에서만) */
 interface TradeAcc { mk: number; mg: MarketGood; supply: number; shippedIn: number; by: number | undefined; qs: number[]; posts: (number | undefined)[] }
 
-const CONSUMER_GOODS = new Set(NEEDS.flatMap(n => n.options.map(o => o.good)));
-
+/** 배분법이 있는 왕국의 시장은 모두 입찰로 나눈다: 주문마다 부르는 값을 붙여 시장(mkey)별로 모은다 */
 function collectBids(w: World, book: Book, days: RegionDay[]) {
   const bids = new Map<number, Bid[]>();
-  const laws = new Map(w.kingdoms.filter(k => k.allocationLaw).map(k => [k.id, k.allocationLaw!]));
-  if (!laws.size) return bids;
-  function bid(region: number, gi: number, qty: number, factor: number, household: boolean) {
-    const mk = region * NG + gi;
-    const b: Bid = { qty, limit: dayOf(days, w, region).price[gi] * factor, household, filled: 0 };
-    let list = bids.get(mk);
-    if (!list) bids.set(mk, list = []);
-    list.push(b);
+  const add = (mk: number, b: Bid) => {
+    const list = bids.get(mk);
+    if (list) list.push(b); else bids.set(mk, [b]);
     return b;
-  }
+  };
   for (const o of book.orders) {
-    if (!CONSUMER_GOODS.has(o.good) || !laws.has(dayOf(days, w, o.regionId).r.kingdomId)) continue;
-    o.bid = bid(o.regionId, GOOD_INDEX[o.good], o.qty, o.bidFactor ?? 1, false);
+    const d = dayOf(days, w, o.regionId), gi = GOOD_INDEX[o.good];
+    if (d.band === undefined) continue;
+    o.bid = add(o.regionId * NG + gi, { qty: o.qty, price: o.price ?? askPrice(d, gi), household: false, filled: 0 });
   }
   for (const plan of book.plans) {
     const region = plan.pop.regionId, d = dayOf(days, w, region);
-    if (!laws.has(d.r.kingdomId)) continue;
-    // Each good gets its proportional share of the daily cash budget. Even if
-    // every order wins at its own limit the household can pay the full bill.
-    let cost = 0;
-    for (let i = 0; i < NG; i++) cost += plan.goods[i] * d.price[i];
-    if (cost <= 0) continue;
-    const factor = Math.max(1, plan.budget / cost);
+    if (d.band === undefined) continue;
     plan.bids = [];
     for (let i = 0; i < NG; i++) {
-      const qty = plan.goods[i] - (i === GRAIN_I ? plan.extraGrain : 0);
-      if (qty > 0) plan.bids[i] = bid(region, i, qty, factor, true);
+      const extra = i === GRAIN_I ? plan.extraGrain : 0, qty = plan.goods[i] - extra;
+      if (qty > 0) plan.bids[i] = add(region * NG + i, { qty, price: plan.ask[i], household: true, filled: 0 });
+      if (extra > 0) plan.surplusBid = add(region * NG + i, { qty: extra, price: plan.ask[i], household: true, extra: true, filled: 0 });
     }
-    if (plan.extraGrain > 0) plan.surplusBid = bid(region, GRAIN_I, plan.extraGrain, 1, false);
   }
   return bids;
 }
@@ -1063,8 +1098,12 @@ export function clearMarkets(w: World, book: Book) {
         book.orders.push(order);
         mg.demand += order.qty;
         addBy(mg.demandBy, order.src, order.qty);
-        if (gi === transport && kingdomById(w, r.kingdomId).allocationLaw) {
-          order.bid = { qty: order.qty, household: false, limit: mg.price, filled: 0 };
+        const d = dayOf(days, w, r.id);
+        if (d.band !== undefined) {
+          // 짐꾼 운임보다 비싸면 운송을 사지 않는 편이 낫다
+          const key = `freight:${g}`;
+          order.bid = { qty: order.qty, household: false, price: askPrice(d, gi, r.missed?.[key], CARTAGE_RATE * GOODS_PER_FREIGHT), filled: 0 };
+          if (gi === transport) order.note = (m) => noteMiss(r.missed ??= {}, key, m);
           if (!bids.has(mk)) bids.set(mk, []);
           bids.get(mk)!.push(order.bid);
         }
@@ -1075,7 +1114,13 @@ export function clearMarkets(w: World, book: Book) {
         if (l.kind === 'traders') for (const q of l.qs) offered = offered + q;
         else offered = offered + l.q;
       }
-      const sold = Math.min(mg.demand, offered);
+      const auction = bids.get(mk);
+      let sold = Math.min(mg.demand, offered);
+      if (auction) {
+        const result = clearAuction(auction, offered, kingdomById(w, r.kingdomId).allocationLaw!.share);
+        sold = result.sold;
+        mg.auction = { reference: mg.price, price: result.price, reserved: result.reserved, household: result.household };
+      }
       buyFill[mk] = mg.demand > 0 ? sold / mg.demand : 1;
       // ⑦ 더 사는 곡물은 뒤 순서: 필요 주문(d0)을 먼저 채우고 남는 물건만 받는다 (전체 체결량 sold 는 같다)
       const ex = book.extra?.get(mk) ?? 0;
@@ -1086,12 +1131,6 @@ export function clearMarkets(w: World, book: Book) {
       }
       if (!lots) { mg.sold = sold; continue; }
       const sellFrac = offered > 0 ? sold / offered : 0;
-      const auction = bids.get(mk);
-      if (auction && sold > 0) {
-        const law = kingdomById(w, r.kingdomId).allocationLaw!;
-        const basePrice = GOODS[g].basePrice;
-        mg.auction = clearAuction(auction, offered, mg.price, law, basePrice * PRICE_MIN, basePrice * PRICE_MAX);
-      }
       const p = mg.auction?.price ?? mg.price;
       for (const lot of lots) {
         if (lot.kind === 'traders') {
@@ -1142,10 +1181,11 @@ export function clearMarkets(w: World, book: Book) {
     const gi = GOOD_INDEX[o.good];
     const fr = buyFill[o.regionId * NG + gi] ?? 1;
     const q = o.bid?.filled ?? o.qty * fr;
+    if (o.bid && o.note) o.note(1 - q / o.qty);
     if (o.miss && o.qty - q > 1e-9) o.miss(o.qty - q);
     if (q <= 0) continue;
     const d = dayOf(days, w, o.regionId);
-    const cost = q * (d.mg[gi].auction?.price ?? d.price[gi]);
+    const cost = q * (o.bid?.price ?? d.price[gi]);
     charge(w, o.payer, cost);
     o.fill?.(q, cost);
   }
@@ -1165,10 +1205,20 @@ export function clearMarkets(w: World, book: Book) {
       const ex = i === GRAIN_I ? plan.extraGrain : 0;
       const q = plan.bids ? (plan.bids[i]?.filled ?? 0) + (ex ? plan.surplusBid?.filled ?? 0 : 0)
         : ex > 0 ? (want - ex) * (buyFill[base + i] ?? 1) + ex * (extraFill[base + i] ?? 1) : want * (buyFill[base + i] ?? 1);
-      const cost = q * (d.mg[i].auction?.price ?? d.price[i]);
+      const cost = q * (plan.bids ? plan.ask[i] : d.price[i]);
       spent += cost;
       got += q * d.price[i];
       if (hh) { const g = GOOD_IDS[i]; hh.consumed[g] = (hh.consumed[g] ?? 0) + q; }
+    }
+    if (plan.bids) {
+      const missed: GoodBag = {};
+      for (let i = 0; i < NG; i++) { 
+        // 싸서 더 사려던 곡물도 못 사면 못 산 것으로 센다
+        const b = plan.bids[i], more = i === GRAIN_I ? plan.surplusBid : undefined;
+        const want = (b?.qty ?? 0) + (more?.qty ?? 0);
+        if (want > 0) noteMiss(missed, GOOD_IDS[i], 1 - ((b?.filled ?? 0) + (more?.filled ?? 0)) / want);
+      }
+      p.missed = missed;
     }
     p.savings -= spent;
     p.lastSpend += spent;
@@ -1537,7 +1587,13 @@ export function updatePrices(w: World) {
       mg.inventory = stockOf[mkey(r.id, g)] ?? 0;
       // 흐름이 끊긴 시장은 이동평균이 둘 다 같은 비율로 줄어 마지막 쏠림이 남으므로, 가격이 쏠린 쪽 끝으로 간다
       const target = priceFormula(g, mg.demandEma, mg.supplyEma);
-      mg.price = mg.auction?.price ?? clamp(mg.price + (target - mg.price) * PRICE_SPEED, base * PRICE_MIN, base * PRICE_MAX);
+      const law = kingdomById(w, r.kingdomId);
+      if (law.allocationLaw) {
+        // 입찰 시장: 오늘 체결된 값의 평균이 내일의 기준이다. 사려는 사람이 없으면 변동폭만큼 내린다
+        mg.unsold = mg.supply > 1e-9 ? clamp(1 - mg.sold / mg.supply, 0, 1) : 0;
+        const next = mg.auction ? mg.auction.price : mg.price * bidFactor(0, mg.unsold, law.priceBand ?? DEFAULT_PRICE_BAND);
+        mg.price = clamp(next, base * PRICE_MIN, base * PRICE_MAX);
+      } else mg.price = clamp(mg.price + (target - mg.price) * PRICE_SPEED, base * PRICE_MIN, base * PRICE_MAX);
     }
   }
 }

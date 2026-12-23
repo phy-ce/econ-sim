@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createWorld,playerCompany,applyCommand,migrateWorld,landFree} from '../../sim/src/index.ts'
 import {advanceConstruction} from '../../sim/src/production.ts'
-import {clearAuction} from '../../sim/src/allocation.ts'
+import {clearAuction,bidFactor} from '../../sim/src/allocation.ts'
 import {nationalTrade} from './transit.mjs'
 import {catalogue} from './management.mjs'
 
@@ -19,13 +19,47 @@ test('national trade aggregates external flows at capitals and keeps ocean separ
 })
 
 test('allocation law reserves household consumption before competing bids',()=>{
-  for(const [mode,share,qty,price] of [['auction',0,0,110],['quota',50,20,100],['priority',100,40,100]]){
-    const home={qty:60,limit:100,household:true,filled:0},post={qty:40,limit:130,household:false,filled:0}
-    const result=clearAuction([home,post],40,100,{mode,share,spread:10},10,300)
+  for(const [share,qty] of [[0,0],[50,20],[100,40]]){
+    const home={qty:60,price:100,household:true,filled:0},post={qty:40,price:110,household:false,filled:0}
+    const result=clearAuction([home,post],40,share)
     assert.equal(home.filled,qty)
     assert.equal(post.filled,40-qty)
-    assert.ok(Math.abs(result.price-price)<1e-6)
+    // Everyone pays their own bid. The market price is the average.
+    assert.ok(Math.abs(result.price-(qty*100+(40-qty)*110)/40)<1e-9)
   }
+})
+
+test('households short after their own round compete for the rest, extra purchases come last',()=>{
+  const home={qty:90,price:10,household:true,filled:0},post={qty:20,price:9,household:false,filled:0}
+  const extra={qty:30,price:12,household:true,extra:true,filled:0}
+  clearAuction([extra,home,post],100,40)
+  assert.deepEqual([home.filled,post.filled,extra.filled],[90,10,0])
+})
+
+test('bids move toward scarcity: shortage lifts the market price and a glut lowers it',()=>{
+  for(const [offered,direction] of [[80,1],[125,-1],[100,0]]){
+    let price=10,unsold=0,missed=[0,0]
+    for(let day=0;day<20;day++){
+      const bids=[60,40].map((qty,i)=>({qty,price:price*bidFactor(missed[i],unsold,10),household:i===0,filled:0}))
+      const result=clearAuction([...bids],offered,50)
+      missed=bids.map(b=>1-b.filled/b.qty)
+      unsold=1-result.sold/offered
+      price=result.price
+    }
+    assert.equal(Math.sign(Math.round((price-10)*100)),direction)
+  }
+})
+
+test('price band is its own law and older saves split the combined one',()=>{
+  const w=createWorld(52),me=playerCompany(w),k=w.kingdoms.find(k=>k.id===me.kingdomId)
+  k.allocationLaw={mode:'quota',share:40,spread:25}
+  const restored=migrateWorld(JSON.parse(JSON.stringify(w))),law=restored.kingdoms.find(x=>x.id===k.id)
+  assert.deepEqual([law.allocationLaw,law.priceBand],[{share:40},25])
+  assert.ok(applyCommand(restored,me.id,{type:'setPriceBand',band:51}))
+  assert.equal(applyCommand(restored,me.id,{type:'setPriceBand',band:5}),null)
+  assert.equal(law.lawChange.priceBand.to,5)
+  assert.equal(applyCommand(restored,me.id,{type:'setPriceBand',band:25}),null)
+  assert.equal(law.lawChange,undefined)
 })
 
 test('forest cap, partial upgrades, queue order and demolition survive save/load',()=>{
