@@ -12,6 +12,7 @@ uniform bool muted = false;
 
 // Both sides share the same world-space center. NORMAL holds the path tangent.
 // Extrude perpendicular to its projection so steep slopes stay legible.
+uniform bool maritime;
 void vertex() {
     vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.);
     vec2 axis = (MODELVIEW_MATRIX * vec4(NORMAL, 0.)).xy;
@@ -32,6 +33,7 @@ void fragment() {
     float repeats = max(1.,round(distance_along/6.));
     float u = UV.y*repeats;
     vec3 core = highlighted ? vec3(.24,.87,.79) : (loaded ? vec3(.89,.53,.16) : vec3(.8,.72,.54));
+    if(maritime && !highlighted) core = loaded ? vec3(.1,.85,1.) : vec3(.35,.74,.91);
     vec3 rim = vec3(.10,.075,.046);
     if (!loaded) alpha *= mix(.16,1.,smoothstep(.16,.23,abs(fract(u*3.)-.5)));
     float phase = freight_days*.15*repeats+offset;

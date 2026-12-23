@@ -1,9 +1,12 @@
 extends PanelContainer
 
 signal switch_scope(national: bool)
+signal imports_requested
 signal changed
 signal build(id: String)
+const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
+var imports := Button.new()
 var local := Button.new()
 var national := Button.new()
 var product := OptionButton.new()
@@ -13,7 +16,7 @@ var good := "grain"
 var signature := ""
 
 func _ready():
-	theme = preload("res://time_controls.gd").panel_theme(14)
+	theme = UI.panel_theme(14)
 	add_theme_stylebox_override("panel",Art.box(Color("10232af7"),5,6))
 	var box := VBoxContainer.new()
 	add_child(box)
@@ -25,6 +28,9 @@ func _ready():
 		b.toggle_mode = true
 		b.add_theme_stylebox_override("pressed",Art.box(Color("476658"),3,4))
 		b.pressed.connect(switch_scope.emit.bind(b==national))
+	row.add_child(imports)
+	imports.pressed.connect(imports_requested.emit)
+	imports.custom_minimum_size = Vector2(94,32)
 	row.add_child(product)
 	product.item_selected.connect(func(i):
 		good = product.get_item_metadata(i)
@@ -38,6 +44,9 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 	var en := TranslationServer.get_locale()=="en"
 	local.text = "Regional trade" if en else "지역별 교역"
 	national.text = "National trade" if en else "나라별 교역"
+	imports.text = "Import rules" if en else "수입 정책"
+	imports.visible = mode==2
+	imports.disabled = locked
 	local.visible = mode==2
 	national.visible = mode==2
 	local.set_pressed_no_signal(not countries)
@@ -56,13 +65,17 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 		var gaps := PackedFloat32Array()
 		gaps.resize(16)
 		info.text = "Red · deficit   Gray · balanced   Blue · surplus" if en else "빨강 부족   ·   회색 균형   ·   파랑 잉여"
+		if info.has_meta("hint"): info.remove_meta("hint")
 		for r in state.regions:
 			var m: Dictionary = r.market.get(good,{})
 			if m.is_empty(): continue
 			var delta: float = m.demand-m.supply
 			gaps[int(r.id)-1] = delta/maxf(0.001,maxf(m.demand,m.supply))
 			if r.id==chosen:
-				info.text = ("Demand %.1f   Supply %.1f   Gap %+.1f" if en else "수요 %.1f   공급 %.1f   차이 %+.1f") % [m.demand,m.supply,delta]
+				var pattern := "Demand %s   Supply %s   Gap %s" if en else "수요 %s   공급 %s   차이 %s"
+				var sign_text := "+" if delta>=0.05 else ""
+				info.text = pattern % [UI.quantity(m.demand),UI.quantity(m.supply),sign_text+UI.quantity(delta if absf(delta)>=0.05 else 0.0)]
+				Art.hint(info,"Demand − supply · 7-day avg" if en else "수요 − 공급 · 7일 평균",pattern % [UI.full_number(m.demand),UI.full_number(m.supply),UI.full_number(delta)])
 		ground.set_shader_parameter("shortage",gaps)
 		if chosen:
 			var entries := []
@@ -71,7 +84,7 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 				if not domestic or good not in b.get("products",[]): continue
 				var limit: Dictionary = b.get("capacity",{}).get(str(chosen),{})
 				var reason: String = limit.get("reason","")
-				entries.append([b.id,tr(b.name),limit.get("max",0)>0,reason,roundi(b.get("cost",0))])
+				entries.append([b.id,tr(b.name),limit.get("max",0)>0,reason,b.get("cost")])
 			var key := JSON.stringify([entries,chosen,good,locked,en,domestic])
 			if signature!=key:
 				signature = key
@@ -84,7 +97,14 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 					offer.add_child(note)
 				for entry in entries:
 					var b := Button.new()
-					b.text = entry[1]+(((" +1 · ƒ%.0f" if en else " 1레벨 건설 · ƒ%.0f") % entry[4]) if entry[2] else ("  "+tr(entry[3])))
+					b.text = entry[1]
+					if entry[2]:
+						b.text += " +1" if en else " 1레벨 건설"
+						if entry[4]!=null:
+							b.text += " · ƒ"+UI.number(entry[4])
+							Art.hint(b,entry[1],("Estimated cost ƒ" if en else "예상 공사비 ƒ")+UI.full_number(entry[4]))
+					else:
+						b.text += "  "+tr(entry[3])
 					b.custom_minimum_size.y = 32
 					b.disabled = locked or not entry[2]
 					if entry[2]: Art.primary(b)

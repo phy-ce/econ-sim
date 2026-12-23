@@ -158,4 +158,4 @@ func update_view(h: Dictionary, share: float):
 			var good: Dictionary = goods[i]
 			button.set_meta("id",good.id)
 			Art.badge(button,good.id,28)
-			button.text = "%s  %.4f" % [tr(good.name),float(good.qty)/h.size]
+			button.text = "%s  %s" % [tr(good.name),UI.quantity(float(good.qty)/h.size,4)]

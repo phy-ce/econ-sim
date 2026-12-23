@@ -231,10 +231,12 @@ const levelOf = (item: BudgetItem, step: number) =>
  * 기준값이 아직 없으면(새 게임 첫 주, 옛 저장) 지난주 장부, 그것도 없으면 이번 주 지금까지를 7일로 늘린 값을 쓴다.
  * 줄 값 = 지난주 실제 값 + 이 모형의 (그 단계 값 − 지난주 단계 값). 지난주 장부에 단계 기록이 없으면 모형 값 그대로.
  */
-export function budgetPreview(w: World, kingdomId: number, steps: Steps = {}): BudgetPreview {
+export function budgetPreview(w: World, kingdomId: number, steps: Steps = {},
+  estimate?: (key: BudgetLineKey, steps: Record<BudgetItem, number>) => number): BudgetPreview {
   const k = kingdomById(w, kingdomId);
   const cur = stepsOf(k, steps);
   const { value, firmBase, prodWages } = budgetModel(w, k);
+  const amount = estimate ?? ((key, st) => roundBudget(value(key, st)));
   const knobOf: Partial<Record<BudgetLineKey, BudgetItem>> = {};
   for (const g of BUDGET_GROUPS) if (g.knob !== 'fixed') for (const l of g.lines) knobOf[l] = g.knob;
   const levels = Array.from({ length: BUDGET_STEPS }, (_, i) => i + 1);
@@ -244,12 +246,12 @@ export function budgetPreview(w: World, kingdomId: number, steps: Steps = {}): B
   const lines: BudgetLine[] = keys.map((key) => {
     const knob = knobOf[key];
     return knob
-      ? { key, knob, weekly: roundBudget(value(key, cur)), byLevel: levels.map((s) => roundBudget(value(key, at(knob, s)))) }
-      : { key, weekly: roundBudget(value(key, cur)) };
+      ? { key, knob, weekly: amount(key, cur), byLevel: levels.map((s) => amount(key, at(knob, s))) }
+      : { key, weekly: amount(key, cur) };
   });
   let income = 0, expense = 0;
   for (const l of lines) if (l.weekly >= 0) income += l.weekly; else expense += l.weekly;
-  const net = income + expense;
+  const net = estimate ? lines.reduce((sum, l) => sum + l.weekly, 0) : income + expense;
   const netByLevel = {} as Record<BudgetItem, number[]>;
   for (const item of BUDGET_ITEMS) {
     netByLevel[item] = levels.map((s) => lines.reduce((sum, l) => sum + (l.knob === item ? l.byLevel![s - 1] : l.weekly), 0));

@@ -78,7 +78,7 @@ export function Projects({
                         ) : (
                           regionName(regionById(world, k.regionId))
                         )}{' '}
-                        · {k.targetBuildingId ? T.expansion : T.newConstruction}
+                        · {T.newConstruction}
                       </span>
                       {entries?.find((e) => e.id === k.id)?.capped && (
                         <span data-help={T.dailyCap} aria-label={T.dailyCap}>

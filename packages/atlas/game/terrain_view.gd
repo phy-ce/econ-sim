@@ -178,7 +178,9 @@ func build(data:Dictionary, mask:Image):
 				point += samples[i+j]*(radius+1-absi(j))
 			road.append(point/float((radius+1)*(radius+1)))
 		roads.append(road)
-		if road.size()>1: add_road(road)
+		if road.size()>1:
+			add_road(road)
+			ribbons.back().set_shader_parameter("maritime",route.get("kind") in ["sea","ocean"])
 		else: ribbons.append(null)
 	reset()
 

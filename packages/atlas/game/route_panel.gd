@@ -22,6 +22,7 @@ var grid := GridContainer.new()
 var difference := Label.new()
 var current_state := {}
 var endpoints := []
+var market_focus := 1
 var names := []
 var density_now := 1.0
 
@@ -79,6 +80,7 @@ func _ready():
 	scroll.add_child(rows)
 
 func dismiss():
+	market_focus = 1
 	index = -1
 	selected_good = ""
 	current_state = {}
@@ -118,19 +120,20 @@ func refresh_comparison():
 	var markets := []
 	for side in [origin,1-origin]:
 		var id: int = endpoints[side]
-		if id==0:
-			if not current_state.get("ocean",{}).has(selected_good): return
-			markets.append(current_state.ocean[selected_good])
+		if id<=0:
+			var exchange: Dictionary = current_state.get("eastOcean" if id<0 else "ocean",{})
+			if not exchange.has(selected_good): return
+			markets.append(exchange[selected_good])
 			continue
 		var regions: Array = current_state.get("regions",[])
 		if id > regions.size() or not regions[id-1].market.has(selected_good): return
 		markets.append(regions[id-1].market[selected_good])
 	var qty: float = last[2][origin].get("goods",{}).get(selected_good,0)
-	heading.text = Trade.name_for(selected_good,current_state)+("  ·  In transit %.2f    ×" if en else "  ·  운송 중 %.2f    ×") % qty
-	if endpoints[1]==0:
+	heading.text = Trade.name_for(selected_good,current_state)+("  ·  In transit %s    ×" if en else "  ·  운송 중 %s    ×") % UI.quantity(qty,2)
+	if endpoints[1]<=0 and endpoints[0]>0:
 		var sent: float = last[2][0].get("goods",{}).get(selected_good,0)
 		var received: float = last[2][1].get("goods",{}).get(selected_good,0)
-		heading.text = Trade.name_for(selected_good,current_state)+(" · Out %.1f / In %.1f  ×" if en else " · 출고 %.1f / 입고 %.1f  ×") % [sent,received]
+		heading.text = Trade.name_for(selected_good,current_state)+(" · Out %s / In %s  ×" if en else " · 출고 %s / 입고 %s  ×") % [UI.quantity(sent),UI.quantity(received)]
 	Art.badge(heading,selected_good)
 	var labels := ["From → To","Price","Demand","Supply","Demand − supply","Sold","Stock"] if en else ["출발 → 도착","가격","수요","공급","수요 − 공급","판매량","재고"]
 	var fields := ["price","demand","supply","balance","sold","inventory"]
@@ -143,14 +146,14 @@ func refresh_comparison():
 				Art.hint(cell,cell.text,labels[0])
 			elif i == 4:
 				var delta := snappedf(markets[col].demand-markets[col].supply,0.01)
-				cell.text = "%+.2f" % delta if delta else "0"
-				Art.hint(cell,labels[i],"Positive means shortage, negative means surplus." if en else "양수는 수요 초과, 음수는 공급 초과입니다.")
+				cell.text = (("+" if delta>0 else "") + UI.quantity(delta,2)) if delta else "0"
+				Art.hint(cell,labels[i],"7-day average. Positive means shortage, negative means surplus." if en else "최근 7일 평균입니다. 양수는 수요 초과, 음수는 공급 초과입니다.")
 			else:
 				var value: float = markets[col][fields[i-1]]
-				cell.text = "ƒ%.2f" % value if i == 1 else "%.2f" % value
+				cell.text = "ƒ%.2f" % value if i == 1 else UI.quantity(value,2)
 				if i==6:
-					var ocean: bool = endpoints[origin if col==0 else 1-origin]==0
-					Art.hint(cell,labels[i],("Unsold listings across all ports." if en else "전체 항구가 해양 시장에 내놓고 아직 팔지 못한 물량입니다.") if ocean else ("Incoming and unsold trade goods." if en else "도착 예정 물량과 도착 후 팔리지 않은 무역소 화물의 합계입니다."))
+					var ocean: bool = endpoints[origin if col==0 else 1-origin]<=0
+					Art.hint(cell,labels[i],("Unsold listings in this market." if en else "이 시장에 연결된 항구가 해양 시장에 내놓고 아직 팔지 못한 물량입니다.") if ocean else ("Incoming and unsold trade goods." if en else "도착 예정 물량과 도착 후 팔리지 않은 무역회사 화물의 합계입니다."))
 	var gap: float = markets[1].price-markets[0].price
 	difference.text = ("Price gap  ƒ%+.2f  ·  before fees" if en else "도착지 가격 차  ƒ%+.2f  ·  운임·관세 차감 전") % gap
 	comparison.show()
@@ -174,24 +177,26 @@ func render(data: Dictionary, state: Dictionary, density: float):
 	var route: Dictionary = data.routes[index]
 	var flows := Trade.cargo(route,state)
 	var en := TranslationServer.get_locale() == "en"
-	var key := [index,en,flows,state.get("ocean",{}) if not route.b else {}]
+	var exchange: Dictionary = state.get("eastOcean" if route.b<0 else "ocean",{}) if route.b<=0 else {}
+	var key := [index,en,flows,exchange,state.get("ocean",{}) if route.a==0 else {},market_focus]
 	current_state = state
 	if last == key:
 		refresh_comparison()
 		return
-	if last.is_empty() or last[0] != index:
+	if last.is_empty() or last[0] != index or last.back()!=market_focus:
 		scroll.scroll_vertical = 0
 		selected_good = ""
 		origin = 0 if flows[0].get("quantity",0)>=flows[1].get("quantity",0) else 1
+		if market_focus<=0: origin = -market_focus
 	last = key
 	endpoints = [int(route.a),int(route.b)]
-	names = [tr(data.cities[endpoints[0]-1].name),tr(data.cities[endpoints[1]-1].name if endpoints[1] else "에스테라양 시장")]
+	names = [Trade.endpoint(endpoints[0],data.cities,state),Trade.endpoint(endpoints[1],data.cities,state)]
 	refresh_comparison()
 	directions.clear()
 	total.text = Trade.kind_label(route)+("  ·  In transit  " if en else "  ·  운송 중  ") + Trade.amount(Trade.volume(flows))
 	if state.get("countries",false): total.text = ("National · mean price · " if en else "나라별 · 지역 평균가 · ")+Trade.amount(Trade.volume(flows))
-	if endpoints[1]==0:
-		total.text = ("Port · Out %.1f / In %.1f" if en else "항구  ·  출고 %.1f  /  입고 %.1f") % [flows[0].get("quantity",0),flows[1].get("quantity",0)]
+	if endpoints[1]<=0 and endpoints[0]>0:
+		total.text = ("Port · Out %s / In %s" if en else "항구  ·  출고 %s  /  입고 %s") % [UI.quantity(flows[0].get("quantity",0)),UI.quantity(flows[1].get("quantity",0))]
 	Art.hint(total,total.text,"Both directions combined. Delivered goods awaiting resale are excluded." if en else "양방향 운송량의 합계입니다. 도착 후 재판매 중인 물량은 제외합니다.")
 	for child in rows.get_children():
 		rows.remove_child(child)
@@ -213,15 +218,23 @@ func render(data: Dictionary, state: Dictionary, density: float):
 			button.custom_minimum_size.y = 34
 			button.pressed.connect(select_good.bind(id,direction))
 			rows.add_child(button)
-	if endpoints[1]==0:
+	if endpoints[1]<=0:
 		rows.add_child(HSeparator.new())
-		row("Ocean market" if en else "해양 시장 전체 상품","Price" if en else "시장가",Art.GOLD)
-		for id in state.get("ocean",{}):
+		if market_focus<=0:
+			exchange = state.ocean if market_focus==0 else state.eastOcean
+			row(names[-market_focus],"Price · Demand · Supply" if en else "시장가 · 수요 · 공급",Art.GOLD)
+		else:
+			row(("West → East" if en else "서해양 → 동해양") if route.a==0 else names[1],"Price" if en else "시장가",Art.GOLD)
+		for id in exchange:
 			var product := Button.new()
 			Art.badge(product,id)
 			product.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			product.text = "%s    ƒ%.2f   ›" % [Trade.name_for(id,state),state.ocean[id].price]
-			product.pressed.connect(select_good.bind(id,0))
+			product.text = "%s    ƒ%.2f   ›" % [Trade.name_for(id,state),exchange[id].price]
+			if route.a==0: product.text = "%s    ƒ%.2f  →  ƒ%.2f   ›" % [Trade.name_for(id,state),state.ocean[id].price,exchange[id].price]
+			if market_focus<=0:
+				var quote: Dictionary = exchange[id]
+				product.text = "%s   ƒ%.2f   %s   %s  ›" % [Trade.name_for(id,state),quote.price,UI.quantity(quote.demand),UI.quantity(quote.supply)]
+			product.pressed.connect(select_good.bind(id,maxi(0,-market_focus)))
 			rows.add_child(product)
 	show()
 	sync_colors()

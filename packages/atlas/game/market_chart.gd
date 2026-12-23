@@ -231,8 +231,7 @@ func refresh_facilities():
 			var item: Dictionary = entries[i]
 			link.set_meta("facility",item)
 			Art.badge(link,"b-"+item.get("type",""),28)
-			var value := "%s%.2f" % [tr("약 ") if inputs else "",item.amount]
-			if absf(item.amount) >= 1000: value = (tr("약 ") if inputs else "")+UI.number(item.amount)
+			var value := (tr("약 ") if inputs else "")+UI.quantity(item.amount,2)
 			match key:
 				"level": value = tr("%d레벨") % item.level
 				"utilization": value = UI.percent(100*item.utilization)

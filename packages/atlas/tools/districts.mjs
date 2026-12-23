@@ -8,7 +8,7 @@ export function districts(map,fields,land,coast,count){
   const queue=new Int32Array(n),river=new Uint8Array(n)
   for(let i=0;i<n;i++)cells[i]=land[pixel(i)]
   for(const line of map.rivers)for(const [x,y] of line)river[(x+400)/4+(y+220)/4*w]=1
-  let mainland=0,largest=0
+  const parts=[]
   for(let start=1;start<n;start++){
     if(!cells[start]||component[start])continue
     let tail=1
@@ -20,8 +20,14 @@ export function districts(map,fields,land,coast,count){
       queue[tail++]=j
       component[j]=start
     }
-    if(tail>largest){largest=tail;mainland=start}
+    parts.push({start,tail})
   }
+  const twin=map.islands===2
+  const major=parts.sort((a,b)=>b.tail-a.tail).slice(0,twin?2:1)
+  if(twin)major.sort((a,b)=>a.start%w-b.start%w)
+  const main=new Set(major.map(p=>p.start))
+  const west=[1,2,3,4,9,11,14]
+  if(twin)map.west=west
   const towns=[], coastCount=Math.floor((count-1)/2)
   const owners=new Uint8Array(n), costs=new Float64Array(n).fill(Infinity)
   const buckets=[]
@@ -39,11 +45,14 @@ export function districts(map,fields,land,coast,count){
   for(const id of [...outer,...ids.filter(id=>!outer.includes(id))]){
     const sector=outer.indexOf(id), maritime=sector>=0
     const angle=-2.55+sector*Math.PI*2/coastCount
-    const target=maritime?[800+625*Math.cos(angle),500+366*Math.sin(angle)]:map.cities[id-1]
+    const side=west.includes(id)?0:1
+    const rank=outer.filter(n=>west.includes(n)===!side).indexOf(id)
+    const theta=-Math.PI/2+rank*2*Math.PI/3+(side ? .32 : -.32)
+    const target=twin && maritime?[(side?1266:334)+294*Math.cos(theta),(side?459:557)+328*Math.sin(theta)]:maritime?[800+625*Math.cos(angle),500+366*Math.sin(angle)]:map.cities[id-1]
     let best=-Infinity,site=-1
     for(let y=maritime?71:97;y<(maritime?h-63:h-89);y+=2)for(let x=maritime?138:176;x<(maritime?w-138:w-176);x+=2){
       const i=y*w+x
-      if(component[i]!==mainland)continue
+      if(component[i]!==major[twin?side:0].start)continue
       const d=coast[pixel(i)]
       if(d<(maritime?45:88))continue
       let spacing=1e6
@@ -70,7 +79,7 @@ export function districts(map,fields,land,coast,count){
         const id=owners[i]
         for(const m of moves){
           const j=i+m
-          if(component[j]!==mainland||costs[j]<=cost)continue
+          if(component[j]!==component[i]||costs[j]<=cost)continue
           const diagonal=Math.abs(m)!==w&&Math.abs(m)!==1
           if(diagonal && (!cells[i+Math.sign(m)*w]||!cells[j-Math.sign(m)*w]))continue
           const depth=coast[pixel(j)]
@@ -97,11 +106,11 @@ export function districts(map,fields,land,coast,count){
       if(j<0||j>=n||nearest[j]||Math.abs(i%w-j%w)>1)continue
       nearest[j]=nearest[i]
       queue[tail++]=j
-      if(component[j] && component[j]!==mainland&&!islands.has(component[j]))islands.set(component[j],nearest[i])
+      if(component[j] && !main.has(component[j])&&!islands.has(component[j]))islands.set(component[j],nearest[i])
     }
   }
   for(let i=0;i<n;i++){
-    if(component[i]!==mainland)owners[i]=islands.get(component[i])??nearest[i]
+    if(!main.has(component[i]))owners[i]=islands.get(component[i])??nearest[i]
     else if(!owners[i])owners[i]=nearest[i]
   }
   for(let y=0;y<h*4;y++)for(let x=0;x<w*4;x++){

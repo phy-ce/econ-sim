@@ -24,7 +24,10 @@ export function householdWindow() {
       for (const h of Object.values(region.households)) {
         if (h.population < 0.5) continue;
         today[region.id + ':' + h.skill] = {
-          days: 1, cash: h.lastIncome / h.population, spend: h.lastSpend / h.population, sources: {},
+          days: 1,
+          cash: h.lastIncome / h.population,
+          spend: h.lastSpend / h.population,
+          sources: {},
         };
       }
     }

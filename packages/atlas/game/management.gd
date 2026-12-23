@@ -51,6 +51,7 @@ var loaded_page := ""
 const ACCOUNT_ICONS := {"tax":"coin","wages":"expert","stateFirms":"b-admin","build":"ev-build","welfare":"ev-famine","tariffs":"m-ship","goods":"tools","interest":"ev-seize","mint":"private-purse"}
 var tabs := {}
 var scroll := ScrollContainer.new()
+var research_top := VBoxContainer.new()
 var body := VBoxContainer.new()
 var research_notice := Label.new()
 var needs_research := false
@@ -59,6 +60,8 @@ var cities := []
 var techs := {}
 var selected_tech := ""
 var tech_filter := "전체"
+var import_good := "grain"
+var import_origin := 0
 var graph_open := false
 var grip := preload("res://window_grip.gd").new()
 var successors := {}
@@ -110,6 +113,8 @@ func _ready():
 	research_notice.add_theme_color_override("font_color",Color("ffe29a"))
 	research_notice.add_theme_font_size_override("font_size",16)
 	research_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(research_top)
+	research_top.hide()
 	column.add_child(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -143,7 +148,7 @@ func row() -> HBoxContainer:
 	body.add_child(group)
 	return group
 
-func cell(group: HBoxContainer, text: String) -> Label:
+func cell(group: Container, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -215,6 +220,10 @@ func jump(id: int):
 	action.emit(["pick",id,true])
 
 func clear(keep: Control = null):
+	research_top.hide()
+	for child in research_top.get_children():
+		research_top.remove_child(child)
+		child.queue_free()
 	body.add_theme_constant_override("separation",10)
 	fields.clear()
 	for child in body.get_children():
@@ -311,6 +320,59 @@ func update_path():
 	if data.points > 0:
 		fields.path_summary.text += tr("\n지난주 속도로 약 %d주") % ceili(remaining/data.points)
 
+func show_unlocks(target: GridContainer, tech: Dictionary):
+	var en := TranslationServer.get_locale() == "en"
+	var key := str(tech.id) + TranslationServer.get_locale()
+	if target.get_meta("selection","") == key: return
+	target.set_meta("selection",key)
+	for child in target.get_children():
+		target.remove_child(child)
+		child.queue_free()
+	var items: Array = tech.get("rewards",[])
+	if items.is_empty():
+		for text in tech.unlocks:
+			items.append({"kind":"other","title":tr(text),"icon":"ev-research"})
+	if items.is_empty():
+		for next in successors.get(tech.id,[]):
+			items.append({"kind":"next","title":tr(techs[next].name),"icon":"ev-research"})
+	if items.is_empty():
+		cell(target,tr("추가 해금 없음"))
+		return
+	var wide := graph_open and size.x >= 720
+	target.columns = mini(3,items.size()) if wide else 1
+	for item in items:
+		var kind: String = item.kind
+		var tint: Color = {"build":Art.MINT,"tier":Art.GOLD,"policy":Color("a7caff")}.get(kind,Art.SOFT)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var style := Art.box(Color("17323a"),6,4)
+		style.border_color = tint
+		style.border_width_left = 3
+		card.add_theme_stylebox_override("panel",style)
+		target.add_child(card)
+		var content := HBoxContainer.new()
+		card.add_child(content)
+		content.add_theme_constant_override("separation",8)
+		content.add_child(Art.picture(item.icon if Art.icon(item.icon) else "ev-research",30))
+		var lines := VBoxContainer.new()
+		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lines.add_theme_constant_override("separation",1)
+		content.add_child(lines)
+		var title: String = item.get("titleEn",item.title) if en else item.title
+		var detail: String = item.get("detailEn" if en else "detail","")
+		var tag: String = {"build":tr("건설"),"tier":tr("승급"),"policy":tr("정책 해금"),"next":tr("후속 연구 조건"),"other":tr("연구 효과")}[kind]
+		if item.has("tier"): tag += "  T%d" % item.tier
+		var caption := cell(lines,tag + ("   ·   "+title if detail else ""))
+		caption.add_theme_color_override("font_color",tint)
+		caption.add_theme_font_size_override("font_size",13)
+		if wide: caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		else: caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var value := cell(lines,detail if detail else title)
+		value.add_theme_font_size_override("font_size",16)
+		if wide: value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		else: value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		Art.hint(card,tag+"  ·  "+title,detail if detail else title)
+
 func graph_detail(id: String):
 	selected_tech = id
 	var tech: Dictionary = techs[id]
@@ -320,7 +382,7 @@ func graph_detail(id: String):
 	for step in route: remaining += maxf(0,techs[step].cost-data.progress.get(step,0))
 	fields.begin.text = tr("연구 변경" if data.current else "연구 시작") if id in data.available and id!=data.current else tr(tech_status(id))
 	fields.begin.disabled = locked or id not in data.available or data.current==id
-	fields.effect.text = "  ·  ".join(tech.unlocks.map(func(t): return tr(t)))
+	show_unlocks(fields.effect,tech)
 	fields.graph_name.text = tr(tech.name) + "  ·  " + tr(tech_status(id))
 	fields.graph_cost.text = tr("목표까지 %s점") % UI.number(remaining)
 	fields.graph_cost.visible = remaining > 0
@@ -337,13 +399,18 @@ func research_graph():
 	if signature != next:
 		signature = next
 		clear()
-		var header := row()
+		var pinned := size.x >= 720 and size.y >= 490
+		research_top.visible = pinned
+		var host := research_top if pinned else body
+		var header := HBoxContainer.new()
+		host.add_child(header)
 		fields.graph_name = cell(header,"")
-		fields.graph_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fields.graph_name.add_theme_font_size_override("font_size",17)
+		fields.graph_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		fields.begin = button(header,"",func(): change_research(selected_tech))
 		Art.primary(fields.begin)
-		fields.effect = cell(row(),"")
-		fields.effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fields.effect = GridContainer.new()
+		host.add_child(fields.effect)
 		var back := button(header,tr("상세 보기"),func(): choose_tech(selected_tech))
 		Art.hint(back,tr("기술 상세"),tr("선택한 기술의 연구 비용과 해금 효과를 봅니다."))
 		fields.graph = preload("res://tech_graph.gd").new()
@@ -355,6 +422,7 @@ func research_graph():
 		Art.hint(guide,tr("기술 연결도"),tr("왼쪽에서 오른쪽으로 이어집니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다. 기술을 눌러 경로를 비교하세요."))
 		fields.graph.selected.connect(graph_detail)
 		fields.graph.configure(techs,data,selected_tech)
+		place.call_deferred(scale.x)
 	else:
 		graph_detail(selected_tech)
 
@@ -437,17 +505,9 @@ func research():
 		start.disabled = not active and selected_tech not in data.available
 		if start.disabled: start.text = tech_status(selected_tech)
 		Art.hint(start,tech.name,tr("현재까지 쌓은 연구점은 유지됩니다.") if active else (tr("선행 기술을 먼저 완료하세요.") if start.disabled and selected_tech not in data.known else title))
-		if tech.unlocks.size():
-			var rewards := HFlowContainer.new()
-			body.add_child(rewards)
-			for i in tech.unlocks.size():
-				var chip := PanelContainer.new()
-				chip.add_theme_stylebox_override("panel",Art.box(Color("203c40"),4))
-				Art.hint(chip,tech.name,tech.unlocks[i])
-				rewards.add_child(chip)
-				var content := HBoxContainer.new()
-				chip.add_child(content)
-				content.add_child(Art.picture(tech.icons[i] if tech.has("icons") else "ev-research",36))
+		fields.effect = GridContainer.new()
+		body.add_child(fields.effect)
+		show_unlocks(fields.effect,tech)
 		tech_links("선행 기술",tech.requires)
 		tech_links("후속 기술",successors[selected_tech])
 		build_path()
@@ -513,12 +573,11 @@ func shift_project(id: int, index: int, offset: int):
 func project_list() -> Array:
 	var jobs: Array = data.privateJobs if private_projects else data.jobs
 	match project_filter:
-		1: jobs = jobs.filter(func(j): return not j.target)
-		2: jobs = jobs.filter(func(j): return j.target != null and not j.get("upgrade") and not j.get("demolition"))
-		5: jobs = jobs.filter(func(j): return j.get("upgrade",false))
-		6: jobs = jobs.filter(func(j): return j.get("demolition",false))
-		3: jobs = jobs.filter(func(j): return j.paused)
-		4: jobs = jobs.filter(func(j): return not j.paused and j.today == 0)
+		1: jobs = jobs.filter(func(j): return not j.get("upgrade") and not j.get("demolition"))
+		2: jobs = jobs.filter(func(j): return j.paused)
+		3: jobs = jobs.filter(func(j): return not j.paused and j.today == 0)
+		4: jobs = jobs.filter(func(j): return j.get("upgrade",false))
+		5: jobs = jobs.filter(func(j): return j.get("demolition",false))
 	if project_sort:
 		var key: String = ["","progress","spent","days"][project_sort]
 		jobs = jobs.duplicate()
@@ -542,7 +601,7 @@ func projects():
 			b.set_pressed_no_signal(lane == private_projects)
 			fields.lanes.append(b)
 		var menus := row()
-		project_menu(menus,[tr("전체 공사"),tr("신축"),tr("증축"),"중지",tr("배정 대기"),tr("승급"),tr("철거")],project_filter,false)
+		project_menu(menus,[tr("전체 공사"),tr("건설"),"중지",tr("배정 대기"),tr("승급"),tr("철거")],project_filter,false)
 		project_menu(menus,[tr("배정순"),tr("진행률순"),tr("비용순"),tr("기간순")],project_sort,true)
 		fields.received = line("",13)
 		Art.hint(fields.received,tr("오늘 배정한 건설점"),tr("선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다."))
@@ -555,7 +614,7 @@ func projects():
 			var head := row()
 			fields["head%d" % i] = head
 			head.add_child(Art.picture("b-"+j.type,42))
-			var name_label := cell(head,tr("%s  %d레벨\n%s · %s") % [tr(j.name),j.levels,tr(cities[int(j.region)-1].name),tr("철거") if j.get("demolition") else tr("승급") if j.get("upgrade") else (tr("증축") if j.target else tr("신축"))])
+			var name_label := cell(head,tr("%s  %d레벨\n%s · %s") % [tr(j.name),j.levels,tr(cities[int(j.region)-1].name),tr("철거") if j.get("demolition") else tr("승급") if j.get("upgrade") else tr("건설")])
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields["pct%d" % i] = Label.new()
 			head.add_child(fields["pct%d" % i])
@@ -751,7 +810,9 @@ func budget():
 			amount.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			fields["amount_"+item.key] = amount
 	fields.total.text = tr("예상 순수지\nƒ") + UI.number(data.net)
-	Art.hint(fields.total,tr("주간 예상 순수지  ·  ƒ")+UI.full_number(data.net),tr("주간 수입에서 지출을 뺀 값입니다. 항목별 반올림으로 실제 장부와 차이가 날 수 있습니다."))
+	var net_hint := tr("현재 세부 내역을 합산한 주간 예상 순수지입니다.")
+	if data.has("lastNet"): net_hint += tr("\n지난주 실적 ƒ") + UI.full_number(data.lastNet)
+	Art.hint(fields.total,tr("주간 예상 순수지  ·  ƒ")+UI.full_number(data.net),net_hint)
 	fields.total.add_theme_color_override("font_color",Art.MINT if data.net >= 0 else Art.CORAL)
 	var slices := {"income":[],"expense":[]}
 	for item in data.lines:
@@ -785,7 +846,11 @@ func budget():
 
 func toggle_law(key: String):
 	expanded_law = "" if expanded_law == key else key
+	if fields.has("trade_form"):
+		fields.trade_form.visible = expanded_law=="imports"
+		fields.trade_header.set_pressed_no_signal(expanded_law=="imports")
 	for id in LAW_TYPES:
+		if not fields.has("options_"+id): continue
 		fields["options_"+id].visible = expanded_law == id
 		fields["law_"+id].set_pressed_no_signal(expanded_law == id)
 	if fields.has("allocation"):
@@ -816,8 +881,86 @@ func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
 			text += tr("\n%+d점   %s") % [points," · ".join(groups[points])]
 	return text
 
+func import_form():
+	var en := TranslationServer.get_locale()=="en"
+	fields.trade_header = button(body,"Import tariffs & restrictions" if en else "수입 관세 · 수입 제한",toggle_law.bind("imports"))
+	fields.trade_header.toggle_mode = true
+	fields.trade_header.set_pressed_no_signal(expanded_law=="imports")
+	Art.badge(fields.trade_header,"m-ship",29)
+	var box := VBoxContainer.new()
+	fields.trade_form = box
+	body.add_child(box)
+	box.visible = expanded_law=="imports"
+	var picks := HBoxContainer.new()
+	box.add_child(picks)
+	for key in ["goods","partners"]:
+		var menu := OptionButton.new()
+		fields[key] = menu
+		picks.add_child(menu)
+		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		menu.fit_to_longest_item = false
+		menu.clip_text = true
+		menu.custom_minimum_size.y = 32
+		menu.get_popup().add_theme_font_override("font",UI.FONT)
+		menu.get_popup().max_size = Vector2i(310,320)
+		var choices: Array = data.imports[key].duplicate()
+		if key=="partners": choices.push_front({"id":0,"name":"All origins" if en else "전체 국가 기본값"})
+		for item in choices:
+			menu.add_item(tr(item.name))
+			menu.set_item_metadata(menu.item_count-1,item.id)
+			if item.id==(import_good if key=="goods" else import_origin): menu.select(menu.item_count-1)
+		menu.item_selected.connect(func(_i): read_import())
+	fields.applied = cell(box,"")
+	fields.applied.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var controls := HBoxContainer.new()
+	box.add_child(controls)
+	var block := CheckButton.new()
+	fields.blocked = block
+	block.text = "Ban imports" if en else "수입 금지"
+	controls.add_child(block)
+	var rate := SpinBox.new()
+	fields.rate = rate
+	rate.min_value = 0
+	rate.max_value = 100
+	rate.suffix = "%"
+	rate.prefix = "Duty" if en else "관세"
+	rate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_child(rate)
+	block.toggled.connect(func(value): rate.editable = not value)
+	var actions := HBoxContainer.new()
+	box.add_child(actions)
+	var apply := button(actions,"Apply" if en else "적용",send_import.bind(false))
+	Art.primary(apply)
+	fields.restore = button(actions,"Reset" if en else "기본값 복원",send_import.bind(true))
+	var guide := cell(box,"Country rules override the default on new land and sea purchases. Domestic trade is exempt." if en else "국가별 설정이 기본값보다 우선합니다. 육로와 해양 시장의 새 매입부터 적용하며 국내 거래는 제외합니다.")
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	read_import()
+
+func read_import():
+	var en := TranslationServer.get_locale()=="en"
+	var item: Dictionary = data.imports.goods[fields.goods.selected]
+	import_good = item.id
+	import_origin = int(fields.partners.get_selected_metadata())
+	var key := str(import_origin)
+	var rule: Dictionary = item.partners.get(key,item)
+	fields.rate.value = roundi(rule.rate*100)
+	fields.blocked.button_pressed = rule.blocked
+	fields.rate.editable = not rule.blocked
+	fields.restore.disabled = not (item.custom if not import_origin else item.partners.has(key))
+	var status := ("Banned" if en else "수입 금지") if rule.blocked else ("Duty %d%%" if en else "관세 %d%%") % fields.rate.value
+	if import_origin:
+		status += (" · Override" if en else " · 개별 설정") if item.partners.has(key) else (" · Default" if en else " · 기본값")
+	else:
+		status += (" · %d exceptions" if en else " · 국가별 예외 %d건") % item.partners.size()
+	fields.applied.text = ("Current · " if en else "현재 적용 중  ·  ")+status
+
+func send_import(reset_rule: bool):
+	if fields.rate.get_line_edit().has_focus(): fields.rate.apply()
+	var rule = null if reset_rule else {"percent":int(fields.rate.value),"blocked":fields.blocked.button_pressed}
+	order({"type":"setImportRule","good":import_good,"origin":import_origin,"rule":rule})
+
 func laws():
-	var states := [TranslationServer.get_locale(),data.get("allocation")]
+	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("imports")]
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		states.append([policy.current,policy.get("pending")])
@@ -833,6 +976,7 @@ func laws():
 		Art.hint(fields.ratio,tr("금융가 자산 비율"),tr("저택과 금융가의 자산 합계 중 금융가의 몫입니다. 세법 변경과 투자 대상 확대 시 심의가 끝나는 날에도 조건을 충족해야 합니다."))
 		fields.asset_bar = Art.meter(Art.GOLD)
 		body.add_child(fields.asset_bar)
+		if data.has("imports"): import_form()
 		if data.has("allocation"):
 			var allocation := preload("res://allocation_law.gd").new()
 			fields.allocation = allocation

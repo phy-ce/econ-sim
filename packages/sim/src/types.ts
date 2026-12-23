@@ -210,6 +210,10 @@ export interface RegionDef {
  */
 export type PopIncomeSource = 'wages' | 'dividends' | 'rent' | 'sales' | 'welfare' | 'other' | 'tax';
 export interface Pop {
+  consumptionPlan?: {
+    day: number; wealth: number; allowance: number; previousAllowance: number; extraLimit: number;
+    choices: {gi: number; good: GoodId; units: number; share: number}[][];
+  };
   id: number;
   regionId: number;
   prof: PopClass;
@@ -258,6 +262,7 @@ export const expOf = (b: { exp: number }) => b.exp;
 export const crewOf = (b: { crew?: number; last: { staffing: number } }) => b.crew ?? b.last.staffing;
 
 export interface Building {
+  procurement?: { day: number; method: string; daily: GoodBag };
   regionalBonus?: number;
   id: number;
   typeId: string;
@@ -481,7 +486,12 @@ export interface Household {
   consumed: GoodBag;
 }
 
+export interface FlowSample {
+  demand: number; supply: number;
+  demandBy?: Record<string, number>; supplyBy?: Record<string, number>;
+}
 export interface MarketGood {
+  recentFlows?: FlowSample[];
   price: number;
   auction?: { reference: number; price: number; reserved: number; household: number };
   /** 지역 생산자들의 팔리지 않은 재고 합 */
@@ -503,6 +513,7 @@ export interface MarketGood {
 }
 
 export interface Region {
+  tradePlan?: { day: number; started: number; quantities: Record<string, number> };
   traits?: {name:string; nameEn:string; types:string[]; percent:number}[];
   perks?: Record<string,number>;
   /** 발전 단계 1(대도시)~4(변경), 시작값을 정한 티어 */
@@ -514,7 +525,7 @@ export interface Region {
   neighbors: number[];
   kingdomId: number;
   /** Generated trade network. Separate from labor and harvest adjacency. */
-  tradeLinks?: { destinations: number[]; port: boolean };
+  tradeLinks?: { destinations: number[]; port: boolean; island?: number };
   /** 이 지역 왕국이 아직 만들 기술을 열지 못해 주민이 사지 않는 상품 (data.ts lockedGoodsFor, 매일 economy.ts syncLockedGoods 가 맞춘다) */
   lockedGoods: GoodId[];
   /** ore 는 찾은 광맥(deposits)의 합이다 (화면용. 광산은 자원별 deposits 로 막힌다) */
@@ -568,6 +579,8 @@ export interface Kingdom {
   privateIds: number[];
   /** 수입 관세율 (상품별, 없으면 기본값) */
   tariff: Partial<Record<GoodId, number>>;
+  importBans?: Partial<Record<GoodId,boolean>>;
+  partnerImports?: Record<number,Partial<Record<GoodId,{rate:number;blocked:boolean}>>>;
   /** 화면 표시용 사본 (소수 둘째 자리). sim은 읽지 않는다: 그 왕국 저택·금융가 금고의 합 (투자 풀은 없앴다, round.ts writePool) */
   investmentPool: number;
   /** 세법 (하나만): 'land' 토지세 = 소작농 1인당 정액, 'poll' 인두세 = 소작농을 뺀 1인당 정액, 'income' 소득세 = 소작농을 뺀 소득(임금·배당) × 세율. 세율은 taxRates */
@@ -661,6 +674,7 @@ export type BudgetItem = (typeof BUDGET_ITEMS)[number];
 
 export interface Shipment {
   viaOcean?: boolean;
+  fromMarket?: number;
   to: number;
   good: GoodId;
   q: number;
@@ -675,8 +689,9 @@ export interface Shipment {
  * 옛 저장의 상인 현금은 불러올 때 주인 없는 돈으로 옮긴다, compat.ts)
  */
 export interface Traders {
+  eastOcean?: Traders["ocean"];
   ocean?: {
-    market: Partial<Record<GoodId, {price: number; supply: number; demand: number; sold: number; inventory: number}>>;
+    market: Partial<Record<GoodId, {price: number; supply: number; demand: number; sold: number; inventory: number; recentFlows?: FlowSample[]}>>;
     lots: {from: number; post: number; good: GoodId; q: number; tick: number}[];
   };
   cash: number;
@@ -783,7 +798,6 @@ export interface World {
 
 export type Command =
   | { type: 'build'; priority?: boolean; typeId: string; regionId: number; methodId?: string; levels?: number }
-  | { type: 'expand'; priority?: boolean; buildingId: number; levels?: number }
   | { type: 'upgradeBuilding'; priority?: boolean; buildingId: number; levels: number }
   | { type: 'setMethod'; buildingId: number; methodId: string }
   | { type: 'setWage'; skill: Skill; wage: number }
@@ -802,6 +816,7 @@ export type Command =
   | { type: 'setTaxLaw'; law: TaxLaw }
   | { type: 'setInvestLaw'; law: InvestLaw }
   | { type: 'setWelfareLaw'; law: WelfareLaw }
+  | { type: 'setImportRule'; good: GoodId; origin: number; rule: {percent:number;blocked:boolean} | null }
   | { type: 'setAllocationLaw'; law: AllocationLaw }
   /** 정책 단계: 세금 수준, 국영 임금 수준, 복지 수준 (1~5) */
   | { type: 'setBudget'; item: BudgetItem; value: number }

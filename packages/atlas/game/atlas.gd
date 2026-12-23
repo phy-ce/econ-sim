@@ -55,6 +55,9 @@ func _ready():
 		hud.install_shortcuts(management)
 		hud.add_child(options)
 		options.changed.connect(refresh)
+		options.imports_requested.connect(func():
+			management.open("laws")
+			if management.expanded_law!="imports": management.toggle_law("imports"))
 		options.switch_scope.connect(func(n):
 			manifest.dismiss()
 			countries = n
@@ -113,15 +116,22 @@ func sync_trade():
 	var n: Dictionary = details.state.national
 	trade_data = {"cities":[],"routes":n.routes}
 	for c in data.cities: trade_data.cities.append({"name":c.kingdom})
-	trade_state = {"regions":n.regions,"transit":n.transit,"ocean":details.state.ocean,"goods":details.state.goods,"countries":true}
+	trade_state = {"regions":n.regions,"transit":n.transit,"ocean":details.state.ocean,"eastOcean":details.state.eastOcean,"twin":details.state.twin,"goods":details.state.goods,"countries":true}
+
+func market_point(id: int) -> Vector2:
+	var node: Dictionary = data.markets[-id]
+	return to_local(terrain.camera.unproject_position(terrain.on_land(Vector2(node.x,node.y))))
 
 func national_paths():
 	visible_paths.clear()
 	for route in trade_data.routes:
 		var path := Curve2D.new()
+		if route.a==0:
+			visible_paths.append(terrain.project_roads(position,zoom).back())
+			continue
 		var a := to_local(projected[int(route.a)-1])
-		if route.b:
-			var b := to_local(projected[int(route.b)-1])
+		if route.b>0 or data.has("markets"):
+			var b := to_local(projected[int(route.b)-1]) if route.b>0 else market_point(int(route.b))
 			var offset := (b-a).orthogonal().normalized()*32/zoom
 			for j in 25:
 				var t := j/24.0
@@ -130,7 +140,16 @@ func national_paths():
 			path.add_point(a+Vector2(29,-8)/zoom)
 		visible_paths.append(path)
 
+func market_at(screen: Vector2) -> int:
+	if data.has("markets"):
+		for node in data.markets:
+			var d := screen-to_global(market_point(int(node.id)))
+			var y := d.y if node.id<0 else -d.y
+			if d.length()<19 or (absf(d.x)<70 and y>15 and y<46): return int(node.id)
+	return 1
+
 func route_at(screen: Vector2) -> int:
+	if market_at(screen)<=0: return trade_data.routes.find_custom(func(r): return r.kind=="ocean")
 	return Trade.nearest(visible_paths,to_local(screen),(8.0+3.0*sqrt(factor))/zoom)
 
 func trade_hint(screen: Vector2) -> Array:
@@ -430,7 +449,7 @@ func command(args:Array):
 			if chosen:
 				var order = JSON.parse_string(args[1])
 				order.regionId = chosen
-				if order.type in ["upgradeBuilding","demolish","build","expand"]: order.priority = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT)
+				if order.type in ["upgradeBuilding","demolish","build"]: order.priority = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_SHIFT)
 				browser.atlasDispatch(JSON.stringify({"type":"command","cmd":order}))
 		"economy":
 			var state = JSON.parse_string(args[1])
@@ -463,6 +482,7 @@ func command(args:Array):
 				browser.atlasRetry()
 			else:
 				result.regionCount = graph.count
+				result.islands = graph.get("islands",1)
 				browser.atlasPaint(JSON.stringify(result),Marshalls.raw_to_base64(generator.fields.to_byte_array()))
 			return
 		"install":
@@ -557,12 +577,14 @@ func _unhandled_input(e):
 				if road >= 0:
 					dragging = false
 					help.dismiss()
-					if manifest.index == road:
+					var focus := market_at(e.position)
+					if manifest.index == road and manifest.market_focus==focus:
 						manifest.dismiss()
 						return
 					if chosen: remember_detail()
 					chosen = 0
 					if management.visible: management.close()
+					manifest.market_focus = focus
 					manifest.index = road
 					manifest.render(trade_data,trade_state,hud.density)
 					refresh()
@@ -602,6 +624,21 @@ func _process(_delta):
 func _draw():
 	if mode==2:
 		draw_routes()
+		for node in data.get("markets",[]):
+			var p := market_point(int(node.id))
+			var ink := Color("07202f")
+			var cyan := Color("89ecff")
+			draw_circle(p,18/zoom,ink)
+			draw_arc(p,17/zoom,0,TAU,40,cyan,2/zoom,true)
+			draw_texture_rect(preload("res://sea/anchor.svg"),Rect2(p-Vector2.ONE*12/zoom,Vector2.ONE*24/zoom),false,Color(3,3,3))
+			draw_set_transform(p,0,Vector2.ONE/zoom)
+			var font = preload("res://time_controls.gd").FONT
+			var title := tr(node.name)
+			var width := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+20
+			var top := 18 if node.id<0 else -44
+			draw_rect(Rect2(-width/2,top,width,26),ink)
+			draw_string(font,Vector2(-width/2+10,top+19),title,HORIZONTAL_ALIGNMENT_LEFT,-1,14,cyan)
+			draw_set_transform(Vector2.ZERO)
 		for city in data.cities:
 			if countries or city.get("port")==null: continue
 			var site := Vector2(city.port[0],city.port[1])
@@ -645,7 +682,7 @@ func draw_routes():
 	for slot in visible_paths.size():
 		var i := (slot + manifest.index + 1) % visible_paths.size()
 		var route = trade_data.routes[i]
-		if route.get("kind")=="sea":
+		if route.get("kind")=="sea" and not data.has("markets"):
 			if countries:
 				var port := visible_paths[i].get_point_position(0)
 				draw_circle(port,12/zoom,Color("092631"))
@@ -658,13 +695,13 @@ func draw_routes():
 		var highlighted := selected or (help.over_map and help.card.visible and i == route_index)
 		if countries:
 			var path := visible_paths[i]
-			var tint := Color("fff2b4") if highlighted else Color("efc66d")
+			var tint := Color("fff2b4") if highlighted else (Color("71eaff") if route.b<=0 else Color("efc66d"))
 			if Trade.volume(flows)==0: tint.a = 0.48
 			draw_polyline(path.get_baked_points(),Color("1a2229"),(width+2)/zoom,true)
 			draw_polyline(path.get_baked_points(),tint,width/zoom,true)
 			for way in 2:
 				if not flows[way].get("quantity",0): continue
-				var j := 9 if way==0 else 15
+				var j := clampi(roundi(path.point_count*(0.4 if way==0 else 0.6)),0,path.point_count-2)
 				var p := path.get_point_position(j)
 				var v := (path.get_point_position(j+1)-p).normalized()*(1 if way==0 else -1)/zoom
 				draw_colored_polygon(PackedVector2Array([p+v*9,p-v*6+v.orthogonal()*6,p-v*6-v.orthogonal()*6]),tint)

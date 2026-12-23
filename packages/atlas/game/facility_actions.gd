@@ -8,7 +8,7 @@ var locked := true
 var data := {}
 var confirm := false
 var status := Label.new()
-var expansion := HBoxContainer.new()
+var build_buttons := HBoxContainer.new()
 var estimate := Label.new()
 var sale := Button.new()
 var sale_note := Label.new()
@@ -20,7 +20,7 @@ var cancel := Button.new()
 
 func _ready():
 	add_theme_constant_override("separation",8)
-	for node in [status,expansion,estimate,sale,sale_note,HSeparator.new(),recovery,salvage,remove,keep,cancel]:
+	for node in [status,build_buttons,estimate,sale,sale_note,HSeparator.new(),recovery,salvage,remove,keep,cancel]:
 		add_child(node)
 		if node is Label: node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if node is Button: node.custom_minimum_size.y = 32
@@ -32,12 +32,12 @@ func _ready():
 	recovery.add_theme_color_override("font_color",Art.SOFT)
 	for count in [1,5]:
 		var b := Button.new()
-		b.text = tr("%d레벨 증축") % count
+		b.text = tr("%d레벨 건설") % count
 		Art.badge(b,"ev-build",24)
 		b.custom_minimum_size.y = 32
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(expand.bind(count))
-		expansion.add_child(b)
+		b.pressed.connect(order_build.bind(count))
+		build_buttons.add_child(b)
 	sale.pressed.connect(func():
 		if not sale.disabled and data.sale:
 			changed.emit({"type":"setPrivatize","buildingId":selected,"on":not data.sale.on}))
@@ -62,10 +62,10 @@ func clear_confirmation():
 	confirm = false
 	render()
 
-func expand(count: int):
+func order_build(count: int):
 	if locked or data.is_empty() or count > data.limit.max: return
 	clear_confirmation()
-	changed.emit({"type":"expand","buildingId":selected,"levels":count})
+	changed.emit({"type":"build","regionId":data.regionId,"typeId":data.typeId,"methodId":data.methodId,"levels":count})
 
 func request_removal():
 	if locked or data.is_empty() or data.queued or data.shrinking >= data.level: return
@@ -86,17 +86,17 @@ func update_view(id: int, values: Dictionary):
 func render():
 	if data.is_empty(): return
 	status.text = tr("현재 %d레벨") % data.level
-	if data.queued: status.text += tr("  ·  증축 %d") % data.queued
+	if data.queued: status.text += tr("  ·  건설 %d") % data.queued
 	if data.shrinking: status.text += tr("  ·  철거 대기 %d") % data.shrinking
 	var limit: String = tr(data.limit.reason)
 	if data.limit.max > 0:
 		limit = tr("최대 %d레벨") % data.limit.max
 		if data.limit.get("binding",""): limit += "  ·  "+tr(data.limit.binding)
-	Art.hint(status,tr("증축 한도"),limit+tr("\n현재 %d레벨  ·  증축 대기 %d레벨") % [data.level,data.queued])
+	Art.hint(status,tr("건설 한도"),limit+tr("\n현재 %d레벨  ·  건설 대기 %d레벨") % [data.level,data.queued])
 	for i in 2:
 		var count := 1 if i == 0 else 5
-		var button := expansion.get_child(i)
-		button.text = tr("%d레벨 증축") % count
+		var button := build_buttons.get_child(i)
+		button.text = tr("%d레벨 건설") % count
 		button.disabled = locked or data.limit.max < count
 		var info := limit
 		if data.limit.max >= count:

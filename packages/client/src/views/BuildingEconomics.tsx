@@ -20,7 +20,7 @@ import {
 } from '@econ/sim';
 import type { World, Building } from '@econ/sim';
 import type { Game } from '../useGame';
-import { useT, useLang, regionName } from '../i18n';
+import { buildingName, useT, useLang, regionName } from '../i18n';
 import { NumericValue } from '../NumericValue';
 import { Bar } from '../ui';
 import { exactNumber, pct } from '../format';
@@ -45,7 +45,7 @@ export function BuildingEconomics({
     owner = world.companies.find((c) => c.id === b.companyId);
   const canPrivatize = !!game && !!owner?.isPlayer && !!b.stateOwned && sellsShares(b.typeId);
   const sale = canPrivatize ? privatizePrice(world, owner!, b) : null;
-  const names = { state: S.state, manor: S.manor, finance: S.finance };
+  const names = { state: S.state, manor: S.manor, finance: S.finance, trading_post: buildingName('trading_post') };
   if (isOwnerBuilding(b.typeId))
     return (
       <>
@@ -130,7 +130,11 @@ export function BuildingEconomics({
                   </td>
                   <td
                     tabIndex={0}
-                    data-help={o.owner === 'state' ? undefined : `${T.keepShare} ${pct(KEEP_SHARE[o.owner])}`}
+                    data-help={
+                      o.owner === 'state' || o.owner === 'trading_post'
+                        ? undefined
+                        : `${T.keepShare} ${pct(KEEP_SHARE[o.owner])}`
+                    }
                   >
                     <NumericValue value={o.dividendWeek} format="money" />
                   </td>

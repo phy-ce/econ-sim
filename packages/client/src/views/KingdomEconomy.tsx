@@ -15,6 +15,7 @@ const colors = {
   royal: 'var(--royal-owner)',
   manor: 'var(--manor-owner)',
   finance: 'var(--finance-owner)',
+  trading_post: '#39a9aa',
   unassigned: 'var(--unassigned-owner)',
 };
 export function KingdomEconomy({

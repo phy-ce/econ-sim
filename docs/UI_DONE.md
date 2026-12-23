@@ -3060,3 +3060,12 @@ UI-15·UI-16 까지 끝낸 화면을 주 창 7개와 서브창마다 한국어 �
 
 
 완료 근거: 공용 KingdomMark SVG 방패에 원·마름모·삼각형 및 사각형·십자·별·초승달·육각형 총 8종 표식. kingdom.color 채움과 밝고 어두운 이중 테두리. 지도·지역 목록·왕국 탭·비교표 4곳의 글자 도형 교체. 지도는 화면 실측 약13.84px, 목록·탭18px. 설명 문구 추가 없음, 왕국 이름 aria-label/data-help. 1920×1028 KO밝음/EN어두움 지도·지역 목록·왕국 탭 확인, 통계 창 가로 넘침0. 스크린샷 .tmp/ui23-{ko-light,en-dark}-{map,regions,kingdoms}.png, 측정 .tmp/ui23-qa.json. npm run format·typecheck·클라이언트52파일143시험 통과. 변경: views/KingdomMark.tsx·kingdom-mark.css·RegionMap.tsx·KingdomEconomy.tsx, ui/index.css, docs/UI_CHANGES.md·UI_DONE.md·UI_STATUS.md. sim 미수정·미커밋. 시작 HEAD d225f0b는 UI-21 16072ae 이후.
+
+### UI-24. 그래픽 점검·정리 (사용자 2026-11-21)
+- [x] 상단 연말 실행/펼침의 ▸·▾, 공용 상세 창의 ↗·×를 lucide Play·ChevronDown·ArrowUpRight·X로 통일.
+- [x] 왕국 탭·지도·비교표의 플레이어 표식을 소유자 배지와 같은 별 아이콘으로 통일.
+- [x] FinancePanel·BuildingPops·ConstructionDetail·DetailExplorer 등의 본문 ↗ 링크를 같은 크기·선 굵기의 lucide 아이콘으로 교체.
+- [x] 건물·상품 전체 스프라이트 목록과 실제 셀의 누락/투명 그림을 대조하고, 어두운 테마 저대비 자산을 확인. 상품 17개·건물 22개 전체 셀 확인.
+- 확인 범위: 본 게임 지도·지역 목록·왕국 비교·시세·건설·지역 상세. 새 패키지·설명 문구·sim 변경 없음.
+
+후속 사용자 요청으로 연말 실행 버튼과 목적지 메뉴, 연말 자동 정지를 제거했다.

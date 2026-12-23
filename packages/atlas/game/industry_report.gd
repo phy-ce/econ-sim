@@ -63,12 +63,12 @@ func production(current: Dictionary):
 	fields.cost.text = "ƒ" + UI.number(current.econ.day.inputs)
 	if fields.has("fill"): fields.fill.text = "%.1f%%" % (100*p.fill)
 	if fields.has("points"):
-		fields.points.text = tr("건설점 %.1f / %.1f") % [p.points.amount,p.points.capacity]
+		fields.points.text = tr("건설점 %s / %s") % [UI.quantity(p.points.amount),UI.quantity(p.points.capacity)]
 		fields.bar.value = 100.0*p.points.amount/maxf(0.0001,p.points.capacity)
 	for prefix in ["in","out"]:
 		for item in (p.inputs if prefix == "in" else p.outputs):
 			var pair: Array = fields[prefix+item.id]
-			pair[0].text = "%s   ƒ%.2f\n%.1f / %.1f" % [tr(item.name),item.price,item.amount,item.capacity]
+			pair[0].text = "%s   ƒ%.2f\n%s / %s" % [tr(item.name),item.price,UI.quantity(item.amount),UI.quantity(item.capacity)]
 			pair[1].value = 100.0*item.amount/maxf(0.0001,item.capacity)
 
 func workers(current: Dictionary):

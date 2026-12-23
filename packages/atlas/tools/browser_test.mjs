@@ -128,7 +128,7 @@ async function saveAndRead() {
           const office=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
           const jobs=w.constructions.filter(j=>j.companyId===me.id).map(j=>[j.targetBuildingId,j.points,j.id,j.paused])
           const resources=w.regions.map(r=>[r.id,r.name,r.land,r.deposits])
-          resolve({seed:w.seed,tick:w.tick,cash:me.cash,tax:realm.budget.tax,office:office.id,officeRegion:office.regionId,jobs,research:me.research.current,resources,links:w.regions.map(r=>r.tradeLinks)})
+          resolve({seed:w.seed,tick:w.tick,cash:me.cash,tax:realm.budget.tax,office:office.id,officeMethod:office.methodId,officeRegion:office.regionId,jobs,research:me.research.current,resources,links:w.regions.map(r=>r.tradeLinks)})
         } catch(error){reject(error)}
       }
       db.close()
@@ -162,7 +162,16 @@ try {
     await click('nav [data-mode="2"]')
     await wait('regional',()=>evaluate('layer===2'))
     await capture('pc-regional')
-    await press({x:738,y:88})
+    await press({x:953,y:635})
+    await capture('pc-east-market')
+    assert.equal(await evaluate('current'),0)
+    await keyPress('Escape',27)
+    await sleep(350)
+    await press({x:790,y:94})
+    await capture('pc-imports')
+    await keyPress('Escape',27)
+    await sleep(350)
+    await press({x:681,y:88})
     await capture('pc-national')
     assert.equal(await evaluate("Array.from(document.querySelectorAll('#labels button')).filter(b=>b.getBoundingClientRect().width>0).length"),3)
     await click('nav [data-mode="3"]')
@@ -730,7 +739,7 @@ try {
       await wait('Korean facility',()=>evaluate("document.documentElement.lang==='ko'"))
     }
   }
-  for(const cmd of [{type:'setBudget',item:'tax',value:tax},{type:'expand',buildingId:base.office,levels:2}])
+  for(const cmd of [{type:'setBudget',item:'tax',value:tax},{type:'build',typeId:'admin',regionId:base.officeRegion,methodId:base.officeMethod,levels:2}])
     await evaluate(`send('royal',${JSON.stringify(JSON.stringify(cmd))})`)
   const initial = await evaluate(snapshot)
   if(!process.argv.includes('--workspace')){
@@ -748,7 +757,7 @@ try {
   await wait('day advance', async () => (await evaluate(snapshot))[1] !== initial[1])
   const saved = await evaluate(snapshot)
   let record=await saveAndRead()
-  assert.deepEqual(record.links,await evaluate('model.cities.map(c=>({destinations:c.neighbors,port:!!c.port}))'))
+  assert.deepEqual(record.links,await evaluate('model.cities.map(c=>({destinations:c.neighbors,port:!!c.port,...(c.island?{island:c.island}:{})}))'))
   assert.equal(record.tax,tax)
   assert.equal(record.tick,base.tick+1)
   assert.equal(record.jobs.length,base.jobs.length+2)
@@ -792,7 +801,7 @@ try {
   }
   await click('#newGame')
   await wait('new map', () => evaluate(ready + ' && model.seed!==' + JSON.stringify(saved[0])), 100000)
-  const networkValid="model.routes.length>0 && model.routes.every(({a,b,kind})=>kind==='land'?model.cities[a-1].borders.includes(b):!!(model.cities[a-1].port && b===0))"
+  const networkValid="model.routes.length>0 && model.routes.every(({a,b,kind})=>kind==='land'?model.cities[a-1].borders.includes(b):kind==='ocean'?a===0&&b===-1:!!(model.cities[a-1].port && b===1-(model.cities[a-1].island??1)))"
   assert.deepEqual(await evaluate('[model.cities.length,model.maskStep,'+networkValid+']'),[14,16,true])
   if(process.argv.includes('--frontier'))await capture('pc-frontier')
   await wait('new map navigation reset', () => evaluate(emptyHistory))
@@ -1031,7 +1040,7 @@ try {
     console.log('PASS supply map Ctrl-click puts new project first')
   }
   assert.deepEqual(errors,[])
-  console.log('PASS navigation, tax, expansion, day advance, new game, restore',width,saved)
+  console.log('PASS navigation, tax, construction, day advance, new game, restore',width,saved)
 } finally {
   if (socket?.readyState === WebSocket.OPEN) await send('Browser.close').catch(() => {})
   socket?.close()

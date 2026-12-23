@@ -20,7 +20,10 @@ export function kingdomOf(w: World, regionId: number): number {
 export function borderCost(w: World, from: number, to: number, good: GoodId): number {
   const a = kingdomOf(w, from), b = kingdomOf(w, to);
   if (a === b || b === 0) return 0;
-  return kingdomById(w, b).tariff[good] ?? DEFAULT_TARIFF;
+  const k=kingdomById(w,b);
+  const exception=k.partnerImports?.[a]?.[good];
+  if (exception?.blocked ?? k.importBans?.[good]) return Infinity;
+  return exception?.rate ?? k.tariff[good] ?? DEFAULT_TARIFF;
 }
 
 /** 진단용 돈 흐름 누계 (저장하지 않고 sim 이 읽지 않는다): '<흐름>.<manor|finance>' → 금액. cli 가 읽고 비운다 */

@@ -17,7 +17,7 @@ export function kingdomStats(world: World, id: number) {
   const companies = world.companies.filter((c) => c.kingdomId === id);
   const production = buildings.filter((b) => !isOwnerBuilding(b.typeId));
   const levels = production.reduce((n, b) => n + b.level, 0);
-  const parts = { royal: 0, manor: 0, finance: 0, unassigned: 0 };
+  const parts = { royal: 0, manor: 0, finance: 0, trading_post: 0, unassigned: 0 };
   const employment = { ...parts },
     profits = { ...parts };
   let employed = 0,

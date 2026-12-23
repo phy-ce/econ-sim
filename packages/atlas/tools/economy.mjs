@@ -1,7 +1,7 @@
-import {BUILDING_BY_ID, GOODS, playerCompany, REGIONS, EXPANDED_REGIONS, TECHS, CLASS_DEFS, IG_NAMES, VOTING_NAMES, createWorld, recordHistory} from '../../sim/src/index.ts'
+import {BUILDING_BY_ID, GOODS, playerCompany, REGIONS, EXPANDED_REGIONS, TECHS, CLASS_DEFS, IG_NAMES, VOTING_NAMES} from '../../sim/src/index.ts'
 import {populationReader} from './population.mjs'
 import {DEFAULT_ALLOCATION,ATLAS_REGIONS} from '../../sim/src/index.ts'
-import {rollStart} from './regions.mjs'
+import {startAtlas} from './start.mjs'
 import {landFree,veinsLeft} from '../../sim/src/index.ts'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
@@ -293,13 +293,15 @@ function snapshot(w){
   }))
   const {invest}=policyStatus(w,me.kingdomId)
   const ports=w.regions.filter(r=>r.tradeLinks?.port)
-  const ocean=w.traders.ocean?.market??Object.fromEntries(Object.values(GOODS).filter(g=>!g.perishable).map(g=>[g.id,{
+  const market=(o,ports)=>o?.market?marketSummary(o.market):Object.fromEntries(Object.values(GOODS).filter(g=>!g.perishable).map(g=>[g.id,{
     price:ports.reduce((sum,r)=>sum+r.market[g.id].price,0)/Math.max(1,ports.length),supply:0,demand:0,sold:0,inventory:0
   }]))
+  const ocean=market(w.traders.ocean,ports.filter(r=>r.tradeLinks.island!==2))
+  const eastOcean=market(w.traders.eastOcean,ports.filter(r=>r.tradeLinks.island===2))
   const capitals=w.kingdoms.map(k=>k.capitalId??w.buildings.find(b=>b.companyId===k.governmentId&&b.typeId==='builder')?.regionId??regions.filter(r=>r.realm===k.id).sort((a,b)=>b.pop-a.pop)[0]?.id)
   const transit=inTransit(w)
   const national=nationalTrade(regions,capitals,transit,w.regions.map(r=>r.tradeLinks))
-  return {national,capitals,seed:w.seed,tick:w.tick,cash:me.cash,realm:me.kingdomId,name:me.name,regions,invest,goods,buildings,transit,ocean}
+  return {twin:!!w.regions[0].tradeLinks?.island,national,capitals,seed:w.seed,tick:w.tick,cash:me.cash,realm:me.kingdomId,name:me.name,regions,invest,goods,buildings,transit,ocean,eastOcean}
 }
 
 function clock(hour){
@@ -353,9 +355,9 @@ function receive({data:m}){
   }
 }
 
-function graph(count=ATLAS_REGIONS.length){
+function graph(count=ATLAS_REGIONS.length,islands=2){
   if(![REGIONS,EXPANDED_REGIONS,ATLAS_REGIONS].some(list=>list.length===count))throw Error('Unsupported map size')
-  return JSON.stringify({expanded:count>REGIONS.length,count})
+  return JSON.stringify({expanded:count>REGIONS.length,count,islands:count===14?islands:1})
 }
 
 let places=[]
@@ -363,7 +365,6 @@ function activate(seed,callback,cities){
   for(const c of places)delete namesEn[c.name]
   places=cities
   for(const c of places)namesEn[c.name]=c.nameEn
-  const count=cities.length
   send=callback
   latest=null
   forecast=null
@@ -382,9 +383,9 @@ function activate(seed,callback,cities){
   sim?.terminate()
   sim=pending?.sim??new Worker('simulation.js')
   sim.onmessage=receive
-  const links=cities.map(c=>({destinations:c.neighbors,port:!!c.port}))
   sim.onerror=()=>{lock(false);notify('경제 엔진을 시작할 수 없습니다.','The simulation could not start.')}
   if(pending){
+    const links=cities.map(c=>({destinations:c.neighbors,port:!!c.port,...(c.island?{island:c.island}:{})}))
     const loaded=pending
     sim.postMessage({type:'tradeLinks',links})
     for(const r of loaded.event.data.world.regions)r.tradeLinks=links[r.id-1]
@@ -404,12 +405,7 @@ function activate(seed,callback,cities){
       lock(false)
     }
     sim.addEventListener('message',started)
-    const world=createWorld(seed,{expanded:count>REGIONS.length,atlasBorders:count===ATLAS_REGIONS.length?cities.map(c=>c.borders):undefined})
-    world.config.atlasTiers=true
-    rollStart(world,cities,ATLAS_REGIONS)
-    for(const k of world.kingdoms)k.allocationLaw={...DEFAULT_ALLOCATION}
-    for(const r of world.regions)r.tradeLinks=links[r.id-1]
-    recordHistory(world)
+    const world=startAtlas(seed,cities)
     sim.postMessage({type:'load',world,requireResearch:true})
   }
 }
@@ -457,11 +453,12 @@ async function restore(key='manual'){
       candidate.postMessage({type:'load',world,manual:true,dayProgress:saved.dayProgress,requireResearch:true})
     })
     snapshot(pending.event.data.world)
-    if(world.seed===state.seed&&world.regions.length===state.regions.length){
+    const islands=world.regions[0].tradeLinks?.island?2:1
+    if(world.seed===state.seed&&world.regions.length===state.regions.length&&islands===(places[0]?.island?2:1)){
       send('reset')
       activate(world.seed,send,places)
     }
-    else window.generateMap(world.seed,world.regions.length)
+    else window.generateMap(world.seed,world.regions.length,islands)
   }catch{abort();notify('저장한 게임을 읽을 수 없습니다.','Could not read this save.')}
 }
 

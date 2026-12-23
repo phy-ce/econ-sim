@@ -48,6 +48,7 @@ func amount(value: float) -> String:
 	return UI.full_number(value) if value >= 1 or value == 0 else "%.3f" % value
 
 func basis(side: Dictionary) -> String:
+	if side.has("days"): return tr("최근 %d일간의 하루 평균입니다.") % int(side.days)
 	if side.get("mixed",false): return tr("이동평균이 없는 지역은 오늘 수량을 합산합니다.")
 	return tr("최근 수량에 더 큰 비중을 두는 이동평균입니다. 오늘 수급과 다를 수 있습니다.") if side.averaged else tr("이동평균 기록이 없어 오늘 수량을 표시합니다.")
 

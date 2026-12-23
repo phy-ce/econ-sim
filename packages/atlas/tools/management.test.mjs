@@ -28,6 +28,10 @@ test('law previews use the current law, without applying a proposal',()=>{
 })
 
 test('research rewards have matching English labels',()=>{
+  const rewards=id=>technologies.find(t=>t.id===id).rewards
+  assert.deepEqual(rewards('navigation').map(r=>[r.kind,r.tier,r.detail]),[['build',1,'연안 부두']])
+  assert.equal(rewards('printing').filter(r=>r.kind==='tier').length,3)
+  assert.equal(rewards('poll_register')[0].kind,'policy')
   for(const t of technologies){
     assert.equal(t.unlocksEn.length,t.unlocks.length)
     for(const text of t.unlocksEn)assert.ok(text && !/undefined|[가-힣]/.test(text))
@@ -38,7 +42,7 @@ test('daily construction points include completed jobs and exclude stale activit
   const w=createWorld(42)
   const me=playerCompany(w)
   const admin=w.buildings.find(b=>b.companyId===me.id && b.typeId==='admin')
-  assert.equal(applyCommand(w,me.id,{type:'expand',buildingId:admin.id,levels:2}),null)
+  assert.equal(applyCommand(w,me.id,{type:'build',typeId:admin.typeId,regionId:admin.regionId,methodId:admin.methodId,levels:2}),null)
   const jobs=()=>w.constructions.filter(j=>j.companyId===me.id)
   const done=jobs()[0]
   done.points=done.required-0.25
@@ -68,7 +72,7 @@ test('royal facility actions follow ownership, project and demolition state',()=
   assert.equal(read().limit.max,0)
   run({type:'cancelDemolish'})
   assert.equal(read().shrinking,0)
-  run({type:'expand',levels:5})
+  run({type:'build',typeId:admin.typeId,regionId:admin.regionId,methodId:admin.methodId,levels:5})
   assert.equal(read().queued,5)
   assert.ok(applyCommand(w,me.id,{type:'demolish',buildingId:admin.id}))
   for(const job of w.constructions.filter(j=>j.targetBuildingId===admin.id))

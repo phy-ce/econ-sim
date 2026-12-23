@@ -1,9 +1,10 @@
 import { BUILDING_BY_ID, buildPointsOf, BUILDING_TYPES, EDUCATION_FLOOR, EDUCATION_RANGE, GOOD_IDS, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, getMethod, regionPerk, tradeEscrowPerLevel, tradeReserveOf } from './data';
 import { withEstimateCache, regionAvgWealth, regionPopulation, wageCostOf,
-  availableMethods, ownBuildingAt, builderOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
+  availableMethods, builderOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
   shareWage, collectionRatio, FLOW_ZERO,
 } from './economy';
 import { FLOW_EMA } from './market';
+import { freightSurplus, investInFreight, managedFreight } from './tradingPosts';
 import { MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT, applyCommand } from './commands';
 import { applyStateWages, budgetMult, committedCost, favours, funderWeight, hasReserve, lawRevenue, ownerBuildings, ownerFunds, reserveCap, reserveOf, taxRates, treasuryFree } from './finance';
 import { privatizeLevel } from './production';
@@ -85,6 +86,7 @@ export function runAi(w: World) {
   countHotPrices(w);
   if (TUNE.aiTrimSD > 0) trimExit(w);
   const outlook = marketOutlook(w);
+  investInFreight(w);
   // 이번 주 방식 바꾸기가 함께 쓰는 일손 곳간 (지역, 직종): 한 건물이 바꾸며 더 뽑을 사람을 빼 두어, 같은 사람을 여러 건물이 세지 않는다
   const switchPools = new Map<string, number>();
   for (const c of w.companies) {
@@ -544,6 +546,7 @@ export function tradeValuation(w: World, c: Company, r: Region, m: MethodDef, le
 
 function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, number>) {
   for (const b of w.buildings.filter((x) => x.companyId === c.id && !BUILDING_BY_ID[x.typeId].auto)) {
+    if (managedFreight(w,b)) continue;
     const usable = availableMethods(c, b.typeId);
     const cur = getMethod(b.typeId, b.methodId);
 
@@ -727,6 +730,13 @@ function planResearch(w: World, c: Company, o: Outlook) {
   const r = c.research;
   if (!r.current) {
     const direct = new Map(Object.keys(TECH_BY_ID).map((id) => [id, techValue(w, o, c, id)] as const));
+    if (w.config.atlasTiers && !r.known.includes('navigation')) {
+      for (const port of ownRegions(w,c)) {
+        if (!port.tradeLinks?.port) continue;
+        const post = w.buildings.find(b => b.regionId === port.id && b.typeId === TRADING_POST);
+        if (post) direct.set('navigation', (direct.get('navigation') ?? 0) + Math.max(0, freightSurplus(w,port,post,'harbor')));
+      }
+    }
     // 학교를 여는 기술: 자기 왕국에서 목표 자리(schoolWanted)까지 모자란 자리의 가치 (seatValue)
     let uncovered = 0;
     for (const reg of ownRegions(w, c)) uncovered += Math.max(0, schoolWanted(reg) - schoolSeats(w, reg.id)) * seatValue(w, reg);
@@ -794,8 +804,7 @@ function planConstruction(w: World, c: Company, o: Outlook) {
       }
       const here = spot && offices.find((b) => b.regionId === spot.regionId);
       const err = !spot ? 'no room or staff'
-        : here ? applyCommand(w, c.id, { type: 'expand', buildingId: here.id, levels: spot.fit })
-        : applyCommand(w, c.id, { type: 'build', typeId: 'builder', regionId: spot.regionId, methodId: m.id, levels: spot.fit });
+        : applyCommand(w, c.id, { type: 'build', typeId: 'builder', regionId: spot.regionId, methodId: here?.methodId ?? m.id, levels: spot.fit });
       if (!err) toFront(w, c);
       if (!err && spot) aiTrace.on?.(w, c, 'office', 'builder', m.id, spot.fit);
     }
@@ -808,10 +817,7 @@ function planConstruction(w: World, c: Company, o: Outlook) {
   const free = () => (c.state || c.isPlayer ? freeCash(w, c, est.costPerDay) : ownerFunds(w, c.kingdomId));
   const canStart = () => w.constructions.filter((k) => k.companyId === c.id).length < MAX_CONCURRENT_CONSTRUCTIONS && c.debt <= creditLimit(w, c) * 0.3;
   const start = (pick: Pick, path: string): boolean => {
-    const existing = ownBuildingAt(w, c.id, pick.regionId, pick.typeId, pick.methodId);
-    const err = existing
-      ? applyCommand(w, c.id, { type: 'expand', buildingId: existing.id, levels: pick.levels })
-      : applyCommand(w, c.id, { type: 'build', typeId: pick.typeId, regionId: pick.regionId, methodId: pick.methodId, levels: pick.levels });
+    const err = applyCommand(w, c.id, { type: 'build', typeId: pick.typeId, regionId: pick.regionId, methodId: pick.methodId, levels: pick.levels });
     if (err) return false;
     aiTrace.on?.(w, c, path, pick.typeId, pick.methodId, pick.levels, o, pick.regionId);
     const cost = constructionEstimate(w, c, pick.typeId).cost * pick.levels;
@@ -877,10 +883,7 @@ function secureGovInputs(w: World, c: Company, o: Outlook, costPerDay: number) {
       if (rebuildBlocked(w, r.id, t.id)) continue;
       const fit = Math.min(levels, Math.floor(roomFor(w, r.id, t.id)));
       if (fit < 1 || laborAvailability(w, r, m, fit, true) < MIN_STAFFING()) continue;
-      const existing = ownBuildingAt(w, c.id, r.id, t.id, m.id);
-      const err = existing
-        ? applyCommand(w, c.id, { type: 'expand', buildingId: existing.id, levels: fit })
-        : applyCommand(w, c.id, { type: 'build', typeId: t.id, regionId: r.id, methodId: m.id, levels: fit });
+      const err = applyCommand(w, c.id, { type: 'build', typeId: t.id, regionId: r.id, methodId: m.id, levels: fit });
       if (!err) { aiTrace.on?.(w, c, 'govInputs', t.id, m.id, fit, o, r.id); toFront(w, c); o.add(m, fit, 1 + regionPerk(r.id, t.id, w), false, r.id); levels = 0; }
       break;
     }
@@ -994,7 +997,9 @@ function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: number) {
   for (const b of w.buildings) {
     if (b.companyId !== c.id || BUILDING_BY_ID[b.typeId].auto) continue;
     // 생산 건물은 유보 자산으로 늘리고 줄인다 (reserveLevels)
-    if (reserveRuled(b)) continue;
+    if (reserveRuled(b) || managedFreight(w,b)) continue;
+    if (b.typeId === TRADING_POST && b.level === 1 &&
+      (w.constructions.some(k => k.funders?.[b.id]) || w.buildings.some(x => x.owners?.[b.id]))) continue;
     if (w.constructions.some((k) => k.targetBuildingId === b.id)) { b.negWeeks = 0; delete b.staffPeak; continue; }
     const v = levelValue(w, c, o, b, pointsPerDay);
     if (b.shrinking) {
@@ -1043,7 +1048,7 @@ function swapLand(w: World, c: Company, o: Outlook, cand: Pick) {
     if (b.companyId !== c.id || b.regionId !== cand.regionId || b.shrinking || BUILDING_BY_ID[b.typeId].auto) continue;
     if (BUILDING_BY_ID[b.typeId].land !== land || b.typeId === cand.typeId) continue;
     // 정부 건물(행정청·건축사무소·학교)은 땅 바꾸기로 헐지 않는다 (남길지는 reviewLevels 가 정한다)
-    if (isGovernment(b.typeId)) continue;
+    if (isGovernment(b.typeId) || managedFreight(w,b) || lastPublicPort(w,b)) continue;
     if (w.constructions.some((k) => k.targetBuildingId === b.id)) continue;
     const cost = constructionEstimate(w, c, b.typeId).cost;
     if (!Number.isFinite(cost) || cost <= 0) continue;
@@ -1160,6 +1165,7 @@ function planTrials(w: World, c: Company, canStart: () => boolean, free: () => n
     for (const r of regions) {
       for (const t of BUILDING_TYPES) {
         if (!canBuildType(c, t) || isGovernment(t.id) || t.id === TRADING_POST) continue;
+        if (w.config.atlasTiers && r.tradeLinks && (t.id === 'railway' || t.id === 'harbor')) continue;
         if (harvestFactor(w, r.id, t.land) < 1 || roomFor(w, r.id, t.id) < 1 || rebuildBlocked(w, r.id, t.id)) continue;
         if (w.buildings.some((x) => x.companyId === c.id && x.regionId === r.id && x.typeId === t.id)) continue;
         const cost = constructionEstimate(w, c, t.id).cost;
@@ -1285,7 +1291,7 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     const group = `${b.regionId}|${b.typeId}|${b.methodId}`;
     const idx = order.get(group) ?? 0;
     order.set(group, idx + 1);
-    if (!reserveRuled(b)) continue;
+    if (!reserveRuled(b) || managedFreight(w,b)) continue;
     if (b.shrinking || w.constructions.some((k) => k.targetBuildingId === b.id)) { delete b.richWeeks; delete b.brokeWeeks; continue; }
     const res = b.reserve ?? 0, cap = reserveCap(b);
     // 증설은 확률로 (2026-10-25 사용자 "확률분포로"): 유보 자산이 상한의 TUNE.reserveGrowFrom 을 넘은 만큼 확률이 오르고, 가득 차면 주에 TUNE.reserveGrowMax
@@ -1300,7 +1306,7 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     }
     // 새 건물(시작 건물은 0일에 생긴 것으로 본다)은 RAMP_WEEKS 동안 사람을 뽑으며 내는 적자를 세지 않는다
     const ramping = w.tick - (b.builtTick ?? 0) < RAMP_WEEKS * TICKS_PER_WEEK;
-    const broke = res <= 0 && b.profitEma * TICKS_PER_WEEK < 0 && !ramping && harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) >= 1;
+    const broke = res <= 0 && b.profitEma < 0 && !ramping && harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) >= 1;
     // richWeeks 는 지운 reserveGrowMax 0 갈래만 읽던 상태 칸이다. 지우면 세계 해시가 바뀌어 남긴다 (SIMPLIFY_AUDIT 1-D′)
     const nr = rich ? (b.richWeeks ?? 0) + 1 : 0, nb = broke ? (b.brokeWeeks ?? 0) + 1 : 0;
     if (nr) b.richWeeks = nr; else delete b.richWeeks;
@@ -1369,8 +1375,16 @@ function fundFromReserve(w: World, c: Company, b: Building, regionId: number, ne
  * 이유 (마이크로 기본 세계, 시드 1~8): 공방이 유보 0·적자로 헐리면 공구가 끊겨 공구를 쓰는 건물이 차례로 무너졌다.
  * 소작지(자동 건물)가 같은 상품을 내도 세지 않는다. 공사 중인 새 생산 건물도 세지 않는다
  */
+function lastPublicPort(w: World, b: Building): boolean {
+  if (!w.config.atlasTiers || !b.stateOwned || b.typeId !== 'harbor' || b.level !== 1) return false;
+  const realm = regionById(w,b.regionId).kingdomId;
+  return !w.buildings.some(x => x !== b && x.typeId === 'harbor' && x.active &&
+    x.level > (x.shrinking ?? 0) && regionById(w,x.regionId).kingdomId === realm);
+}
+
 function keepLast(w: World, b: Building): boolean {
   if (b.level - (b.shrinking ?? 0) > 1) return false;
+  if (lastPublicPort(w,b)) return true;
   if (latentPioneer(w, b)) return true;
   const kingdomId = regionById(w, b.regionId).kingdomId;
   const goods = Object.keys(getMethod(b.typeId, b.methodId).outputs) as GoodId[];
@@ -1433,7 +1447,7 @@ function trimExit(w: World) {
   const ai = aiCompanies(w);
   const groups = new Map<string, Building[]>();
   for (const b of w.buildings) {
-    if (b.level <= 0 || !ai.has(b.companyId) || !reserveRuled(b)) continue;
+    if (b.level <= 0 || !ai.has(b.companyId) || !reserveRuled(b) || managedFreight(w,b)) continue;
     const g = mainOutput(b.typeId, b.methodId);
     if (!g) continue;
     const key = `${b.regionId}|${g}`;

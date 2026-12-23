@@ -267,8 +267,12 @@ export function OwnershipBrowser({
                 <div key={i}>
                   {o.ownerBuildingId !== undefined ? (
                     <UIButton className="entity-link" onClick={() => go(o.ownerBuildingId!)}>
-                      {o.owner === 'manor' ? uiCopy().screenText['manor'] : uiCopy().screenText['finance119']} #
-                      {o.ownerBuildingId} <DetailLinkIcon />
+                      {o.owner === 'trading_post'
+                        ? buildingName(o.owner)
+                        : o.owner === 'manor'
+                          ? uiCopy().screenText['manor']
+                          : uiCopy().screenText['finance119']}{' '}
+                      #{o.ownerBuildingId} <DetailLinkIcon />
                     </UIButton>
                   ) : (
                     <span>{uiCopy().screenText['crown']}</span>

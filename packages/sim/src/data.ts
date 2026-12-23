@@ -407,7 +407,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     // 공사 포인트 50: 이익 규칙(기본 방식 하루 이익 × BUILD_POINT_FACTOR)을 쓸 수 없어, 기본 방식 인건비(하급 귀족 10 × 30 + 노동자 90 × 10 = 1,200)에
     // 이익률 20% 건물의 이익/인건비 비(0.2 ÷ 0.8 = 0.25)를 곱한 300 × 0.15 = 45 를 50 단위로 올렸다. 비교 실행은 하지 않았다 (DESIGN 8 무역소 공사).
     // 기준 임금 재계산(2026-11-01) 뒤 같은 식은 (10 × 10.5 + 90 × 3.5) × 0.25 × 0.15 = 16 이지만 50 단위의 가장 작은 값 50 을 그대로 쓴다 (근거 없음)
-    id: 'trading_post', name: '무역소', nameEn: 'Trading post', land: 'plot', buildPoints: 50,
+    id: 'trading_post', name: '무역회사', nameEn: 'Trading post', land: 'plot', buildPoints: 50,
     methods: [
       m({ id: 'trade_house', name: '상단', nameEn: 'Merchant house', workers: { gentry: 10, unskilled: 90 }, inputs: {}, outputs: {} }),
       m({ id: 'trade_ledger', name: '장부 상회', nameEn: 'Ledger firm', tech: 'printing', workers: { gentry: 10, skilled: 30, unskilled: 40 }, inputs: {}, outputs: {} }),

@@ -186,6 +186,8 @@ export function laborMarket(w: World) {
       if (fire > 0) movePeople(w, p, getPop(w, r.id, p.prof, 0), workforce(p) * fire);
     }
 
+    // 폐업·정원 감소는 즉시 처리하고 구인과 이직은 지역별 주 1회 진행한다.
+    if (w.config.atlasTiers && w.tick > 0 && (w.tick + r.id) % TICKS_PER_WEEK !== 0) continue;
     // 2) 채용. 후보는 지금 있는 pop 만 (채용으로 새로 생기는 pop 은 그 자리보다 나은 자리가 남아 있지 않으므로 오늘 다시 옮기지 않는다)
     regionPops.catchUp();
     const n = all.length;
@@ -490,7 +492,8 @@ export function updateMarketWages(w: World) {
     if (TUNE.wageFloorWeeks > 0) r.tenantAvg = r.tenantAvg === undefined ? tenant : r.tenantAvg + (tenant - r.tenantAvg) / (TUNE.wageFloorWeeks * TICKS_PER_WEEK);
     const wages = ensureWages(w, r, tenant);
     const avg = (r.wageAvg ??= { ...wages });
-    moveRegionWages(w, r, wages, localOf.get(r.id) ?? NO_BUILDINGS, regionPops.of(r.id), comp, tenant);
+    if (!w.config.atlasTiers || w.tick <= 0 || (w.tick + r.id) % TICKS_PER_WEEK === 0)
+      moveRegionWages(w, r, wages, localOf.get(r.id) ?? NO_BUILDINGS, regionPops.of(r.id), comp, tenant);
     for (const s of SKILLS) avg[s] += (wages[s] - avg[s]) / WAGE_AVG_DAYS;
   }
   syncCompanyWages(w);

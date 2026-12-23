@@ -243,7 +243,9 @@ export function harvest(w: World, book: Book) {
     if (TUNE.tenantSlack && r.tenantFill0 === undefined) { const f = tenantFill(w, b, pop); if (f !== null && f > 0) r.tenantFill0 = f; }
     // 기상 조건이 걸리면 수확이 그만큼 줄어든다 (economy.ts harvestFactor). 소작지 여유 배율 (끔이면 1)
     const out = harvestOutput(workforce(pop) * harvestFactor(w, r.id, 'arable') * tenantSlackMult(w, r, b, pop));
-    const { own, sell } = splitHarvest(pop.size, wealthOf(pop), GOOD_IDS.map((g) => (out[g] ?? 0) * (1 - rent)), grainEatMult(r.market.grain.price), r.lockedGoods);
+    const plannedWealth = w.config.atlasTiers && pop.consumptionPlan?.day === planDay(w,pop.id)
+      ? pop.consumptionPlan.wealth : wealthOf(pop);
+    const { own, sell } = splitHarvest(pop.size, plannedWealth, GOOD_IDS.map((g) => (out[g] ?? 0) * (1 - rent)), grainEatMult(r.market.grain.price), r.lockedGoods);
     for (let i = 0; i < NG; i++) {
       const g = GOOD_IDS[i], q = out[g];
       if (!q) continue;
@@ -360,7 +362,13 @@ export const SAVINGS_DRAW = 0.02;
 /** 식량 상품별 원래 계획량 (pop 하나를 처리하는 동안만 쓰고 0으로 되돌린다) */
 const FOOD_Q = new Float64Array(NG);
 
+// Stable weekly slots survive saves. A new group receives an initial plan immediately.
+function planDay(w: World, id: number) {
+  return w.tick - ((w.tick + id) % TICKS_PER_WEEK);
+}
+
 export function collectOrders(w: World, book: Book) {
+  const weekly = w.config.atlasTiers && w.tick >= 0;
   const days = regionDays(w);
   // 기업: 투입재 (2일분 보유 목표). 모자라면 왕실은 국채로 빌리고, 그래도 모자라면(민간은 바로) 현금만큼 줄인다
   // 건축사무소는 오늘 가동 비율(production.ts officeLoad)의 2일분만 채운다 (맡은 공사가 없으면 사지 않는다. 있는 재고는 그대로 둔다)
@@ -373,10 +381,21 @@ export function collectOrders(w: World, book: Book) {
       const st = Math.max(b.last.staffing, b.crew ?? 0);
       const run = method.construction ? (b.idle ? 0 : (load ??= officeLoad(w, c))) : 1;
       if (!(run > 0)) continue;
+      const day = planDay(w, b.id);
+      if (weekly && (b.procurement?.day !== day || b.procurement.method !== b.methodId)) {
+        const daily: GoodBag = {};
+        for (const g of GOOD_IDS) {
+          const use = (method.inputs[g] ?? 0) * b.level * b.utilization * st * run;
+          // Spread the correction toward one day's closing stock over the week.
+          if (use > 0) daily[g] = Math.max(0, use + (use - (b.stock[g] ?? 0)) / TICKS_PER_WEEK);
+        }
+        b.procurement = {day, method: b.methodId, daily};
+      }
       for (const g of GOOD_IDS) {
         const per = method.inputs[g];
         if (!per) continue;
-        const want = Math.max(0, per * b.level * b.utilization * st * 2 * run - (b.stock[g] ?? 0));
+        const room = Math.max(0, per * b.level * b.utilization * st * 2 * run - (b.stock[g] ?? 0));
+        const want = weekly ? Math.min(room, b.procurement!.daily[g] ?? 0) : room;
         if (want <= 1e-9) continue;
         operating.push({
           src: bldSrc(b.typeId), regionId: b.regionId, good: g, qty: want, payer: { kind: 'company', c },
@@ -404,10 +423,22 @@ export function collectOrders(w: World, book: Book) {
     const d = dayOf(days, w, p.regionId);
     let byWealth = groups[d.r.id];
     if (!byWealth) groups[d.r.id] = byWealth = new Map();
-    const L = wealthOf(p);
+    const day = planDay(w, p.id);
+    const previous = weekly && p.consumptionPlan?.day === day ? p.consumptionPlan : undefined;
+    const L = previous?.wealth ?? wealthOf(p);
     const wk = Math.round(L * 10);
     let memo = byWealth.get(wk);
     if (!memo) byWealth.set(wk, (memo = new Array(NEED_COUNT)));
+    if (weekly && !previous) {
+      const allowance = (p.incomeEma + p.savings * SAVINGS_DRAW) / p.size;
+      p.consumptionPlan = {
+        day, wealth: L, allowance, previousAllowance: p.consumptionPlan?.allowance ?? allowance,
+        extraLimit: TUNE.grainSurplusCap,
+        choices: NEEDS.map((_, ni) => (memo![ni] ??= pickOf(d, ni, L))
+          .filter(o => o.share > 0).map(({gi,good,units,share}) => ({gi,good,units,share}))),
+      };
+    }
+    const plan = weekly ? p.consumptionPlan : undefined;
     const need = needsAt(L, d.locked);
     const units0 = p.size * CONSUMPTION_PER_CAPITA;
     // 상품별 수량은 GOOD_IDS 순서 배열로 센다
@@ -425,10 +456,10 @@ export function collectOrders(w: World, book: Book) {
       const units = inKind ? useKind(NEEDS[ni], total, L, inKind, grainEatMult(d.price[GOOD_INDEX.grain])) : total;
       const isFood = ni === FOOD_NEED;
       if (isFood) { foodNeed = total; foodInKind = total - units; }
-      for (const opt of (memo[ni] ??= pickOf(d, ni, L))) {
+      for (const opt of plan?.choices[ni] ?? (memo[ni] ??= pickOf(d, ni, L))) {
         const qty = units * opt.units * opt.share;
         if (qty <= 0) continue;
-        cashCost += qty * opt.price;
+        cashCost += qty * d.price[opt.gi];
         if (isFood) foodBuy.push({ good: opt.good, gi: opt.gi, qty, units: opt.units });
         goods[opt.gi] += qty;
       }
@@ -440,7 +471,12 @@ export function collectOrders(w: World, book: Book) {
       if (had > 0) inKindValue += (had - inKind[i]) * d.price[i];
     }
     const basketCost = cashCost + inKindValue;
-    const budget = Math.max(0, Math.min(p.savings, p.incomeEma + p.savings * SAVINGS_DRAW));
+    // A population group represents many households. One seventh adopts the
+    // new spending limit each day. The two endpoints are fixed for the week.
+    const dailyLimit = plan
+      ? p.size * (plan.previousAllowance + (plan.allowance - plan.previousAllowance) * (w.tick - plan.day + 1) / TICKS_PER_WEEK)
+      : p.incomeEma + p.savings * SAVINGS_DRAW;
+    const budget = Math.max(0, Math.min(p.savings, dailyLimit));
     // 돈이 모자라면 식량부터 산다: 식량 몫을 먼저 채우고 남는 돈으로 나머지를 같은 비율로 산다
     let foodCost = 0;
     for (const f of foodBuy) foodCost = foodCost + f.qty * d.price[f.gi];
@@ -459,7 +495,8 @@ export function collectOrders(w: World, book: Book) {
     let extraGrain = 0, grainBase = 0;
     if (TUNE.grainSurplusCap > 0 && restFrac >= 1 && foodFrac >= 1) {
       const pg = d.price[GRAIN_I];
-      const s = pg > 0 ? Math.min(TUNE.grainSurplusCap, GOODS.grain.basePrice / pg - 1) : 0;
+      // Weekly limit order: use only the discount available at today's price.
+      const s = pg > 0 ? Math.min(plan?.extraLimit ?? TUNE.grainSurplusCap, GOODS.grain.basePrice / pg - 1) : 0;
       if (s > 0) {
         grainBase = foodNeed * GRAIN_UNITS;
         const left = budget - cashCost;
@@ -629,10 +666,66 @@ export function postCap(b: Building): number {
   return b.level * tradeReserveOf(b.methodId);
 }
 
-// A port accesses one common exchange. A trading post may operate a branch
-// at another port of its kingdom, but the goods always come from that port.
+// Trade decisions are scheduled by desk. Affordability, embargoes and loss checks
+// still apply to each shipment. Missing keys on later days mean no planned trade.
+function tradeTarget(w: World, r: Region, key: string, target: number) {
+  if (!w.config.atlasTiers || w.tick < 0) return target;
+  const plan = r.tradePlan!;
+  const quantities = plan.quantities;
+  if (plan.started === w.tick) {
+    if (target > 0) quantities[key] = target;
+    return target;
+  }
+  return quantities[key] ?? 0;
+}
+
+// Each port uses its island's exchange. Older campaigns share a single market.
 function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) {
-  const ocean = w.traders.ocean ??= { market: {}, lots: [] };
+  const west=ports.filter(r=>r.tradeLinks?.island!==2);
+  const east=ports.filter(r=>r.tradeLinks?.island===2);
+  const a: NonNullable<World["traders"]["ocean"]> = w.traders.ocean??={market:{},lots:[]};
+  const local=clearBasin(w,book,west,incoming,a);
+  if (!east.length) return;
+  const b: NonNullable<World["traders"]["ocean"]> = w.traders.eastOcean??={market:{},lots:[]};
+  const remote=clearBasin(w,book,east,incoming,b);
+  // Both local auctions clear first. A buyer can then cover unmet demand
+  // from yesterday's foreign listings, paying for both legs of the voyage.
+  for (const [origin,source,destination,orders] of [[0,a,b,remote],[-1,b,a,local]] as const) {
+    for (const {d,good,missing} of orders) {
+      const quote=source.market[good], target=destination.market[good];
+      if (!quote || !target || quote.price+d.rate>=target.price) continue;
+      let left=Math.min(missing,tradeTarget(w,d.r,'remote:'+good,missing));
+      for (const lot of source.lots) {
+        if (lot.good!==good || lot.tick>=w.tick || lot.q<=0 || left<=0) continue;
+        const tariff=borderCost(w,lot.from,d.r.id,good);
+        const unit=quote.price*(1+tariff)+2*d.rate;
+        if (!Number.isFinite(unit) || unit>=d.r.market[good].price) continue;
+        const q=Math.min(left,d.capacity/2,lot.q,d.funds/unit);
+        if (q<=1e-6) continue;
+        const value=q*quote.price;
+        charge(w,d.payer,value*(1+tariff));
+        const seller=w.buildings.find(b=>b.id===lot.post);
+        if (seller) seller.cash=(seller.cash??0)+value;
+        else w.fund+=value;
+        if (tariff) payTariff(w,d.r.id,value*tariff,good,lot.from);
+        book.orders.push(transportOrder(w,d.r.id,2*q,d.payer,'trader','sea_transport'));
+        (book.oceanArrivals??=[]).push({good,to:d.r.id,q,post:d.post.id,viaOcean:true,fromMarket:origin});
+        d.funds-=unit*q;
+        d.capacity-=2*q;
+        lot.q-=q;
+        left-=q;
+        quote.inventory=Math.max(0,quote.inventory-q);
+        quote.demand+=q;
+        quote.sold+=q;
+        target.supply+=q;
+        target.sold+=q;
+      }
+    }
+    source.lots=source.lots.filter(l=>l.q>0);
+  }
+}
+
+function clearBasin(w: World, book: Book, ports: Region[], incoming: number[], ocean: NonNullable<World['traders']['ocean']>) {
   const agents = w.buildings.filter(b => b.typeId === TRADING_POST && postUsable(b) > 0);
   const desks = ports.flatMap(r => {
     const post = agents.find(b => b.regionId === r.id);
@@ -641,19 +734,23 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
     const capacity = w.buildings.filter(b=>b.regionId===r.id && b.typeId==='harbor').reduce((n,b)=>n+(b.outStock.sea_transport??0),0)*GOODS_PER_FREIGHT;
     return [{ r, post, payer, funds: postUsable(post)*0.4, rate: r.market.sea_transport.price/GOODS_PER_FREIGHT, capacity }];
   });
+  const unfilled: {d: typeof desks[number];good:GoodId;missing:number}[]=[];
+  if (!ports.length) return unfilled;
   for (const good of GOOD_IDS) {
     if (GOODS[good].perishable) continue;
     const mean = ports.reduce((v,r) => v + r.market[good].price, 0) / ports.length;
     const last = ocean.market[good];
     const price = last ? clamp(last.price * (1 + 0.06 * (last.demand-last.supply) / Math.max(1,last.demand+last.supply)), mean*.8, mean*1.2) : mean;
     const quote = ocean.market[good] = {price, supply: 0, demand: 0, sold: 0, inventory: 0};
+    if (last?.recentFlows) ocean.market[good]!.recentFlows = last.recentFlows;
     const lots = ocean.lots.filter(l => l.good === good);
     for (const lot of lots) quote.supply += lot.q;
     const orders = desks.map(d => {
       const m = d.r.market[good];
       const unmet = Math.max(0,m.demandEma-m.supplyEma-(incoming[mkey(d.r.id,good)]??0));
       const gap = (m.price-d.rate) / price - 1;
-      const qty = Math.min(d.capacity,d.funds/(price+d.rate),unmet + m.demandEma*.05,Math.max(0,gap)*m.demandEma*SHIP_RATE);
+      const target = tradeTarget(w,d.r,'buy:'+good,Math.min(unmet + m.demandEma*.05,Math.max(0,gap)*m.demandEma*SHIP_RATE));
+      const qty = gap > 0 ? Math.min(d.capacity,d.funds/(price+d.rate),target) : 0;
       quote.demand += qty;
       return { d, qty, gap };
     }).sort((a,b) => b.gap-a.gap);
@@ -663,7 +760,7 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
       for (const lot of lots) {
         if (left <= 0 || lot.from === d.r.id || lot.q <= 0) continue;
         const tariff = borderCost(w,lot.from,d.r.id,good);
-        if (gap <= tariff) continue;
+        if (!Number.isFinite(tariff) || gap <= tariff) continue;
         const q = Math.min(left,lot.q,d.funds/(price*(1+tariff)+d.rate));
         if (q <= 1e-6) continue;
         const value = q * price;
@@ -680,6 +777,7 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
         left -= q;
         quote.sold += q;
       }
+      if (left>0) unfilled.push({d,good,missing:left});
     }
     for (const lot of lots) {
       lot.q *= 1-CARGO_DECAY;
@@ -691,8 +789,9 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
       const gap = (price-d.rate) / m.price - 1;
       if (gap <= 0 || d.funds <= 0) continue;
       const need = Math.max(0, quote.demand-quote.inventory);
-      const qty = Math.min(m.supplyEma*.5, need + Math.max(0,m.supplyEma*.03-quote.inventory),
-        SHIP_RATE*gap*m.supplyEma,d.funds/price,d.capacity);
+      const target = tradeTarget(w,d.r,'sell:'+good,Math.min(m.supplyEma*.5, need + Math.max(0,m.supplyEma*.03-quote.inventory),
+        SHIP_RATE*gap*m.supplyEma));
+      const qty = Math.min(target,d.funds/price,d.capacity);
       if (qty < CARGO_MIN) continue;
       d.funds -= qty*price;
       d.capacity -= qty;
@@ -705,6 +804,7 @@ function oceanOrders(w: World, book: Book, ports: Region[], incoming: number[]) 
     }
   }
   ocean.lots = ocean.lots.filter(l => l.q > 0);
+  return unfilled;
 }
 
 /**
@@ -724,6 +824,12 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
     e.posts.push(b); e.usable.push(u); e.total += u;
   }
   // 시장(mkey)별 합계는 mkey 위치의 배열로 센다
+  if (w.config.atlasTiers && w.tick >= 0) {
+    for (const r of w.regions) {
+      const day = planDay(w, r.id);
+      if (r.tradePlan?.day !== day) r.tradePlan = {day, started: w.tick, quantities: {}};
+    }
+  }
   const inTransitOf = shipmentSums(w);
   const ports = w.regions.filter(r => r.tradeLinks?.port);
   if (ports.length) oceanOrders(w, book, ports, inTransitOf);
@@ -742,13 +848,14 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
         const ma = a.market[g], mb = b.market[g];
         const ship = a.tradeLinks ? baseRate / ma.price : baseRate;
         const tariff = borderCost(w, a.id, b.id, g);
+        if (!Number.isFinite(tariff)) continue;
         const rate = ship + tariff;
         const gap = a.tradeLinks ? (mb.price-baseRate)/(ma.price*(1+tariff))-1 : (mb.price * (1 - rate)) / ma.price - 1;
         if (gap <= 0) continue;
         const inTransit = inTransitOf[b.id * NG + gi] ?? 0;
         const unmet = Math.max(0, mb.demandEma - mb.supplyEma - inTransit);
         const flow = Math.max(ma.supplyEma, mb.demandEma);
-        const q = Math.min(SHIP_RATE * gap * flow, unmet * 1.2 + flow * 0.05, ma.supplyEma * 0.9);
+        const q = tradeTarget(w,a,nb+':'+g,Math.min(SHIP_RATE * gap * flow, unmet * 1.2 + flow * 0.05, ma.supplyEma * 0.9));
         if (q <= 1e-4) continue;
         pending.push({
           tariff, ship, multiplier, ma, gap,
@@ -1403,10 +1510,25 @@ function emaBy(prev: Record<string, number> | undefined, cur: Record<string, num
 /** 가격을 가격 공식 쪽으로 움직인다. 화면용 재고(inventory)는 팔리지 않고 남은 상인 화물이다 */
 export function updatePrices(w: World) {
   const stockOf = shipmentSums(w);
+  if (w.config.atlasTiers && w.tick >= 0) {
+    for (const ocean of [w.traders.ocean, w.traders.eastOcean]) {
+      for (const m of Object.values(ocean?.market ?? {})) {
+        const samples = m.recentFlows ??= [];
+        samples.push({demand:m.demand, supply:m.supply});
+        if (samples.length > TICKS_PER_WEEK) samples.shift();
+      }
+    }
+  }
   for (const r of w.regions) {
     for (const g of GOOD_IDS) {
       const mg: MarketGood = r.market[g];
       const base = GOODS[g].basePrice;
+      if (w.config.atlasTiers && w.tick >= 0) {
+        const samples = mg.recentFlows ??= [];
+        // resetMarkets replaces the source dictionaries every day.
+        samples.push({demand:mg.demand, supply:mg.supply, demandBy:mg.demandBy, supplyBy:mg.supplyBy});
+        if (samples.length > TICKS_PER_WEEK) samples.shift();
+      }
       mg.volumeEma = mg.volumeEma * 0.98 + mg.sold * 0.02;
       mg.demandEma = flowEma(mg.demandEma, mg.demand);
       mg.supplyEma = flowEma(mg.supplyEma, mg.supply);

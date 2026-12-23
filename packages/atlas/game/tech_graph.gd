@@ -3,7 +3,7 @@ extends Control
 signal selected(id: String)
 const Art = preload("res://visuals.gd")
 const UI = preload("res://time_controls.gd")
-const HEIGHT := 36
+const HEIGHT := 52
 const LANES := ["milling","food_machinery","iron_tools","agri_mech","spinning","power_loom","bloomery","ironworking","coking","steam_engine","steam_pump","guilds","scaffolding","steel_frame","wagonway","steam_rail","navigation","shipyards","printing","accounting","joint_stock","savings_banks","census","poll_register","income_reporting"]
 var techs := {}
 var nodes := {}
@@ -33,6 +33,28 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 		var b := Button.new()
 		b.toggle_mode = true
 		b.text = tr(tech.name)
+		var rewards: Array = tech.get("rewards",[])
+		if rewards:
+			var first: Dictionary = rewards[0]
+			var en := TranslationServer.get_locale() == "en"
+			var label: String = first.titleEn if en else first.title
+			if first.kind == "tier": label += " T%d" % first.tier
+			if rewards.size()>1: label += "  +%d" % (rewards.size()-1)
+			b.text = ""
+			for i in 2:
+				var line := Label.new()
+				line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+				line.text = tr(tech.name) if i == 0 else label
+				line.add_theme_font_size_override("font_size",14 if i == 0 else 12)
+				line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				line.anchor_right = 1
+				line.offset_left = 35
+				line.offset_right = -4
+				line.offset_top = 6 if i == 0 else 28
+				line.offset_bottom = 26 if i == 0 else 47
+				b.add_child(line)
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
 		b.clip_text = true
 		b.add_theme_font_size_override("font_size",13)
@@ -44,6 +66,7 @@ func configure(catalog: Dictionary, state: Dictionary, target: String):
 		Art.badge(b,icons[0] if icons else "ev-research",22)
 		var status := "완료" if id in known else ("연구 중" if state.current == id else ("가능" if id in state.available else "잠김"))
 		var tint: Color = {"완료":Art.MINT,"연구 중":Art.GOLD,"가능":UI.TEXT,"잠김":Art.SOFT}[status]
+		b.set_meta("tint",tint)
 		var border := Art.box(Color("1a343c") if status != "잠김" else Color("10252c"),2,5)
 		border.border_color = tint if status != "잠김" else Color("36515a")
 		border.set_border_width_all(2 if status == "연구 중" else 1)
@@ -84,7 +107,10 @@ func select_node(id: String):
 	trace(id)
 	for key in nodes:
 		nodes[key].set_pressed_no_signal(id == key)
-		nodes[key].modulate.a = 1.0 if path.has(key) or id in techs[key].requires else 0.62
+		for i in nodes[key].get_child_count():
+			var tone: Color = nodes[key].get_meta("tint") if i == 0 else Art.SOFT
+			nodes[key].get_child(i).add_theme_color_override("font_color",UI.INK if id == key else tone)
+		nodes[key].modulate.a = 1.0 if path.has(key) or id in techs[key].requires else 0.84
 	queue_redraw()
 	selected.emit(id)
 

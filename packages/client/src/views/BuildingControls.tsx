@@ -54,18 +54,20 @@ function Controls({
           {r.queued > 0 && <small>+{r.queued}</small>}
         </output>
         <UIButton
-          aria-label={T.expandOne}
-          data-help={[free < 1 ? T.noLand : T.expandOne, oneBlocked.join(' · ')].filter(Boolean).join('\n')}
+          aria-label={T.buildOne}
+          data-help={[free < 1 ? T.noLand : T.buildOne, oneBlocked.join(' · ')].filter(Boolean).join('\n')}
           disabled={full || free < 1 || (b.shrinking ?? 0) > 0}
-          onClick={() => game.command({ type: 'expand', buildingId: b.id })}
+          onClick={() => game.command({ type: 'build', typeId: b.typeId, regionId: b.regionId, methodId: b.methodId })}
         >
           +
         </UIButton>
         <UIButton
-          aria-label={T.buildingGroups.expandFive}
-          data-help={[T.buildingGroups.expandFive, fiveBlocked.join(' · ')].filter(Boolean).join('\n')}
+          aria-label={T.buildingGroups.buildFive}
+          data-help={[T.buildingGroups.buildFive, fiveBlocked.join(' · ')].filter(Boolean).join('\n')}
           disabled={fiveBlocked.length > 0 || free < 5 || (b.shrinking ?? 0) > 0}
-          onClick={() => game.command({ type: 'expand', buildingId: b.id, levels: 5 })}
+          onClick={() =>
+            game.command({ type: 'build', typeId: b.typeId, regionId: b.regionId, methodId: b.methodId, levels: 5 })
+          }
         >
           +5
         </UIButton>

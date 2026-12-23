@@ -1,7 +1,15 @@
 /// <reference lib="webworker" />
 // 시뮬레이션은 워커에서 돈다. UI는 명령만 보내고 상태 스냅샷을 받는다.
 // 나중에 서버 권위형으로 옮길 때 이 파일의 역할을 서버가 맡는다.
-import { applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory, researchableTechs, step } from '@econ/sim';
+import {
+  applyCommandMsg,
+  createWorld,
+  migrateWorld,
+  playerCompany,
+  recordHistory,
+  researchableTechs,
+  step,
+} from '@econ/sim';
 import type { Command, QueuedCommand, World } from '@econ/sim';
 import type { FromWorker, ToWorker, WorkerError } from './protocol';
 

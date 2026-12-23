@@ -1,5 +1,7 @@
 # 인수인계 (2026-11-05 기준)
 
+**Godot 이식**은 [전용 진행 기록과 다음 작업](docs/GODOT_PROGRESS.md)에서 이어갑니다.
+
 에스테라 왕국 경제 시뮬레이션. 빅토리아3의 경제 루프에서 영감을 받은 근세 왕국 경영 게임이다. 공개 배포가 목표다.
 
 - 폴더: `C:\Users\phyju\Desktop\Coding_Desk\2026\estera economy sim`

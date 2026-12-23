@@ -23,6 +23,26 @@ function smooth(points,amplitude){
  })
 }
 const count=map.regionCount??ATLAS_REGIONS.length
+const twin=count===14 && map.islands!==1
+if(twin){
+  // Two independent continental shelves with a continuous, navigable strait.
+  map.islands=2
+  for(let i=0;i<fields.length;i+=3){
+    const x=(i/3%600)*4-400,y=Math.floor(i/1800)*4-220
+    const rock=fields[i+1],rain=fields[i+2]
+    const rough=fields[i]-1+((x-800)/788)**2+((y-500)/482)**2
+    const mid=800+48*Math.sin(y/143+map.seed%7)+rain*33
+    const west=x<mid
+    const shelf=1-((x-(west?334:1266))/409)**2-((y-(west?557:459))/480)**2
+    fields[i]=Math.min(shelf+rough*.68+rain*.23,(Math.abs(x-mid)-59)/96)
+    fields[i+1]=Math.max(0,Math.min(1,fields[i]*4))*rock
+  }
+  map.rivers=map.rivers.flatMap(line=>{
+    const end=line.findIndex(([x,y])=>value(x,y,0)<0)
+    const part=end<0?line:line.slice(0,end+1)
+    return part.length>3?[part]:[]
+  })
+}
 const expanded=count>7
 const maskStep=count===14?16:expanded?20:30
 const X=400,Y=220,W=2400,H=1440
@@ -55,10 +75,11 @@ const cities=towns.map(([x,y],i)=>{
   const {name,nameEn}=BUILDING_BY_ID[type]
   return {name,nameEn,percent:Math.round(rate*100)}
  })
- return {id,x,y,kingdom:k.name,realm:k.id,bonuses,pop:Math.round(world.pops.reduce((n,p)=>p.regionId===id?n+p.size:n,0)),neighbors:r.neighbors}
+ return {id,x,y,...(twin?{island:map.west.includes(id)?1:2}:{}),kingdom:k.name,realm:k.id,bonuses,pop:Math.round(world.pops.reduce((n,p)=>p.regionId===id?n+p.size:n,0)),neighbors:r.neighbors}
 })
 for(const city of cities)city.borders=cityBorders(city.id,edges)
 const atlas=planRegions({seed:map.seed,cities,routes:[],rivers:map.rivers,maskStep,origin:[X,Y],size:[W,H]},land,ATLAS_REGIONS)
+if(twin)atlas.islands=2
 atlas.routes=tradeRoutes(atlas,land,coast)
 function index(x,y){return x+X+W*(y+Y)}
 for(const r of atlas.routes){

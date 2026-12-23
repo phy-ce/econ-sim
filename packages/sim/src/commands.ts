@@ -5,7 +5,7 @@ import { kingdomById, toTreasury } from './kingdoms';
 import { buildingNameEn, landNameEn, regionNameEn, techNameEn } from './i18n';
 import { round2 } from './rng';
 import { validAllocation } from './allocation';
-import { buildingTier } from './data';
+import { GOODS, GOOD_IDS, buildingTier } from './data';
 import { DEFAULT_ALLOCATION } from './types';
 import { writePool } from './round';
 import { BUDGET_ITEMS, BUDGET_STEPS, INVEST_LAWS, TAX_LAWS, WELFARE_LAWS } from './types';
@@ -37,7 +37,31 @@ export function applyCommandMsg(w: World, actor: number, cmd: Command): CommandE
   return err;
 }
 
-function runCommand(w: World, actor: number, cmd: Command): CommandError | null {
+// Internal only. A player command cannot select another building's vault.
+export function orderFreightFacility(w: World, postId: number, typeId: 'harbor' | 'railway',
+  methodId = BUILDING_BY_ID[typeId].methods[0].id, upgradeId?: number) {
+  const post = w.buildings.find(b => b.id === postId);
+  if (!post || post.typeId !== TRADING_POST || !post.active || post.shrinking) return false;
+  const firm = companyById(w, post.companyId);
+  if (!firm || firm.state || firm.isPlayer || !w.config.atlasTiers) return false;
+  const regionId = post.regionId;
+  if (!regionById(w, regionId).tradeLinks || w.constructions.some(k =>
+    k.funders?.[post.id] || (k.regionId === regionId && k.typeId === typeId))) return false;
+  const dest = ownBuildingAt(w,firm.id,regionId,typeId,methodId);
+  if (dest && dest.owners?.[post.id] !== dest.level) return false;
+  if (upgradeId != null) {
+    const b = w.buildings.find(x => x.id === upgradeId);
+    if (!b || b.regionId !== regionId || b.companyId !== firm.id || b.typeId !== typeId ||
+      b.owners?.[post.id] !== b.level || BUILDING_BY_ID[typeId].methods[buildingTier(typeId,b.methodId)]?.id !== methodId) return false;
+  }
+  const cost = constructionEstimate(w, firm, typeId).cost * (upgradeId == null ? 1 : .5);
+  if (!Number.isFinite(cost) || cost <= 0 || (post.cash ?? 0) < cost / 10) return false;
+  const cmd: Command = upgradeId == null ? {type:'build', typeId, regionId, methodId}
+    : {type:'upgradeBuilding', buildingId:upgradeId, levels:1};
+  return !runCommand(w, firm.id, cmd, { [post.id]: cost });
+}
+
+function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<number, number>): CommandError | null {
   const company = companyById(w, actor);
   if (!company) return fail('존재하지 않는 회사입니다.', 'No such company.');
 
@@ -63,7 +87,7 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
     if (def.auto || (typeId === TRADING_POST && region.tradeLinks)) return autoError();
     if (typeId === 'harbor' && !region.tradeLinks?.port) return fail('항구 적합지에만 건설할 수 있습니다.', 'A suitable port site is required.');
     if (targetBuildingId != null && w.constructions.some(p=>p.targetBuildingId===targetBuildingId && (p.upgrade || upgrade || p.demolition || demolition))) return fail('기존 공사를 먼저 마치세요.','Finish the current project first.');
-    if (targetBuildingId != null && w.buildings.find((b) => b.id === targetBuildingId)?.shrinking) return fail('철거 중인 건물은 증설할 수 없습니다.', 'A building being demolished cannot be expanded.');
+    if (targetBuildingId != null && w.buildings.find((b) => b.id === targetBuildingId)?.shrinking) return fail('철거 중에는 같은 시설을 건설할 수 없습니다.', 'Wait for demolition to finish before building.');
     if (def.stateOnly && !company.state) return fail(`${def.name}은(는) 왕실만 지을 수 있습니다.`, `Only the crown can build a ${buildingNameEn(typeId).toLowerCase()}.`);
     if (region.kingdomId !== company.kingdomId) return fail(`${region.name}은(는) 다른 왕국의 땅이라 지을 수 없습니다.`, `${regionNameEn(regionId)} belongs to another kingdom, so you cannot build there.`);
     if (w.constructions.filter((k) => k.companyId === actor).length >= MAX_CONCURRENT_CONSTRUCTIONS) {
@@ -84,7 +108,9 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
     const escrow = escrowPer * levels;
     let funders: Record<number, number> | null = null;
     let escrowFrom: Record<number, number> | null = null;
-    if (!company.state && !company.isPlayer) {
+    if (sponsor) {
+      funders = sponsor;
+    } else if (!company.state && !company.isPlayer) {
       const cost = constructionEstimate(w, company, typeId).cost;
       funders = chooseFunders(w, company.kingdomId, regionId, typeId, levels, cost + escrowPer, lawSteer(w, company.kingdomId));
       if (!funders) return fail('공사비를 낼 저택·금융가 금고가 모자랍니다.', 'The manors and financial districts lack the funds for this project.');
@@ -105,7 +131,7 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
       }
     } else if (escrow > 0) {
       // 왕실·플레이어 민간 상회는 회사 현금에서 낸다
-      if (company.cash < escrow) return fail('무역소 금고에 넣을 돈이 모자랍니다.', 'Not enough cash to fund the trading post.');
+      if (company.cash < escrow) return fail('무역회사 금고에 넣을 돈이 모자랍니다.', 'Not enough cash to fund the trading post.');
       company.cash -= escrow;
     }
     w.constructions.push({
@@ -113,7 +139,13 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
       points: 0, required: buildPointsOf(typeId) * levels * (demolition ? 0.2 : upgrade ? 0.5 : 1), spent: 0, ticksElapsed: 0, ...(levels > 1 ? { levels } : {}), ...(upgrade ? {upgrade:true} : {}), ...(demolition ? {demolition:true} : {}),
       ...(funders ? { funders } : {}), ...(escrow > 0 ? { escrow } : {}), ...(escrowFrom ? { escrowFrom } : {}),
     });
-    if ("priority" in cmd && cmd.priority && company.isPlayer) {
+    if (sponsor) {
+      // Keep active jobs and earlier sponsored facilities ahead of a new route.
+      const job = w.constructions.pop()!;
+      const first = w.constructions.findIndex(p => p.companyId === actor && p.points === 0 &&
+        !Object.keys(p.funders ?? {}).some(id => w.buildings.some(b => b.id === Number(id) && b.typeId === TRADING_POST)));
+      w.constructions.splice(first < 0 ? w.constructions.length : first, 0, job);
+    } else if ("priority" in cmd && cmd.priority && company.isPlayer) {
       const job = w.constructions.pop()!;
       const first = w.constructions.findIndex(p=>p.companyId===actor);
       w.constructions.splice(first<0?w.constructions.length:first,0,job);
@@ -142,11 +174,6 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
       const existing = ownBuildingAt(w, actor, cmd.regionId, cmd.typeId, methodId);
       if (existing) return startProjects(existing.regionId, existing.typeId, existing.methodId, existing.id, cmd.levels);
       return startProjects(cmd.regionId, cmd.typeId, methodId, null, cmd.levels);
-    }
-    case 'expand': {
-      const b = ownBuilding(cmd.buildingId);
-      if (!b) return fail('소유한 건물이 아닙니다.', 'You do not own that building.');
-      return startProjects(b.regionId, b.typeId, b.methodId, b.id, cmd.levels);
     }
     case 'upgradeBuilding': {
       const b = ownBuilding(cmd.buildingId);
@@ -208,7 +235,7 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
       const b = ownBuilding(cmd.buildingId);
       if (!b) return fail('소유한 건물이 아닙니다.', 'You do not own that building.');
       if (BUILDING_BY_ID[b.typeId].auto) return autoError();
-      if (w.constructions.some((k) => k.targetBuildingId === b.id)) return fail('증설 공사 중인 건물은 철거할 수 없습니다.', 'A building under expansion cannot be demolished.');
+      if (w.constructions.some((k) => k.targetBuildingId === b.id)) return fail('공사 중인 건물은 철거할 수 없습니다.', 'A building under construction cannot be demolished.');
       const n = Math.max(1, Math.floor(cmd.levels ?? 1));
       if (w.config.atlasTiers && company.isPlayer) {
         if (b.typeId === TRADING_POST) return autoError();
@@ -292,6 +319,30 @@ function runCommand(w: World, actor: number, cmd: Command): CommandError | null 
       if (!INVEST_LAWS.includes(cmd.law)) return fail('잘못된 투자법입니다.', 'Invalid investment law.');
       if (!lawUnlocked(w, k, cmd.law)) return fail('그 투자법은 아직 기술로 열리지 않았습니다.', 'That investment law is not unlocked by research yet.');
       if (!startLawChange(w, k, 'invest', cmd.law)) return fail('금융가 자산 비율이 모자라 그 투자법을 고를 수 없습니다.', 'The financial share is too low for that investment law.');
+      return null;
+    }
+    case 'setImportRule': {
+      const k = w.kingdoms.find(x=>x.governmentId===actor);
+      const {good,origin,rule}=cmd;
+      if (!k) return fail('왕실만 수입 정책을 정할 수 있습니다.', 'Only the Crown may set import rules.');
+      if (!GOOD_IDS.includes(good) || GOODS[good].perishable || origin===k.id ||
+          (origin!==0 && !w.kingdoms.some(other=>other.id===origin)))
+        return fail('교역 가능한 상품과 원산국을 선택하세요.', 'Invalid product or country of origin.');
+      if (rule!==null && (!rule || typeof rule.blocked!=='boolean' || !Number.isInteger(rule.percent) || rule.percent<0 || rule.percent>100))
+        return fail('관세율은 0~100%로 설정하세요.', 'Choose a tariff from 0 to 100%.');
+      if (origin===0) {
+        if (rule) {
+          k.tariff[good]=rule.percent/100;
+          (k.importBans??={})[good]=rule.blocked;
+        } else {
+          delete k.tariff[good];
+          if (k.importBans) delete k.importBans[good];
+        }
+      } else {
+        const rules=((k.partnerImports??={})[origin]??={});
+        if (rule) rules[good]={rate:rule.percent/100,blocked:rule.blocked};
+        else delete rules[good];
+      }
       return null;
     }
     case 'setAllocationLaw': {

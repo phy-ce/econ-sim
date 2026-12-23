@@ -13,9 +13,28 @@ func check(ok: bool, message: String):
 func _initialize():
 	run.call_deferred()
 
+func check_map_numbers():
+	var panel := preload("res://map_options.gd").new()
+	root.add_child(panel)
+	var grain := {"demand":1200000,"supply":12345}
+	var state := {"goods":[{"id":"grain","name":"곡물"}],"realm":1,
+		"regions":[{"id":1,"realm":1,"market":{"grain":grain}}],
+		"buildings":[{"id":"farm","name":"농장","products":["grain"],"capacity":{"1":{"max":1}},"cost":148436}]}
+	var ground := ShaderMaterial.new()
+	ground.shader = preload("res://terrain_land.gdshader")
+	panel.sync(3,false,state,1,1.0,ground,false)
+	check(panel.info.text=="수요 1.2M   공급 12.3k   차이 +1.2M","supply map compact quantities")
+	var order: Button = panel.offer.get_child(0)
+	check(order.text.contains("ƒ148.4k") and order.get_meta("hint")[1].contains("148,436"),"compact map cost with full tooltip")
+	grain.demand = 0.5
+	panel.sync(3,false,state,1,1.0,ground,false)
+	check(panel.info.text.contains("0.5") and panel.info.text.ends_with("-12.3k"),"fractional demand and surplus")
+	panel.free()
+
 func run():
 	# The CI runner and local desktop may have different OS locales.
 	preload("res://language.gd").select("ko")
+	check_map_numbers()
 	var trade = preload("res://trade_hint.gd")
 	var line := Curve2D.new()
 	line.add_point(Vector2.ZERO)
@@ -448,25 +467,28 @@ func run():
 	panel.industry.change.pressed.emit()
 	var upgrade = JSON.parse_string(sent.pop_back()[1])
 	check(upgrade.type=="upgradeBuilding" and upgrade.buildingId==7 and upgrade.levels==1,"upgrade one level")
-	facility.actions = {"level":1,"queued":0,"shrinking":0,"days":28,"limit":{"max":2,"reason":""},
+	facility.actions = {"typeId":"farm","regionId":1,"methodId":"sample","level":1,"queued":0,"shrinking":0,"days":28,"limit":{"max":2,"reason":""},
 		"salvage":[{"id":"timber","name":"목재","quantity":200}],"sale":null,"escrow":0,"cost":975}
 	panel.industry.update_view(facility,cities)
 	panel.industry.show_page(3)
 	var facility_controls = panel.industry.actions
 	check(facility_controls.salvage.get_child(0).get_child(0).texture != null,"salvage icon")
-	check(facility_controls.expansion.get_child(1).disabled and not facility_controls.sale.visible,"facility limits")
-	var five_levels = facility_controls.expansion.get_child(1)
-	check(five_levels.get_meta("hint")[1].contains("최대 2레벨"),"disabled expansion reason")
+	check(facility_controls.build_buttons.get_child(1).disabled and not facility_controls.sale.visible,"facility limits")
+	var five_levels = facility_controls.build_buttons.get_child(1)
+	check(five_levels.get_meta("hint")[1].contains("최대 2레벨"),"disabled construction reason")
 	facility.actions.limit.max = 5
 	facility.actions.escrow = 400
 	panel.industry.update_view(facility,cities)
 	check(five_levels.get_meta("hint")[1].contains("4,875") and five_levels.get_meta("hint")[1].contains("2,000"),"five-level price and escrow")
+	five_levels.pressed.emit()
+	var order = JSON.parse_string(sent.pop_back()[1])
+	check(order.type=="build" and order.typeId=="farm" and order.methodId=="sample" and order.regionId==1 and order.levels==5,"facility uses build command")
 	facility_controls.remove.pressed.emit()
 	check(facility_controls.confirm and facility_controls.remove.text.contains("마지막"),"last level confirmation")
 	var before_language := sent.duplicate(true)
 	preload("res://language.gd").select("en")
 	panel.industry.update_view(facility,cities)
-	check(facility_controls.confirm and facility_controls.remove.text.contains("last level") and five_levels.text == "Add 5" and sent == before_language,"translate facility confirmation without submitting demolition")
+	check(facility_controls.confirm and facility_controls.remove.text.contains("last level") and five_levels.text == "Build 5" and sent == before_language,"translate facility confirmation without submitting demolition")
 	preload("res://language.gd").select("ko")
 	panel.industry.update_view(facility,cities)
 	panel.industry.show_page(0)
@@ -479,7 +501,7 @@ func run():
 	facility.actions.limit = {"max":0,"reason":"철거 대기 중"}
 	panel.industry.update_view(facility,cities)
 	check(facility_controls.remove.disabled and facility_controls.cancel.visible,"pending demolition")
-	check(five_levels.get_meta("hint")[1] == "철거 대기 중","expansion while shrinking")
+	check(five_levels.get_meta("hint")[1] == "철거 대기 중","construction while shrinking")
 	facility_controls.cancel.pressed.emit()
 	check(JSON.parse_string(sent.pop_back()[1]).type == "cancelDemolish","cancel demolition")
 	facility.production = {"inputs":[],"outputs":[{"id":"grain","name":"곡물","price":2,"amount":25,"capacity":50}],"points":null}
@@ -527,6 +549,7 @@ func run():
 	office.fields.filters["잠김"].pressed.emit()
 	office.update("research",office.data)
 	check(office.selected_tech == "b" and office.fields.list.item_count == 1,"locked techs")
+	check(office.fields.effect.get_child(0).get_child(0).get_child(1).get_child(1).text == "제지소 건설","unlock visible without hover")
 	office.fields["선행 기술"].get_child(0).pressed.emit()
 	office.update("research",office.data)
 	check(office.selected_tech == "a" and office.fields.list.item_count == 2,"prerequisite")
@@ -555,7 +578,8 @@ func run():
 	office.update("research",office.data)
 	check(office.fields.path_summary.text.contains("170점"),"live path progress")
 	office.reset([{"id":"a","name":"기초","cost":100,"requires":[],"unlocks":[]},
-		{"id":"b","name":"첫째","cost":120,"requires":["a"],"unlocks":[]},
+		{"id":"b","name":"첫째","cost":120,"requires":["a"],"unlocks":["항구 T2 · 상업항"],
+			"rewards":[{"kind":"tier","tier":2,"title":"항구","titleEn":"Port","detail":"상업항","detailEn":"Merchant harbor","icon":"b-harbor"}]},
 		{"id":"c","name":"둘째","cost":130,"requires":["a"],"unlocks":[]},
 		{"id":"d","name":"목표","cost":140,"requires":["b","c"],"unlocks":[]}],cities)
 	office.choose_tech("d")
@@ -566,6 +590,9 @@ func run():
 	var graph = office.fields.graph
 	check(graph.tiers.size() == 3 and graph.path.size() == 4,"graph shared prerequisite")
 	graph.nodes.b.pressed.emit()
+	var reward = office.fields.effect.get_child(0).get_child(0).get_child(1)
+	check(reward.get_child(0).text.contains("항구") and reward.get_child(1).text=="상업항","graph names unlocked tier and method")
+	check(graph.nodes.b.get_child(1).text=="항구 T2","graph node previews result")
 	check(graph.path.size() == 2 and office.selected_tech == "b" and office.data.current == "a","inspect graph without issuing a command")
 	office.choose_tech("d")
 	office.data.known = ["a"]
@@ -650,7 +677,17 @@ func run():
 	var policies := {"financeRatio":0.25,"lawDays":180,"tax":{"current":"land","options":[
 		{"id":"poll","threshold":0.35,"eligible":false,"reactions":[{"name":"농민","points":5}]}]},
 		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
+	policies.imports = {"partners":[{"id":2,"name":"벨로니아"}],"goods":[{"id":"grain","name":"곡물","rate":0.1,"custom":false,"blocked":false,"partners":{}}]}
 	office.update("laws",policies)
+	office.fields.trade_header.pressed.emit()
+	office.fields.partners.select(1)
+	office.read_import()
+	office.fields.rate.value = 25
+	office.fields.blocked.button_pressed = true
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	office.send_import(false)
+	var tariff = JSON.parse_string(sent.pop_back()[1])
+	check(tariff.type=="setImportRule" and tariff.good=="grain" and tariff.origin==2 and tariff.rule.percent==25 and tariff.rule.blocked,"origin import control "+str(tariff))
 	office.fields.law_tax.pressed.emit()
 	var hint: String = office.fields.poll.get_meta("hint")[1]
 	check(office.fields.poll.text == "인두세" and hint.contains("35%") and hint.contains("+5점   농민"),"law conditions and reactions on demand")
@@ -679,13 +716,14 @@ func run():
 	office.update("projects",works)
 	office.fields.sort.item_selected.emit(1)
 	check(office.fields.pct0.text.contains("70%") and office.fields[1].visible and works.jobs[0].id == 3,"display sort preserves priority and expanded job")
-	office.fields.filter.item_selected.emit(4)
+	office.fields.filter.item_selected.emit(3)
 	check(not office.fields.has("pct1") and office.fields.pct0.text.contains("대기"),"waiting projects")
 	second.today = null
 	office.update("projects",works)
 	check(not office.fields.has("pct0"),"no record is not waiting")
-	office.fields.filter.item_selected.emit(2)
-	check(office.fields.head0.get_meta("hint")[1].contains("기록이 없습니다"),"expansion without daily record")
+	office.fields.filter.item_selected.emit(1)
+	check(office.fields.has("pct1"),"both build jobs share one filter")
+	check(office.fields.head0.get_meta("hint")[1].contains("기록이 없습니다"),"construction without daily record")
 	office.confirm_project(7)
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500") and office.fields[0].text.contains("ƒ75"),"cancel keeps loss and escrow visible")
 	office.switch_projects(false)
@@ -719,15 +757,15 @@ func run():
 	check(sent.pop_back() == ["building",1,4],"company facility navigation")
 	test_budget_comparison(office,sent)
 	office.open("budget")
-	office.update("budget",{"detail":{"key":"wages","weekly":-125,"preview":-100,"smoothing":0,
+	office.update("budget",{"detail":{"key":"wages","weekly":-125,"preview":-125,"lastWeek":-100,
 		"alternate":false,"secondary":false,"items":[{"name":"행정청","buildingId":7,"regionId":2,
 		"weekly":-125,"jobsBy":[{"name":"관료","employed":10,"perHead":1.8}]}]}})
 	var budget = office.fields.detail
-	check(budget.summary.text.contains("ƒ-100") and budget.summary.text.contains("ƒ-125"),"budget rounding")
+	check(budget.summary.text.contains("ƒ-100") and budget.summary.text.contains("ƒ-125"),"budget forecast and previous week")
 	budget.rows.get_child(0).pressed.emit()
 	check(sent.pop_back() == ["building",2,7],"budget building navigation")
 	office.open("budget")
-	office.update("budget",{"detail":{"key":"tax","weekly":120,"preview":100,"smoothing":0,
+	office.update("budget",{"detail":{"key":"tax","weekly":120,"preview":120,"lastWeek":100,
 		"collection":1,"law":"land","laws":[{"law":"land","weekly":120},{"law":"poll","weekly":140},{"law":"income","weekly":80}],
 		"alternate":false,"secondary":false,"items":[{"name":"농부","regionId":1,
 		"weekly":120,"payers":30,"rate":0.02,"base":"land"}]}})

@@ -188,6 +188,11 @@ static func number(value: float) -> String:
 		unit += 1
 	return ("-" if value < 0 else "") + "%.1f" % (roundf(scaled*10.0)/10.0) + suffixes[unit]
 
+# Quantities keep their local precision below the shared compact-unit threshold.
+static func quantity(value: float, decimals := 1) -> String:
+	if absf(value) >= 999.5: return number(value)
+	return "%.*f" % [decimals,value]
+
 static func full_number(value: float) -> String:
 	# Match JavaScript Math.round, including negative half values.
 	var amount := floori(value + 0.5)

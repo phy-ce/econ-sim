@@ -35,6 +35,13 @@ test('default atlas, mask and routes match the economic world',async t=>{
   const world=createWorld(atlas.seed,{atlasBorders:atlas.cities.map(c=>c.borders)})
   for(const k of world.kingdoms)k.allocationLaw={...DEFAULT_ALLOCATION}
   assert.deepEqual(atlas.cities.map(c=>c.id),ATLAS_REGIONS.map(r=>r.id))
+  assert.equal(atlas.markets.length,2)
+  for(const island of [1,2]){
+    const group=atlas.cities.filter(c=>c.island===island)
+    assert.equal(group.length,7)
+    assert.ok(group.some(c=>c.port))
+    for(const c of group)assert.ok(c.borders.every(i=>atlas.cities[i-1].island===island))
+  }
   assert.ok(atlas.cities.filter(c=>c.terrain.inland).length>atlas.cities.length/2)
   const coords=new Map()
   for(const c of atlas.cities){
@@ -45,7 +52,7 @@ test('default atlas, mask and routes match the economic world',async t=>{
       item.percent===Math.round(regionPerk(c.id,b.id)*100)))
     assert.equal(c.realm,world.regions.find(r=>r.id===c.id).kingdomId)
     assert.deepEqual(c.neighbors,cityBorders(c.id,atlas.routes.filter(r=>r.kind==='land').map(({a,b})=>[a,b])).sort((a,b)=>a-b))
-    world.regions[c.id-1].tradeLinks={destinations:c.neighbors,port:!!c.port}
+    world.regions[c.id-1].tradeLinks={destinations:c.neighbors,port:!!c.port,island:c.island}
     coords.set(c.id,[c.x,c.y])
   }
   const roads=atlas.routes.map(r=>[r.a,r.b].join('-')).sort()
@@ -54,8 +61,14 @@ test('default atlas, mask and routes match the economic world',async t=>{
   for(const route of atlas.routes){
     const {a,b,points}=route
     const sea=route.kind==='sea'
+    if(route.kind==='ocean'){
+      assert.deepEqual([a,b],[0,-1])
+      for(const [x,y] of points)assert.equal(at(x,y),0)
+      continue
+    }
     if(sea){
-      assert.equal(b,0)
+      assert.equal(b,1-atlas.cities[a-1].island)
+      assert.deepEqual(points.at(-1),[atlas.markets[-b].x,atlas.markets[-b].y])
       assert.ok(atlas.cities[a-1].terrain.portSuitable)
       assert.deepEqual(points[0],atlas.cities[a-1].port)
       for(const [x,y] of points)assert.equal(at(x,y),0)

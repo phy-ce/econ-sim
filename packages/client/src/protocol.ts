@@ -9,7 +9,7 @@ export interface WorkerError {
 
 /** 메인 스레드 → 시뮬레이션 워커 */
 export type ToWorker =
-  | { type: 'tradeLinks'; links: { destinations: number[]; port: boolean }[] }
+  | { type: 'tradeLinks'; links: { destinations: number[]; port: boolean; island?: number }[] }
   | { type: 'new'; seed: number }
   | { type: 'load'; world: unknown; manual?: boolean; dayProgress?: number; requireResearch?: boolean }
   | { type: 'speed'; ticksPerSecond: number }

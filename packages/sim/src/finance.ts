@@ -854,7 +854,10 @@ export function payDividends(w: World, c: Company) {
       rec[key] = (rec[key] ?? 0) + amt;
     }
   }
-  for (const [o, amt] of toOwner) payOwners(w, o, amt);
+  for (const [o, amt] of toOwner) {
+    if (o.typeId === 'trading_post') toTreasury(o, amt, 'divIn');
+    else payOwners(w, o, amt);
+  }
   record();
 }
 

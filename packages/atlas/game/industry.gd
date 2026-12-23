@@ -243,6 +243,10 @@ func update_view(data: Dictionary, cities: Array):
 	var tier := int(data.get("tier",1))
 	var target: Dictionary = data.methods[tier] if tier<data.methods.size() else {}
 	summary.text += "\nT%d  ·  %s" % [tier,tr(data.methods[tier-1].name)]
+	if data.get("freightOwner"):
+		summary.text += "  ·  "+tr(data.freightOwner)
+		summary.text += "\n"+tr("일 운송료 수입 ƒ%s") % UI.number(ledger.sales)
+		Art.hint(summary,tr("운송료 정산"),tr("무역회사는 화물 50개당 구간별 운송 1단위를 구매합니다. 국영 시설의 운송료는 국고에 들어갑니다."))
 	if data.has("utilization"): ledger_detail.text = tr("자동 가동률 %.1f%%") % (100*data.utilization)
 	if signature != method_key:
 		method_key = signature
@@ -263,9 +267,9 @@ func update_view(data: Dictionary, cities: Array):
 		var people := 0
 		for n in target.get("workers",{}).values(): people += int(n)
 		next_tier.text = "T%d  →  T%d  %s  ·  %d명/레벨" % [tier,tier+1,tr(target.name),people]
-		for output in target.get("products",[]): next_tier.text += "  ·  %s %s" % [tr(output.name),output.quantity]
+		for output in target.get("products",[]): next_tier.text += "  ·  %s %s" % [tr(output.name),UI.number(output.quantity)]
 		change.text = tr("승급 공사")+"  ·  50%"
-		Art.hint(change,tr("승급 공사"),"선택한 수량만 다음 티어로 교체합니다. 신축 건설점의 절반을 사용합니다. Ctrl 또는 Shift를 누르면 대기열 맨 앞에 넣습니다.")
+		Art.hint(change,tr("승급 공사"),"선택한 수량만 다음 티어로 교체합니다. 같은 수량을 건설할 때 필요한 건설점의 절반을 사용합니다. Ctrl 또는 Shift를 누르면 대기열 맨 앞에 넣습니다.")
 		count.max_value = mini(100,int(data.actions.level)) if data.get("actions") else 1
 	toggle.visible = data.canToggle
 	toggle.text = tr("가동 중지") if data.active else tr("가동 재개")
@@ -304,7 +308,7 @@ func update_ownership(data: Dictionary, cities: Array):
 		if owner.owner == "state":
 			owners.text += tr("\n국가  ") + detail
 		else:
-			name_text = tr(cities[int(owner.regionId)-1].name) + (tr(" 저택") if owner.owner == "manor" else tr(" 금융가"))
+			name_text = tr(cities[int(owner.regionId)-1].name) + (" "+tr("무역회사") if owner.owner == "trading_post" else (tr(" 저택") if owner.owner == "manor" else tr(" 금융가")))
 			links.append([owner.regionId,owner.ownerBuildingId,name_text + "\n" + detail])
 		var key := "%d:%d" % [data.id,owner.get("ownerBuildingId",0)]
 		shares.palette[key] = SHARE_COLORS[slices.size()%SHARE_COLORS.size()]

@@ -6,6 +6,8 @@ $dist = Join-Path $PSScriptRoot "dist"
 $roaming = $env:APPDATA
 $local = $env:LOCALAPPDATA
 try {
+    node --test "$PSScriptRoot/tools/numbers.test.mjs"
+    if ($LASTEXITCODE) { throw "Economic number formatting check failed" }
     if (Test-Path "$cache/web.zip") {
         $env:APPDATA = (Resolve-Path $cache).Path
         $env:LOCALAPPDATA = $env:APPDATA

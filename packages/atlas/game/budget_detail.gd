@@ -62,8 +62,8 @@ func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 	current = data
 	taxes.visible = data.key == "tax" and data.has("laws")
 	summary.text = tr("%s  ·  주간 ƒ%s") % [title,UI.number(data.preview)]
-	if UI.number(data.preview) != UI.number(data.weekly):
-		summary.text += tr("\n세부 합계 ƒ") + UI.number(data.weekly)
+	if data.has("lastWeek"):
+		summary.text += tr("\n지난주 실적 ƒ") + UI.number(data.lastWeek)
 	match data.key:
 		"interest": summary.text += tr("\n국채 ƒ%s  ·  일 이율 %.4f%%") % [UI.number(data.debt),100*data.dailyRate]
 		"mint": summary.text += tr("\n주간 총생산 ƒ%s  ·  비율 %.3f%%") % [UI.number(data.gdpWeek),100*data.rate]
@@ -87,8 +87,7 @@ func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 						Art.hint(control,tr(TAX_LAWS[item.law])+tr("  ·  주간 ƒ")+UI.full_number(item.weekly),tr(law_effects[item.law])+"\n"+difference+tr("\n현재 세금 단계에서 저축액과 징수율을 반영한 예상치입니다."))
 		"build":
 			if data.share != null: summary.text += tr("\n왕실 공사 비중 %.1f%%") % (100*data.share)
-	if absf(data.smoothing) >= 0.5:
-		summary.text += "\n%s ƒ%s" % [tr("상한 조정") if data.key == "welfare" else tr("장부와 현재 추정의 차이"),UI.number(data.smoothing)]
+	if data.get("capped",false): summary.text += tr("\n복지 상한을 각 항목에 비례 적용했습니다.")
 	if data.items.is_empty(): summary.text += tr("\n세부 내역이 없습니다.")
 	alternate.visible = data.alternate
 	if data.key == "goods": alternate.text = tr("건물별 보기") if data.secondary else tr("상품별 보기")

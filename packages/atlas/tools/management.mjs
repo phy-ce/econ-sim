@@ -1,5 +1,6 @@
 import {buildingTier} from '../../sim/src/data.ts'
-import {TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,budgetPreview,playerCompany,policyStatus,companyNameEn} from '../../sim/src/index.ts'
+import {weeklyBudget} from './budget.mjs'
+import {DEFAULT_TARIFF,TECHS,BUILDING_BY_ID,getMethod,unlocksOf,researchableTechs,playerCompany,policyStatus,companyNameEn} from '../../sim/src/index.ts'
 import {kingdomLiteracy} from '../../sim/src/finance.ts'
 import {production,workplace} from './workplace.mjs'
 import {materialsPerLevel} from '../../sim/src/production.ts'
@@ -75,7 +76,7 @@ export function catalogue(w,me){
         const funded=Math.floor(me.cash/escrow)
         if(funded<max)binding='예치 가능한 국고 잔액'
         max=Math.min(max,funded)
-        if(max<1)reason='무역소 예치금 부족'
+        if(max<1)reason='무역회사 예치금 부족'
       }
       if(t.id==='harbor'&&!r.tradeLinks?.port){max=0;reason='항구 적합지 필요'}
       capacity[r.id]={max:Math.max(0,Math.floor(max)),reason,binding:reason||binding}
@@ -91,13 +92,13 @@ export function catalogue(w,me){
 
 function facilityActions(w,me,b,buildings){
   const entry=buildings.find(item=>item.id===b.typeId)
-  const limit=entry?.capacity?.[b.regionId]??{max:0,reason:'증축 불가'}
+  const limit=entry?.capacity?.[b.regionId]??{max:0,reason:'건설 불가'}
   const queued=w.constructions.filter(job=>job.targetBuildingId===b.id).reduce((n,job)=>n+(job.levels??1),0)
   const mats=b.materials??materialsPerLevel(w,undefined,b.typeId)
   const salvage=Object.entries(mats).filter(([,v])=>v>0).map(([id,v])=>({
     id,name:GOODS[id].name,quantity:v*TUNE.salvageShare
   }))
-  return {level:b.level,queued,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
+  return {regionId:b.regionId,typeId:b.typeId,methodId:b.methodId,level:b.level,queued,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
     limit:b.shrinking ? {max:0,reason:'철거 대기 중'} : limit,cost:entry?.cost,escrow:entry?.escrow??0,
     sale:b.stateOwned && sellsShares(b.typeId) ? {...privatizePrice(w,me,b),on:!!b.privatize} : null}
 }
@@ -108,17 +109,22 @@ export function industry(w,regionId,buildingId,buildings){
   const auto=b=>BUILDING_BY_ID[b.typeId].auto||(w.config.atlasTiers&&b.typeId===TRADING_POST)
   const mine=b=>!auto(b)&&b.companyId===me.id&&!BUILDING_BY_ID[b.typeId].auto
   local.sort((a,b)=>Number(mine(b))-Number(mine(a)))
+  const freight=b=>b.typeId==='harbor'||b.typeId==='railway'
+  const operator=b=>freight(b)&&b.stateOwned?'국영':
+    freight(b)&&local.some(p=>p.typeId===TRADING_POST&&b.owners?.[p.id]===b.level)?'무역회사':
+    mine(b)?'왕실':auto(b)?'자동':b.stateOwned?'국영':'민간'
   const list=local.map(b=>({tier:buildingTier(b.typeId,b.methodId),id:b.id,type:b.typeId,name:BUILDING_BY_ID[b.typeId].name,level:b.level,
-    owner:mine(b)?'왕실':auto(b)?'자동':b.stateOwned?'국영':'민간'}))
+    owner:operator(b)}))
   const b=local.find(b=>b.id===buildingId)??local[0]
   if(!b)return {regionId,list}
-  const holdings=isOwnerBuilding(b.typeId)?holdingsOf(w,b).map(({building:h,kind,share})=>({
+  const holdings=isOwnerBuilding(b.typeId)||b.typeId===TRADING_POST?holdingsOf(w,b).map(({building:h,kind,share})=>({
     id:h.id,regionId:h.regionId,name:BUILDING_BY_ID[h.typeId].name,kind,share
   })):null
   const methods=BUILDING_BY_ID[b.typeId].methods.map(m=>({
     id:m.id,tier:buildingTier(b.typeId,m.id),workers:m.workers,products:Object.entries(m.outputs).map(([id,quantity])=>({name:GOODS[id].name,quantity})),name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
   }))
-  return {regionId,list,id:b.id,holdings,holders:holdings?ownershipGroups(w,b):null,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
+  return {regionId,list,id:b.id,holdings,holders:isOwnerBuilding(b.typeId)?ownershipGroups(w,b):null,
+    freightOwner:freight(b)?operator(b):null,active:b.active,canToggle:mine(b)&&!isGovernment(b.typeId),
     tier:buildingTier(b.typeId,b.methodId),editable:mine(b),methods,method:b.methodId,econ:buildingEcon(w,b),utilization:b.utilization,
     actions:mine(b)?facilityActions(w,me,b,buildings??catalogue(w,me)):null,
     production:production(w,b),workers:workplace(w,b.id)}
@@ -127,14 +133,18 @@ export function industry(w,regionId,buildingId,buildings){
 const laws={poll:'인두세',income:'소득세',upper:'투자법 · 전문가까지',middle:'투자법 · 기술자까지',lower:'투자법 · 노동자·농부까지'}
 export const technologies=TECHS.map(({id,name,cost,requires})=>{
   const u=unlocksOf(id)
-  const unlocks=[...u.buildings.map(b=>BUILDING_BY_ID[b].name+' 건설'),
-    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].name+` T${buildingTier(m.typeId,m.methodId)} · `+getMethod(m.typeId,m.methodId).name),
-    ...u.policies.map(p=>laws[p]??p)]
-  const icons=[...u.buildings.map(b=>'b-'+b),...u.methods.map(m=>'b-'+m.typeId),...u.policies.map(()=>'ev-seize')]
-  const unlocksEn=[...u.buildings.map(b=>'Build '+BUILDING_BY_ID[b].nameEn),
-    ...u.methods.map(m=>BUILDING_BY_ID[m.typeId].nameEn+' · '+getMethod(m.typeId,m.methodId).nameEn),
-    ...u.policies.map(p=>({poll:'Poll tax',income:'Income tax',upper:'Investment · Professionals',middle:'Investment · Technicians',lower:'Investment · All workers'})[p]??p)]
-  return {id,name,cost,requires,unlocks,unlocksEn,icons}
+  const rewards=u.methods.map(({typeId,methodId})=>{
+    const b=BUILDING_BY_ID[typeId], m=getMethod(typeId,methodId), tier=buildingTier(typeId,methodId)
+    const build=u.buildings.includes(typeId)&&tier===1
+    return {kind:build?'build':'tier',icon:'b-'+typeId,tier,title:b.name,titleEn:b.nameEn,
+      detail:m.name,detailEn:m.nameEn}
+  })
+  for(const p of u.policies)rewards.push({kind:'policy',icon:'ev-seize',title:laws[p]??p,
+    titleEn:({poll:'Poll tax',income:'Income tax',upper:'Investment · Professionals',middle:'Investment · Technicians',lower:'Investment · All workers'})[p]??p})
+  const describe=(a,en)=>a.kind==='policy'?(en?a.titleEn:a.title):
+    (en?a.titleEn:a.title)+(a.kind==='build'?(en?' construction':' 건설'):'')+' T'+a.tier+' · '+(en?a.detailEn:a.detail)
+  return {id,name,cost,requires,rewards,unlocks:rewards.map(a=>describe(a,false)),
+    unlocksEn:rewards.map(a=>describe(a,true)),icons:rewards.map(a=>a.icon)}
 })
 
 // Only compute the open page, especially the five-level budget preview.
@@ -161,7 +171,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
         limit:MAX_CONCURRENT_CONSTRUCTIONS}
     }
     case 'budget':
-      return {...budgetPreview(w,me.kingdomId),cash:me.cash,debt:me.debt,credit:creditLimit(w,me)}
+      return {...weeklyBudget(w,me.kingdomId),cash:me.cash,debt:me.debt,credit:creditLimit(w,me)}
     case 'politics':
       return {home:me.kingdomId,cap:IG_APPROVAL_CAP,realms:w.kingdoms.map(k=>{
         const {votingLaw,groups}=interestGroups(w,k.id)
@@ -184,7 +194,11 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const k=w.kingdoms.find(k=>k.id===me.kingdomId)
       const allocation={current:k.allocationLaw??DEFAULT_ALLOCATION,pending:k.lawChange?.allocation,
         classes:Object.entries(ALLOCATION_SUPPORT).map(([id,points])=>({name:CLASS_DEFS[id].name,points}))}
-      return {...laws,allocation,tick:w.tick,lawDays:TUNE.lawDays}
+      const imports={defaultRate:DEFAULT_TARIFF,partners:w.kingdoms.filter(o=>o.id!==k.id).map(o=>({id:o.id,name:o.name})),
+        goods:Object.values(GOODS).filter(g=>!g.perishable).map(g=>({id:g.id,name:g.name,
+          rate:k.tariff[g.id]??DEFAULT_TARIFF,blocked:!!k.importBans?.[g.id],custom:k.tariff[g.id]!=null,
+          partners:Object.fromEntries(Object.entries(k.partnerImports??{}).filter(([,r])=>r[g.id]).map(([id,r])=>[id,r[g.id]]))}))}
+      return {...laws,imports,allocation,tick:w.tick,lawDays:TUNE.lawDays}
     }
     case 'news': {
       if(news.companyId!=null){

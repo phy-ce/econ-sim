@@ -36,12 +36,17 @@ function demandGate(regions,good) {
     techs:goodTechs(good).map(id=>TECH_BY_ID[id].name)}}
 }
 
+function average(m,side){
+  const days=m.recentFlows
+  return days?.length ? days.reduce((n,d)=>n+d[side],0)/days.length : m[side]
+}
+
 export function marketView(world, history, region, good, scope) {
   const key = scope === 'local' ? region : scope
   const regions = scopeRegions(world,key)
   const ids = regions.map(r=>r.id)
   const markets = regions.map(r=>r.market[good])
-  const sum = field => markets.reduce((n,m)=>n+m[field],0)
+  const sum = field => markets.reduce((n,m)=>n+(['supply','demand'].includes(field)?average(m,field):m[field]),0)
   const aggregate = marketOf(world,key)
   const item = aggregate[good]
   const locations=new Map(regions.map(r=>[r.id,r.name]))
@@ -64,12 +69,17 @@ export function marketView(world, history, region, good, scope) {
     const totals = Object.create(null)
     const recent = side+'ByEma', daily = side+'By'
     for(const m of markets) {
-      for(const [id,value] of Object.entries(m[recent] ?? m[daily] ?? {}))
+      const days=m.recentFlows
+      if(days?.length){
+        for(const day of days)for(const [id,value] of Object.entries(day[daily]??{}))
+          totals[id]=(totals[id]??0)+value/days.length
+      }else for(const [id,value] of Object.entries(m[recent] ?? m[daily] ?? {}))
         totals[id]=(totals[id]??0)+value
     }
-    const averaged=markets.filter(m=>m[recent]!=null).length
+    const averaged=markets.filter(m=>m.recentFlows?.length || m[recent]!=null).length
     const result=breakdown({[averaged ? recent : daily]:totals},side)
     if(averaged && averaged<markets.length)result.mixed=true
+    if(markets.every(m=>m.recentFlows?.length))result.days=Math.min(...markets.map(m=>m.recentFlows.length))
     return result
   }
   return {...marketSeries(history,region,good,ids),scope,producers,consumers,
@@ -109,6 +119,6 @@ export function breakdown(market, side) {
 
 export function marketSummary(market,region={}) {
   return Object.fromEntries(Object.entries(market).map(([id,m]) => [id,{
-    price:m.price, demand:m.demand, supply:m.supply, inventory:m.inventory, sold:m.sold, auction:m.auction,...demandGate([region],id)
+    price:m.price, demand:average(m,"demand"), supply:average(m,"supply"), inventory:m.inventory, sold:m.sold, auction:m.auction,...demandGate([region],id)
   }]))
 }

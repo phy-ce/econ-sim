@@ -417,8 +417,8 @@ func show_quote(value: Dictionary):
 	volume.text = tr("공급 ") + UI.number(value.supply)
 	demand.text = tr("수요 ") + UI.number(value.demand)
 	if value.has("gate"): demand.text += " *"
-	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"오늘 시장에 내놓은 양입니다. 판매되지 않은 물량도 포함합니다.")
-	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"오늘 주문한 물량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다."+preload("res://quotes.gd").demand_help(value))
+	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"최근 7일간 일평균 판매 제안량입니다. 미판매분도 포함합니다.")
+	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"최근 7일간 일평균 주문량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다."+preload("res://quotes.gd").demand_help(value))
 	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
 	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
 

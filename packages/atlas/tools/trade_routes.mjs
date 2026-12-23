@@ -79,7 +79,7 @@ export function tradeRoutes(atlas,land,coast) {
       for(const move of moves){
         const j=i+move
         if(j<0||j>=count||Math.abs(i%cols-j%cols)>1)continue
-        if(area[j]!==a && area[j]!==b)continue
+        if(a===0 ? !sea[j] : area[j]!==a && area[j]!==b)continue
         const penalty=Math.max(0,18-depth[j])/5
         const next=cost+((Math.abs(move)===1||Math.abs(move)===cols)?1:Math.SQRT2)*(1+penalty)
         if(next>=distance[j])continue
@@ -105,6 +105,26 @@ export function tradeRoutes(atlas,land,coast) {
     left.neighbors.push(b)
     right.neighbors.push(a)
     routes.push({a,b,kind:'land',points})
+  }
+  if(atlas.islands===2){
+    const nodes=[[287,106],[1336,924]].map(([x,y],side)=>{
+      let best=Infinity,index
+      for(const i of queue){
+        const [u,v]=point(i)
+        if(depth[i]<58||v<72||v>980||u<60||u>1540)continue
+        const d=Math.hypot(u-x,v-y)
+        if(d<best){best=d;index=i}
+      }
+      const [u,v]=point(index)
+      return {id:-side,x:u,y:v,name:side?'동해양 시장':'서해양 시장',index}
+    })
+    atlas.markets=nodes.map(({index,...m})=>m)
+    for(const c of cities)if(c.port){
+      const m=nodes[c.island-1]
+      routes.push({a:c.id,b:m.id,kind:'sea',points:path(ports.get(c.id),m.index,0,0)})
+    }
+    routes.push({a:0,b:-1,kind:'ocean',points:path(nodes[0].index,nodes[1].index,0,0)})
+    return routes
   }
   // Zero denotes the shared ocean exchange. No port-to-port edge exists.
   for(const city of cities)if(city.port)routes.push({a:city.id,b:0,kind:'sea',points:[city.port]})

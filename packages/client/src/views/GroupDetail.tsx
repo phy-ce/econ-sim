@@ -16,7 +16,7 @@ import type { Game } from '../useGame';
 import { NumericValue } from '../NumericValue';
 import { GoodSprite } from '../sprites';
 import { Bar, CLASS_COLOR, Waterfall } from '../ui';
-import { className, goodName, methodName, regionName, useT } from '../i18n';
+import { buildingName, className, goodName, methodName, regionName, useT } from '../i18n';
 import { pct } from '../format';
 import { aggregateRows } from '../groupRows';
 import { summarizeBuildings } from '../buildingGroups';
@@ -194,8 +194,10 @@ export function GroupDetail({
                   <th>
                     {o.ownerBuildingId !== undefined ? (
                       <UIButton className="entity-link" onClick={() => onOwner(o.ownerBuildingId!)}>
-                        {S[o.owner]} <DetailLinkIcon />
+                        {o.owner === 'trading_post' ? buildingName(o.owner) : S[o.owner]} <DetailLinkIcon />
                       </UIButton>
+                    ) : o.owner === 'trading_post' ? (
+                      buildingName(o.owner)
                     ) : (
                       S[o.owner]
                     )}
@@ -208,7 +210,11 @@ export function GroupDetail({
                   </td>
                   <td
                     tabIndex={0}
-                    data-help={o.owner === 'state' ? undefined : `${T.keepShare} ${pct(KEEP_SHARE[o.owner])}`}
+                    data-help={
+                      o.owner === 'state' || o.owner === 'trading_post'
+                        ? undefined
+                        : `${T.keepShare} ${pct(KEEP_SHARE[o.owner])}`
+                    }
                   >
                     <NumericValue value={o.dividendWeek} format="money" />
                   </td>

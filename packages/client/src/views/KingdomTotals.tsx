@@ -2,7 +2,7 @@ import { MetricRow } from '../system-02/blocks';
 import { Users, ChartNoAxesCombined, Factory, UsersRound, Coins } from 'lucide-react';
 import type { World } from '@econ/sim';
 import { kingdomStats } from '../kingdomStats';
-import { useT } from '../i18n';
+import { buildingName, useT } from '../i18n';
 import { exactNumber, pct } from '../format';
 import { NumericValue } from '../NumericValue';
 
@@ -10,12 +10,19 @@ const colors = {
   royal: 'var(--royal-owner)',
   manor: 'var(--manor-owner)',
   finance: 'var(--finance-owner)',
+  trading_post: '#39a9aa',
   unassigned: 'var(--unassigned-owner)',
 };
 export function KingdomTotals({ world, id }: { world: World; id: number }) {
   const T = useT(),
     d = kingdomStats(world, id);
-  const names = { royal: T.stateOwner, manor: T.system.manor, finance: T.system.finance, unassigned: T.system.none };
+  const names = {
+    royal: T.stateOwner,
+    manor: T.system.manor,
+    trading_post: buildingName('trading_post'),
+    finance: T.system.finance,
+    unassigned: T.system.none,
+  };
   const bar = (parts: typeof d.parts) => {
     const total = Object.values(parts).reduce((n, v) => n + Math.max(0, v), 0);
     return (

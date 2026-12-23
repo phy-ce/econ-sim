@@ -51,7 +51,7 @@ window.atlasPaint=(json,fields)=>{
 }
 $('#newGame').onclick=()=>generateMap()
 window.atlasNewGame=()=>queueMicrotask(()=>generateMap())
-window.generateMap=(restoreSeed,count)=>{
+window.generateMap=(restoreSeed,count,islands)=>{
   if(worker || !send)return
   economy.freeze()
   clearTimeout(timer)
@@ -64,12 +64,12 @@ window.generateMap=(restoreSeed,count)=>{
     worker=new Worker('world.js')
     worker.onerror=atlasFail
     worker.onmessage=({data})=>{
-      if(data.seed)return send('generate',data.seed,economy.graph(count))
+      if(data.seed)return send('generate',data.seed,economy.graph(count,islands))
       send('install',JSON.stringify(data.atlas),new Uint8Array(data.regions))
     }
     if(restoreSeed!=null){
       worker.restoreSeed=restoreSeed
-      setTimeout(()=>send('generate',restoreSeed,economy.graph(count)),0)
+      setTimeout(()=>send('generate',restoreSeed,economy.graph(count,islands)),0)
     }else atlasRetry()
   }catch{atlasFail()}
 }

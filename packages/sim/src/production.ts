@@ -1,4 +1,4 @@
-import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, WORKFORCE_RATIO, getMethod } from './data';
+import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, WORKFORCE_RATIO, getMethod, tradeReserveOf } from './data';
 import { addOwnerLevels, ownBuildingAt, builderOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officeFeeMult, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
 import { SKILLS } from './types';
 import { workforce } from './pops';
@@ -346,7 +346,11 @@ function allocateConstruction(w: World) {
         const funds = k.funders ? funderShares(k, byId) : null;
         if (funds && funds.length === 0) continue;
         if (owner !== c && feePerPoint > 0) {
-          if (funds) for (const [o, sh] of funds) take = Math.min(take, Math.max(0, o.cash ?? 0) / (sh * feePerPoint));
+          if (funds) for (const [o, sh] of funds) {
+            // Leave the desk working capital to buy the next day's cargo.
+            const keep = o.typeId === TRADING_POST ? o.level * tradeReserveOf(o.methodId) * .6 : 0;
+            take = Math.min(take, Math.max(0, (o.cash ?? 0) - keep) / (sh * feePerPoint));
+          }
           else take = Math.min(take, Math.max(0, owner.cash) / feePerPoint);
         }
         if (!(take > 0)) continue;

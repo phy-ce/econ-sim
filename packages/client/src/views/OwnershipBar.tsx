@@ -15,9 +15,10 @@ const colors = {
   state: 'var(--royal-owner)',
   manor: 'var(--manor-owner)',
   finance: 'var(--finance-owner)',
+  trading_post: '#39a9aa',
   none: 'var(--unassigned-owner)',
 };
-const icons = { state: Crown, manor: House, finance: Landmark, none: Minus };
+const icons = { state: Crown, manor: House, finance: Landmark, trading_post: Landmark, none: Minus };
 type Kind = keyof typeof colors;
 export function OwnershipBar({ world, buildings }: { world: World; buildings: Building[] }) {
   const ko = useLang() === 'ko',
@@ -91,6 +92,7 @@ export function OwnershipBar({ world, buildings }: { world: World; buildings: Bu
     state: uiCopy().screenText['crown'],
     manor: uiCopy().screenText['manor'],
     finance: uiCopy().screenText['finance119'],
+    trading_post: buildingName('trading_post'),
     none: uiCopy().screenText['noShares'],
   };
   const title = `${buildings[0] ? buildingName(buildings[0].typeId) : uiCopy().screenText['building']} · ${uiCopy().screenText['ownership']}`;

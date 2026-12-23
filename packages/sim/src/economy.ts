@@ -441,7 +441,7 @@ export function peasantSlots(b: Building): number {
 }
 
 /** 레벨 주인 하나: 국가, 또는 어느 지역의 저택·금융가 (ownerBuildingId = 그 소유 건물 id, regionId = 그 지역) */
-export interface LevelOwner { owner: 'state' | 'manor' | 'finance'; ownerBuildingId?: number; regionId?: number; levels: number }
+export interface LevelOwner { owner: 'state' | 'manor' | 'finance' | 'trading_post'; ownerBuildingId?: number; regionId?: number; levels: number }
 
 /**
  * 건물 레벨의 주인 목록 (화면의 소유 비율 막대용). 국영 건물은 모두 국가, 민간 건물은 owners (공사비를 낸 저택·금융가, 소유 건물 id 순).
@@ -454,7 +454,7 @@ export function levelOwnersOf(w: World, b: Building): LevelOwner[] {
   for (const id of Object.keys(b.owners ?? {}).map(Number).sort((a, c) => a - c)) {
     const n = b.owners![id];
     const o = w.buildings.find((x) => x.id === id);
-    if (n > 0 && o) out.push({ owner: o.typeId === 'manor' ? 'manor' : 'finance', ownerBuildingId: id, regionId: o.regionId, levels: n });
+    if (n > 0 && o) out.push({ owner: o.typeId === TRADING_POST ? TRADING_POST : o.typeId === 'manor' ? 'manor' : 'finance', ownerBuildingId: id, regionId: o.regionId, levels: n });
   }
   return out;
 }
