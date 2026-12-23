@@ -10,7 +10,7 @@ import type { Building, Company, MethodDef, Pop, PopClass, Region, Skill, World 
 // 노동시장: 사람은 자격이 되는 자리 중 1인당 소득이 가장 높은 곳으로 옮긴다 (조금 나은 정도로는 안 옮긴다).
 // 소득은 임금 자리는 회사 임금, 소유 자리(저택·금융가)는 한 사람이 받는 배당 추정, 소작지는 소작 소득이다.
 
-/** 하루 채용 상한: 자리의 이 비율 (최소 ABS_LIMITS.hireMin 명, 3) */
+/** 하루 채용 상한: 자리의 이 비율 (최소 ABS_LIMITS.hireMin 명, 3). 주 1회 뽑는 세계(atlasTiers)는 7일치를 한 번에 뽑는다 */
 export const HIRE_RATE = 0.01;
 /** 임금을 다 못 받으면 하루에 떠나는 비율 */
 export const UNPAID_QUIT = 0.03;
@@ -140,6 +140,13 @@ export function switchShare(cur: number, v: number): number {
   return Math.min(TUNE.switchMax, TUNE.switchRate * (v / cur - 1) / (premium - 1));
 }
 
+/** 하루 share 씩 days 일 동안 옮긴 비율 */
+function shareOver(share: number, days: number): number {
+  let stay = 1;
+  for (let i = 0; i < days; i++) stay *= 1 - share;
+  return 1 - stay;
+}
+
 /** 후보 한 줄: pop 순번, 실업 여부, 지금 소득, 같은 직종이면 0, 남은 하루 몫 (처음 뽑힐 때 정한다, -1 = 아직), 몫의 바탕(노동 인구 또는 자격자) */
 interface Cand { i: number; emp: boolean; cur: number; own: number; left: number; base: number }
 
@@ -188,6 +195,8 @@ export function laborMarket(w: World) {
 
     // 폐업·정원 감소는 즉시 처리하고 구인과 이직은 지역별 주 1회 진행한다.
     if (w.config.atlasTiers && w.tick > 0 && (w.tick + r.id) % TICKS_PER_WEEK !== 0) continue;
+    /** 이번 채용이 대신하는 날 수 */
+    const days = w.config.atlasTiers && w.tick > 0 ? TICKS_PER_WEEK : 1;
     // 2) 채용. 후보는 지금 있는 pop 만 (채용으로 새로 생기는 pop 은 그 자리보다 나은 자리가 남아 있지 않으므로 오늘 다시 옮기지 않는다)
     regionPops.catchUp();
     const n = all.length;
@@ -224,7 +233,7 @@ export function laborMarket(w: World) {
       const { b, prof } = seat;
       const cap = prof === 'peasant' ? seat.slots : fillableWith(b, seat.m, prof as Skill, seat.slots);
       const cur = findPop(w, r.id, prof, b.id);
-      let room = Math.min(cap - (cur ? workforce(cur) : 0), Math.max(ABS_LIMITS.hireMin, seat.slots * HIRE_RATE));
+      let room = Math.min(cap - (cur ? workforce(cur) : 0), Math.max(ABS_LIMITS.hireMin, seat.slots * HIRE_RATE) * days);
       if (room <= ABS_LIMITS.hireRoom) continue;
       const list = listOf(prof);
       let h = heads.get(prof)!;
@@ -240,7 +249,7 @@ export function laborMarket(w: World) {
         const p = all[c.i];
         if (p === dest) continue;
         // 하루 몫은 처음 뽑힐 때 (가장 좋은 자리에서) 정한다: 실업자는 전부, 일하는 사람은 switchShare
-        if (c.left < 0) c.left = c.emp ? c.base * switchShare(c.cur, wage) : c.base;
+        if (c.left < 0) c.left = c.emp ? c.base * shareOver(switchShare(c.cur, wage), days) : c.base;
         const want = Math.min(c.left, room);
         if (want <= 1e-9) continue;
         const moved = movePeople(w, p, dest, want, c.own ? qualified : undefined);

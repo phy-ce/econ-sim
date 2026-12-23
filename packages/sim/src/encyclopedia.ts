@@ -701,7 +701,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   // ================================================================ 노동
   {
     id: 'best-seat', category: 'labour', title: t('가장 나은 자리로', 'Best-paying seat'),
-    rule: t('사람은 자격이 되는 자리 중 1인당 소득이 가장 높은 곳으로 옮긴다. 자리마다 하루 max(3명, 자리의 {0})까지 뽑고, 좋은 자리부터 실업자 → 소득이 낮은 재직자 순으로 채운다.', 'People move to the best-paying seat they qualify for. Each seat hires up to max(3, {0} of seats) a day, best seats first, unemployed first, then the lowest-paid employed.'),
+    rule: t('사람은 자격이 되는 자리 중 1인당 소득이 가장 높은 곳으로 옮긴다. 자리마다 하루 max(3명, 자리의 {0})까지 뽑고 (3D 지도에서는 주마다 7일치를 한 번에), 좋은 자리부터 실업자 → 소득이 낮은 재직자 순으로 채운다.', 'People move to the best-paying seat they qualify for. Each seat hires up to max(3, {0} of seats) a day (on the 3D map, one week of hiring at a time), best seats first, unemployed first, then the lowest-paid employed.'),
     params: [p('하루 채용', 'Daily hiring', () => HIRE_RATE, 'pct')],
     live: {
       pick: ['region'], run: (w, ctx) => {

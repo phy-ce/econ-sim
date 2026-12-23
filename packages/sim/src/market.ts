@@ -7,7 +7,7 @@ import { addFund, findPop, payPops, payProf, workforce } from './pops';
 import { officeLoad } from './production';
 import { clamp } from './rng';
 import { ipow } from './rng/ipow';
-import { BASIC_VALUE, SPEND_DAYS, fillHousehold, oldWealthOf, cutQty, maxPay, ownUse, planHousehold, type HouseholdPlan } from './household';
+import { BASIC_VALUE, SPEND_DAYS, fillHousehold, oldWealthOf, cutQty, PRICE_RANGE, ownUse, planHousehold, type HouseholdPlan } from './household';
 import { bidFactor, clearAuction, type Bid } from './allocation';
 import { DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, WEALTH_MAX, WEALTH_MIN, crewOf, wealthOf } from './types';
 import type { Building, Company, GoodBag, GoodId, MarketGood, NeedDef, NeedId, Pop, Region, SalvageLot, Shipment, World } from './types';
@@ -116,7 +116,7 @@ const NEED_CAPPED = NEEDS.map((n) => n.options.filter((o) => o.max != null));
 /** 비중 한 칸: 상품 위치, 필요 단위, 비중, 그 단계의 가격 */
 interface Pick { gi: number; good: GoodId; units: number; share: number; price: number }
 interface NeedCache { prices: number[]; weights: number[] | null; one: Pick[] | null; byKey: Map<number | string, Pick[]> }
-interface RegionDay { band?: number; /** 새 가계 규칙: 가격 상한도 없다 */ free?: boolean; r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
+interface RegionDay { band?: number; /** 새 가계 규칙: 가격 범위 PRICE_RANGE */ free?: boolean; r: Region; price: number[]; mg: MarketGood[]; needs: NeedCache[]; locked: GoodId[] }
 const regionDayCache = new WeakMap<Region, RegionDay>();
 
 /** 지역별 표를 지금 가격에 맞춰 지역 id 위치에 담아 돌려준다 (regionById 처럼 같은 id 는 앞의 지역) */
@@ -159,7 +159,8 @@ function dayOf(days: RegionDay[], w: World, id: number): RegionDay {
 function askPrice(d: RegionDay, gi: number, missed = 0, cap = Infinity): number {
   const ref = d.price[gi], base = GOODS[GOOD_IDS[gi]].basePrice, band = d.band ?? 0;
   const p = Math.min(ref * bidFactor(missed, d.mg[gi].unsold ?? 0, band), Math.max(cap, ref * (1 - band / 100)));
-  return clamp(p, base * PRICE_MIN, d.free ? Infinity : base * PRICE_MAX);
+  const [min, max] = d.free ? PRICE_RANGE : [PRICE_MIN, PRICE_MAX];
+  return clamp(p, base * min, base * max);
 }
 
 /** 못 산 비율을 적는다 (0 이면 지운다) */
@@ -561,15 +562,12 @@ export function collectOrders(w: World, book: Book) {
 
 /** 새 가계 규칙의 하루 주문 (household.ts) */
 function householdOrder(w: World, book: Book, p: Pop, d: RegionDay) {
-  // 낼 수 있는 값까지만 부르고, 시장이 그보다 훨씬 비싸면 주문하지 않는다
-  const limit = d.price.map((_, i) => maxPay(i, d.price));
-  const ask = limit.map((x, i) => Math.min(x, askPrice(d, i, p.missed?.[GOOD_IDS[i]])));
-  const refused = limit.map((x, i) => d.price[i] * (1 - (d.band ?? 0) / 100) > x);
+  const ask = d.price.map((_, i) => askPrice(d, i, p.missed?.[GOOD_IDS[i]]));
   const inKind = GOOD_IDS.map((g) => p.inKind[g] ?? 0);
   // 필수를 살 현금이 없으면 가진 지분부터 판다
   const base = p.size * CONSUMPTION_PER_CAPITA;
   if (p.fund) sellManorUnits(w, p, base * BASIC_VALUE * SPEND_DAYS - p.savings, true);
-  const life = planHousehold(p.size, p.savings / SPEND_DAYS, ask, d.mg.map((m) => m.supplyEma), inKind, d.locked, refused, (amt) => investCash(w, p, amt));
+  const life = planHousehold(p.size, p.savings / SPEND_DAYS, ask, p.missed ?? {}, inKind, d.locked, (amt) => investCash(w, p, amt));
   const goods = life.goods;
   let inKindValue = 0;
   for (let i = 0; i < NG; i++) inKindValue += inKind[i] * d.price[i];
@@ -1262,7 +1260,10 @@ export function clearMarkets(w: World, book: Book) {
         // 싸서 더 사려던 곡물도 못 사면 못 산 것으로 센다
         const b = plan.bids[i], more = i === GRAIN_I ? plan.surplusBid : undefined;
         const want = (b?.qty ?? 0) + (more?.qty ?? 0);
-        if (want > 0) noteMiss(missed, GOOD_IDS[i], 1 - ((b?.filled ?? 0) + (more?.filled ?? 0)) / want);
+        if (!(want > 0)) continue;
+        const part = 1 - ((b?.filled ?? 0) + (more?.filled ?? 0)) / want;
+        // 새 가계는 다 산 상품도 0으로 적어, 주문하지 않은 상품과 구별한다
+        if (plan.life) missed[GOOD_IDS[i]] = part > 1e-3 ? part : 0; else noteMiss(missed, GOOD_IDS[i], part);
       }
       p.missed = missed;
     }
@@ -1655,7 +1656,8 @@ export function updatePrices(w: World) {
         // 입찰 시장: 오늘 체결된 값의 평균이 내일의 기준이다. 사려는 사람이 없으면 변동폭만큼 내린다
         mg.unsold = mg.supply > 1e-9 ? clamp(1 - mg.sold / mg.supply, 0, 1) : 0;
         const next = mg.auction ? mg.auction.price : mg.price * bidFactor(0, mg.unsold, law.priceBand ?? DEFAULT_PRICE_BAND);
-        mg.price = clamp(next, base * PRICE_MIN, w.config.households ? Infinity : base * PRICE_MAX);
+        const [min, max] = w.config.households ? PRICE_RANGE : [PRICE_MIN, PRICE_MAX];
+        mg.price = clamp(next, base * min, base * max);
       } else mg.price = clamp(mg.price + (target - mg.price) * PRICE_SPEED, base * PRICE_MIN, base * PRICE_MAX);
     }
   }
