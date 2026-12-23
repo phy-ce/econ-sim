@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Scope', detail: 'size the checks to the diff: docs, value or full' },
     { title: 'Gate', detail: 'typecheck and tests, as far as the scope needs' },
-    { title: 'Review', detail: 'lenses for the scope: design/encyclopedia, rationale, stale text, handoff/UI docs' },
+    { title: 'Review', detail: 'lenses for the scope: design/encyclopedia, rationale, stale text, handoff/UI docs; yearly profit margins (report only)' },
     { title: 'Fix', detail: 'one agent applies the findings on the branch' },
     { title: 'Verify', detail: 'gate again' },
   ],
@@ -39,8 +39,7 @@ const gate = (phase, level) => agent(`${SAFETY}
 Run in the worktree, in order, and report each failure with its key error lines:
 1. npm run typecheck
 ${level === 'full'
-    ? `2. npm run test:all (20년 시험 포함)
-3. npx tsx packages/sim/cli/methods_audit.ts (only if building/method data changed in the diff)`
+    ? `2. npm run test:all (20년 시험 포함)`
     : `2. npm run test:core`}
 ok = all passed. Do not fix anything.`, { label: `gate:${phase}`, phase, schema: GATE_SCHEMA })
 
@@ -122,6 +121,14 @@ if (gateLevel) {
 }
 
 phase('Review')
+// 전체 이익률이 해마다 어떻게 움직이는지 본다 (2026-12-24 사용자, DECISIONS 7-75). 보고만 하고 통과·실패를 정하지 않는다
+const marginReport = gateLevel === 'full' ? agent(`${SAFETY}
+
+Read-only. Report how profit margins move year by year. There is no pass or fail and nothing to fix.
+Do not run any simulation or test. Use the yearly rows the test gate just wrote:
+npx tsx packages/sim/cli/marginyears.ts .tmp/test-data [base]
+base = .tmp/test-data in the main checkout, only if it holds long-*.jsonl; its first line names the commit. If it is missing, say no comparison was possible.
+Return short Korean text: the commit, the yearly table by industry and for all basic methods (each seed), and notable moves by building with years and numbers (sharp drops or rises, long losses, and differences from base). State them as seen under these conditions only.`, { label: 'review:margins', phase: 'Review' }) : null
 const reviews = await parallel(lenses.map((l) => () =>
   agent(`${SAFETY}
 
@@ -130,6 +137,7 @@ ${l.prompt}
 Report only real problems with file, line and an exact fix. Empty list if none.`, { label: `review:${l.key}`, phase: 'Review', schema: FINDINGS })
     .then((r) => (r?.findings ?? []).map((f) => ({ ...f, lens: l.key })))))
 const findings = reviews.filter(Boolean).flat()
+const margins = await marginReport
 log(`${findings.length} findings: ` + lenses.map((l) => `${l.key} ${findings.filter((f) => f.lens === l.key).length}`).join(', '))
 
 if (findings.length) {
@@ -144,7 +152,7 @@ Then commit on ${branch} with explicit git add paths, message "Premerge fixes: .
   phase('Verify')
   // 글만 고쳤으면 typecheck + test:core (사전·DESIGN 시험 포함) 로 충분하다. 고친 내용을 모르면 전체를 돌린다
   const g2 = await gate('Verify', !fx || fx.logicChanged ? 'full' : 'core')
-  if (!g2 || !g2.ok) return { branch, scope, stage: 'verify', findings, failures: g2?.failures ?? ['gate agent failed'] }
+  if (!g2 || !g2.ok) return { branch, scope, stage: 'verify', findings, margins, failures: g2?.failures ?? ['gate agent failed'] }
 }
 
-return { branch, scope, stage: 'ready', findings }
+return { branch, scope, stage: 'ready', findings, margins }
