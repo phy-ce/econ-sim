@@ -227,8 +227,9 @@ export function industryOf(typeId: string, methodId?: string): Industry | null {
 // - 단계가 오를수록 일꾼 합계는 줄고 (1차 500 → 350 → 200, 가공 300 → 200 → 150, 중공업 300 → 200, 숙련 300 → 200),
 //   기술자·전문가 비율과 공구·철·석탄·정밀 기기 같은 상위 원료는 는다. 산출(레벨당)도 는다.
 // - 전문가는 증기 시대 방식(증기기관이 선행인 기술)과 사치품 방식에만, 레벨당 20명까지 (대륙 전문가 약 1천 명, 거의 다 금융가에 있다).
-// - 기본 방식도 공구를 10~30 쓴다 (빅토리아3 광산 기본 방식 Picks and Shovels가 공구를 쓴다, VIC3_REFERENCE "생산 방식의 공구"). 지금은 모두 10이다:
-//   기준 임금 재계산(2026-11-01)으로 레벨당 매출이 약 0.35배가 되어 광산 공구 30(300)이 1차 원료 상한 5%를 넘었다 (그 전 광산 30, 벌목은 시작 공구 공급 때문에 10).
+// - 농사와 벌목의 기본 방식(곡물 재배, 섬유 재배, 수작업 벌목)은 맨손이고 2단계부터 공구를 쓴다 (2026-12-24 사용자, DECISIONS 7-77. 빅토리아3 1단계 밀 농장·벌목장도 투입이 없다).
+//   그 밖의 기본 방식은 공구를 10~30 쓴다 (빅토리아3 광산 기본 방식 Picks and Shovels가 공구를 쓴다, VIC3_REFERENCE "생산 방식의 공구"). 지금은 모두 10이다:
+//   기준 임금 재계산(2026-11-01)으로 레벨당 매출이 약 0.35배가 되어 광산 공구 30(300)이 1차 원료 상한 5%를 넘었다 (그 전 광산 30).
 //   목공구 공방만 0: 공구로 공구를 만들면 시작이 막힌다). 소작지는 공구를 내지 않는다 (2026-10-23 사용자 결정, SUBSISTENCE).
 // - 혼합 방식 (2026-11-05 사용자, 산출이 둘인 방식 = 사치품 방식): 일반품과 사치품을 양의 비율대로 함께 내고, 윗단계일수록 사치품 쪽으로 간다.
 //   기본가 이익은 같은 기술의 일반 방식과 같게 (±10%), 원료/매출은 일반(가공)과 사치품(숙련) 범위를 값 비중으로 섞은 범위 안.
@@ -262,7 +263,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
   {
     id: 'farm', name: '곡물 농장', nameEn: 'Grain farm', land: 'arable', buildPoints: 50, industry: 'primary',
     methods: [
-      m({ id: 'farm_basic', name: '곡물 재배', nameEn: 'Grain farming', workers: farmJobs(500), inputs: { tools: 10 }, outputs: { grain: 2300 } }),
+      m({ id: 'farm_basic', name: '곡물 재배', nameEn: 'Grain farming', workers: farmJobs(500), inputs: {}, outputs: { grain: 2200 } }),
       m({ id: 'farm_tools', name: '쇠 농기구', nameEn: 'Iron implements', tech: 'iron_tools', workers: farmJobs(300, 50), inputs: { tools: 20 }, outputs: { grain: 2450 } }),
       m({ id: 'farm_mech', name: '농업 기계', nameEn: 'Farm machinery', tech: 'agri_mech', workers: farmJobs(150, 40, 10), inputs: { tools: 10, fuel: 40, electronics: 10 }, outputs: { grain: 3100 } }),
     ],
@@ -270,7 +271,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
   {
     id: 'fiber_farm', name: '섬유 농장', nameEn: 'Fibre farm', land: 'arable', buildPoints: 50, industry: 'primary',
     methods: [
-      m({ id: 'fiber_basic', name: '섬유 재배', nameEn: 'Fibre farming', workers: farmJobs(500), inputs: { tools: 10 }, outputs: { fiber: 1150 } }),
+      m({ id: 'fiber_basic', name: '섬유 재배', nameEn: 'Fibre farming', workers: farmJobs(500), inputs: {}, outputs: { fiber: 1100 } }),
       m({ id: 'fiber_tools', name: '쇠 농기구', nameEn: 'Iron implements', tech: 'iron_tools', workers: farmJobs(300, 50), inputs: { tools: 20 }, outputs: { fiber: 1200 } }),
       m({ id: 'fiber_mech', name: '농업 기계', nameEn: 'Farm machinery', tech: 'agri_mech', workers: farmJobs(150, 40, 10), inputs: { tools: 10, fuel: 40, electronics: 10 }, outputs: { fiber: 1550 } }),
     ],
@@ -283,10 +284,10 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 공구 10: 시작 벌목장이 많아(인구 10만 명당 TUNE.startLumber) 30이면 첫날 공구 수요가 1,560에서 2,740으로 늘어 그때 소작지 공급(약 2,200)을 넘었다 (2026-10-23부터 소작지 공구 0, DECISIONS 7-25. 기준 임금 재계산 전 숫자)
+    // 1단계는 맨손이고 2단계부터 공구를 쓴다 (2026-12-24 사용자, DECISIONS 7-77. 농장도 같다)
     id: 'lumber', name: '벌목장', nameEn: 'Lumber camp', land: 'forest', buildPoints: 50, industry: 'primary',
     methods: [
-      m({ id: 'lumber_manual', name: '수작업 벌목', nameEn: 'Hand felling', workers: jobs(450, 50), inputs: { tools: 10 }, outputs: { timber: 1200 } }),
+      m({ id: 'lumber_manual', name: '수작업 벌목', nameEn: 'Hand felling', workers: jobs(450, 50), inputs: {}, outputs: { timber: 1150 } }),
       m({ id: 'lumber_axe', name: '쇠도끼와 톱', nameEn: 'Iron axes and saws', tech: 'iron_tools', workers: jobs(280, 70), inputs: { tools: 20 }, outputs: { timber: 1250 } }),
     ],
   },

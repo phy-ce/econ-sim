@@ -5,7 +5,7 @@
 //     상위 원료(공구·석탄·철·정밀 기기) 값과 레벨당 산출 값은 는다
 //  4. 전문가는 증기 시대 방식(증기기관이거나 증기기관이 선행인 기술)과 사치품 방식에만, 레벨당 20명까지
 //     (대륙 전문가는 약 1천 명이고 거의 다 금융가에 있다. 그 전 방식이 전문가를 쓰면 아무도 바꾸지 못한다)
-//  5. 기본 방식은 공구 10~30 (빅토리아3 광산 기본 방식이 공구를 쓰는 1차 산업이라 원료가 공구뿐이다. 목공구 tools_wood 만 0. 2026-11-01 기준 임금 재계산 뒤 모두 10)
+//  5. 기본 방식은 공구 10~30 (빅토리아3 광산 기본 방식이 공구를 쓰는 1차 산업이라 원료가 공구뿐이다. 목공구와 맨손인 농사·벌목(2026-12-24 사용자)은 0. 2026-11-01 기준 임금 재계산 뒤 모두 10)
 //  6. 둥근 수: 일자리 10 단위 (합은 되도록 50 단위, 상황에 따라 10 단위라 확인하지 않는다), 1,000 이상인 양은 50 단위, 그 아래는 10 단위
 //  7. 산업 유형 (data.ts INDUSTRIES): 기본 방식 일꾼 합계 = 유형 값, 숙련(기술자+전문가) 비율 = 유형 값 ± INDUSTRY_SKILL_TOL
 //     (농부만 쓰는 농장·목장은 0), 원료비/매출이 유형 범위 안. 윗단계 원료비/매출은 유형 범위 ± INDUSTRY_UPPER_INPUT_TOL
@@ -24,7 +24,7 @@ import type { GoodId, MethodDef, Skill } from '../src/types';
 import { SKILLS } from '../src/types';
 
 const ADVANCED: GoodId[] = ['tools', 'fuel', 'metal', 'electronics'];
-const NO_TOOLS_BASE = new Set(['tools_wood']);
+const NO_TOOLS_BASE = new Set(['tools_wood', 'farm_basic', 'fiber_basic', 'lumber_manual']);
 const BASE_TOOLS: [number, number] = [10, 30];
 const LUXURY: GoodId[] = ['luxury_cloth', 'luxury_furniture'];
 const steamEra = (m: MethodDef) => !!m.tech && (m.tech === 'steam_engine' || TECH_BY_ID[m.tech].requires.includes('steam_engine'));
