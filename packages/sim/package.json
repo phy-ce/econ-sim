@@ -8,7 +8,8 @@
   "scripts": {
     "test": "vitest run",
     "test:core": "vitest run test/core",
-    "test:long": "vitest run test/long",
+    "test:long": "vitest run --mode long test/long",
+    "test:all": "vitest run --mode long",
     "sweep": "tsx cli/sweep.ts",
     "golden:update": "tsx cli/golden.ts --update",
     "typecheck": "tsc --noEmit -p ."

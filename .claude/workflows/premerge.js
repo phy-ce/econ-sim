@@ -39,7 +39,7 @@ const gate = (phase, level) => agent(`${SAFETY}
 Run in the worktree, in order, and report each failure with its key error lines:
 1. npm run typecheck
 ${level === 'full'
-    ? `2. cd packages/sim && npx vitest run
+    ? `2. npm run test:all (20년 시험 포함)
 3. npx tsx packages/sim/cli/methods_audit.ts (only if building/method data changed in the diff)`
     : `2. npm run test:core`}
 ok = all passed. Do not fix anything.`, { label: `gate:${phase}`, phase, schema: GATE_SCHEMA })

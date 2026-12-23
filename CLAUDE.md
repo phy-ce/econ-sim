@@ -65,7 +65,7 @@
 ## 실행과 검증
 - `npm run typecheck`: sim + 클라이언트 + 사전 + 클라이언트 코드 모양 검사(`prettier --check`, 고치기는 `npm run format`) (변경할 때마다)
 - `npm run test:core`: 화폐 보존·결정성(저장/불러오기)·사전 등 core 시험 (약 1분, 변경할 때마다)
-- `cd packages/sim && npx vitest run`: 전체 테스트 (파일 병렬, 약 1~2분). 시험은 코드 문제(완주·화폐 보존·결정성·범위·공식)만 판정하고 경제 결과로는 실패하지 않는다 (2026-11-01 사용자). `npm run test:long`: 20년 시드 1·2, 해마다 지표를 `.tmp/test-data/long-<시드>.jsonl`에 남긴다 (`python cli/report.py <id> 파일`로 보고서, `LONG_DATA=0`으로 끈다)
+- `npm test`: 20년 시험을 뺀 모든 시험. `npm run test:all`: 20년 시험까지 전부 (약 3분 30초), main에 합치기 전에만 돌린다 (2026-12-24 사용자). 시험은 코드 문제(완주·화폐 보존·결정성·범위·공식)만 판정하고 경제 결과로는 실패하지 않는다 (2026-11-01 사용자). `npm run test:long`: 20년 시드 1·2, 해마다 지표를 `.tmp/test-data/long-<시드>.jsonl`에 남긴다 (`python cli/report.py <id> 파일`로 보고서, `LONG_DATA=0`으로 끈다)
 - `bash packages/sim/cli/sweep.sh out.jsonl '<TUNE JSON>' ...` → `python packages/sim/cli/sweepsum.py out.jsonl`:
   20년 × 시드 2개 비교 (packages/sim 에서 실행). `SEEDS="1 2 3"`, `YEARS=10`, `TIMING=1`(실행 시간) 로 바꾼다
 - 컴퓨팅 자원 (2026-11-02 사용자: PC 를 너무 많이 쓴다): lab·sweep 의 동시 실행 수(`PAR`) 기본은 6 과 CPU 코어 수 − 2 중 작은 쪽이고 (최소 1), 실행은 우선순위 '보통 이하'로 돈다 (`cli/lowprio.ts`, `LOWPRIO=0` 이면 끔).

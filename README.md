@@ -26,7 +26,8 @@ npm run build        # production build of the client
 npm run typecheck    # simulation, client and encyclopedia
 npm run test:core    # money conservation, determinism (incl. save/load), value ranges (~1 min)
 npm run test:long    # 20-year runs, seeds 1 and 2
-npm test             # all simulation tests (~1 min)
+npm test             # all simulation tests except the 20-year runs
+npm run test:all     # everything, before merging to main
 ```
 
 Headless tools live in `packages/sim/cli`. Run them from `packages/sim`. Many take a tuning override as JSON (`'{}'` for none), then a seed and a number of years.
