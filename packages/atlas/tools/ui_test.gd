@@ -2,6 +2,7 @@ extends SceneTree
 
 const Clock = preload("res://time_controls.gd")
 const PanelUI = preload("res://region_panel.gd")
+const Art = preload("res://visuals.gd")
 var failures := 0
 var sent := []
 
@@ -32,6 +33,16 @@ func check_map_numbers():
 	panel.free()
 
 func run():
+	var regions := {}
+	for kind in ["산맥","고원","평원","삼림","강변","해안"]:
+		var key := Art.region_key({"id":14,"terrain":{"type":kind}})
+		check(Art.icon(key)!=null and key.begins_with("terrain-"),"Missing terrain "+kind)
+		check(key==Art.region_key({"id":1,"terrain":{"type":kind}}),"Terrain depends on ID")
+		regions[Art.icon(key)] = true
+	check(regions.size()==6,"Terrain types must have distinct icons")
+	for pair in [["b-tailor","b-textile"],["b-cabinet","b-furniture"],["b-harbor","sea_transport"],["b-railway","b-steam-rail"]]:
+		check(Art.icon(pair[0])!=null and Art.icon(pair[1])!=null and Art.icon(pair[0])!=Art.icon(pair[1]),"Shared facility art "+pair[0])
+	check(Art.tier_key("b-railway",1)=="b-railway" and Art.tier_key("b-railway",2)=="b-steam-rail","Relay and steam tiers")
 	# The CI runner and local desktop may have different OS locales.
 	preload("res://language.gd").select("ko")
 	check_map_numbers()
@@ -86,7 +97,14 @@ func run():
 	var workspace := preload("res://management.gd").new()
 	root.add_child(workspace)
 	hud.install_shortcuts(workspace)
-	check(hud.layout(Vector2(1366,800),1366,clock).quick_news[2] == 42,"desktop shortcuts")
+	var desktop_layout: Dictionary = hud.layout(Vector2(1366,800),1366,clock)
+	check(is_equal_approx(hud.density,0.875) and desktop_layout.quick_news[2]==36.75,"compact desktop shortcuts")
+	check(desktop_layout.mode0[3]==35 and desktop_layout.controls[2]==241.5,"compact tabs and time controls")
+	var retina_layout: Dictionary = hud.layout(Vector2(2732,1600),1366,clock)
+	check(retina_layout.mode0==desktop_layout.mode0 and is_equal_approx(hud.density,1.75),"CSS bounds independent of pixel ratio")
+	var touch_layout: Dictionary = hud.layout(Vector2(780,1688),390,clock)
+	check(is_equal_approx(hud.density,2.0) and touch_layout.controls[2]==276,"preserve touch targets")
+	hud.layout(Vector2(1366,800),1366,clock)
 	hud.update_unread(128)
 	check(hud.unread_badge.visible and hud.unread_badge.text == "99+","news overflow badge")
 	hud.update_unread(0)
@@ -153,7 +171,10 @@ func run():
 		"buildings":[{"id":"farm","name":"농장","cost":1250.5,"escrow":0,"capacity":{"1":{"max":3}}}],
 		"transit":{"1:2":{"from":1,"to":2,"goods":{"grain":4}}},
 		"invest":{"current":"nobles","options":[{"id":"nobles","eligible":true},{"id":"upper","eligible":false}]}}
+	cities[0].terrain = {"type":"삼림"}
+	cities[1].terrain = {"type":"산맥"}
 	panel.select_region(1,cities,1,true)
+	check(panel.portrait.texture==Art.icon("terrain-forest") and panel.neighbors.get_child(0).icon==Art.icon("terrain-range"),"Region portrait and destination")
 	for invalid in [null,{},[0],["0",0],[0,2],[NAN,0]]:
 		panel.grip.restore(invalid)
 		check(not panel.grip.custom,"ignore corrupt window coordinates")
@@ -199,6 +220,9 @@ func run():
 	panel.update_forecast({"region":1,"type":"farm","levels":1,"result":null})
 	check(panel.outlook.text.contains("회수 28일") and panel.outlook.text.contains("이익 ƒ90"),"ignore stale forecast")
 	check(panel.forecast_chart.visible and panel.forecast_chart.amounts == Vector3(120,10,20),"forecast chart")
+	panel.update_forecast({"region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":-20,"payback":null,
+		"revenue":0.2,"inputs":0.2,"wages":20,"priceChange":0,"utilization":0.25,"fill":0.375,"bottleneck":"공구"}})
+	check(panel.forecast_chart.sales.text.contains("<1") and panel.forecast_note.text.contains("37.5%") and panel.forecast_note.text.contains("공구"),"Small forecast revenue and limiting input")
 	panel.forecast.button_pressed = false
 	check(sent.pop_back() == ["forecast_request",0,"",0],"release forecast")
 	panel.build.pressed.emit()
@@ -236,6 +260,10 @@ func run():
 	check(panel.compare.visible and panel.compare.get_child(0).visible and not panel.compare.get_child(1).visible,"home realm only even from a foreign region")
 	panel.change_scope("world")
 	check(panel.compare.visible and panel.compare.get_child_count()==2 and panel.compare.get_child(1).visible,"world shows both markets")
+	check(panel.compare.get_child(1).icon==Art.icon("terrain-range"),"Market comparison uses terrain")
+	cities[1].terrain.type = "강변"
+	panel.show_markets("grain")
+	check(panel.compare.get_child(1).icon==Art.icon("terrain-river"),"Reused market rows refresh terrain")
 	panel.change_scope("local")
 	check(not panel.compare.visible,"local hides comparison after world")
 	var chart = panel.chart
@@ -608,6 +636,21 @@ func run():
 	check(reward.get_child(0).text.contains("항구") and reward.get_child(1).text=="상업항","graph names unlocked tier and method")
 	check(graph.nodes.b.get_child(1).text=="항구 T2","graph node previews result")
 	check(graph.path.size() == 2 and office.selected_tech == "b" and office.data.current == "a","inspect graph without issuing a command")
+	check(graph.nodes.a.get_node("Status").text=="연구 중" and graph.nodes.b.get_node("Status").text=="잠김","Active and locked labels")
+	office.update("research",{"known":["a"],"current":"b","available":["b","c"],"progress":{"b":10},"points":5,"higher":0.3})
+	graph = office.fields.graph
+	graph.select_node("a")
+	for id in ["a","b","c","d"]:
+		var node: Button = graph.nodes[id]
+		check(node.get_node("Status").text==office.tech_status(id),"Persistent research status "+id)
+		check(node.get_theme_stylebox("normal").bg_color==node.get_theme_stylebox("pressed").bg_color,"Selection preserves status "+id)
+	check(graph.nodes.a.get_theme_stylebox("normal").bg_color!=graph.nodes.c.get_theme_stylebox("normal").bg_color,"Completed and available fills differ")
+	graph.size.x = 340
+	graph.arrange()
+	check(graph.compact and graph.nodes.b.get_node("Parents").text.contains("기초"),"Narrow tree shows prerequisites")
+	graph.size.x = 920
+	graph.arrange()
+	check(not graph.compact and not graph.nodes.b.get_node("Parents").visible,"Wide tree restores connections")
 	office.choose_tech("d")
 	office.data.known = ["a"]
 	office.data.current = null
@@ -712,13 +755,17 @@ func run():
 		{"id":"poll","threshold":0.35,"eligible":false,"reactions":[{"name":"농민","points":5}]}]},
 		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
 	policies.imports = {"partners":[{"id":2,"name":"벨로니아"}],"goods":[{"id":"grain","name":"곡물","rate":0.1,"custom":false,"blocked":false,"partners":{}}]}
-	policies.allocation = {"current":50,"classes":[{"name":"농민","points":2.0}]}
+	policies.allocation = {"current":50,"goods":["곡물","의복"],"classes":[{"name":"농민","points":2.0}]}
 	policies.priceBand = {"current":10,"pending":{"to":20,"startTick":0,"endTick":180}}
 	policies.tick = 30
+	policies.exports = {"defaultRate":0,"partners":policies.imports.partners,"goods":[{"id":"grain","name":"곡물","rate":0,"custom":false,"blocked":false,"partners":{"2":{"rate":0.15,"blocked":false}}}]}
 	office.update("laws",policies)
 	office.fields.allocation.header.pressed.emit()
 	check(office.fields.allocation.form.visible and not office.fields.priceBand.form.visible,"separate allocation and price band drawers")
 	office.fields.allocation.slider.value = 40
+	check(office.fields.allocation.goods.text.contains("곡물, 의복") and office.fields.allocation.preview.text.contains("40"),"allocation goods and example")
+	check(not office.fields.priceBand.goods.visible and not office.fields.priceBand.preview.visible,"price band has no goods or example")
+	check(office.fields.has("trade_form") and office.fields.has("priceBand"),"trade rules and price band together")
 	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
 	office.fields.allocation.submit.pressed.emit()
 	var share_order = JSON.parse_string(sent.pop_back()[1])
@@ -738,6 +785,18 @@ func run():
 	office.send_import(false)
 	var tariff = JSON.parse_string(sent.pop_back()[1])
 	check(tariff.type=="setImportRule" and tariff.good=="grain" and tariff.origin==2 and tariff.rule.percent==25 and tariff.rule.blocked,"origin import control "+str(tariff))
+	office.fields.directions[1].pressed.emit()
+	check(office.fields.rate.value==15 and not office.fields.blocked.button_pressed and not office.fields.restore.disabled,"destination export override")
+	office.fields.blocked.button_pressed = true
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	office.send_import(false)
+	var sale = JSON.parse_string(sent.pop_back()[1])
+	check(sale.type=="setExportRule" and sale.destination==2 and sale.rule.percent==15 and sale.rule.blocked,"export ban by destination")
+	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	office.send_import(true)
+	check(JSON.parse_string(sent.pop_back()[1]).rule==null,"export reset")
+	office.fields.directions[0].pressed.emit()
+	check(office.fields.rate.value==10 and not office.fields.blocked.button_pressed,"import rule preserved")
 	office.fields.law_tax.pressed.emit()
 	var hint: String = office.fields.poll.get_meta("hint")[1]
 	check(office.fields.poll.text == "인두세" and hint.contains("35%") and hint.contains("+5점   농민"),"law conditions and reactions on demand")
@@ -852,11 +911,11 @@ func test_budget_comparison(office, sent: Array):
 	for item in preview.lines:
 		var hint = office.fields["link_"+item.key].get_meta("hint")
 		check(hint == office.fields["amount_"+item.key].get_meta("hint") and hint[0].contains("12,345"),"budget help "+item.key)
-	check(office.fields.link_mint.get_meta("hint")[1].contains("화폐") and office.fields.amount_tariffs.get_meta("hint")[1].contains("수입국"),"mint and tariffs")
+	check(office.fields.link_mint.get_meta("hint")[1].contains("화폐") and office.fields.amount_tariffs.get_meta("hint")[1].contains("수출 관세"),"mint and tariffs")
 	var earlier_commands := sent.duplicate(true)
 	preload("res://language.gd").select("en")
 	office.budget()
-	check(office.fields.link_mint.get_meta("hint")[1].contains("new money") and office.fields.amount_tariffs.get_meta("hint")[1].contains("importing treasury"),"English minting and tariff help")
+	check(office.fields.link_mint.get_meta("hint")[1].contains("new money") and office.fields.amount_tariffs.get_meta("hint")[1].contains("export duties"),"English minting and tariff help")
 	check(office.fields.income.total == 9*12345 and sent == earlier_commands,"language preserves budget without commands")
 	preload("res://language.gd").select("ko")
 	office.budget()

@@ -48,7 +48,7 @@ func production(current: Dictionary):
 		if p.inputs.is_empty():
 			label(tr("원료 투입 없음"))
 		else:
-			fields.fill = Art.stat(stats,tr("원료 충족"),"tools")
+			fields.fill = Art.stat(stats,tr("원료 충족"),"materials")
 			label(tr("추정 투입 / 필요량"))
 			add_flows(p.inputs,"in",Art.GOLD)
 		if not p.outputs.is_empty():

@@ -400,17 +400,31 @@ export function techValue(w: World, o: Outlook, c: Company, techId: string): num
 }
 
 /**
- * 화면의 건설 후보 미리보기: AI가 짓기 전에 보는 것과 같은 계산(valueMethod)을 1레벨 기준으로 돌려준다.
+ * 건설 미리보기. 기본은 AI의 잉여분 기준이며 shared는 기존 주문과 비례 경쟁하는 화면용 추정이다.
  * wages 는 보는 회사의 임금이다. outputPriceChange 는 들어간 뒤 대표 산출(mainOutput)의 장기 가격 변화율이다
  */
 export function estimateAfterEntry(
   w: World, regionId: number, typeId: string, methodId: string, wages: Record<Skill, number>, levels = 1,
-): Valuation & { margin: number; outputPriceChange: number } {
+  inputModel: 'spare' | 'shared' = 'spare',
+): Valuation & { margin: number; outputPriceChange: number; inputFill?: number; bottleneck?: GoodId } {
   const r = regionById(w, regionId);
   const owner = w.companies.find((c) => c.wages === wages) ?? w.companies.find((c) => c.state && c.kingdomId === r.kingdomId)!;
   const m = getMethod(typeId, methodId);
   const o = marketOutlook(w);
-  const v = valueMethod(w, o, r, { ...owner, wages }, typeId, m, levels);
+  // Forecast only. AI investment still reserves spare inputs for competing projects.
+  function sharedInputs(scale: number) {
+    let inputFill = 1, bottleneck: GoodId | undefined;
+    for (const good of Object.keys(m.inputs) as GoodId[]) {
+      const need = (m.inputs[good] ?? 0) * scale;
+      if (need <= 0) continue;
+      const { supply, demand } = o.local(good,regionId);
+      const ratio = supply / (demand + need);
+      if (ratio < inputFill) { inputFill = Math.max(0,ratio); bottleneck = good; }
+    }
+    return { inputFill, bottleneck };
+  }
+  const forecast = inputModel === 'shared' ? { ...o, fill: (_m: MethodDef, scale: number) => sharedInputs(scale).inputFill } : o;
+  const v = valueMethod(w, forecast, r, { ...owner, wages }, typeId, m, levels);
   const g = mainOutput(typeId, methodId);
   const before = g ? o.price(g, 0, 0, true, regionId) : 0;
   const after = g ? o.price(g, (m.outputs[g] ?? 0) * levels, 0, true, regionId) : 0;
@@ -419,5 +433,6 @@ export function estimateAfterEntry(
   return {
     revenue: per(v.revenue), inputCost: per(v.inputCost), wageCost: per(v.wageCost), profit: per(v.profit), utilization: v.utilization,
     margin: cost > 0 ? per(v.profit) / cost : 0, outputPriceChange: before > 0 ? after / before - 1 : 0,
+    ...(inputModel === 'shared' ? sharedInputs(levels*v.utilization) : {}),
   };
 }

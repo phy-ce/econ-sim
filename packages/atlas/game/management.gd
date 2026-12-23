@@ -42,14 +42,14 @@ const ACCOUNT_HELP := {
 	"stateFirms":"왕실 소유 생산 건물과 건축사무소의 매출에서 원료비와 임금을 뺀 값입니다. 적자는 국고에서 메웁니다.",
 	"build":"왕실이 공사를 맡기며 건축사무소에 내는 수수료입니다. 사무소가 받은 돈은 국영 사업 매출에도 잡힙니다.",
 	"welfare":"복지법에 따라 대상 주민에게 지급하는 지원금입니다. 복지 단계로 지급 규모를 조절합니다.",
-	"tariffs":"상인이 다른 왕국에서 상품을 들여올 때 내는 세금입니다. 매입액에 관세율을 곱한 금액이 수입국 국고로 들어갑니다.",
+	"tariffs":"우리 왕국이 거둔 수입 관세와 수출 관세의 합계입니다. 양국은 같은 화물가에 각자의 세율을 적용해 자기 국고에 귀속합니다.",
 	"mint":"왕실이 매주 새 화폐를 발행해 국고에 넣는 수입입니다. 기본 발행액에 왕국의 주간 총생산에 비례한 금액을 더합니다.",
 	"goods":"행정청과 학교가 운영에 필요한 물품을 사는 비용입니다. 국영 생산 건물의 원료비는 국영 사업 손익에 포함됩니다.",
 	"interest":"왕실이 국채로 빌린 돈에 대해 내는 이자입니다. 빚이 많거나 이율이 높을수록 지출이 늘어납니다."
 }
 var page := "research"
 var loaded_page := ""
-const ACCOUNT_ICONS := {"tax":"coin","wages":"expert","stateFirms":"b-admin","build":"ev-build","welfare":"ev-famine","tariffs":"m-ship","goods":"tools","interest":"ev-seize","mint":"private-purse"}
+const ACCOUNT_ICONS := {"tax":"coin","wages":"wages","stateFirms":"state-firms","build":"ev-build","welfare":"welfare","tariffs":"m-ship","goods":"materials","interest":"interest","mint":"mint"}
 var tabs := {}
 var scroll := ScrollContainer.new()
 var research_top := VBoxContainer.new()
@@ -63,6 +63,7 @@ var selected_tech := ""
 var tech_filter := "전체"
 var import_good := "grain"
 var import_origin := 0
+var exporting := false
 var graph_open := false
 var grip := preload("res://window_grip.gd").new()
 var successors := {}
@@ -362,7 +363,8 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 		var content := HBoxContainer.new()
 		card.add_child(content)
 		content.add_theme_constant_override("separation",8)
-		content.add_child(Art.picture(item.icon if Art.icon(item.icon) else "ev-research",30))
+		var icon_key := Art.tier_key(item.icon,item.get("tier",1))
+		content.add_child(Art.picture(icon_key if Art.icon(icon_key) else "ev-research",30))
 		var lines := VBoxContainer.new()
 		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lines.add_theme_constant_override("separation",1)
@@ -416,6 +418,12 @@ func research_graph():
 		fields.graph_name = cell(header,"")
 		fields.graph_name.add_theme_font_size_override("font_size",17)
 		fields.graph_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if pinned:
+			var count := Label.new()
+			count.text = "%s  %d / %d" % [tr("완료"),data.known.size(),techs.size()]
+			count.add_theme_color_override("font_color",Art.MINT)
+			count.add_theme_stylebox_override("normal",Art.box(Color("104c3d"),6,5))
+			header.add_child(count)
 		fields.begin = button(header,"",func(): change_research(selected_tech))
 		Art.primary(fields.begin)
 		fields.effect = GridContainer.new()
@@ -428,7 +436,7 @@ func research_graph():
 		fields.graph_cost = cell(footer,"")
 		var guide := cell(footer,tr("경로 안내  ?"))
 		guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		Art.hint(guide,tr("기술 연결도"),tr("왼쪽에서 오른쪽으로 이어집니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다. 기술을 눌러 경로를 비교하세요."))
+		Art.hint(guide,tr("기술 연결도"),tr("체크 표시는 연구 완료, 흰 테두리는 현재 선택한 기술입니다. 민트색 선은 완료한 선행 기술, 금색 선은 아직 완료하지 않은 기술입니다."))
 		fields.graph.selected.connect(graph_detail)
 		fields.graph.configure(techs,data,selected_tech)
 		place.call_deferred(scale.x)
@@ -457,7 +465,7 @@ func research():
 		var stats := row()
 		fields.higher = Art.stat(stats,tr("고등 졸업자"),"b-school",Label.new(),tr("왕국 노동 인구 가운데 고등 과정을 마친 비율입니다. 높을수록 연구가 빠릅니다."))
 		fields.known = Art.stat(stats,"완료","ev-research",Label.new(),tr("완료한 기술 수와 전체 기술 수입니다. 완료 필터로 해금한 기술을 확인하세요."))
-		fields.rate = Art.stat(stats,tr("지난주"),"expert",Label.new(),tr("지난주 획득한 연구점입니다. 남은 기간은 이 속도가 유지된다고 가정한 추정치입니다."))
+		fields.rate = Art.stat(stats,tr("지난주"),"research-points",Label.new(),tr("지난주 획득한 연구점입니다. 남은 기간은 이 속도가 유지된다고 가정한 추정치입니다."))
 		if data.current and data.current != selected_tech:
 			fields.active = button(body,tr("진행 중  ·  ") + tr(techs[data.current].name),choose_tech.bind(data.current))
 		fields.search = preload("res://catalog_search.gd").new()
@@ -512,7 +520,7 @@ func research():
 		start.custom_minimum_size.x = 94
 		if not active: Art.primary(start)
 		start.disabled = not active and selected_tech not in data.available
-		if start.disabled: start.text = tech_status(selected_tech)
+		if start.disabled: start.text = tr(tech_status(selected_tech))
 		Art.hint(start,tech.name,tr("현재까지 쌓은 연구점은 유지됩니다.") if active else (tr("선행 기술을 먼저 완료하세요.") if start.disabled and selected_tech not in data.known else title))
 		fields.effect = GridContainer.new()
 		body.add_child(fields.effect)
@@ -703,8 +711,8 @@ func policy_preview():
 		signature = "compare"
 		fields.back = button(body,"예산 전체 보기",compare_budget.bind(""))
 		var funds := row()
-		fields.cash = Art.stat(funds,"현금","private-purse")
-		fields.debt = Art.stat(funds,"국채","ev-seize")
+		fields.cash = Art.stat(funds,"현금","treasury")
+		fields.debt = Art.stat(funds,"국채","debt")
 		fields.treasury = line("",13)
 		fields.credit_bar = Art.meter(Art.CORAL,Color("27444b"))
 		body.add_child(fields.credit_bar)
@@ -775,7 +783,7 @@ func budget():
 		signature = "budget"
 		clear()
 		var net := row()
-		net.add_child(Art.picture("private-purse",38))
+		net.add_child(Art.picture("treasury",38))
 		fields.total = cell(net,"")
 		fields.total.add_theme_font_size_override("font_size",17)
 		fields.total.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -892,7 +900,7 @@ func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
 
 func import_form():
 	var en := TranslationServer.get_locale()=="en"
-	fields.trade_header = button(body,"Import tariffs & restrictions" if en else "수입 관세 · 수입 제한",toggle_law.bind("imports"))
+	fields.trade_header = button(body,"Trade tariffs & restrictions" if en else "수출입 관세 · 거래 제한",toggle_law.bind("imports"))
 	fields.trade_header.toggle_mode = true
 	fields.trade_header.set_pressed_no_signal(expanded_law=="imports")
 	Art.badge(fields.trade_header,"m-ship",29)
@@ -900,6 +908,16 @@ func import_form():
 	fields.trade_form = box
 	body.add_child(box)
 	box.visible = expanded_law=="imports"
+	var directions := HBoxContainer.new()
+	box.add_child(directions)
+	fields.directions = []
+	for outgoing in [false,true]:
+		var title := ("Exports" if en else "수출") if outgoing else ("Imports" if en else "수입")
+		var tab := button(directions,title,select_trade_side.bind(outgoing))
+		tab.toggle_mode = true
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.disabled = outgoing and not data.has("exports")
+		fields.directions.append(tab)
 	var picks := HBoxContainer.new()
 	box.add_child(picks)
 	for key in ["goods","partners"]:
@@ -941,13 +959,24 @@ func import_form():
 	var apply := button(actions,"Apply" if en else "적용",send_import.bind(false))
 	Art.primary(apply)
 	fields.restore = button(actions,"Reset" if en else "기본값 복원",send_import.bind(true))
-	var guide := cell(box,"Country rules override the default on new land and sea purchases. Domestic trade is exempt." if en else "국가별 설정이 기본값보다 우선합니다. 육로와 해양 시장의 새 매입부터 적용하며 국내 거래는 제외합니다.")
+	var guide := cell(box,"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	select_trade_side(exporting and data.has("exports"))
+
+func select_trade_side(outgoing: bool):
+	exporting = outgoing
+	var en := TranslationServer.get_locale()=="en"
+	fields.directions[0].set_pressed_no_signal(not exporting)
+	fields.directions[1].set_pressed_no_signal(exporting)
+	fields.blocked.text = ("Ban exports" if en else "수출 금지") if exporting else ("Ban imports" if en else "수입 금지")
+	var all := ("All destinations" if en else "전체 수출 대상국") if exporting else ("All origins" if en else "전체 수입 원산국")
+	fields.partners.set_item_text(0,all)
 	read_import()
 
 func read_import():
 	var en := TranslationServer.get_locale()=="en"
-	var item: Dictionary = data.imports.goods[fields.goods.selected]
+	var policy: Dictionary = data.exports if exporting else data.imports
+	var item: Dictionary = policy.goods[fields.goods.selected]
 	import_good = item.id
 	import_origin = int(fields.partners.get_selected_metadata())
 	var key := str(import_origin)
@@ -956,20 +985,24 @@ func read_import():
 	fields.blocked.button_pressed = rule.blocked
 	fields.rate.editable = not rule.blocked
 	fields.restore.disabled = not (item.custom if not import_origin else item.partners.has(key))
-	var status := ("Banned" if en else "수입 금지") if rule.blocked else ("Duty %d%%" if en else "관세 %d%%") % fields.rate.value
+	var status: String = fields.blocked.text if rule.blocked else ("Duty %d%%" if en else "관세 %d%%") % fields.rate.value
 	if import_origin:
 		status += (" · Override" if en else " · 개별 설정") if item.partners.has(key) else (" · Default" if en else " · 기본값")
 	else:
 		status += (" · %d exceptions" if en else " · 국가별 예외 %d건") % item.partners.size()
 	fields.applied.text = ("Current · " if en else "현재 적용 중  ·  ")+status
+	fields.restore.text = ("Use default" if en else "기본값 사용") if import_origin else (("Reset to %d%%" if en else "기본 %d%% 복원") % roundi(policy.get("defaultRate",0.1)*100))
 
 func send_import(reset_rule: bool):
 	if fields.rate.get_line_edit().has_focus(): fields.rate.apply()
 	var rule = null if reset_rule else {"percent":int(fields.rate.value),"blocked":fields.blocked.button_pressed}
-	order({"type":"setImportRule","good":import_good,"origin":import_origin,"rule":rule})
+	if exporting:
+		order({"type":"setExportRule","good":import_good,"destination":import_origin,"rule":rule})
+	else:
+		order({"type":"setImportRule","good":import_good,"origin":import_origin,"rule":rule})
 
 func laws():
-	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("priceBand"),data.get("imports")]
+	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("priceBand"),data.get("imports"),data.get("exports")]
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		states.append([policy.current,policy.get("pending")])
@@ -998,7 +1031,7 @@ func laws():
 			var policy: Dictionary = data[key]
 			var pending = policy.get("pending")
 			var header := button(body,tr(LAW_TYPES[key][0]) + "    ·    " + tr(LAW_NAMES[policy.current]),toggle_law.bind(key))
-			Art.badge(header,{"tax":"coin","invest":"private-purse","welfare":"ev-famine"}[key],36)
+			Art.badge(header,{"tax":"coin","invest":"private-purse","welfare":"welfare"}[key],36)
 			header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			header.toggle_mode = true
 			header.set_pressed_no_signal(key == expanded_law)

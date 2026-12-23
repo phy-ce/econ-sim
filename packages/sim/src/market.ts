@@ -1,7 +1,7 @@
 import { ABS_LIMITS, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, methodGoods, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
 import { builderOf, CARTAGE_RATE, GOODS_PER_FREIGHT, borrow, companyById, harvestFactor, priceFormula, regionById, sellThrough, shareWeight, shippingRate, isSubsistence, wagesAt } from './economy';
 import { choiceYield, isNoble, sellManorUnits, treasuryOver, treasuryTarget, payRent, paySalvage, taxDue, taxRates } from './finance';
-import { borderCost, flow, kingdomById, kingdomOf, payTariff, toTreasury } from './kingdoms';
+import { borderDuties, flow, kingdomById, kingdomOf, payBorderDuties, toTreasury } from './kingdoms';
 import { INVEST_CLASSES } from './policy';
 import { addFund, findPop, payPops, payProf, workforce } from './pops';
 import { officeLoad } from './production';
@@ -797,7 +797,8 @@ function oceanOrders(w: World, book: Book, days: RegionDay[], ports: Region[], i
       let left=Math.min(missing,tradeTarget(w,d.r,'remote:'+good,missing));
       for (const lot of source.lots) {
         if (lot.good!==good || lot.tick>=w.tick || lot.q<=0 || left<=0) continue;
-        const tariff=borderCost(w,lot.from,d.r.id,good);
+        const duties=borderDuties(w,lot.from,d.r.id,good);
+        const tariff=duties.total;
         const unit=quote.price*(1+tariff)+2*d.rate;
         if (!Number.isFinite(unit) || unit>=d.r.market[good].price) continue;
         const q=Math.min(left,d.capacity/2,lot.q,d.funds/unit);
@@ -807,7 +808,7 @@ function oceanOrders(w: World, book: Book, days: RegionDay[], ports: Region[], i
         const seller=w.buildings.find(b=>b.id===lot.post);
         if (seller) seller.cash=(seller.cash??0)+value;
         else w.fund+=value;
-        if (tariff) payTariff(w,d.r.id,value*tariff,good,lot.from);
+        if (tariff) payBorderDuties(w,lot.from,d.r.id,good,value,duties);
         book.orders.push(transportOrder(w,d.r.id,2*q,d.payer,'trader','sea_transport'));
         (book.oceanArrivals??=[]).push({good,to:d.r.id,q,post:d.post.id,viaOcean:true,fromMarket:origin});
         d.funds-=unit*q;
@@ -861,7 +862,8 @@ function clearBasin(w: World, book: Book, days: RegionDay[], ports: Region[], in
       let left = qty;
       for (const lot of lots) {
         if (left <= 0 || lot.from === d.r.id || lot.q <= 0) continue;
-        const tariff = borderCost(w,lot.from,d.r.id,good);
+        const duties = borderDuties(w,lot.from,d.r.id,good);
+        const tariff = duties.total;
         if (!Number.isFinite(tariff) || gap <= tariff) continue;
         const q = Math.min(left,lot.q,d.funds/(price*(1+tariff)+d.rate));
         if (q <= 1e-6) continue;
@@ -870,7 +872,7 @@ function clearBasin(w: World, book: Book, days: RegionDay[], ports: Region[], in
         const seller = w.buildings.find(b => b.id===lot.post);
         if (seller) seller.cash = (seller.cash??0)+value;
         else w.fund += value;
-        if (tariff) payTariff(w,d.r.id,value*tariff,good,lot.from);
+        if (tariff) payBorderDuties(w,lot.from,d.r.id,good,value,duties);
         d.funds -= value*(1+tariff)+q*d.rate;
         d.capacity -= q;
         book.orders.push(transportOrder(w,d.r.id,q,d.payer,'trader','sea_transport'));
@@ -954,7 +956,8 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
         if (GOODS[g].perishable || unknownGood(w, b, g)) continue;
         const ma = a.market[g], mb = b.market[g];
         const ship = a.tradeLinks ? baseRate / ma.price : baseRate;
-        const tariff = borderCost(w, a.id, b.id, g);
+        const duties = borderDuties(w, a.id, b.id, g);
+        const tariff = duties.total;
         if (!Number.isFinite(tariff)) continue;
         const rate = ship + tariff;
         const gap = a.tradeLinks ? (mb.price-baseRate)/(ma.price*(1+tariff))-1 : (mb.price * (1 - rate)) / ma.price - 1;
@@ -983,9 +986,8 @@ function addTraderOrders(w: World, book: Book, days: RegionDay[]) {
                 }
               }
               ma.shippedOut += qq;
-              // 관세는 화물가 기준으로 도착 왕국 국고에
               const duty = cost * tariff;
-              if (duty > 0) { charge(w, payer, duty); payTariff(w, b.id, duty, g, a.id); }
+              if (duty > 0) { charge(w, payer, duty); payBorderDuties(w, a.id, b.id, g, cost, duties); }
             },
           },
         });

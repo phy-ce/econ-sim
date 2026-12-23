@@ -10,7 +10,7 @@ var holdings := Button.new()
 var owners := preload("res://owner_list.gd").new()
 var topics := OptionButton.new()
 const KINDS := {"royal":"왕국","class":"직종","good":"상품","building":"건물","labor":"노동"}
-const ROYAL_ICONS := {"construction":"b-builder","assets":"b-finance","budget":"coin","productivity":"farmer"}
+const ROYAL_ICONS := {"construction":"b-builder","assets":"b-finance","budget":"coin","productivity":"productivity"}
 const ROYAL_HELP := {
 	"construction":"건축사무소가 담당하는 왕실·민간 공사를 합산합니다. 남은 건설점은 각 공사의 목표에서 투입한 점수를 뺀 합계입니다.",
 	"assets":"저택과 금융가의 자산은 보유한 시설의 주간 산출 가치를 기준으로 합니다. 금고에는 현재 보유한 현금이 표시됩니다.",

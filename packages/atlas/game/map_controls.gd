@@ -16,6 +16,7 @@ var slide := 0.0
 var expanded := false
 var locked: Array[Button] = []
 var density := 1.0
+const DESKTOP_UI_SCALE := 0.875
 var legend := preload("res://map_legend.gd").new()
 var destinations := PopupMenu.new()
 var shortcuts := {}
@@ -264,7 +265,10 @@ func show_message(key: String, message: String):
 	slots[key].visible = not message.is_empty()
 
 func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
-	density = viewport.x / maxf(logical_width,1)
+	# Keep narrow touch layouts at their original size. Scale HUD and panels
+	# independently of the camera and the browser's backing pixel ratio.
+	var ui_scale := lerpf(1.0,DESKTOP_UI_SCALE,clampf((logical_width-660.0)/364.0,0.0,1.0))
+	density = viewport.x / maxf(logical_width,1) * ui_scale
 	destinations.hide()
 	saves.hide()
 	var area := viewport / density
@@ -300,7 +304,7 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 		var key: String = ["mode0","mode2","mode3","war"][i]
 		rects[key] = Rect2(start+i*(nav_w+4),top,nav_w,52 if nav_w < 68 else 40)
 		var tab: Button = slots[key]
-		Art.badge(tab,["crest","m-ship","b-farm","ev-seize"][i],roundi((26 if nav_w < 80 else 30)*density))
+		Art.badge(tab,["crest","m-ship","supply-build","war"][i],roundi((26 if nav_w < 80 else 30)*density))
 		tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if nav_w < 68 else HORIZONTAL_ALIGNMENT_LEFT
 		tab.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if nav_w < 68 else VERTICAL_ALIGNMENT_CENTER
 		tab.set_meta("px",12 if nav_w < 68 else 14)
@@ -319,6 +323,9 @@ func layout(viewport: Vector2, logical_width: float, clock: UI) -> Dictionary:
 	clock.place(Rect2(Vector2(clock_x,bottom-54)*density, Vector2(276,54)*density))
 	clock.place_summary(Rect2(Vector2(row_x,row_y)*density,Vector2(178,row_h)*density))
 	result.controls = [clock_x,bottom-54,276,54]
+	# atlasLayout expects CSS pixels, not the virtual HUD coordinate system.
+	for bounds in result.values():
+		for i in 4: bounds[i] *= ui_scale
 	return result
 
 func install_cities(cities: Array):

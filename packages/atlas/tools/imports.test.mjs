@@ -192,7 +192,7 @@ for(const [type,method,freight] of [['harbor','harbor_quay','sea_transport'],['r
   })
 }
 
-function shipping(blocked=false){
+function shipping(blocked=false,sale=null){
   const {w,home,foreign,to,from,rule}=setup()
   for(const r of w.regions)r.tradeLinks={port:false,destinations:[],island:1}
   from.tradeLinks.port=true
@@ -210,10 +210,14 @@ function shipping(blocked=false){
   w.traders.ocean={market:{},lots:[{from:from.id,post:seller.id,good:'grain',q:100,tick:w.tick-1}]}
   w.traders.eastOcean={market:{grain:{price:4,demand:0,supply:0,sold:0,inventory:0}},lots:[]}
   assert.equal(rule(foreign.id,10,blocked),null)
-  const before=home.tariffWeek??0
+  if(sale)assert.equal(applyCommand(w,foreign.governmentId,{type:'setExportRule',destination:home.id,good:'grain',rule:sale}),null)
+  const before=home.tariffWeek??0,sellerBefore=foreign.tariffWeek??0
+  const treasury=k=>w.companies.find(c=>c.id===k.governmentId).cash
+  const [homeCash,foreignCash]=[treasury(home),treasury(foreign)]
   const book=newBook()
   collectOrders(w,book)
-  return {w,to,book,duty:(home.tariffWeek??0)-before}
+  return {w,to,book,duty:(home.tariffWeek??0)-before,saleDuty:(foreign.tariffWeek??0)-sellerBefore,
+    income:[treasury(home)-homeCash,treasury(foreign)-foreignCash]}
 }
 
 test('a cross-market purchase consumes two legs of freight and pays the origin duty once',()=>{
@@ -231,4 +235,41 @@ test('a cross-market purchase consumes two legs of freight and pays the origin d
   const denied=shipping(true)
   assert.equal(denied.duty,0)
   assert.equal(denied.book.oceanArrivals?.length??0,0)
+})
+
+test('import and export duties on one cargo reach their own treasuries, and either ban stops it',()=>{
+  const {w,book,duty,saleDuty,income}=shipping(false,{percent:20,blocked:false})
+  const q=book.oceanArrivals?.[0]?.q
+  assert.ok(q>0)
+  assert.ok(Math.abs(duty-q*.1)<1e-6)
+  assert.ok(Math.abs(saleDuty-q*.2)<1e-6)
+  assert.ok(Math.abs(income[0]-duty)<1e-6&&Math.abs(income[1]-saleDuty)<1e-6)
+  const copy=migrateWorld(JSON.parse(JSON.stringify(w)))
+  assert.deepEqual(copy.kingdoms.map(k=>k.exportRules),w.kingdoms.map(k=>k.exportRules))
+  assert.equal(shipping(false,{percent:20,blocked:true}).book.oceanArrivals?.length??0,0)
+})
+
+test('overland bids pay both duties on the price actually paid',()=>{
+  const {w,home,foreign,to,from,rule}=setup()
+  for(const r of w.regions)r.tradeLinks={port:false,destinations:[],island:1}
+  from.tradeLinks.destinations=[to.id]
+  for(const k of w.kingdoms)k.allocationLaw={share:50}
+  const post=w.buildings.find(b=>b.typeId==='trading_post'&&b.regionId===from.id)
+  post.cash=1e6
+  post.utilization=1
+  resetMarkets(w)
+  Object.assign(from.market.grain,{price:1,supplyEma:1000})
+  Object.assign(to.market.grain,{price:5,demandEma:1000,supplyEma:0})
+  assert.equal(rule(0,25),null)
+  assert.equal(applyCommand(w,foreign.governmentId,{type:'setExportRule',destination:0,good:'grain',rule:{percent:10,blocked:false}}),null)
+  const book=newBook()
+  collectOrders(w,book)
+  const order=book.orders.find(o=>o.src==='trader'&&o.good==='grain'&&o.regionId===from.id)
+  assert.ok(order)
+  const treasury=k=>w.companies.find(c=>c.id===k.governmentId).cash
+  const [a,b,cash]=[treasury(home),treasury(foreign),post.cash]
+  order.fill(100,130)
+  assert.ok(Math.abs(treasury(home)-a-32.5)<1e-6)
+  assert.ok(Math.abs(treasury(foreign)-b-13)<1e-6)
+  assert.ok(Math.abs(cash-post.cash-45.5)<1e-6)
 })

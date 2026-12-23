@@ -9,6 +9,8 @@ var header := Button.new()
 var form := VBoxContainer.new()
 var slider := HSlider.new()
 var value_label := Label.new()
+var preview := Label.new()
+var goods := Label.new()
 var impact := Label.new()
 var submit := Button.new()
 var pending := Label.new()
@@ -25,7 +27,7 @@ func configure(values: Dictionary, duration: int, expanded: bool, law := "alloca
 	header.toggle_mode = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	header.custom_minimum_size.y = 36
-	Art.badge(header,"grain" if kind=="allocation" else "coin",28)
+	Art.badge(header,"grain" if kind=="allocation" else "ev-price",28)
 	header.pressed.connect(func(): toggled.emit())
 	header.text = title()+"  ·  "+summary(policy.current)
 	add_child(pending)
@@ -40,11 +42,20 @@ func configure(values: Dictionary, duration: int, expanded: bool, law := "alloca
 	slider.value = policy.pending.to if policy.has("pending") else policy.current
 	form.add_child(slider)
 	Art.hint(header,title(),explanation())
+	form.add_child(preview)
+	preview.visible = kind=="allocation"
+	preview.add_theme_font_size_override("font_size",13)
+	preview.add_theme_stylebox_override("normal",Art.box(Color("17384a"),8))
+	form.add_child(goods)
+	goods.visible = policy.has("goods")
+	goods.add_theme_font_size_override("font_size",13)
+	goods.add_theme_color_override("font_color",Art.SOFT)
+	goods.text = ("Goods  ·  " if en else "적용 품목  ·  ")+", ".join(policy.get("goods",[]).map(func(g): return tr(g)))
 	form.add_child(impact)
 	impact.visible = kind=="allocation"
 	impact.add_theme_font_size_override("font_size",13)
 	impact.add_theme_color_override("font_color",Art.MINT)
-	impact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for text in [preview,goods,impact]: text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := HBoxContainer.new()
 	form.add_child(actions)
 	actions.add_child(submit)
@@ -93,8 +104,10 @@ func refresh(_value = null):
 	value_label.text = summary(value)
 	if kind=="priceBand": value_label.text += "   ·   ƒ100 → %d~%d" % [100-value,100+value]
 	else:
+		var first := mini(60,value)
+		preview.text = ("100 offered, households want 60\nHouseholds first %d  ·  Open to all %d" if en else "공급 100개, 가계 필요 60개\n가계 먼저 %d개  ·  모두 입찰 %d개") % [first,100-first]
 		var parts := PackedStringArray()
 		for group in policy.classes:
-			parts.append("%s %+.2f" % [tr(group.name),group.points*(value-policy.current)/50.0])
+			parts.append("%s %+.2f" % [tr(group.name),group.points*(value-policy.current)/50.0+0.0])
 		impact.text = ("Approval change on enactment\n" if en else "시행 시 계층별 만족도 변화\n")+"   ".join(parts)
 	submit.disabled = value==int(policy.current) or (policy.has("pending") and value==int(policy.pending.to))

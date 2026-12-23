@@ -418,7 +418,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'tariff', category: 'market', title: t('관세', 'Tariffs'),
-    rule: t('국경을 넘는 화물에는 도착 왕국의 관세(기본 {0})가 붙고, 도착 왕국 국고의 세입이 된다. 해외 무역은 없다.', 'Cargo crossing a border pays the destination kingdom\'s tariff (default {0}) to its treasury. There is no overseas trade.'),
+    rule: t('국경을 넘는 화물에는 도착 왕국의 수입 관세(기본 {0})와 출발 왕국의 수출 관세(기본 없음)가 같은 화물가에 붙고, 각자 자기 국고의 세입이 된다. 왕실은 상품과 상대국마다 세율을 정하거나 거래를 금지할 수 있다. 어느 한쪽이라도 금지하면 거래하지 못한다.', 'Cargo crossing a border pays the destination kingdom\'s import duty (default {0}) and the origin kingdom\'s export duty (none by default) on the same cargo value, each to its own treasury. The Crown can set the rate or ban trade per good and partner. A ban by either side stops the trade.'),
     params: [p('기본 관세', 'Default tariff', () => DEFAULT_TARIFF, 'pct')],
     live: {
       pick: ['region', 'good'], run: (w, ctx) => {
@@ -426,7 +426,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { rows: r.neighbors.map((n) => row(`${r.name} → ${regionById(w, n).name}`, `${regionNameEn(r.id)} → ${regionNameEn(n)}`, borderCost(w, r.id, n, ctx.good), 'pct')) };
       },
     },
-    related: ['trade', 'freight', 'tax-laws'], seenIn: ['finance', 'market'], source: ['kingdoms.ts borderCost'], design: ['6'],
+    related: ['trade', 'freight', 'tax-laws'], seenIn: ['finance', 'market'], source: ['kingdoms.ts borderDuties'], design: ['6'],
   },
 
   // ================================================================ 생산

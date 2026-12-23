@@ -35,9 +35,9 @@ func _ready():
 		refresh())
 	var tiles := HBoxContainer.new()
 	add_child(tiles)
-	stats.gdp = Art.stat(tiles,tr("연 총생산"),"coin",Label.new(),tr("주민이 하루에 번 소득을 1년으로 환산한 값입니다."))
-	stats.wage = Art.stat(tiles,tr("임금 일자리"),"unskilled",Label.new(),tr("일하는 사람 가운데 소작지가 아닌 곳에서 일하는 비율입니다."))
-	stats.staffing = Art.stat(tiles,tr("일손 충원"),"farmer",Label.new(),tr("모든 일자리 가운데 사람이 채워진 비율입니다."))
+	stats.gdp = Art.stat(tiles,tr("연 총생산"),"productivity",Label.new(),tr("주민이 하루에 번 소득을 1년으로 환산한 값입니다."))
+	stats.wage = Art.stat(tiles,tr("임금 일자리"),"wages",Label.new(),tr("일하는 사람 가운데 소작지가 아닌 곳에서 일하는 비율입니다."))
+	stats.staffing = Art.stat(tiles,tr("일손 충원"),"population",Label.new(),tr("모든 일자리 가운데 사람이 채워진 비율입니다."))
 	var charts := HBoxContainer.new()
 	add_child(charts)
 	for ring in [workers,value]:
