@@ -644,8 +644,8 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'build-cost', category: 'construction', title: t('공사비', 'Construction cost'),
-    rule: t('왕국의 건축사무소는 왕실 것이든 민간 것이든 그 왕국 공사를 함께 짓고, 수수료를 지은 만큼 나눠 받는다. 건축사무소는 모든 공사(왕실 것도)에 쓴 포인트 × 포인트당 비용 ÷ (1 − 이익률)을 수수료로 받는다. 이익률은 방식 단계에 따라 {0} / {1} / {2}다 (목조 / 목재 비계 / 철골). 포인트당 비용 = 그날 사무소 (임금 + 자재) ÷ 포인트 (남는 능력의 임금도 들어간다). 수수료는 사무소의 매출이고, 사무소는 다른 왕실 건물처럼 이익을 유보 자산에 쌓고 나머지를 국고에 남긴다. 민간은 낼 현금만큼만 포인트를 받는다. 왕실 공사는 국고가 자기 사무소에 내므로 국고의 실제 공사비는 사무소 운영비다.', 'All construction offices in a kingdom, crown or private, work on its projects together and share the fees by points built. The construction office charges every project (crown ones too) points used × cost per point ÷ (1 − margin). The margin depends on the method stage: {0} / {1} / {2} (timber / scaffolding / iron frames). Cost per point = the office\'s daily (wages + materials) ÷ points (wages of spare capacity included). The fee is the office\'s sales; like other crown buildings it puts part of its profit into a reserve and leaves the rest in the treasury. Private builders only get as many points as they can pay for. Crown projects pay the crown\'s own office, so the treasury\'s real cost is the office\'s upkeep.'),
-    formula: 'fee per point = Σ office (wages + materials) ÷ (1 − margin) ÷ points; private cost = buildPoints × fee per point',
+    rule: t('건축사무소의 매출은 지은 포인트 × 포인트당 값이다. 포인트당 값은 왕국마다 하나이고, 사무소가 일꾼과 자재를 다 받고 다 돌 때의 하루 비용(임금 + 자재) ÷ (1 − 이익률) ÷ 그때의 포인트다. 놀거나 자재가 모자라도 값은 오르지 않고 그 손해는 사무소가 진다. 왕실 것이든 민간 것이든 그 왕국 공사를 함께 짓고, 왕실 공사도 같은 값을 내며, 매출은 지은 만큼 나눠 받는다. 이익률은 방식 단계에 따라 {0} / {1} / {2}다 (목조 / 목재 비계 / 철골). 사무소는 다른 왕실 건물처럼 이익을 유보 자산에 쌓고 나머지를 국고에 남긴다. 민간은 낼 현금만큼만 포인트를 받는다. 왕실 공사는 국고가 자기 사무소에 내므로 국고의 실제 공사비는 사무소 운영비다.', 'A construction office earns points built × price per point. Each kingdom has one price: the offices\' daily cost (wages + materials) with every worker and all materials ÷ (1 − margin) ÷ the points made then. Idle time or missing materials never raise the price; the office bears that loss. Crown and private offices work on the kingdom\'s projects together, crown projects pay the same price, and the revenue is shared by points built. The margin depends on the method stage: {0} / {1} / {2} (timber / scaffolding / iron frames). Like other crown buildings, the office puts part of its profit into a reserve and leaves the rest in the treasury. Private builders only get as many points as they can pay for. Crown projects pay the crown\'s own office, so the treasury\'s real cost is the office\'s upkeep.'),
+    formula: 'price per point = Σ office (full wages + full materials) ÷ (1 − margin) ÷ Σ full points; office revenue = points built × price',
     params: BUILDING_BY_ID.builder.methods.map((m) => p(`${m.name} 이익률`, `${m.nameEn ?? m.id} margin`, () => officeMargin(m.id), 'pct')),
     example: () => {
       const w = exampleWorld(), k = w.kingdoms[0], gov = govOf(w, k)!;
@@ -653,11 +653,11 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       const est = constructionEstimate(w, gov, 'farm'), priv = constructionEstimate(w, firm, 'farm');
       return {
         inputs: [row('곡물 농장 포인트', 'Grain farm points', est.required, 'pt'), row('사무소 하루 능력', 'Office capacity/day', r2(est.pointsPerDay), 'pt'), row('다 가동할 때 사무소 하루 비용', 'Office cost/day at full load', r2(est.costPerDay), 'florin'), row('오늘 가동 비율', "Today's load", r2(officeLoad(w, gov)), 'pct')],
-        steps: [row('포인트당 비용 (다 가동할 때)', 'Cost per point (at full load)', r2(est.costPerDay / est.pointsPerDay), 'florin'), row('포인트당 수수료 (다 가동할 때)', 'Fee per point (at full load)', r2((est.costPerDay / est.pointsPerDay) * priv.feeMult), 'florin'), row('공사 일수', 'Days', r2(est.days), 'day')],
+        steps: [row('포인트당 비용 (다 가동할 때)', 'Cost per point (at full load)', r2(est.costPerPoint), 'florin'), row('포인트당 값 (÷ (1 − 이익률))', 'Price per point (÷ (1 − margin))', r2(priv.feePerPoint), 'florin'), row('공사 일수', 'Days', r2(est.days), 'day')],
         result: [row('1레벨 수수료 (민간, 시드 1 첫날)', 'Fee for one level (private, seed 1, day 0)', Math.round(priv.cost), 'florin'), row('1레벨 사무소 운영비 (왕실 실제 비용)', 'Office upkeep for one level (crown\'s real cost)', Math.round(est.cost), 'florin')],
       };
     },
-    related: ['build-points', 'privatize', 'reserves', 'treasury'], seenIn: ['company', 'finance', 'region'], source: ['economy.ts constructionEstimate', 'economy.ts officeFeeMult', 'production.ts allocateConstruction'], design: ['8'],
+    related: ['build-points', 'privatize', 'reserves', 'treasury'], seenIn: ['company', 'finance', 'region'], source: ['economy.ts constructionEstimate', 'economy.ts officePrice', 'economy.ts officeFeeMult', 'production.ts allocateConstruction'], design: ['8'],
   },
   {
     id: 'land', category: 'construction', title: t('땅', 'Land'),

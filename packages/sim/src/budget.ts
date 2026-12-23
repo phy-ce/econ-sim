@@ -1,5 +1,5 @@
 import { ABS_LIMITS, BUILDING_BY_ID, MAX_POINTS_PER_LEVEL_DAY, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
-import { builderOf, officesOf, companyById, isBudgetFunded, kingdomGdp, marketWages, officeFeeMult, paysDividend, regionById, slots, wagesAt } from './economy';
+import { builderOf, officesOf, officeFull, companyById, isBudgetFunded, kingdomGdp, marketWages, officeFeeMult, paysDividend, regionById, slots, wagesAt } from './economy';
 import { DAILY_INTEREST, MINT_RATE } from './finance';
 import { kingdomById, kingdomOf } from './kingdoms';
 import { funderShares } from './production';
@@ -130,7 +130,7 @@ function firmWeek(b: Building): { sales: number; inputs: number } {
  * 왕국 건축사무소의 이번 주 예상 (allocateConstruction 과 같은 셈을 7일 돌린다. 세계는 바꾸지 않는다).
  * - 사무소 하루 포인트 P = 쉬지 않는 사무소의 오늘 포인트 합 (오늘 가동 비율 officeLoad 로 이미 맡은 공사 만큼이다. 주중에 공사가 끝나 필요가 줄어드는 것은 내다보지 않는다).
  *   쉬는 사무소는 포인트·원료 0 (임금만 낸다)
- * - 포인트당 수수료(단계 배율 m) = Σ (오늘 원료비 + 지금 고용 × 시장 임금 × m) × 수수료 배율 ÷ P
+ * - 포인트당 값(단계 배율 m) = economy.ts officePrice 와 같은 셈: Σ 다 돌 때의 (자재비 + 임금, 왕실 사무소는 시장 임금 × m) × 수수료 배율 ÷ 다 돌 때의 포인트 full
  * - 날마다 지금 공사 목록(쉬는 공사 제외)에 왕실 몫 50%·민간 몫 50%를 순서대로 나눈다. 한 공사는 하루 min(레벨 × MAX_POINTS_PER_LEVEL_DAY, 남은 포인트),
  *   민간 공사는 금고(약정 금고 또는 주인 회사)가 낼 수 있는 만큼만 받는다 (금고는 이번 주에 낸 수수료만큼 줄고 다른 수입은 세지 않는다). 남은 몫은 다른 쪽이 쓴다
  * - 주중에 새로 걸리는 공사, 쉬다가 깨는 사무소, 사무소 증설은 내다보지 않는다
@@ -139,16 +139,19 @@ function officeModel(w: World, k: Kingdom) {
   const gov = companyById(w, k.governmentId);
   const offices = gov ? officesOf(w, gov) : [];
   const mw = govMarketWages(w, k.governmentId);
-  let P = 0, fixedDay = 0, wageDay = 0;
+  let P = 0, full = 0, fixedDay = 0, wageDay = 0;
   for (const b of offices) {
-    if (b.idle) continue;
-    const mult = officeFeeMult(b.methodId);
-    P += b.last.points ?? 0;
-    fixedDay += b.last.inputCost * mult;
+    if (!b.idle) P += b.last.points ?? 0;
+    const owner = companyById(w, b.companyId);
+    if (!owner || !b.active) continue;
+    const mult = officeFeeMult(b.methodId), crown = b.companyId === k.governmentId;
+    const f = officeFull(w, b, owner, crown ? mw(b) : undefined);
+    full += f.points;
+    fixedDay += f.inputs * mult;
     // 민간 사무소 임금은 국영 임금 단계와 상관없다
-    if (b.companyId === k.governmentId) wageDay += wageDayAt1(mw, b) * mult; else fixedDay += b.last.wageCost * mult;
+    if (crown) wageDay += f.wages * mult; else fixedDay += f.wages * mult;
   }
-  const feePerPoint = (m: number) => (P > 0 ? (fixedDay + wageDay * m) / P : 0);
+  const feePerPoint = (m: number) => (full > 0 ? (fixedDay + wageDay * m) / full : 0);
   const cache = new Map<number, { crown: number; priv: number }>();
   /** 이번 주 왕실·민간 공사에 쓰일 포인트 (단계 배율 m: 포인트당 수수료가 민간 금고 한도를 바꾼다) */
   const plan = (m: number) => {
@@ -204,7 +207,7 @@ function officeModel(w: World, k: Kingdom) {
   /** 사무소 한 곳의 주간 매출(포인트 비율로 나눈 수수료)·원료비 */
   const row = (b: Building, m: number) => (b.idle || P <= 0 ? { sales: 0, inputs: 0 }
     : { sales: (sales(m) * (b.last.points ?? 0)) / P, inputs: b.last.inputCost * TICKS_PER_WEEK });
-  return { P, fixedDay, wageDay, mw, feePerPoint, plan, sales, row };
+  return { full, fixedDay, wageDay, mw, feePerPoint, plan, sales, row };
 }
 
 type Steps = Partial<Record<BudgetItem, number>>;
@@ -544,7 +547,7 @@ export function drillBuild(w: World, kid: number, steps: Steps = {}): BuildDrill
   const total = value('build', st), p = office.plan(mult), officeSales = office.sales(mult);
   const sh = hasRecord ? (p.crown + p.priv > 0 ? p.crown / (p.crown + p.priv) : 0) : null;
   // 행: 왕실 공사 포인트 × 포인트당 수수료의 임금 몫(단계를 따른다)과 나머지(원료·이익 몫)
-  const per = office.P > 0 ? p.crown / office.P : 0;
+  const per = office.full > 0 ? p.crown / office.full : 0;
   const rows = sh == null ? [{ part: 'other' as const, weekly: total }] : [{ part: 'wage' as const, weekly: -per * office.wageDay * mult }, { part: 'other' as const, weekly: -per * office.fixedDay }];
   return { key: 'build', weekly: total, smoothing: total - sumW(rows), stepMult: mult, share: sh, officeSales, rows };
 }

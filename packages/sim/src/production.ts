@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, WORKFORCE_RATIO, getMethod, tradeReserveOf } from './data';
-import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officeFeeMult, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
+import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officePrice, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
 import { SKILLS } from './types';
 import { workforce } from './pops';
 import { flow, kingdomById, toTreasury } from './kingdoms';
@@ -234,13 +234,10 @@ export function officeLoad(w: World, builder: Company): number {
 
 /** 오늘 왕실 공사가 자기 사무소에 낸 수수료, 왕국 id 별 (저장하지 않는다. 예산 미리보기용) */
 const crownFee = new Map<number, number>();
-/** 오늘 사무소 운영비 × 방식별 수수료 배율의 합, 왕실 회사 id 별 (저장하지 않는다) */
-const buildFee = new Map<number, number>();
 
 export function produce(w: World) {
   for (const c of w.companies) { c.buildPoints = 0; c.buildCost = 0; }
   crownFee.clear();
-  buildFee.clear();
   const ran: { b: Building; c: Company }[] = [];
   // 건축사무소 가동 비율은 crew·효율이 바뀌기 전에 왕국마다 한 번 센다
   const load = new Map<number, number>();
@@ -290,7 +287,6 @@ export function produce(w: World) {
         const pool = builderOf(w, c);
         pool.buildPoints += b.last.points;
         pool.buildCost += b.last.wageCost + b.last.inputCost;
-        buildFee.set(pool.id, (buildFee.get(pool.id) ?? 0) + (b.last.wageCost + b.last.inputCost) * officeFeeMult(b.methodId));
       }
       b.exp = Math.min(1, b.exp + EXP_GAIN);
     } else {
@@ -332,7 +328,7 @@ export function produce(w: World) {
 /**
  * 왕국 건축사무소(왕실 것과 민간 것)의 하루 포인트를 그 왕국 공사에 나눈다. 왕실 몫 50%, 민간 몫 50%이고, 각 몫 안에서는 공사 순서대로 쓴다.
  * 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다 (빅토리아3). 한쪽이 다 못 쓴 몫은 다른 쪽이 쓴다.
- * 모든 공사(왕실 것도)는 쓴 포인트 × 포인트당 수수료(사무소마다 운영비 × 수수료 배율 officeFeeMult 의 합 ÷ 포인트)를 사무소에 낸다. 수수료는 그날 포인트를 낸 사무소들의 매출이다.
+ * 모든 공사(왕실 것도)는 쓴 포인트 × 포인트당 값(economy.ts officePrice: 일꾼과 자재를 다 받고 다 돌 때의 값)을 사무소에 낸다. 자재가 모자라거나 놀아도 값은 오르지 않는다. 수수료는 그날 포인트를 낸 사무소들의 매출이다.
  * 민간 사무소 몫은 그 회사 현금으로 간다. 왕실 공사 중 자기 사무소가 지은 몫은 국고가 자기에게 내므로 현금은 움직이지 않는다 (국정 수지에 왕실 공사 줄과 사무소 매출로 함께 적힌다)
  */
 function allocateConstruction(w: World) {
@@ -341,7 +337,7 @@ function allocateConstruction(w: World) {
       if (c.state) c.buildUsed = (c.buildUsed ?? 0) * 0.9;
       continue;
     }
-    const feePerPoint = (buildFee.get(c.id) ?? 0) / c.buildPoints;
+    const feePerPoint = officePrice(w, c).fee;
     const kd = c.state ? kingdomById(w, c.kingdomId) : undefined;
     const mine = w.constructions.filter((k) => { const o = companyById(w, k.companyId); return !!o && builderOf(w, o) === c; });
     const taken = new Map<number, number>();

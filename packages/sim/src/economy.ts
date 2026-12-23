@@ -417,7 +417,7 @@ export function officeMargin(methodId: string): number {
 }
 
 /**
- * 건축사무소 수수료 배율: 공사가 쓴 포인트 × 사무소의 포인트당 비용(그날 임금 + 원료) × 이 값 = 비용 ÷ (1 − 이익률). 왕실 공사도 같은 수수료를 낸다
+ * 건축사무소 수수료 배율: 다 돌 때의 비용 × 이 값 = 비용 ÷ (1 − 이익률). 포인트당 값은 officePrice 가 정하고, 왕실 공사도 같은 값을 낸다
  */
 export function officeFeeMult(methodId: string): number {
   return 1 / (1 - officeMargin(methodId));
@@ -684,8 +684,11 @@ export interface ConstructionEstimate {
   days: number;
   cost: number;
   required: number;
-  /** 이 회사가 내는 돈 ÷ 사무소 운영비: 민간은 수수료 배율(사무소 방식별 officeFeeMult 의 운영비 가중 평균), 왕실은 자기 사무소가 지은 몫만큼 1 에 가깝다 (그 이익이 국고로 돌아온다) */
+  /** 이 회사가 내는 돈 ÷ 다 돌 때의 사무소 운영비: 민간은 수수료 배율(사무소 방식별 officeFeeMult 의 운영비 가중 평균), 왕실은 자기 사무소가 지은 몫만큼 1 에 가깝다 (그 이익이 국고로 돌아온다) */
   feeMult: number;
+  /** 포인트당 값 (officePrice, 공사가 실제로 내는 값)과 다 돌 때의 포인트당 운영비 */
+  feePerPoint: number;
+  costPerPoint: number;
 }
 
 /** 회사의 건축사무소로 이 건물 1레벨을 지을 때 걸리는 날과 비용 추정 */
@@ -703,8 +706,29 @@ export function officesOf(w: World, builder: Company): Building[] {
   return out;
 }
 
+/** 사무소 하나가 일꾼과 자재를 다 받고 다 돌 때의 하루 포인트·임금·자재비 (지금 임금과 지금 그 지역 시장 가격) */
+export function officeFull(w: World, b: Building, owner: Company, wages = wagesAt(owner, b.typeId, w, b.regionId)) {
+  const e = estimateMethod(w, b.regionId, b.typeId, b.methodId, wages, owner.state);
+  return { points: getMethod(b.typeId, b.methodId).construction! * b.level * efficiency(b), wages: e.wageCost * b.level, inputs: e.inputCost * b.level };
+}
+
+/**
+ * 왕국의 공사 포인트당 값 (하나뿐이다. 2026-12-24 사용자): 다 돌 때의 비용 ÷ (1 − 이익률) ÷ 그때의 포인트. 사무소가 여럿이면 모두 더해 나눈다.
+ * 놀거나 자재가 모자라도 값은 그대로이고, 그 손해는 사무소가 진다. cost 는 이익률을 빼고 센 포인트당 비용
+ */
+export function officePrice(w: World, builder: Company): { fee: number; cost: number } {
+  let points = 0, cost = 0, fee = 0;
+  for (const b of officesOf(w, builder)) {
+    const owner = companyById(w, b.companyId);
+    if (!owner || !b.active) continue;
+    const f = officeFull(w, b, owner), c = f.wages + f.inputs;
+    points += f.points; cost += c; fee += c * officeFeeMult(b.methodId);
+  }
+  return points > 0 ? { fee: fee / points, cost: cost / points } : { fee: 0, cost: 0 };
+}
+
 /** withEstimateCache 안에서는 사무소 합계를 사무소마다 한 번만 센다 (그동안 건물이 안 바뀌는 구간에서만 쓴다) */
-let officeCache: Map<number, { pointsPerDay: number; costPerDay: number; feePerDay: number; ownPoints: number }> | null = null;
+let officeCache: Map<number, { pointsPerDay: number; costPerDay: number; ownPoints: number; price: { fee: number; cost: number } }> | null = null;
 export function withEstimateCache<T>(fn: () => T): T {
   const outer = officeCache;
   officeCache = new Map();
@@ -714,7 +738,7 @@ export function withEstimateCache<T>(fn: () => T): T {
 function officeTotals(w: World, builder: Company) {
   const hit = officeCache?.get(builder.id);
   if (hit) return hit;
-  let pointsPerDay = 0, costPerDay = 0, feePerDay = 0, ownPoints = 0;
+  let pointsPerDay = 0, costPerDay = 0, ownPoints = 0;
   for (const b of officesOf(w, builder)) {
     const owner = companyById(w, b.companyId);
     if (!owner || !b.active) continue;
@@ -723,12 +747,10 @@ function officeTotals(w: World, builder: Company) {
     const points = m.construction! * b.level * b.utilization * st * efficiency(b);
     pointsPerDay += points;
     if (owner === builder) ownPoints += points;
-    const e = estimateMethod(w, b.regionId, b.typeId, b.methodId, wagesAt(owner, b.typeId, w, b.regionId), owner.state);
-    const cost = (e.wageCost + e.inputCost) * b.level * b.utilization * st;
-    costPerDay += cost;
-    feePerDay += cost * officeFeeMult(b.methodId);
+    const f = officeFull(w, b, owner);
+    costPerDay += (f.wages + f.inputs) * b.utilization * st;
   }
-  const t = { pointsPerDay, costPerDay, feePerDay, ownPoints };
+  const t = { pointsPerDay, costPerDay, ownPoints, price: officePrice(w, builder) };
   officeCache?.set(builder.id, t);
   return t;
 }
@@ -736,14 +758,14 @@ function officeTotals(w: World, builder: Company) {
 export function constructionEstimate(w: World, c: Company, typeId: string): ConstructionEstimate {
   const required = buildPointsOf(typeId);
   const builder = builderOf(w, c);
-  const { pointsPerDay, costPerDay, feePerDay, ownPoints } = officeTotals(w, builder);
-  // 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다. 비용은 쓴 포인트만큼이다.
-  // costPerDay 는 사무소 운영비, cost 는 이 회사가 실제로 내는 돈 (민간은 수수료, 왕실은 사무소 운영비)
+  const { pointsPerDay, costPerDay, ownPoints, price } = officeTotals(w, builder);
+  // 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다. 비용은 쓴 포인트 × 포인트당 값(officePrice)이다.
+  // costPerDay 는 사무소 운영비, cost 는 이 회사가 실제로 내는 돈 (민간은 수수료, 왕실은 다 돌 때의 사무소 운영비)
   // 왕실은 자기 사무소가 지은 몫의 이익만 돌려받는다 (수수료는 포인트 비율로 나눈다)
-  const fee = costPerDay > 0 ? feePerDay / costPerDay : 1;
+  const fee = price.cost > 0 ? price.fee / price.cost : 1;
   const feeMult = builder === c ? (ownPoints < pointsPerDay ? fee - (fee - 1) * ownPoints / pointsPerDay : 1) : fee;
   const days = pointsPerDay > 0 ? required / Math.min(pointsPerDay, MAX_POINTS_PER_LEVEL_DAY) : Infinity;
-  return { pointsPerDay, costPerDay, days, cost: pointsPerDay > 0 ? (required * costPerDay * feeMult) / pointsPerDay : Infinity, required, feeMult };
+  return { pointsPerDay, costPerDay, days, cost: pointsPerDay > 0 ? required * price.cost * feeMult : Infinity, required, feeMult, feePerPoint: price.fee, costPerPoint: price.cost };
 }
 
 export function hasBuilder(w: World, c: Company): boolean {
