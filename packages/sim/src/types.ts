@@ -209,7 +209,10 @@ export interface RegionDef {
  * 소득은 자기 일터에서만 나온다. 일터 0 은 실업.
  */
 export type PopIncomeSource = 'wages' | 'dividends' | 'rent' | 'sales' | 'welfare' | 'other' | 'tax';
+/** 어제 채운 정도 (household.ts): 칸마다 0..1, 필수 식량, 생활 단계, 생활수준 (필수 한 묶음 = 1) */
+export interface HouseholdFill { cells: number[]; food: number; living: number; sol: number }
 export interface Pop {
+  life?: HouseholdFill;
   consumptionPlan?: {
     day: number; wealth: number; allowance: number; previousAllowance: number; extraLimit: number;
     choices: {gi: number; good: GoodId; units: number; share: number}[][];
@@ -741,6 +744,8 @@ export interface GameEvent {
 export type EventTopic = 'lawChanged' | 'lawFailed' | 'researchDone';
 
 export interface WorldConfig {
+  /** 새 가계 규칙 (household.ts, 입찰 시장에서만). 없으면 옛 부 단계 규칙 */
+  households?: boolean;
   atlasTiers?: boolean;
   ai: boolean;
   /**

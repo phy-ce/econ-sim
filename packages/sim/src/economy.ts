@@ -794,6 +794,7 @@ export function colonyPopulation(w: World, prof: PopClass): number {
 /** 대륙 전체 직종 생활수준 (인구 가중 평균) */
 /** 생활수준 (빅토리아3): 부를 바탕으로, 필요를 못 채운 만큼 깎인다 */
 export function popSol(p: Pop): number {
+  if (p.life) return p.life.sol;
   return Math.max(WEALTH_MIN, wealthOf(p) * p.fulfillment);
 }
 

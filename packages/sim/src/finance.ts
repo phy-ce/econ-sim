@@ -666,12 +666,12 @@ export function buildingIndex(w: World): Map<number, Building> {
  * 귀족 pop 의 저택 지분 팔기 (지분 켬, market.ts investSurplus): 현금이 생활비 cashBufferDays 일치보다 need 만큼 모자라면 수익률(choiceYield)이 낮은 저택 지분부터
  * 지분 값에 저택에 판다 (저택 금고의 약정 뺀 돈까지). 판 지분은 없어진다
  */
-export function sellManorUnits(w: World, p: Pop, need: number) {
+export function sellManorUnits(w: World, p: Pop, need: number, finance = false) {
   const f = p.fund;
   if (!f || !(need > 0)) return;
   const byId = buildingIndex(w);
   const held: Building[] = [];
-  for (let i = 0; i < f.id.length; i++) { const o = byId.get(f.id[i]); if (o && o.typeId === 'manor' && f.u[i] > 0) held.push(o); }
+  for (let i = 0; i < f.id.length; i++) { const o = byId.get(f.id[i]); if (o && (o.typeId === 'manor' || (finance && o.typeId === 'finance')) && f.u[i] > 0) held.push(o); }
   if (!held.length) return;
   held.sort((a, b) => choiceYield(w, a) - choiceYield(w, b) || a.id - b.id);
   for (const o of held) {
@@ -683,7 +683,7 @@ export function sellManorUnits(w: World, p: Pop, need: number) {
     o.cash = (o.cash ?? 0) - pay;
     p.savings += pay;
     need -= pay;
-    flow('msell.manor', pay);
+    flow(`msell.${o.typeId}`, pay);
   }
 }
 

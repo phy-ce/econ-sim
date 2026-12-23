@@ -1,6 +1,7 @@
 import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, CLASS_DEFS, TUNE, WORKFORCE_RATIO } from './data';
 import { popSol } from './economy';
+import { yearlyGrowth } from './household';
 import { clamp } from './rng';
 import { ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
@@ -140,6 +141,7 @@ export function movePeople(w: World, from: Pop, to: Pop, workers: number, qualif
     to.food = from.food;
     to.fulfillment = from.fulfillment;
   }
+  if (from.life && !to.life) to.life = from.life;
   const money = from.savings * frac, inc = from.incomeEma * frac;
   from.savings -= money; to.savings += money;
   // 금융가 지분도 사람을 따라간다
@@ -380,7 +382,7 @@ export function growthAt(p: Pop): number {
 export function updateGrowth(w: World) {
   for (const p of w.pops) {
     const sol = popSol(p);
-    const g = growthWith(p, sol);
+    const g = p.life ? yearlyGrowth(p.life.food, p.life.living) / DAYS_PER_YEAR : growthWith(p, sol);
     p.sol = sol;
     p.growth = (ipowBin(1 + g, DAYS_PER_YEAR) - 1) * 100;
     p.size = Math.max(0, p.size * (1 + g));
