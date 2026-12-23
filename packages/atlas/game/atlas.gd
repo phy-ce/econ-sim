@@ -4,6 +4,7 @@ const MASK = preload("res://regions.png")
 var mask := MASK.get_image()
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://atlas.json"))
 var visible_paths: Array[Curve2D] = []
+var projection_key := []
 var freight_days := 0.0
 var manifest := preload("res://route_panel.gd").new()
 const Trade = preload("res://trade_hint.gd")
@@ -68,6 +69,8 @@ func _ready():
 		help.key = hud.slots.help
 		help.map_hint = trade_hint
 		add_child(help)
+		help.card.visibility_changed.connect(func():
+			if mode == 2: queue_redraw())
 		hud.action.connect(command)
 		install_terrain()
 		hud.install_cities(data.cities)
@@ -127,7 +130,7 @@ func national_paths():
 	for route in trade_data.routes:
 		var path := Curve2D.new()
 		if route.a==0:
-			visible_paths.append(terrain.project_roads(position,zoom).back())
+			visible_paths.append(terrain.project_road(terrain.roads.back(),position,zoom))
 			continue
 		var a := to_local(projected[int(route.a)-1])
 		if route.b>0 or data.has("markets"):
@@ -158,11 +161,14 @@ func trade_hint(screen: Vector2) -> Array:
 	if route_point != point or route_zoom != zoom:
 		route_point = point
 		route_zoom = zoom
-		route_index = route_at(screen)
+		var next := route_at(screen)
+		if next != route_index and help.card.visible: queue_redraw()
+		route_index = next
 	if route_index < 0 or route_index == manifest.index: return []
 	return Trade.describe(trade_data.routes[route_index],trade_data.cities,trade_state)
 
 func update_routes():
+	projection_key.clear()
 	countries = false
 	sync_trade()
 	manifest.dismiss()
@@ -204,6 +210,7 @@ func sync_panels():
 func refresh():
 	var size := get_viewport_rect().size
 	if size.x == 0 or size.y == 0: return
+	queue_redraw()
 	var bounds := Vector2(mask.get_size())
 	zoom = maxf(minf(size.x/1580.,size.y/1020.),maxf(size.x/bounds.x,size.y/bounds.y))*factor
 	var half := size/(2.*zoom)
@@ -219,9 +226,7 @@ func refresh():
 	terrain.ground.set_shader_parameter("hovered",hover)
 	route_point = Vector2.INF
 	route_index = -1
-	if mode==2 and countries: national_paths()
-	elif mode==2: visible_paths = terrain.project_roads(position,zoom)
-	else: visible_paths.clear()
+	refresh_paths(size)
 	if browser:
 		hud.sync(mode, factor, int(data.seed))
 		details.select_region(chosen,data.cities,hud.density,mode == 2)
@@ -233,6 +238,22 @@ func refresh():
 		hud.countries = countries
 		var labels := hud.place_cities(data.cities,position,zoom,size,chosen,hover,projected)
 		browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
+
+func refresh_paths(size: Vector2):
+	if mode != 2:
+		projection_key.clear()
+		visible_paths.clear()
+		return
+	var key := [size,center,factor,terrain.yaw,terrain.pitch,countries]
+	if countries:
+		for route in trade_data.routes: key.append(Vector2(route.a,route.b))
+	if key == projection_key: return
+	projection_key = key
+	route_point = Vector2.INF
+	route_index = -1
+	queue_redraw()
+	if countries: national_paths()
+	else: visible_paths = terrain.project_roads(position,zoom)
 
 func magnify(amount:float,pivot:Vector2):
 	var delta := pivot-get_viewport_rect().size*.5
@@ -284,6 +305,15 @@ func navigate(forward: bool):
 	sync_navigation()
 	refresh()
 	if chosen: details.restore_navigation(view.detail)
+
+func sync_projects(regions:Array):
+	var progress := {}
+	for region_data in regions:
+		if not region_data.jobs.is_empty():
+			progress[int(region_data.id)] = region_data.jobs[0].progress
+	if progress != projects:
+		projects = progress
+		queue_redraw()
 
 func command(args:Array):
 	match str(args[0]):
@@ -415,6 +445,7 @@ func command(args:Array):
 			return
 		"calendar":
 			freight_days = float(args[1]) + float(args[2])/24.0
+			if mode == 2 and not countries: terrain.set_freight_days(freight_days)
 			browser.atlasDate(clock_panel.set_calendar(int(args[1]),int(args[2])))
 			return
 		"clockLock":
@@ -463,15 +494,16 @@ func command(args:Array):
 					var r: Dictionary = state.regions[int(c.id)-1]
 					if r.has("traits"): c.bonuses = r.traits
 				hud.install_cities(data.cities)
+			var previous_transit = trade_state.get("transit",{})
 			sync_trade()
 			if first: refresh()
+			elif mode == 2:
+				if countries: refresh_paths(get_viewport_rect().size)
+				if previous_transit != trade_state.get("transit",{}): queue_redraw()
 			sync_options()
 			manifest.render(trade_data,trade_state,hud.density)
 			details.render()
-			projects.clear()
-			for region_data in state.regions:
-				if region_data.jobs.size():
-					projects[int(region_data.id)] = region_data.jobs[0]
+			sync_projects(state.regions)
 			browser.atlasDisplay(speed,clock_panel.set_treasury(state.name,state.cash))
 			return
 		"generate":
@@ -617,13 +649,12 @@ func _unhandled_input(e):
 					if id: hud.slots["city%d" % id].set_pressed_no_signal(true)
 				hover = id
 				terrain.ground.set_shader_parameter("hovered",hover)
-
-func _process(_delta):
-	queue_redraw()
+				queue_redraw()
 
 func _draw():
 	if mode==2:
 		draw_routes()
+		if not countries: terrain.set_freight_days(freight_days)
 		for node in data.get("markets",[]):
 			var p := market_point(int(node.id))
 			var ink := Color("07202f")
@@ -675,7 +706,7 @@ func _draw():
 		if projects.has(id):
 			var bar := p+Vector2(-23,-20)/zoom
 			draw_rect(Rect2(bar,Vector2(46,5)/zoom),Color("122229"))
-			draw_rect(Rect2(bar,Vector2(46*projects[id].progress,5)/zoom),tint)
+			draw_rect(Rect2(bar,Vector2(46*projects[id],5)/zoom),tint)
 
 func draw_routes():
 	# Draw the selected road last so overlapping segments remain visible.
@@ -705,4 +736,4 @@ func draw_routes():
 				var p := path.get_point_position(j)
 				var v := (path.get_point_position(j+1)-p).normalized()*(1 if way==0 else -1)/zoom
 				draw_colored_polygon(PackedVector2Array([p+v*9,p-v*6+v.orthogonal()*6,p-v*6-v.orthogonal()*6]),tint)
-		else: terrain.style_road(i,flows,width,freight_days,highlighted,active)
+		else: terrain.style_road(i,flows,width,highlighted,active)

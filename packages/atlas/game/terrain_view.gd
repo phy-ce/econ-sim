@@ -20,6 +20,8 @@ var focus := Vector2.ZERO
 var ground := ShaderMaterial.new()
 var roads: Array[PackedVector3Array] = []
 var ribbons: Array[ShaderMaterial] = []
+var road_styles: Array[Dictionary] = []
+var last_freight_days := NAN
 var routes_layer: Node3D
 
 func _ready():
@@ -162,10 +164,13 @@ func build(data:Dictionary, mask:Image):
 		sites.append(on_land(xy))
 	roads.clear()
 	ribbons.clear()
+	road_styles.clear()
+	last_freight_days = NAN
 	routes_layer = Node3D.new()
 	routes_layer.visible = false
 	world.add_child(routes_layer)
 	for route in data.routes:
+		road_styles.append({})
 		var samples := PackedVector3Array()
 		for xy in route.points:
 			samples.append(on_land(Vector2(xy[0],xy[1])))
@@ -215,15 +220,25 @@ func add_road(road:PackedVector3Array):
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	routes_layer.add_child(strip)
 
-func style_road(i:int, flows:Array, width:float, days:float, highlighted:bool, active:bool):
+# Freight arrows advance on the simulation clock even when the overlay is cached.
+func set_freight_days(days:float):
+	if last_freight_days == days: return
+	last_freight_days = days
+	for material in ribbons:
+		if material: material.set_shader_parameter("freight_days",days)
+
+func style_road(i:int, flows:Array, width:float, highlighted:bool, active:bool):
 	var material := ribbons[i]
-	material.render_priority = 2 if highlighted else (1 if active else 0)
-	material.set_shader_parameter("road_width",width+(1.5 if highlighted else 0.0))
-	material.set_shader_parameter("outbound",not flows[0].is_empty())
-	material.set_shader_parameter("inbound",not flows[1].is_empty())
-	material.set_shader_parameter("freight_days",days)
-	material.set_shader_parameter("highlighted",highlighted)
-	material.set_shader_parameter("muted",not active and not highlighted)
+	if not material: return
+	var priority := 2 if highlighted else (1 if active else 0)
+	if material.render_priority != priority: material.render_priority = priority
+	var previous := road_styles[i]
+	var style := {"road_width":width+(1.5 if highlighted else 0.0),
+		"outbound":not flows[0].is_empty(),"inbound":not flows[1].is_empty(),
+		"highlighted":highlighted,"muted":not active and not highlighted}
+	for key in style:
+		if previous.get(key) != style[key]: material.set_shader_parameter(key,style[key])
+	road_styles[i] = style
 
 func on_land(xy:Vector2) -> Vector3:
 	var p := (xy-MID)/UNIT
@@ -236,13 +251,16 @@ func on_land(xy:Vector2) -> Vector3:
 		h = heights[k+STRIDE+1]*(uv.x+uv.y-1)+heights[k+1]*(1-uv.y)+heights[k+STRIDE]*(1-uv.x)
 	return Vector3(p.x,maxf(0,h),p.y)
 
+func project_road(road:PackedVector3Array, offset:Vector2, scale_factor:float) -> Curve2D:
+	var path := Curve2D.new()
+	for point in road:
+		path.add_point((camera.unproject_position(point)-offset)/scale_factor)
+	return path
+
 func project_roads(offset:Vector2, scale_factor:float) -> Array[Curve2D]:
 	var result: Array[Curve2D] = []
 	for road in roads:
-		var path := Curve2D.new()
-		for point in road:
-			path.add_point((camera.unproject_position(point)-offset)/scale_factor)
-		result.append(path)
+		result.append(project_road(road,offset,scale_factor))
 	return result
 
 func reset():
