@@ -354,6 +354,17 @@ test('management views do not mutate the world and reflect live commands',()=>{
   const w=createWorld(42)
   const me=playerCompany(w)
   const before=JSON.stringify(w)
+  const economy=management(w,'economy')
+  assert.equal(economy.home,me.kingdomId)
+  for(const realm of economy.realms){
+    const locked=w.regions.find(r=>r.kingdomId===realm.id).lockedGoods
+    assert.ok(realm.sectors.some(s=>s.id==='subsistence')&&realm.sectors.some(s=>s.id==='primary'))
+    assert.ok(realm.goods.length&&realm.goods.every(g=>!locked.includes(g.id)&&Number.isFinite(g.price)))
+    assert.ok(realm.wageShare>0&&realm.wageShare<1&&realm.staffing>0&&realm.staffing<=1.0001)
+    const levels=w.buildings.filter(b=>w.regions.find(r=>r.id===b.regionId).kingdomId===realm.id&&!['manor','finance'].includes(b.typeId)).reduce((n,b)=>n+b.level,0)
+    assert.equal(realm.sectors.reduce((n,s)=>n+s.levels,0),levels)
+    assert.equal(realm.sectors.flatMap(s=>s.types).reduce((n,t)=>n+t.levels,0),levels)
+  }
   const politics=management(w,'politics')
   assert.equal(politics.home,me.kingdomId)
   assert.equal(politics.realms.length,w.kingdoms.length)

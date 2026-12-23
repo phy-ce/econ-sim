@@ -4,17 +4,18 @@ signal action(args: Array)
 signal page_requested(key: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
-const PAGE_ICONS := {"research":"ev-research","projects":"ev-build","budget":"coin","laws":"ev-seize","politics":"crest","news":"bell","trends":"ev-price"}
+const PAGE_ICONS := {"research":"ev-research","projects":"ev-build","budget":"coin","economy":"b-workshop","laws":"ev-seize","politics":"crest","news":"bell","trends":"ev-price"}
 const PAGE_HELP := {
 	"research":"기술을 선택해 효과와 선행 연구를 확인합니다. 시작 버튼으로 연구를 지시합니다.",
 	"projects":"왕실과 민간 공사의 진행률을 확인하고 왕실 사업 순서를 조정합니다.",
 	"budget":"주간 수입과 지출, 정책 단계별 예상 순수지와 신용 한도를 확인합니다.",
+	"economy":"왕국별 산업구조와 일손, 상품 수급을 한눈에 봅니다.",
 	"laws":"현행 법을 눌러 세법, 투자법, 복지법의 개정 조건을 비교합니다.",
 	"politics":"왕국별 이해집단의 영향력과 정책에 대한 승인도를 봅니다.",
 	"news":"왕국 소식을 검색하고 위험 발생 시 자동 정지를 설정합니다.",
 	"trends":"월별 왕국·직종·상품·건물·노동 통계를 기간별로 비교합니다."}
-const PAGES := {"research":"연구","projects":"공사","budget":"예산","laws":"법률","politics":"정치","news":"소식","trends":"통계"}
-const HOTKEYS := {KEY_R:"research",KEY_C:"projects",KEY_B:"budget",KEY_L:"laws",KEY_P:"politics",KEY_N:"news",KEY_T:"trends"}
+const PAGES := {"research":"연구","projects":"공사","budget":"예산","economy":"경제","laws":"법률","politics":"정치","news":"소식","trends":"통계"}
+const HOTKEYS := {KEY_R:"research",KEY_C:"projects",KEY_B:"budget",KEY_E:"economy",KEY_L:"laws",KEY_P:"politics",KEY_N:"news",KEY_T:"trends"}
 const LAW_NAMES := {"land":"토지세","poll":"인두세","income":"소득세","nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지","none":"복지 없음","poor":"구빈법","wage":"임금 보조","universal":"보편 보장"}
 const LAW_TYPES := {"tax":["세법","setTaxLaw"],"invest":["투자법","setInvestLaw"],"welfare":["복지법","setWelfareLaw"]}
 const LAW_EFFECTS := {
@@ -240,7 +241,7 @@ func refresh_language():
 		if not query.is_empty() and fields.has("search"):
 			fields.search.input.text = query
 			fields.search.refresh(query)
-	elif page in ["budget","laws","politics","projects","news","trends"]:
+	elif page in ["budget","economy","laws","politics","projects","news","trends"]:
 		update(page,data)
 
 func update(key: String, values: Dictionary):
@@ -260,6 +261,14 @@ func update(key: String, values: Dictionary):
 				body.add_child(fields.politics)
 			fields.politics.update_view(data)
 		"news": news()
+		"economy":
+			if signature != "economy":
+				clear()
+				signature = "economy"
+				fields.economy = preload("res://economy.gd").new()
+				fields.economy.topic_requested.connect(show_trend)
+				body.add_child(fields.economy)
+			fields.economy.update_view(data)
 		"trends":
 			if signature != "trends":
 				clear()
@@ -1052,6 +1061,10 @@ func mark_read():
 func more_news():
 	news_limit += 40
 	request_news()
+
+func show_trend(topic: String):
+	open("trends")
+	action.emit(["trend_topic",topic])
 
 func visit_building(region: int, id: int):
 	close()

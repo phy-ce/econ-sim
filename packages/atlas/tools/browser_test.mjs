@@ -457,6 +457,24 @@ try {
     await keyPress('r',82,'KeyR')
     await sleep(400)
   }
+  if(process.argv.includes('--economy')){
+    const clip={x:810,y:160,width:520,height:570,scale:1}
+    await keyPress('e',69,'KeyE')
+    await sleep(700)
+    await capture('pc-economy',clip)
+    await press({x:1080,y:540})
+    await sleep(300)
+    await capture('pc-economy-open',clip)
+    await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:1080,y:500,deltaX:0,deltaY:900})
+    await sleep(500)
+    await capture('pc-economy-goods',clip)
+    await click('#language')
+    await wait('English economy',()=>evaluate("document.documentElement.lang==='en'"))
+    await sleep(400)
+    await capture('pc-en-economy',clip)
+    await click('#language')
+    await wait('Korean economy',()=>evaluate("document.documentElement.lang==='ko'"))
+  }
   if(process.argv.includes('--politics')){
     await keyPress('p',80,'KeyP')
     await sleep(700)
@@ -606,9 +624,9 @@ try {
     await capture('mobile-tech-detail')
     await viewport(1366)
     await sleep(450)
-    await press({x:1010,y:190})
+    await press({x:994,y:190})
     await capture('budget')
-    for(const [x,name] of [[1065,'laws'],[1116,'politics'],[1165,'news'],[1010,'budget']]){
+    for(const [x,name] of [[1038,'economy'],[1082,'laws'],[1126,'politics'],[1169,'news'],[994,'budget']]){
       await press({x,y:190})
       await capture(name)
       if(name==='laws'){
@@ -752,6 +770,8 @@ try {
     assert.equal(await evaluate("document.querySelector('[data-rate=\"0\"]').getAttribute('aria-pressed')"),'true')
     console.log('PASS research required for play and step')
     await chooseResearch()
+    // The order reaches the world worker before the clock accepts a step.
+    await sleep(1000)
   }
   await click('#step')
   await wait('day advance', async () => (await evaluate(snapshot))[1] !== initial[1])

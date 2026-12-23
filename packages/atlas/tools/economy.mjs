@@ -179,7 +179,7 @@ window.atlasLanguage=code=>{
     const rate=Number(button.dataset.rate)
     button.textContent=rate?(en?rate+'×':rate+'배속'):(en?'Pause':'정지')
   }
-  const pages=['Research','Construction','Budget','Laws','Politics','News','Statistics']
+  const pages=['Research','Construction','Budget','Economy','Laws','Politics','News','Statistics']
   document.querySelectorAll('[data-page]').forEach((b,i)=>b.setAttribute('aria-label',en?pages[i]:b.textContent))
   $('#save').title=en?'Overwrite the manual save in this browser':'이 브라우저의 지도 저장 슬롯에 덮어쓰기'
   $('#reset').title=en?'World map':'전체 지도'

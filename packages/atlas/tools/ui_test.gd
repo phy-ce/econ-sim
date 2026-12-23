@@ -652,6 +652,26 @@ func run():
 	office.update("trends",labor)
 	check(office.fields.chart.legend.get_child(0).text.ends_with("ƒ0.75"),"daily wage precision")
 	check(office.fields.chart.topics.item_count == 1 and office.fields.chart.topics.text == "농부","filter trend topics by category")
+	office.open("economy")
+	var mill := {"id":"textile","name":"직물 공장","levels":4,"building":2,"workers":600,"filled":600,"slots":1200,"use":0.5,"profit":-30}
+	var realm := {"id":1,"name":"하나","gdp":36000,"workers":3000,"value":500,"wageShare":0.2,"staffing":0.5,
+		"sectors":[{"id":"subsistence","name":"소작","workers":2400,"slots":2400,"value":400,"profit":0,"levels":9,"types":[{"id":"subsistence","name":"소작지","levels":9,"building":0,"workers":2400,"slots":2400,"use":1,"profit":0}]},
+			{"id":"processing","name":"가공","workers":600,"slots":1200,"value":100,"profit":-30,"levels":4,"types":[mill]}],
+		"goods":[{"id":"grain","name":"곡물","supply":200,"demand":100,"price":0.5},{"id":"cloth","name":"의복","supply":20,"demand":100,"price":4.0}]}
+	var other := realm.duplicate(true)
+	other.merge({"id":2,"name":"둘"},true)
+	office.update("economy",{"home":2,"realms":[realm,other]})
+	var economy = office.fields.economy
+	check(economy.selector.selected == 1 and economy.stats.wage.text == "20.0%","economy home kingdom")
+	check(economy.workers.total == 3000 and economy.value.total == 500,"industry rings")
+	check(economy.market.get_child(0) == economy.goods.cloth[0] and economy.goods.cloth[2].value == 20,"dearest goods first")
+	check(not economy.rows.processing[3].visible,"industry closed")
+	economy.workers.selected.emit("processing")
+	check(economy.rows.processing[3].visible and economy.types.textile[2].value == 50 and economy.types.textile[0].text.contains("+2"),"industry buildings")
+	office.update("economy",{"home":2,"realms":[realm,other]})
+	check(economy.rows.processing[3].visible,"industry stays open")
+	economy.goods.cloth[0].pressed.emit()
+	check(office.page == "trends","goods trend link")
 	office.open("politics")
 	var group := {"id":"rural","name":"농민","status":"powerful","members":2300,
 		"mood":"neutral","approval":1.0,"clout":0.5,"parts":{"stances":1,"change":0,"sol":0},

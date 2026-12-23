@@ -9,6 +9,7 @@ import {interestGroups,VOTING_NAMES,IG_APPROVAL_CAP,IG_NAMES,igChangeShock} from
 import {ownNewsFilter} from '../../client/src/news.ts'
 import {eventDestination} from '../../client/src/eventDestination.ts'
 import {trends} from './trends.mjs'
+import {structure} from './structure.mjs'
 import {ownershipPeople,ownerUnitStats,usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
 import {CLASS_DEFS} from '../../sim/src/index.ts'
 import {ALLOCATION_SUPPORT} from '../../sim/src/allocation.ts'
@@ -177,6 +178,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
         const {votingLaw,groups}=interestGroups(w,k.id)
         return {id:k.id,name:k.name,voting:VOTING_NAMES[votingLaw].ko,groups}
       })}
+    case 'economy': return structure(w,me.kingdomId)
     case 'trends': return trends(w)
     case 'laws': {
       const laws=policyStatus(w,me.kingdomId)
