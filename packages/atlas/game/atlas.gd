@@ -38,6 +38,7 @@ var management := preload("res://management.gd").new()
 
 var terrain := preload("res://terrain_view.gd").new()
 var projected := PackedVector2Array()
+var label_update_pending := false
 
 func install_terrain():
 	terrain.build(data,mask)
@@ -86,6 +87,8 @@ func _ready():
 		hud.add_child(manifest)
 		for panel in [details,management,manifest]:
 			hud.legend.watch_window(panel)
+			panel.item_rect_changed.connect(schedule_labels)
+			panel.visibility_changed.connect(schedule_labels)
 		manifest.visibility_changed.connect(sync_route_focus)
 		manifest.direction_changed.connect(sync_route_focus)
 		hud.move_child(manifest,hud.slots.notice.get_index())
@@ -241,8 +244,19 @@ func refresh():
 		hud.legend.heading = terrain.yaw
 		hud.legend.queue_redraw()
 		hud.countries = countries
-		var labels := hud.place_cities(data.cities,position,zoom,size,chosen,hover,projected)
-		browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
+		update_labels()
+
+func schedule_labels():
+	if not browser or label_update_pending: return
+	label_update_pending = true
+	update_labels.call_deferred(true)
+
+func update_labels(deferred := false):
+	if deferred and not label_update_pending: return
+	label_update_pending = false
+	var labels := hud.place_cities(data.cities,position,zoom,get_viewport_rect().size,chosen,hover,projected)
+	browser.atlasFrame(JSON.stringify(labels),chosen,mode,factor)
+	if deferred: queue_redraw()
 
 func refresh_paths(size: Vector2):
 	if mode != 2:

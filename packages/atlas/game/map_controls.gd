@@ -389,8 +389,25 @@ func draw_shield(b: Button):
 	b.draw_colored_polygon(PackedVector2Array([Vector2(0,-7),Vector2(13,-7),Vector2(12,3),Vector2(6,8),Vector2(1,3)]),tint)
 	b.draw_line(Vector2(0,-7),Vector2(13,-7),GOLD,2)
 
+func fit_city_label(rect: Rect2, point: Vector2, panels: Array[Rect2], right: float) -> Rect2:
+	# Keep the label near its visible marker when a window clips one side.
+	var candidate := rect
+	for bounds in panels:
+		if not candidate.intersects(bounds): continue
+		if point.x < bounds.position.x:
+			candidate.position.x = floorf(bounds.position.x - candidate.size.x - 4*density)
+		elif point.x >= bounds.end.x:
+			candidate.position.x = ceilf(bounds.end.x + 4*density)
+		else: return rect
+	if candidate.position.x < 5*density or candidate.end.x > right: return rect
+	if absf(candidate.position.x-rect.position.x) > rect.size.x: return rect
+	return candidate
+
 func place_cities(cities: Array, origin: Vector2, zoom: float, viewport: Vector2, chosen: int, hover: int, projected := PackedVector2Array()) -> Array:
 	var layout := []
+	var panels: Array[Rect2] = []
+	for panel in legend.windows:
+		if panel.visible: panels.append(panel.get_global_rect())
 	var narrow := viewport.x / density <= 960
 	var bottom := viewport.y - (112 if viewport.x / density <= 660 else 76) * density
 	var occupied: Array[Rect2] = []
@@ -421,6 +438,7 @@ func place_cities(cities: Array, origin: Vector2, zoom: float, viewport: Vector2
 		for offset in [0,-1,1,-2,2,-3,3]:
 			rect.position = initial+Vector2(0,offset*(extent.y+3*density))
 			if rect.position.y < 86*density or rect.end.y > bottom: continue
+			rect = fit_city_label(rect,point,panels,right)
 			if not occupied.any(func(other): return rect.intersects(other)): break
 		if occupied.any(func(other): return rect.intersects(other)): rect.position.y = -100
 		b.visible = Rect2(Vector2.ZERO,viewport).has_point(point) and rect.position.y >= 86*density and rect.end.y <= bottom

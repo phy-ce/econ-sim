@@ -122,6 +122,13 @@ func run():
 	check(key_strip.legend_x(320) >= 289 and key_strip.legend_x(320)+320 < 999 and key_strip.legend_x(720)<0,"legend fits between both panels or yields")
 	key_strip.queue_free()
 	var desktop_layout: Dictionary = hud.layout(Vector2(1920,1080),1920,clock)
+	var panes: Array[Rect2] = [Rect2(9,240,280,480),Rect2(1493,240,354,720)]
+	var aren := Rect2(1423,632,86,32)
+	var marker := Vector2(1466,614)
+	var fitted := hud.fit_city_label(aren,marker,panes,1915)
+	check(fitted.end.x < panes[1].position.x and fitted.end.x >= marker.x,"budget clears Aren label")
+	check(hud.fit_city_label(Rect2(259,500,90,32),Vector2(304,482),panes,1915).position.x > panes[0].end.x,"region clears label")
+	check(hud.fit_city_label(aren,marker,[],1915)==aren,"restore original label after close")
 	check(is_equal_approx(hud.density,0.875) and desktop_layout.quick_news[2]==36.75,"compact desktop shortcuts")
 	check(desktop_layout.mode0[3]==35 and desktop_layout.controls[2]==241.5,"compact tabs and time controls")
 	var retina_layout: Dictionary = hud.layout(Vector2(3840,2160),1920,clock)
