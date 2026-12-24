@@ -165,6 +165,14 @@ func run():
 	check(not route_panel.visible and route_panel.index == -1,"dismiss route")
 	route_panel.queue_free()
 	check(hud.tr("저장") == "Save" and hud.slots.language.text == "한","English HUD")
+	for key in ["검색 결과 0건","저택·금융가 0곳","건물 0개","소식 0건","공사 0건","30일 간격  ·  기록 0건"]:
+		check(hud.tr(key) != key,"English empty label "+key)
+	var placeholder := Label.new()
+	Art.empty_state(placeholder)
+	check(placeholder.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,"empty row centered")
+	Art.empty_state(placeholder,false)
+	check(placeholder.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and not placeholder.has_theme_stylebox_override("normal"),"normal row restored after data arrives")
+	placeholder.free()
 	for key in ["좌는 지분을 세는 단위입니다. 보유 좌수를 전체 %.2f좌로 나누면 지분율이 됩니다.", "\n1좌당 주간 예상 배당 ƒ%.2f", "보유 %.2f좌\n", "\n국채 ƒ%s  ·  일 이율 %.2f%%", "\n주간 총생산 ƒ%s  ·  비율 %.2f%%", "보유 %.2f좌", "\n좌당 ƒ%.2f  ·  평가액 ƒ%s"]:
 		check(hud.tr(key) != key and hud.tr(key).contains("%.2f"),"English two-decimal translation: "+key)
 	hud.open_saves({"monthly":false,"slots":[{"tick":30,"seed":42},null,null]})

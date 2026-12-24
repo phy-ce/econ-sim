@@ -199,6 +199,7 @@ func redraw():
 	first = maxi(0,last+1-PERIODS[period])
 	plot.visible = last > 0
 	legend.visible = last >= 0
+	Art.empty_state(date,last < 0)
 	if last < 0:
 		date.text = tr("30일 간격  ·  기록 0건")
 		return

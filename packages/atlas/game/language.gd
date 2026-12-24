@@ -1,6 +1,10 @@
 extends RefCounted
 
 const EN := {
+	"검색 결과 0건":"0 matches",
+	"저택·금융가 0곳":"0 manors or financiers",
+	"건물 0개":"0 buildings",
+	"소식 0건":"0 news items",
 	"30일 간격  ·  기록 0건":"30-day interval  ·  No records",
 	"타국 영토":"Foreign territory",
 	"공사 0건":"0 projects",

@@ -652,6 +652,7 @@ func projects():
 		Art.hint(fields.received,tr("오늘 배정한 건설점"),tr("선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다."))
 		if ids.is_empty():
 			var empty := line(tr("공사 0건"))
+			Art.empty_state(empty)
 			Art.hint(empty,"공사",tr("조건에 맞는 공사가 없습니다.") if project_filter else (tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요.")))
 		for i in ids.size():
 			var j: Dictionary = jobs[i]
@@ -1215,7 +1216,7 @@ func news():
 	var count := cell(types,tr("%d건") % data.total)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if data.query: Art.hint(count,tr("검색 결과"),tr("‘%s’에 해당하는 소식입니다.") % data.query)
-	if data.events.is_empty(): line(tr("해당하는 소식이 없습니다."))
+	if data.events.is_empty(): Art.empty_state(line(tr("소식 0건")))
 	for event in data.events:
 		body.add_child(HSeparator.new())
 		var tick := int(event.tick)

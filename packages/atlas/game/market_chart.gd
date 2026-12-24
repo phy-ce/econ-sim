@@ -117,7 +117,8 @@ func _ready():
 	Art.hint(query,tr("관련 건물 검색"),tr("지역, 건물명, 번호 또는 국가·저택·금융가 등 소유주로 검색합니다."))
 	Art.hint(sort_field,tr("정렬 기준"),tr("손익은 일 이익의 이동평균입니다. 소비 건물 수량은 예상 투입량입니다."))
 	add_child(no_results)
-	no_results.text = "검색 결과가 없습니다."
+	no_results.text = "검색 결과 0건"
+	Art.empty_state(no_results)
 	add_child(facilities)
 	add_child(sources)
 	add_child(quotes)

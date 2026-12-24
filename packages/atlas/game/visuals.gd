@@ -88,6 +88,19 @@ static func window_button(b: Button, closing := true):
 		b.add_theme_stylebox_override("hover",box(Color("713a32"),4,4))
 		b.add_theme_color_override("font_hover_color",Color.WHITE)
 
+static func empty_state(label: Label, empty := true):
+	if label.has_meta("empty_state") == empty: return
+	if empty:
+		label.set_meta("empty_state",true)
+		label.add_theme_stylebox_override("normal",box(Color("0b1c23"),8,4))
+		label.add_theme_color_override("font_color",SOFT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		label.remove_meta("empty_state")
+		label.remove_theme_stylebox_override("normal")
+		label.remove_theme_color_override("font_color")
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
 static func table_row(b: Button):
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state in ["pressed","hover_pressed"]:

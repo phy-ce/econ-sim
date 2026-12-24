@@ -160,6 +160,7 @@ func update_view(data: Dictionary, cities: Array):
 	for node in [building_header,staffing,kpis,more]: node.visible = not data.list.is_empty()
 	current = data
 	show()
+	Art.empty_state(summary,data.list.is_empty())
 	if data.list.is_empty():
 		holders.hide()
 		actions.hide()
@@ -167,7 +168,7 @@ func update_view(data: Dictionary, cities: Array):
 		tabs.hide()
 		report.hide()
 		operations.show()
-		summary.text = tr("이 지역에는 건물이 없습니다.")
+		summary.text = tr("건물 0개")
 		if summary.has_meta("hint"): summary.remove_meta("hint")
 		for node in [next_tier,count,members,buildings,change,toggle,owners,upgrades,ownership_links,shares,share_detail]: node.hide()
 		owner_id = ""
