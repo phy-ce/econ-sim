@@ -339,7 +339,15 @@ func update_path():
 	if data.points > 0:
 		fields.path_summary.text += tr("\n지난주 속도로 약 %d주") % ceili(remaining/data.points)
 
+func fit_unlocks(target: GridContainer):
+	var count := target.get_child_count()
+	var columns := clampi(floori(target.size.x / 284),1,3)
+	# Keep four unlocks in two balanced rows instead of leaving one orphan.
+	target.columns = mini(columns,2 if count == 4 else maxi(count,1))
+
 func show_unlocks(target: GridContainer, tech: Dictionary):
+	if not target.resized.is_connected(fit_unlocks.bind(target)):
+		target.resized.connect(fit_unlocks.bind(target))
 	var en := TranslationServer.get_locale() == "en"
 	var key := str(tech.id) + TranslationServer.get_locale()
 	if target.get_meta("selection","") == key: return
@@ -347,7 +355,7 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 	for child in target.get_children():
 		target.remove_child(child)
 		child.queue_free()
-	var items: Array = tech.get("rewards",[])
+	var items: Array = tech.get("rewards",[]).duplicate()
 	if items.is_empty():
 		for text in tech.unlocks:
 			items.append({"kind":"other","title":tr(text),"icon":"ev-research"})
@@ -357,8 +365,6 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 	if items.is_empty():
 		cell(target,tr("추가 해금 없음"))
 		return
-	var wide := graph_open and size.x >= 720
-	target.columns = mini(3,items.size()) if wide else 1
 	for item in items:
 		var kind: String = item.kind
 		var tint: Color = {"build":Art.MINT,"tier":Art.GOLD,"policy":Color("a7caff")}.get(kind,Art.SOFT)
@@ -385,13 +391,14 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 		var caption := cell(lines,tag + ("   ·   "+title if detail else ""))
 		caption.add_theme_color_override("font_color",tint)
 		caption.add_theme_font_size_override("font_size",13)
-		if wide: caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		else: caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var value := cell(lines,detail if detail else title)
 		value.add_theme_font_size_override("font_size",16)
-		if wide: value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		else: value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for label in [caption,value]:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.max_lines_visible = 2
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		Art.hint(card,tag+"  ·  "+title,detail if detail else title)
+	fit_unlocks(target)
 
 func graph_detail(id: String):
 	selected_tech = id
@@ -426,6 +433,8 @@ func research_graph():
 		host.add_child(header)
 		fields.graph_name = cell(header,"")
 		fields.graph_name.add_theme_font_size_override("font_size",17)
+		fields.graph_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fields.graph_name.max_lines_visible = 2
 		fields.graph_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if pinned:
 			var count := Label.new()

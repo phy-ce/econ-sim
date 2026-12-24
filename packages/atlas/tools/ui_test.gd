@@ -637,6 +637,16 @@ func run():
 	var reward = office.fields.effect.get_child(0).get_child(0).get_child(1)
 	check(reward.get_child(0).text.contains("항구") and reward.get_child(1).text=="상업항","graph names unlocked tier and method")
 	check(graph.nodes.b.get_child(1).text=="항구 T2","graph node previews result")
+	var cards := GridContainer.new()
+	var long_text := "증기 기관을 이용한 농업 기계화와 농산물 가공 시설"
+	office.show_unlocks(cards,{"id":"test","unlocks":[long_text,long_text,long_text]})
+	cards.size.x = 920
+	office.fit_unlocks(cards)
+	check(cards.columns == 3,"three columns on a wide research panel")
+	cards.size.x = 340
+	office.fit_unlocks(cards)
+	check(cards.columns == 1 and cards.get_child(0).get_meta("hint")[1] == long_text,"narrow unlocks retain the full text")
+	cards.free()
 	check(graph.path.size() == 2 and office.selected_tech == "b" and office.data.current == "a","inspect graph without issuing a command")
 	check(graph.nodes.a.get_node("Status").text=="연구 중" and graph.nodes.b.get_node("Status").text=="잠김","Active and locked labels")
 	office.update("research",{"known":["a"],"current":"b","available":["b","c"],"progress":{"b":10},"points":5,"higher":0.3})
