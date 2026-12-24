@@ -81,6 +81,8 @@ func _ready():
 	header.add_theme_constant_override("separation",8)
 	frame.add_child(header)
 	frame.add_child(scroll)
+	# Match the integer offsets used by focus changes and navigation history.
+	scroll.get_v_scroll_bar().step = 1.0
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.mouse_force_pass_scroll_events = false
