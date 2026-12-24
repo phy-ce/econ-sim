@@ -75,17 +75,22 @@ function fitReserves(w: World, c: Company): number {
 }
 
 /**
- * 소유 건물 o 가 받은 배당·지대: KEEP_SHARE 는 o 의 금고에 남기고, 나머지를 나눈다.
- * 저택: 앉은 귀족·하급 귀족에게 몫(shareWeight × 인원)대로 (TUNE.manorShares 이면 저택도 지분 주인에게 지분 수대로, payHolders). 금융가: 먼저 성과급(TUNE.financeBonus)을 일하는 전문가에게, 나머지를 지분 수대로.
- * 받을 사람이 없으면 금고로
+ * 소유 건물 o 가 받은 배당·지대를 나눈다. 받을 사람이 없으면 금고로.
+ * 금융가는 먼저 성과급(TUNE.financeBonus)을 일하는 전문가에게 주고, 나머지를 지분 주인에게. 저택은 지분 주인에게 (payHolders),
+ * TUNE.manorShares 가 꺼져 있으면 KEEP_SHARE 를 금고에 남기고 앉은 귀족·하급 귀족에게 몫(shareWeight × 인원)대로
  */
-function payOwners(w: World, o: Building, amount: number, source:'dividends'|'rent' = 'dividends') {
+function payOwners(w: World, o: Building, amount: number, source: 'dividends' | 'rent' = 'dividends') {
   if (amount <= 0) return;
   o.last.revenue += amount;
   flow(`divIn.${o.typeId}`, amount);
-  if (o.typeId === 'finance') { payFinance(w, o, amount); return; }
   if (TUNE.manorShares && o.typeId === 'manor') { payHolders(w, o, amount, source); return; }
   const pops = w.pops.filter((p) => p.work === o.id && p.size > 0);
+  if (o.typeId === 'finance') {
+    const bonus = pops.length ? amount * TUNE.financeBonus : 0;
+    if (bonus > 0) payPops(pops, bonus, undefined, 'wages');
+    payHolders(w, o, amount - bonus, 'dividends');
+    return;
+  }
   let total = 0;
   for (const p of pops) total += p.size * shareWeight(p.prof);
   if (total <= 0) { toTreasury(o, amount, 'noSeat'); return; }
@@ -96,20 +101,6 @@ function payOwners(w: World, o: Building, amount: number, source:'dividends'|'re
   for (const p of pops) payPops([p], (rest * p.size * shareWeight(p.prof)) / total, undefined, source);
 }
 
-/** 금융가 배당: 성과급 → 일하는 전문가, 금고 몫 → 금고, 나머지 → 지분 주인 (지분 수대로) */
-function payFinance(w: World, o: Building, amount: number) {
-  const staff = w.pops.filter((p) => p.work === o.id && p.size > 0);
-  const bonus = staff.length ? amount * TUNE.financeBonus : 0;
-  if (bonus > 0) payPops(staff, bonus, undefined, 'wages');
-  const rest = amount - bonus;
-  const { pops: holders, held, units } = holdersOf(w, o);
-  if (units <= 0) { toTreasury(o, rest, 'noSeat'); return; }
-  const keep = rest * (KEEP_SHARE.finance ?? 0);
-  toTreasury(o, keep, 'keep');
-  flow('toPops.finance', rest - keep);
-  payByWeights(holders, held, rest - keep, 'dividends');
-}
-
 // ---------------------------------------------------------------- 저택 지분 (TUNE.manorShares)
 // 저택 지분은 금융가 지분과 같은 Pop.fund 에 든다 (건물 id 가 겹치지 않는다). 상급·하급 귀족만 사고, 지분 값(nav)에 저택에서 사고 저택에 판다.
 // 돈 길: 사기 = pop 저축 → 저택 금고, 팔기·되사기 = 저택 금고 → pop 저축. 지분 수와 지분 값은 돈이 아니다.
@@ -117,7 +108,7 @@ function payFinance(w: World, o: Building, amount: number) {
 /** 저택 지분을 가질 수 있는 직종 (상급·하급 귀족) */
 export const isNoble = (prof: PopClass) => prof === 'aristocrat' || prof === 'gentry';
 
-/** 저택 o 의 지분 주인과 지분 합 */
+/** 소유 건물 o 의 지분 주인과 지분 합 */
 function holdersOf(w: World, o: Building): { pops: Pop[]; held: number[]; units: number } {
   const pops: Pop[] = [], held: number[] = [];
   let units = 0;
@@ -125,7 +116,7 @@ function holdersOf(w: World, o: Building): { pops: Pop[]; held: number[]; units:
   return { pops, held, units };
 }
 
-/** 저택 배당·지대 (지분 켬): KEEP_SHARE 는 금고, 나머지는 지분 주인에게 지분 수대로. 지분이 없으면 금고로 */
+/** 배당·지대를 지분 주인에게: KEEP_SHARE 는 금고, 나머지는 지분 수대로. 지분이 없으면 금고로 */
 function payHolders(w: World, o: Building, amount: number, source: 'dividends' | 'rent') {
   const { pops, held, units } = holdersOf(w, o);
   if (units <= 0) { toTreasury(o, amount, 'noSeat'); return; }
@@ -161,7 +152,7 @@ function spentOnBuilds(w: World): Map<number, number> {
 
 /**
  * 소유 건물 o 의 자산 = 금고 + 가진 레벨 × 그 건물 1레벨 공사비 추정 (지분 값의 분자). levelsOf = 소유 건물 id → 가진 레벨.
- * 저택은 주간 지대 × TUNE.manorNavRentWeeks 를 더하고 를 더한다 (돈이 아니라 값이다)
+ * 저택은 주간 지대 × TUNE.manorNavRentWeeks 를 더한다 (돈이 아니라 값이다)
  */
 function ownerAssets(w: World, o: Building, levelsOf: LevelsOf): number {
   const firm = companyById(w, kingdomById(w, kingdomOf(w, o.regionId)).privateIds[0]);
@@ -174,7 +165,11 @@ function ownerAssets(w: World, o: Building, levelsOf: LevelsOf): number {
 /** 소유 건물 id → 가진 레벨 목록 (어느 지역 건물이든) */
 function ownedLevels(w: World): LevelsOf {
   const levelsOf: LevelsOf = new Map();
-  for (const b of w.buildings) if (b.owners) for (const [id, n] of Object.entries(b.owners)) { const l = levelsOf.get(Number(id)) ?? []; l.push({ typeId: b.typeId, n }); levelsOf.set(Number(id), l); }
+  for (const b of w.buildings) for (const id in b.owners) {
+    let l = levelsOf.get(+id);
+    if (!l) levelsOf.set(+id, (l = []));
+    l.push({ typeId: b.typeId, n: b.owners[+id] });
+  }
   return levelsOf;
 }
 
@@ -202,16 +197,18 @@ export function initManorShares(w: World) {
   }
 }
 
-/** 틱마다 한 번 재는 소유 건물별 지분 합 (AI 수익률 판단용, 그 틱 처음 물을 때의 값) */
+/** 소유 건물 id → 지분 합 */
+function unitTotals(w: World): Map<number, number> {
+  const units = new Map<number, number>();
+  for (const p of w.pops) { const f = p.fund; if (f) for (let i = 0; i < f.id.length; i++) units.set(f.id[i], (units.get(f.id[i]) ?? 0) + f.u[i]); }
+  return units;
+}
+
+/** 틱마다 한 번 재는 unitTotals (AI 수익률 판단용, 그 틱 처음 물을 때의 값) */
 const unitsCache = new WeakMap<World, { tick: number; units: Map<number, number> }>();
 function unitsSnapshot(w: World): Map<number, number> {
   let c = unitsCache.get(w);
-  if (!c || c.tick !== w.tick) {
-    const units = new Map<number, number>();
-    for (const p of w.pops) { const f = p.fund; if (f) for (let i = 0; i < f.id.length; i++) units.set(f.id[i], (units.get(f.id[i]) ?? 0) + f.u[i]); }
-    c = { tick: w.tick, units };
-    unitsCache.set(w, c);
-  }
+  if (!c || c.tick !== w.tick) { c = { tick: w.tick, units: unitTotals(w) }; unitsCache.set(w, c); }
   return c.units;
 }
 
@@ -247,7 +244,7 @@ const viewCache = new WeakMap<World, { step: number; m: Map<number, OwnerView> }
  *   주간 배당 추정(profitEma × 7 × (1 − 준비금 몫) × 주인 레벨 ÷ 레벨) 합 ÷ (주인 레벨 × 1레벨 공사비) 합. 1레벨 공사비 평균이 level.
  * - 기대 수익률 = (받는 배당·지대 이동평균 × 7 + r × (금고 + 낸 공사비 + level)) × 주인 몫 ÷ (가진 레벨 값 + 금고 + 낸 공사비 + 저택은 지대 × (TUNE.manorNavRentWeeks || RENT_ASSET_WEEKS) + level).
  *   주인 몫 = 1 − 금고 몫 [금융가는 × (1 − 성과급)]. 금고와 짓고 있는 공사는 새 레벨 수익률로 벌 돈으로 센다. level 한 개를 미리 넣어 두어
- *   가진 것이 없는 금융가(차가운 시작)는 r 로 본다. 저택의 지대(소작지 수확 × rentShare × 7)는 지분 값과 같은 주 수(TUNE.manorNavRentWeeks, 0 이면 RENT_ASSET_WEEKS)를 자산에 넣는다. 자산을 부분별로 다시 더하므로 지분 값의 지대와 겹쳐 세지 않는다
+ *   가진 것이 없는 금융가(차가운 시작)는 r 로 본다. 자산을 부분별로 다시 더하므로 지분 값의 지대와 겹쳐 세지 않는다
  */
 export function ownerViews(w: World): Map<number, OwnerView> {
   const c = viewCache.get(w);
@@ -267,19 +264,13 @@ function countViews(w: World): Map<number, OwnerView> {
     }
     return v;
   };
-  // 왕국·종류(땅 1 / 그 밖 0)별 배당·공사비·레벨 합, 소유 건물 id → 가진 레벨
+  // 왕국·종류(땅 1 / 그 밖 0)별 배당·공사비·레벨 합
   const acc = new Map<string, { div: number; cost: number; lv: number }>();
-  const levelsOf: LevelsOf = new Map();
+  const levelsOf = ownedLevels(w);
   for (const b of w.buildings) {
     if (!b.owners) continue;
     let owned = 0;
-    for (const id in b.owners) {
-      const n = b.owners[+id];
-      owned += n;
-      let l = levelsOf.get(+id);
-      if (!l) levelsOf.set(+id, (l = []));
-      l.push({ typeId: b.typeId, n });
-    }
+    for (const id in b.owners) owned += b.owners[+id];
     if (!(owned > 0) || !(b.level > 0)) continue;
     const kid = kingdomOf(w, b.regionId);
     const cost = costOf(kid, b.typeId);
@@ -332,9 +323,16 @@ function buildingIndex(w: World): Map<number, Building> {
   return c.m;
 }
 
+/** 소유 건물 o 가 pop p 의 지분을 지분 값 nav 에 pay 만큼 산다 (판 지분은 없어진다) */
+function redeem(o: Building, p: Pop, nav: number, pay: number) {
+  addFund(p, o.id, -pay / nav);
+  o.cash = (o.cash ?? 0) - pay;
+  p.savings += pay;
+}
+
 /**
  * 귀족 pop 의 저택 지분 팔기 (지분 켬, market.ts investSurplus): 현금이 생활비 cashBufferDays 일치보다 need 만큼 모자라면 수익률(choiceYield)이 낮은 저택 지분부터
- * 지분 값에 저택에 판다 (저택 금고의 약정 뺀 돈까지). 판 지분은 없어진다
+ * 지분 값에 저택에 판다 (저택 금고의 약정 뺀 돈까지)
  */
 export function sellManorUnits(w: World, p: Pop, need: number, finance = false) {
   const f = p.fund;
@@ -349,9 +347,7 @@ export function sellManorUnits(w: World, p: Pop, need: number, finance = false) 
     const nav = Math.max(0.01, o.nav ?? 1);
     const pay = Math.min(need, fundOf(p, o.id) * nav, Math.max(0, treasuryFree(w, o)));
     if (!(pay > 0)) continue;
-    addFund(p, o.id, -pay / nav);
-    o.cash = (o.cash ?? 0) - pay;
-    p.savings += pay;
+    redeem(o, p, nav, pay);
     need -= pay;
     flow(`msell.${o.typeId}`, pay);
   }
@@ -371,12 +367,7 @@ function updateManorShares(w: World, levelsOf: LevelsOf) {
       if (!(have > 0)) continue;
       if (!isNoble(p.prof)) {
         const pay = Math.min(have * nav0, Math.max(0, treasuryFree(w, o)));
-        if (pay > 0) {
-          addFund(p, o.id, -pay / nav0);
-          o.cash = (o.cash ?? 0) - pay;
-          p.savings += pay;
-          flow('mbuyback.manor', pay);
-        }
+        if (pay > 0) { redeem(o, p, nav0, pay); flow('mbuyback.manor', pay); }
       }
       u += fundOf(p, o.id);
     }
@@ -388,13 +379,11 @@ function updateManorShares(w: World, levelsOf: LevelsOf) {
 
 /**
  * 금융가 운영 (매주): 일하는 전문가에게 보장 임금(TUNE.financeWage × 인원 × 7)을 금고에서 주고, 지분 값(nav)을 다시 잰다.
- * 지분 값 = (금고 + 가진 레벨 × 그 건물 1레벨 공사비 추정) ÷ 지분 수 (지분이 없으면 1)
+ * 지분 값 = 자산(ownerAssets) ÷ 지분 수 (지분이 없으면 1)
  */
 export function updateFunds(w: World) {
   releaseTreasuries(w);
-  const units = new Map<number, number>();
-  for (const p of w.pops) { const f = p.fund; if (f) for (let i = 0; i < f.id.length; i++) units.set(f.id[i], (units.get(f.id[i]) ?? 0) + f.u[i]); }
-  const levelsOf = ownedLevels(w);
+  const units = unitTotals(w), levelsOf = ownedLevels(w);
   if (TUNE.manorShares) updateManorShares(w, levelsOf);
   for (const o of w.buildings) {
     if (o.typeId !== 'finance') continue;
@@ -403,11 +392,8 @@ export function updateFunds(w: World) {
     for (const p of staff) wf += p.size;
     const pay = Math.min(Math.max(0, o.cash ?? 0), TUNE.financeWage * WORKFORCE_RATIO * wf * TICKS_PER_WEEK);
     if (pay > 0 && staff.length) { o.cash = (o.cash ?? 0) - pay; flow('staff.finance', pay); payPops(staff, pay, undefined, 'wages'); }
-    const firm = companyById(w, kingdomById(w, kingdomOf(w, o.regionId)).privateIds[0]);
-    let assets = Math.max(0, o.cash ?? 0);
-    if (firm) for (const x of levelsOf.get(o.id) ?? []) { const c = constructionEstimate(w, firm, x.typeId).cost; if (Number.isFinite(c)) assets += c * x.n; }
     const u = units.get(o.id) ?? 0;
-    o.nav = u > 0 ? Math.max(0.01, assets / u) : 1;
+    o.nav = u > 0 ? Math.max(0.01, ownerAssets(w, o, levelsOf) / u) : 1;
   }
 }
 
@@ -425,11 +411,6 @@ export function treasuryTarget(w: World, o: Building): number {
 }
 
 /**
- * 넘는 금고 돌려주기 (매주, TUNE.treasuryKeepWeeks 주, 0 이면 끔): 저택·금융가 금고가 목표(treasuryTarget)를 넘으면 넘는 돈의 TREASURY_RELEASE 를
- * 금융가와 지분을 켠 저택(TUNE.manorShares)은 지분 주인에게 지분 수대로, 지분을 끈 저택은 앉은 귀족·하급 귀족에게 몫(shareWeight × 인원)대로 준다 (배당과 같은 나눔). 받을 사람이 없으면 그대로 둔다.
- * 진단: main ca544ed 5년 × 시드 1·2에서 두 금고 합이 7,500만 → 1억 9,400만~2억 2,700만(전체 돈의 약 65%)으로 쌓였다
- */
-/**
  * 금고가 목표를 넘은 금융가 (TUNE.treasuryKeepWeeks > 0): 새 지분을 팔지 않는다 (market.ts investSurplus: 투자자는 현금을 그대로 든다).
  * 팔면 돌려준 돈이 그날 바로 지분 값으로 되돌아와 돌고, 그때마다 소득으로 잡힌다. 틱마다 처음 물을 때의 금고로 정한다
  */
@@ -443,13 +424,16 @@ export function treasuryOver(w: World, o: Building): boolean {
   return v;
 }
 
+/**
+ * 넘는 금고 돌려주기 (매주, TUNE.treasuryKeepWeeks 0 이면 끔): 저택·금융가 금고가 목표(treasuryTarget)를 넘으면 넘는 돈의 TREASURY_RELEASE 를
+ * 배당과 같은 나눔으로 준다 (지분 주인에게 지분 수대로, 지분을 끈 저택은 앉은 사람에게 몫대로). 받을 사람이 없으면 그대로 둔다. 이유: 두지 않으면 돈이 금고에 쌓인다
+ */
 function releaseTreasuries(w: World) {
   if (!(TUNE.treasuryKeepWeeks > 0)) return;
   for (const o of w.buildings) {
     if (o.typeId !== 'manor' && o.typeId !== 'finance') continue;
     const out = (Math.max(0, o.cash ?? 0) - treasuryTarget(w, o)) * TREASURY_RELEASE;
     if (!(out > 0)) continue;
-    // 금융가와 지분을 켠 저택(TUNE.manorShares)은 지분 주인에게 지분 수대로
     const fin = o.typeId === 'finance' || !!TUNE.manorShares;
     const pops = fin ? w.pops.filter((p) => fundOf(p, o.id) > 0) : w.pops.filter((p) => p.work === o.id && p.size > 0);
     const weight = fin ? (p: Pop) => fundOf(p, o.id) : (p: Pop) => p.size * shareWeight(p.prof);
@@ -485,8 +469,7 @@ export function payDividends(w: World, c: Company) {
   const toOwner = new Map<Building, number>();
   const due = new Map<Building, number>();
   for (const b of mine) due.set(b, hasReserve(b) ? settleReserve(b, b.profitEma * TICKS_PER_WEEK) : Math.max(0, b.profitEma) * TICKS_PER_WEEK * (1 - RESERVE_SHARE));
-  // 민간 상회는 운영 자금(주간 임금 + 원료 × TUNE.firmBufferWeeks)을 남기고 배당한다 (임금과 원료는 판매 대금보다 먼저 나간다).
-  // 운영 자금이 모자라면 레벨 주인(저택·금융가)이 가진 레벨 수대로 금고에서 채운다 (callCapital). 하루 운영비는 opsDay
+  // 민간 상회는 운영 자금(하루 운영비 opsDay × 7 × TUNE.firmBufferWeeks)을 남기고 배당한다 (임금과 원료는 판매 대금보다 먼저 나간다). 모자라면 레벨 주인이 채운다 (callCapital)
   let ops = 0;
   for (const b of mine) ops += opsDay(w, c, b);
   const buffer = ops * TICKS_PER_WEEK * TUNE.firmBufferWeeks;

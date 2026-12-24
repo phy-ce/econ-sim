@@ -283,7 +283,7 @@ export function outputCapacity(w: World, regionId: number, g: GoodId): number {
 export const FLOW_ZERO = 1e-6;
 
 /**
- * 예상 공급 ÷ 수요 (읽기 전용, 오버홀 03 5-1·6장): (지역 공급 이동평균 + 그 지역에서 g 를 내는 공사 중 레벨의 산출 + addOutput) ÷ 지역 수요 이동평균.
+ * 예상 공급 ÷ 수요 (읽기 전용): (지역 공급 이동평균 + 그 지역에서 g 를 내는 공사 중 레벨의 산출 + addOutput) ÷ 지역 수요 이동평균.
  * 공사 중 레벨의 산출 = 모든 회사의 공사(증설·신규)마다 레벨 수 × 그 방식의 g 산출 × (1 + 지역 특산 보너스), 사람을 다 뽑고 다 가동한다고 본다.
  * 수요 이동평균이 FLOW_ZERO 이하이면 null (S/D 를 정의하지 않는다). AI 증설 검사(aiBuild.ts reserveLevels, TUNE.aiGlutSD, methodSD 를 거쳐 상품마다)와
  * 건설 화면의 "레벨 +N 뒤 예상 공급 ÷ 수요"(addOutput = N × 레벨당 산출)가 같은 함수를 쓴다. 세계를 바꾸지 않는다
@@ -309,8 +309,8 @@ export function currentSD(w: World, regionId: number, g: GoodId): number | null 
 }
 
 /**
- * 예상 S/D 검사(오버홀 03 5-1)가 보는 방식의 산출 상품: 기본가로 잰 산출 값(양 × 기본가)이 가장 큰 상품 (같으면 outputs 에 먼저 나온 것).
- * 산출이 여럿인 방식(혼합 방식)의 대표 상품이다. 증설 검사는 산출 전부를 보는 methodSD 를 쓰고, 이 함수는 넘침 퇴출 묶음·화면 미리보기가 쓴다. 산출이 없으면 null
+ * 방식의 대표 산출 상품: 기본가로 잰 산출 값(양 × 기본가)이 가장 큰 것 (같으면 outputs 에 먼저 나온 것). 산출이 없으면 null.
+ * 증설 검사는 산출 전부를 보는 methodSD 를 쓴다
  */
 export function mainOutput(typeId: string, methodId: string): GoodId | null {
   let best: GoodId | null = null, v = -Infinity;
@@ -370,26 +370,18 @@ export function marketWages(w: World, excludeCompanyId?: number): Record<Skill, 
   return marketWagesOf(w, SKILLS, excludeCompanyId);
 }
 
-/** 지역의 이 직종 실업률 (노동 인구 기준) */
-export function regionUnemployment(w: World, regionId: number, prof: PopClass): number {
+/** 이 직종 실업률 (regionId 를 주면 그 지역만) */
+function idleShare(w: World, prof: PopClass, regionId?: number): number {
   let all = 0, idle = 0;
   for (const p of w.pops) {
-    if (p.regionId !== regionId || p.prof !== prof) continue;
+    if (p.prof !== prof || (regionId !== undefined && p.regionId !== regionId)) continue;
     all += p.size;
     if (p.work === 0) idle += p.size;
   }
   return all > 0 ? idle / all : 0;
 }
-
-export function unemploymentRate(w: World, prof: PopClass): number {
-  let all = 0, idle = 0;
-  for (const p of w.pops) {
-    if (p.prof !== prof) continue;
-    all += p.size;
-    if (p.work === 0) idle += p.size;
-  }
-  return all > 0 ? idle / all : 0;
-}
+export const regionUnemployment = (w: World, regionId: number, prof: PopClass): number => idleShare(w, prof, regionId);
+export const unemploymentRate = (w: World, prof: PopClass): number => idleShare(w, prof);
 
 export function colonyPopulation(w: World, prof: PopClass): number {
   let n = 0;
@@ -397,13 +389,13 @@ export function colonyPopulation(w: World, prof: PopClass): number {
   return n;
 }
 
-/** 대륙 전체 직종 생활수준 (인구 가중 평균) */
 /** 생활수준 (빅토리아3): 부를 바탕으로, 필요를 못 채운 만큼 깎인다 */
 export function popSol(p: Pop): number {
   if (p.life) return p.life.sol;
   return Math.max(WEALTH_MIN, wealthOf(p) * p.fulfillment);
 }
 
+/** 대륙 전체 직종 생활수준 (인구 가중 평균) */
 export function colonySol(w: World, prof: PopClass): number {
   let v = 0, n = 0;
   for (const p of w.pops) if (p.prof === prof) { v += popSol(p) * p.size; n += p.size; }

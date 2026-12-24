@@ -20,10 +20,10 @@ const EXPECTED: Record<string, [number, number]> = {
   'aiBuild.ts': [1, 0],
   'commands.ts': [3, 2],
   'compat.ts': [1, 2],
-  // 저택 지분 (TUNE.manorShares, wt-manor): 팔기(sellManorUnits)·되사기(updateManorShares)가 저택 금고 → pop 저축 (±= 2, 대입 2)
+  // 저택 지분 (TUNE.manorShares, wt-manor): 팔기(sellManorUnits)·되사기(updateManorShares)는 redeem 한 곳에서 저택 금고 → pop 저축 (±= 1, 대입 1)
   // 쉬는 금융가 배당(financeIdle)의 금고 대입 1줄은 2026-11-02 wt-simplify 1-A 에서 스위치와 함께 지웠다
   'finance.ts': [5, 0],
-  'owners.ts': [7, 5],
+  'owners.ts': [6, 4],
   'money.ts': [4, 0],
   'kingdoms.ts': [3, 1],
   'labor.ts': [2, 0],
