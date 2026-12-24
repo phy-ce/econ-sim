@@ -411,9 +411,10 @@ export function isBudgetFunded(typeId: string): boolean {
  * 옛 건물 숫자 규칙(20/30/40%)에서 온 값이며, 지금 방식 사다리(단계마다 이익 ×2)와는 다르다.
  * 고정 10·20·30%와 20년 × 시드 1~6 비교, 사다리 병합 전 d34ecd0 위 (DESIGN 11장)
  */
+export const OFFICE_MARGIN = { base: 0.2, step: 0.1 };
 export function officeMargin(methodId: string): number {
   const i = BUILDING_BY_ID.builder.methods.findIndex((m) => m.id === methodId);
-  return 0.2 + 0.1 * Math.max(0, i);
+  return OFFICE_MARGIN.base + OFFICE_MARGIN.step * Math.max(0, i);
 }
 
 /**

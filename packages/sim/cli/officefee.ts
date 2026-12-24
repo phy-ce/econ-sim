@@ -3,7 +3,7 @@
 // 플레이어 왕국은 연구만 고르고 나머지 명령은 내리지 않는다 (packages/atlas/tools/campaign.mjs --auto 와 같다)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BUILDING_BY_ID, GOODS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, applyCommand, companyById, getMethod, migrateWorld, playerCompany, researchableTechs, step } from '../src/index';
-import { kingdomGdp, landFree, officesOf, regionPopulation } from '../src/economy';
+import { OFFICE_MARGIN, kingdomGdp, landFree, officesOf, regionPopulation } from '../src/economy';
 import { officeLoad } from '../src/production';
 import type { World } from '../src/types';
 // @ts-ignore 형 정의가 없는 Atlas 도구
@@ -12,6 +12,10 @@ import { startAtlas } from '../../atlas/tools/start.mjs';
 const out = process.argv[2], years = Number(process.argv[3] ?? 3);
 const atlas = JSON.parse(readFileSync('../atlas/game/atlas.json', 'utf8'));
 const seed = Number(process.argv[4] ?? atlas.seed);
+// 사무소 수익성 세트 (DECISIONS 7-78, 게임 기본값이 아니다). CASE=A~F: 첫 단계 이익률(단계마다 +10%p)과 목조 일꾼 수. 시작 세계를 만들기 전에 바꾼다
+const SETS: Record<string, { margin: number; crew300?: boolean }> = { A: { margin: 0.3 }, B: { margin: 0.4 }, C: { margin: 0.5 }, D: { margin: 0.2, crew300: true }, E: { margin: 0.3, crew300: true }, F: { margin: 0.5, crew300: true } };
+const set = SETS[process.env.CASE ?? ''];
+if (set) { OFFICE_MARGIN.base = set.margin; if (set.crew300) Object.assign(BUILDING_BY_ID.builder.methods[0].workers, { unskilled: 270, skilled: 30 }); }
 const w: World = migrateWorld(startAtlas(seed, atlas.cities))!;
 // 원인을 가르는 실험 (게임 규칙이 아니다). CASE=notools: 벌목장이 공구를 쓰지 않는다. CASE=range: 가계 새 규칙(값 범위 1/5~10배)을 켠다
 if (process.env.CASE === 'notools') for (const m of BUILDING_BY_ID.lumber.methods) delete (m.inputs as Record<string, number>).tools;
@@ -53,6 +57,12 @@ function row(k: number, a: Acc) {
     '사무소.목재 못 산 비율': a.miss_timber / a.oLv, '사무소.공구 못 산 비율': a.miss_tools / a.oLv, '사무소.섬유 못 산 비율': a.miss_fiber / a.oLv,
     '사무소.하루 포인트': a.pts / n, '사무소.포인트당 매출': a.fee / a.pts, '사무소.포인트당 비용': a.cost / a.pts,
     '사무소.왕실 매출': a.feeC / n, '사무소.왕실 손익': a.plC / n, '사무소.민간 매출': a.feeP / n, '사무소.민간 손익': a.plP / n,
+    '사무소.포인트당 값': a.fee / (a.useC + a.useP), '사무소.왕실 레벨': lv((b) => b.typeId === 'builder' && b.companyId === gov.id), '사무소.민간 레벨': lv((b) => b.typeId === 'builder' && b.companyId !== gov.id),
+    '사무소.2단계 이상 레벨 비율': lv((b) => b.typeId === 'builder' && b.methodId !== 'build_manual') / lv((b) => b.typeId === 'builder'),
+    '공사.왕실 공사 포인트': a.useC / n, '공사.민간 공사 포인트': a.useP / n, '공사.왕실 공사비': a.payC / n, '공사.민간 공사비': (a.fee - a.payC) / n,
+    // 왕실 사무소 손익 − 왕실 공사비 = 공사와 사무소로 국고에 실제로 드나든 현금 (왕실이 자기 사무소에 낸 돈은 상쇄된다)
+    '공사.국고 실제 현금': (a.plC - a.payC) / n, '공사.왕실이 자기 사무소에 낸 돈': a.self / n, '공사.민간이 왕실 사무소에 낸 돈': (a.feeC - a.self) / n,
+    '건설.끝낸 왕실 공사 레벨': a.doneC, '건설.끝낸 민간 공사 레벨': a.done - a.doneC,
     '건설.끝낸 공사 레벨': a.done, '건설.전체 레벨': lv((b) => !['subsistence', 'manor', 'finance'].includes(b.typeId)), '건설.남은 포인트': w.constructions.filter((c) => w.regions[c.regionId - 1].kingdomId === k).reduce((s, c) => s + c.required - c.points, 0),
     '왕실.국고': gov.cash, '왕실.빚': gov.debt,
   };
@@ -65,16 +75,19 @@ for (let day = 1; day <= years * TICKS_PER_YEAR; day++) {
   const me = playerCompany(w);
   if (process.env.CASE === 'irontools' && day === TICKS_PER_YEAR + 1) grant();
   if (me && !me.research.current) { const t = researchableTechs(me)[0]; if (t) applyCommand(w, me.id, { type: 'setResearch', techId: t }); }
-  const before = new Map(w.constructions.map((c) => [c.id, { k: w.regions[c.regionId - 1].kingdomId, left: c.required - c.points, lv: c.demolition ? 0 : c.levels ?? 1 }]));
+  const before = new Map(w.constructions.map((c) => [c.id, { k: w.regions[c.regionId - 1].kingdomId, left: c.required - c.points, lv: c.demolition ? 0 : c.levels ?? 1, crown: !!companyById(w, c.companyId)?.state, points: c.points }]));
   const was = new Map(w.buildings.filter((b) => b.typeId === 'lumber' && b.active).map((b) => [b.id, { u: b.utilization, probe: b.probeProfit }]));
   const adjust = (w.tick + 1) % (TUNE.outputWeeks * TICKS_PER_WEEK) === 0;
   // 가동 비율은 그날 시작 때 값 (공사가 진행되기 전)
   const load = new Map(w.kingdoms.map((k) => [k.id, officeLoad(w, companyById(w, k.governmentId)!)]));
   step(w);
   built.clear();
+  // 오늘 왕실·민간 공사가 받은 포인트와 끝난 왕실 공사
+  const used = new Map<number, Acc>();
+  for (const c of w.constructions) add(used, w.regions[c.regionId - 1].kingdomId, { [companyById(w, c.companyId)?.state ? 'useC' : 'useP']: c.points - (before.get(c.id)?.points ?? 0) });
   for (const c of w.constructions) before.delete(c.id);
   // 취소와 완공을 가른다: 하루에 받을 수 있는 포인트(레벨당 3.5) 안에 끝날 것이 사라졌으면 완공
-  for (const c of before.values()) if (c.left <= 3.5 * Math.max(1, c.lv) + 1e-6) built.set(c.k, (built.get(c.k) ?? 0) + c.lv);
+  for (const c of before.values()) if (c.left <= 3.5 * Math.max(1, c.lv) + 1e-6) { built.set(c.k, (built.get(c.k) ?? 0) + c.lv); add(used, c.k, { [c.crown ? 'useC' : 'useP']: c.left, ...(c.crown ? { doneC: c.lv } : {}) }); }
   for (const k of w.kingdoms) {
     const gov = companyById(w, k.governmentId)!, d: Acc = { days: 1, px: 0, pmin: Infinity, pmax: 0, floor: 0, short: 0, sup: 0, dem: 0, sold: 0, dOffice: 0, dPop: 0, dBld: 0, dTrade: 0,
       lLv: 0, lUtil: 0, lStaff: 0, lProfit: 0, lRev: 0, oLv: 0, oStaff: 0, oFill: 0, oRun: 0, pts: 0, fee: 0, cost: 0, feeC: 0, plC: 0, feeP: 0, plP: 0, miss_timber: 0, miss_tools: 0, miss_fiber: 0,
@@ -131,6 +144,8 @@ for (let day = 1; day <= years * TICKS_PER_YEAR; day++) {
       d[own ? 'feeC' : 'feeP'] += b.last.revenue; d[own ? 'plC' : 'plP'] += b.last.revenue - cost;
       if (!getMethod(b.typeId, b.methodId).construction) throw new Error('office');
     }
+    const u = used.get(k.id) ?? {}, payC = k.budgetBase?.build ?? 0;
+    Object.assign(d, { useC: u.useC ?? 0, useP: u.useP ?? 0, doneC: u.doneC ?? 0, payC, self: d.fee > 0 ? (payC * d.feeC) / d.fee : 0 });
     add(week, k.id, d); add(year, k.id, d);
     if (day % TICKS_PER_WEEK === 0) { weekRows.push(JSON.stringify({ w: day / TICKS_PER_WEEK, k: k.id, ...row(k.id, week.get(k.id)!) })); week.delete(k.id); }
     if (day % TICKS_PER_YEAR === 0) {
