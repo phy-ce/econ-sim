@@ -196,6 +196,13 @@ func _process(delta:float):
 		link.size.x = roundf((rail.size.x+110*slide)*density)
 		link.queue_redraw()
 
+func sync_shortcuts(active_page: String, viewport_width: float):
+	# On narrow screens management.place() uses the space reserved for the rail.
+	var show_rail := active_page.is_empty() or viewport_width / density >= 540
+	for key in shortcuts:
+		shortcuts[key].visible = show_rail
+		shortcuts[key].set_pressed_no_signal(active_page == key)
+
 func layout_shortcuts(area: Vector2, _x: float, bottom: float, result: Dictionary):
 	if shortcuts.is_empty(): return
 	var x := area.x-46

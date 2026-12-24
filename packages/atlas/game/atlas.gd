@@ -207,10 +207,7 @@ func sync_panels():
 	var compact := get_viewport_rect().size.x / hud.density < 810
 	details.visible = chosen != 0 and not (compact and management.visible)
 	details.resize_panel()
-	var hide_shortcuts := management.visible and management.page == "research" and get_viewport_rect().size.x / hud.density < 540
-	for key in hud.shortcuts:
-		hud.shortcuts[key].visible = not hide_shortcuts
-		hud.shortcuts[key].set_pressed_no_signal(management.visible and management.page == key)
+	hud.sync_shortcuts(management.page if management.visible else "",get_viewport_rect().size.x)
 	sync_options()
 	hud.legend.countries = countries
 	hud.legend.sync(mode,chosen == 0 and not management.visible)

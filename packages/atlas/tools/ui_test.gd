@@ -128,7 +128,16 @@ func run():
 	check(retina_layout.mode0==desktop_layout.mode0 and is_equal_approx(hud.density,1.75),"CSS bounds independent of pixel ratio")
 	var touch_layout: Dictionary = hud.layout(Vector2(780,1688),390,clock)
 	check(is_equal_approx(hud.density,2.0) and touch_layout.controls[2]==276,"preserve touch targets")
+	for width in [720,780]:
+		hud.layout(Vector2(width,1688),width/2.0,clock)
+		for page in workspace.tabs:
+			hud.sync_shortcuts(page,width)
+			check(hud.shortcuts.values().all(func(link): return not link.visible),"clear mobile management controls "+page)
+		hud.sync_shortcuts("",width)
+		check(hud.shortcuts.values().all(func(link): return link.visible),"restore shortcuts after closing")
 	hud.layout(Vector2(1366,800),1366,clock)
+	hud.sync_shortcuts("budget",1366)
+	check(hud.shortcuts.budget.visible and hud.shortcuts.budget.button_pressed,"desktop keeps selected shortcut")
 	hud.update_unread(128)
 	check(hud.unread_badge.visible and hud.unread_badge.text == "99+","news overflow badge")
 	hud.update_unread(0)
