@@ -1,5 +1,5 @@
-import { BUILDING_BY_ID, GOODS, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, getMethod, tradeReserveOf } from './data';
-import { wageCostOf, availableMethods, companyById, estimateMethod, isGovernment, regionById, wagesAt, sellsShares } from './economy';
+import { BUILDING_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, getMethod, tradeReserveOf } from './data';
+import { wageCostOf, availableMethods, companyById, estimateMethod, regionById, wagesAt, sellsShares } from './economy';
 import { paysDividend, paysShare } from './ownership';
 import { withEstimateCache, constructionEstimate } from './construction';
 import { investInFreight, managedFreight } from './tradingPosts';
@@ -30,9 +30,9 @@ const SWITCH_MARGIN = 0.05;
 export const SWITCH_GAIN = 0.05, SWITCH_FLOOR = 0.01;
 /** 행정청 방식 바꾸기: 한도 × 원료 충족이 지금보다 이 비율 넘게 커야 바꾼다 */
 export const ADMIN_SWITCH_GAIN = 0.1;
-/** 공사 하나의 레벨 수 후보 (큰 것부터). 1레벨이 일꾼 500명이 되어(2026-10-22) 1,000명 시절 [5, 2, 1]의 두 배 (1은 남는 땅 한 칸용) */
+/** 공사 하나의 레벨 수 후보 (큰 것부터, 1은 남는 땅 한 칸용) */
 export const CHUNKS = [10, 4, 2, 1];
-/** 사무소를 한 번에 늘리는 레벨: 지금 사무소의 1/4 (최소 4, 1,000명 시절 2의 두 배) */
+/** 사무소를 한 번에 늘리는 레벨: 지금 사무소의 1/4 (최소 4) */
 export const OFFICE_BLOCK = 4;
 export const OFFICE_GROWTH = 0.25;
 /** TUNE.aiMixedMethods: 옆에 새 방식으로 짓는 건물의 공사 하나 레벨 상한 (계획: 1~2레벨) */
@@ -61,14 +61,13 @@ export function runAi(w: World) {
   const switchPools = new Map<string, number>();
   for (const c of w.companies) {
     if (c.isPlayer) continue;
-    // 왕실은 세법과 정책 단계(정부 건물의 국영 임금 포함)를 정한다. 생산 건물 임금은 민간과 왕실 모두 지역 시장 임금이고, 웃돈은 민간 adjustPremium, 왕실 crownPioneerPremium 이 얹는다
-    if (c.state) { chooseTaxLaw(w, c); adjustBudget(w, c); }
-    // TUNE.aiStatePremium: 왕실은 정부 건물 일손이 모자라는 지역에 국영 임금 웃돈을 얹는다 (adjustStatePremium)
-    if (c.state && TUNE.aiStatePremium) adjustStatePremium(w, c);
-    // 임금은 지역 시장 임금이 정한다 (labor.ts updateMarketWages). AI 는 자리(증설·철거)만 정한다. 가동률은 건물이 정한다 (production.ts adjustOutput).
-    // 민간 상회는 사람이 빠지는 지역에 웃돈을 얹는다 (adjustPremium)
-    if (!c.state) adjustPremium(w, c);
-    else if (TUNE.aiLatentInput >= 2 && !c.isPlayer) crownPioneerPremium(w, c);
+    // 왕실은 세법과 정책 단계(정부 건물의 국영 임금 포함)를 정한다. 생산 건물 임금은 지역 시장 임금(labor.ts updateMarketWages)이 정하고,
+    // AI 는 웃돈(민간 adjustPremium, 왕실 crownPioneerPremium, 정부 건물 adjustStatePremium)과 자리(증설·철거)만 정한다. 가동률은 건물이 정한다 (production.ts adjustOutput)
+    if (c.state) {
+      chooseTaxLaw(w, c); adjustBudget(w, c);
+      if (TUNE.aiStatePremium) adjustStatePremium(w, c);
+      if (TUNE.aiLatentInput >= 2) crownPioneerPremium(w, c);
+    } else adjustPremium(w, c);
     manageBuildings(w, c, outlook, switchPools);
     if (c.state) planResearch(w, c, outlook);
     withEstimateCache(() => planConstruction(w, c, outlook));
@@ -140,21 +139,21 @@ export function officeStaffable(w: World, c: Company, r: Region, m: MethodDef, b
   return best;
 }
 
-/**
- * 투입재를 대륙 어딘가에서 실제로 구할 수 있는가: 투입재마다 남는 양이 필요의 INPUT_SUPPLY_MIN 이상.
- * 남는 양 = 대륙 공급 − 대륙 수요 (이동평균) + 이 건물 b 가 지금 방식으로 쓰는 양 (레벨 × 가동률, 바꾸면 풀린다. 꺼진 건물은 0)
- */
-function inputsAvailable(w: World, m: MethodDef, levels: number, b?: Building): boolean {
-  for (const [g, per] of Object.entries(m.inputs) as [keyof typeof GOODS, number][]) {
-    if (inputSpare(w, g, b) < per * levels * INPUT_SUPPLY_MIN) return false;
+/** 투입재를 구할 수 있는가: 투입재마다 남는 양(inputSpare)이 필요의 INPUT_SUPPLY_MIN 이상 */
+function inputsAvailable(w: World, m: MethodDef, levels: number, b?: Building, kingdomId?: number): boolean {
+  for (const [g, per] of Object.entries(m.inputs) as [GoodId, number][]) {
+    if (inputSpare(w, g, b, kingdomId) < per * levels * INPUT_SUPPLY_MIN) return false;
   }
   return true;
 }
 
-/** 대륙에 남는 투입재 g: 공급 − 수요 (이동평균) + 건물 b 가 지금 방식으로 쓰는 양 (레벨 × 가동률, 바꾸면 풀린다. 꺼진 건물은 0) */
-export function inputSpare(w: World, g: GoodId, b?: Building): number {
+/**
+ * 대륙(kingdomId 를 주면 그 왕국)에 남는 투입재 g: 공급 − 수요 (이동평균)
+ * + 건물 b 가 지금 방식으로 쓰는 양 (레벨 × 가동률, 바꾸면 풀린다. 꺼진 건물은 0)
+ */
+export function inputSpare(w: World, g: GoodId, b?: Building, kingdomId?: number): number {
   let avail = 0;
-  for (const x of w.regions) avail += x.market[g].supplyEma - x.market[g].demandEma;
+  for (const x of w.regions) if (kingdomId === undefined || x.kingdomId === kingdomId) avail += x.market[g].supplyEma - x.market[g].demandEma;
   if (b?.active) avail += (getMethod(b.typeId, b.methodId).inputs[g] ?? 0) * b.level * b.utilization;
   return avail;
 }
@@ -166,16 +165,6 @@ export const STARVE_FILL = 0.5;
 export const RESTART_MARGIN = 0.05;
 /** 다시 켤 때의 가동률. 그 뒤로는 production.ts adjustOutput 이 움직인다. 근거 없음 */
 export const RESTART_UTILIZATION = 0.3;
-
-/** 행정청용: 그 왕국 시장들에 남는 투입재(공급 − 수요, 이동평균)가 이 방식 levels 레벨의 하루 필요의 절반 이상인가 */
-function kingdomInputs(w: World, kingdomId: number, m: MethodDef, levels: number): boolean {
-  for (const [g, per] of Object.entries(m.inputs) as [keyof typeof GOODS, number][]) {
-    let spare = 0;
-    for (const x of w.regions) if (x.kingdomId === kingdomId) spare += x.market[g].supplyEma - x.market[g].demandEma;
-    if (spare < per * levels * 0.5) return false;
-  }
-  return true;
-}
 
 /** AI 무역소 판단: 금고 중 하루 매입에 쓰인다고 보는 비율 (산 화물은 다음 날 팔려 돈이 돌아오므로 금고 절반쯤은 늘 화물로 묶인다). 근거 없음 */
 const TRADE_TURN = 0.5;
@@ -197,103 +186,107 @@ export function tradeValuation(w: World, c: Company, r: Region, m: MethodDef, le
   return { wageCost, profit: extra * Math.max(0, t.margin) - wageCost };
 }
 
+/** 매주 건물마다 생산 방식을 고르고, 꺼진 생산 건물을 다시 켤지 정한다. 레벨 수는 여기서 바꾸지 않는다 (reviewLevels·reserveLevels) */
 function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, number>) {
   for (const b of w.buildings.filter((x) => x.companyId === c.id && !BUILDING_BY_ID[x.typeId].auto)) {
-    if (managedFreight(w,b)) continue;
-    const usable = availableMethods(c, b.typeId);
-    const cur = getMethod(b.typeId, b.methodId);
-
-    // 무역소: 일손을 구할 수 있는 방식 중 이 레벨 수로 하루 손익(tradeValuation)이 가장 큰 것 (지금보다 5% 넘게 나아야, 3주 쿨다운).
-    // 늘 다 가동한다 (가동률을 줄이면 살 수 있는 돈만 준다). 남길지는 reviewLevels 가 레벨 단위로 정한다
-    if (b.typeId === TRADING_POST) {
-      const r = regionById(w, b.regionId);
-      if (usable.length > 1 && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) {
-        const val = (m: MethodDef) => tradeValuation(w, c, r, m, b.level, b).profit;
-        const vCur = val(cur);
-        let best = cur, bestV = vCur + Math.abs(vCur) * SWITCH_MARGIN;
-        for (const m of usable) {
-          if (m.id === cur.id || laborAvailability(w, r, m, b.level, c.state, pools, b) < MIN_STAFFING()) continue;
-          const v = val(m);
-          if (v > bestV) { best = m; bestV = v; }
-        }
-        if (best !== cur) { switchMethod(w, c, b, best.id); takeFromPool(w, r, best, b.level, c.state, pools, b); }
-      }
-      if (!b.active) applyCommand(w, c.id, { type: 'setActive', buildingId: b.id, active: true });
-      continue;
-    }
-    const wages = wagesAt(c, b.typeId, w, b.regionId);
-    const current = estimateMethod(w, b.regionId, b.typeId, b.methodId, wages, c.state);
-
-    // 건축사무소: 자재를 구할 수 있는 방식 중 하루 포인트가 가장 많은 것 (가동률은 늘 100%)
-    if (cur.construction) {
-      const starved = b.active && !b.idle && b.last.inputFill < STARVE_FILL;
-      const ok = usable.filter((m) => m.construction && (m.id === b.methodId ? !starved : inputsAvailable(w, m, b.level, b)));
-      const best = ok.length ? ok.reduce((x, m) => (m.construction! > x.construction! ? m : x)) : null;
-      if (best && best.id !== b.methodId && (starved || w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN)) switchMethod(w, c, b, best.id);
-      continue;
-    }
-
-    // 학교 (왕실 건물, 가동률은 늘 100%): 일손을 구할 수 있는 방식 중 이 레벨 수로 손익(공익 − 인건비)이 가장 큰 것.
-    // 방식마다 자리 수가 달라 1인당 인건비로 고르면 자리가 크게 줄 수 있다 (공립 학교 10만 → 가정교사 2만)
-    if (cur.seats) {
-      const r = regionById(w, b.regionId);
-      const others = schoolSeats(w, r.id) - b.level * cur.seats;
-      const net = (m: MethodDef) => schoolValuation(w, c, r, m, b.level, others).profit;
-      const ok = usable.filter((m) => m.seats && (m.id === cur.id || laborAvailability(w, r, m, b.level, c.state) >= MIN_STAFFING()));
-      const best = ok.reduce((x, m) => (net(m) > net(x) ? m : x), cur);
-      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) switchMethod(w, c, b, best.id);
-      continue;
-    }
-
-    // 행정청: 한도 × 원료 충족률이 가장 큰 방식. 원료가 있는 방식은 이 건물의 충족률 이동평균(fillEma)으로 본다.
-    // 원료가 없는 방식으로 도는 동안은 fillEma 를 매주 TUNE.adminFillRetry 만큼 1로 되돌려, 원료가 다시 돌면 언젠가 다시 시도한다
-    if (cur.taxCapacity) {
-      if (!Object.keys(cur.inputs).length && b.fillEma !== undefined) b.fillEma = b.fillEma + (1 - b.fillEma) * TUNE.adminFillRetry;
-      const ema = b.fillEma ?? 1;
-      const value = (m: MethodDef) => m.taxCapacity! * (Object.keys(m.inputs).length ? ema : 1);
-      let best = cur;
-      for (const m of usable) if (m.taxCapacity && m.id !== cur.id && kingdomInputs(w, regionById(w, b.regionId).kingdomId, m, b.level) && value(m) > value(best) * (1 + ADMIN_SWITCH_GAIN)) best = m;
-      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) switchMethod(w, c, b, best.id);
-      continue;
-    }
-
-    // 생산 방식: 레벨당 하루 손익이 SWITCH_GAIN + SWITCH_FLOOR 넘게 나은 방식 (값이 다른 상품을 섞어 내는 방식이 있어 산출 단위로 나누지 않는다) (3주 쿨다운, 투입재를 못 구해 멈췄으면 쿨다운 없이).
-    // 일손 기대(지금 재직자 포함)가 기준 미만이거나 공급이 필요의 50% 미만인 방식은 고르지 않는다.
-    // 지금 방식이 반도 채워지지 않고 일손도 구할 수 없으면(understaffed), 손익이 낮아도 일손을 구할 수 있는 방식으로 바꾼다
-    // TUNE.aiLatentInput: 막 바꾼 생산 건물은 RAMP_WEEKS 동안 굶은 것으로 보지 않는다 (쿨다운 없는 바꾸기를 쓰지 않고 starvedWeeks 도 세지 않는다. 새 원료는 무역으로 오는 데 시간이 든다)
-    const settling = !!TUNE.aiLatentInput && w.tick - b.lastSwitchTick < RAMP_WEEKS * TICKS_PER_WEEK;
-    const starved = Object.keys(cur.inputs).length > 0 && Object.keys(cur.outputs).length > 0 && b.active && b.last.inputFill < STARVE_FILL && b.last.staffing > 0 && !settling;
-    const region = regionById(w, b.regionId);
-    const staffable = (m: MethodDef) => laborAvailability(w, region, m, b.level, c.state, undefined, b) >= MIN_STAFFING();
-    const understaffed = b.active && b.last.staffing < MIN_STAFFING() && !staffable(cur);
-    if (usable.length > 1 && (starved || w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN)) {
-      let best = { m: cur, v: starved || understaffed ? -Infinity : current.profit };
-      for (const m of usable) {
-        if (m.id === cur.id || !inputsAvailable(w, m, b.level, b) || !staffable(m)) continue;
-        const v = estimateMethod(w, b.regionId, b.typeId, m.id, wages, c.state).profit;
-        if (v > best.v * (1 + SWITCH_GAIN) + SWITCH_FLOOR) best = { m, v };
-      }
-      if (best.m !== cur && !switchMethod(w, c, b, best.m.id) && aiTrace.on) {
-        aiTrace.on(w, c, 'switchIn', b.typeId, best.m.id, b.level, o); aiTrace.on(w, c, 'switchOut', b.typeId, cur.id, -b.level, o);
-      }
-    }
-    // 굶은 주 수 (TUNE.starveWeeks): 지금 방식으로 투입 충족 < STARVE_FILL 인 주를 센다 (방식을 바꾸면 처음부터)
-    if (TUNE.starveWeeks > 0) {
-      const n = starved && b.methodId === cur.id ? (b.starvedWeeks ?? 0) + 1 : 0;
-      if (n > 0) b.starvedWeeks = n; else clearWeeks(b, 'starvedWeeks');
-    }
-    // 왕실 정부 건물(행정청)은 늘 다 가동한다. 남길지는 reviewLevels 가 레벨 단위로 정한다
-    if (c.state && isGovernment(b.typeId)) continue;
-
-    if (!b.active) {
-      b.pausedWeeks += 1;
-      if (current.margin > RESTART_MARGIN && inputsAvailable(w, cur, b.level, b)) {
-        applyCommand(w, c.id, { type: 'setActive', buildingId: b.id, active: true });
-        b.utilization = RESTART_UTILIZATION;
-        b.lossWeeks = 0; b.profitEma = 0;
-      }
-      continue;
-    }
+    if (managedFreight(w, b)) continue;
+    const usable = availableMethods(c, b.typeId), cur = getMethod(b.typeId, b.methodId);
+    if (b.typeId === TRADING_POST) manageTrade(w, c, b, cur, usable, pools);
+    else if (cur.construction) manageOffice(w, c, b, cur, usable);
+    else if (cur.seats) manageSchool(w, c, b, cur, usable);
+    else if (cur.taxCapacity) manageAdmin(w, c, b, cur, usable);
+    else manageProducer(w, c, b, cur, usable, o);
   }
 }
 
+/** 방식을 바꾼 지 SWITCH_COOLDOWN 이 지났는가 */
+const cooled = (w: World, b: Building) => w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN;
+
+/** 무역소: 일손을 구할 수 있는 방식 중 이 레벨 수로 하루 손익(tradeValuation)이 가장 큰 것 (지금보다 5% 넘게 나아야). 늘 다 가동한다 (가동률을 줄이면 살 수 있는 돈만 준다) */
+function manageTrade(w: World, c: Company, b: Building, cur: MethodDef, usable: MethodDef[], pools: Map<string, number>) {
+  const r = regionById(w, b.regionId);
+  if (usable.length > 1 && cooled(w, b)) {
+    const val = (m: MethodDef) => tradeValuation(w, c, r, m, b.level, b).profit;
+    const vCur = val(cur);
+    let best = cur, bestV = vCur + Math.abs(vCur) * SWITCH_MARGIN;
+    for (const m of usable) {
+      if (m.id === cur.id || laborAvailability(w, r, m, b.level, c.state, pools, b) < MIN_STAFFING()) continue;
+      const v = val(m);
+      if (v > bestV) { best = m; bestV = v; }
+    }
+    if (best !== cur) { switchMethod(w, c, b, best.id); takeFromPool(w, r, best, b.level, c.state, pools, b); }
+  }
+  if (!b.active) applyCommand(w, c.id, { type: 'setActive', buildingId: b.id, active: true });
+}
+
+/** 건축사무소: 자재를 구할 수 있는 방식 중 하루 포인트가 가장 많은 것. 지금 방식이 굶으면 쿨다운 없이 바꾼다 (가동률은 늘 100%) */
+function manageOffice(w: World, c: Company, b: Building, cur: MethodDef, usable: MethodDef[]) {
+  const starved = b.active && !b.idle && b.last.inputFill < STARVE_FILL;
+  const ok = usable.filter((m) => m.construction && (m.id === cur.id ? !starved : inputsAvailable(w, m, b.level, b)));
+  const best = ok.length ? ok.reduce((x, m) => (m.construction! > x.construction! ? m : x)) : null;
+  if (best && best.id !== cur.id && (starved || cooled(w, b))) switchMethod(w, c, b, best.id);
+}
+
+/**
+ * 학교 (왕실 건물, 가동률은 늘 100%): 일손을 구할 수 있는 방식 중 이 레벨 수로 손익(공익 − 인건비)이 가장 큰 것.
+ * 방식마다 자리 수가 달라 1인당 인건비로 고르면 자리가 크게 줄 수 있다 (공립 학교 → 가정교사)
+ */
+function manageSchool(w: World, c: Company, b: Building, cur: MethodDef, usable: MethodDef[]) {
+  const r = regionById(w, b.regionId);
+  const others = schoolSeats(w, r.id) - b.level * cur.seats!;
+  const net = (m: MethodDef) => schoolValuation(w, c, r, m, b.level, others).profit;
+  const ok = usable.filter((m) => m.seats && (m.id === cur.id || laborAvailability(w, r, m, b.level, c.state) >= MIN_STAFFING()));
+  const best = ok.reduce((x, m) => (net(m) > net(x) ? m : x), cur);
+  if (best.id !== cur.id && cooled(w, b)) switchMethod(w, c, b, best.id);
+}
+
+/**
+ * 행정청: 왕국 안에서 원료를 구할 수 있는 방식 중 한도 × 원료 충족률이 가장 큰 것. 원료가 있는 방식은 이 건물의 충족률 이동평균(fillEma)으로 본다.
+ * 원료가 없는 방식으로 도는 동안은 fillEma 를 매주 TUNE.adminFillRetry 만큼 1로 되돌려, 원료가 다시 돌면 언젠가 다시 시도한다
+ */
+function manageAdmin(w: World, c: Company, b: Building, cur: MethodDef, usable: MethodDef[]) {
+  const fed = (m: MethodDef) => Object.keys(m.inputs).length > 0;
+  if (!fed(cur) && b.fillEma !== undefined) b.fillEma = b.fillEma + (1 - b.fillEma) * TUNE.adminFillRetry;
+  const ema = b.fillEma ?? 1, kingdomId = regionById(w, b.regionId).kingdomId;
+  const value = (m: MethodDef) => m.taxCapacity! * (fed(m) ? ema : 1);
+  let best = cur;
+  for (const m of usable) if (m.taxCapacity && m.id !== cur.id && inputsAvailable(w, m, b.level, undefined, kingdomId) && value(m) > value(best) * (1 + ADMIN_SWITCH_GAIN)) best = m;
+  if (best.id !== cur.id && cooled(w, b)) switchMethod(w, c, b, best.id);
+}
+
+/**
+ * 생산 건물: 레벨당 하루 손익이 SWITCH_GAIN + SWITCH_FLOOR 넘게 나은 방식 (값이 다른 상품을 섞어 내는 방식이 있어 산출 단위로 나누지 않는다). 투입재를 못 구해 굶으면 쿨다운 없이.
+ * 일손 기대(지금 재직자 포함)가 기준 미만이거나 투입재를 구할 수 없는 방식은 고르지 않는다.
+ * 지금 방식이 반도 채워지지 않고 일손도 구할 수 없으면(understaffed), 손익이 낮아도 일손을 구할 수 있는 방식으로 바꾼다
+ */
+function manageProducer(w: World, c: Company, b: Building, cur: MethodDef, usable: MethodDef[], o: Outlook) {
+  const wages = wagesAt(c, b.typeId, w, b.regionId), region = regionById(w, b.regionId);
+  const current = estimateMethod(w, b.regionId, b.typeId, cur.id, wages, c.state);
+  // TUNE.aiLatentInput: 막 바꾼 건물은 RAMP_WEEKS 동안 굶은 것으로 보지 않는다 (새 원료는 무역으로 오는 데 시간이 든다)
+  const settling = !!TUNE.aiLatentInput && w.tick - b.lastSwitchTick < RAMP_WEEKS * TICKS_PER_WEEK;
+  const starved = Object.keys(cur.inputs).length > 0 && Object.keys(cur.outputs).length > 0 && b.active && b.last.inputFill < STARVE_FILL && b.last.staffing > 0 && !settling;
+  const staffable = (m: MethodDef) => laborAvailability(w, region, m, b.level, c.state, undefined, b) >= MIN_STAFFING();
+  const understaffed = b.active && b.last.staffing < MIN_STAFFING() && !staffable(cur);
+  if (usable.length > 1 && (starved || cooled(w, b))) {
+    let best = { m: cur, v: starved || understaffed ? -Infinity : current.profit };
+    for (const m of usable) {
+      if (m.id === cur.id || !inputsAvailable(w, m, b.level, b) || !staffable(m)) continue;
+      const v = estimateMethod(w, b.regionId, b.typeId, m.id, wages, c.state).profit;
+      if (v > best.v * (1 + SWITCH_GAIN) + SWITCH_FLOOR) best = { m, v };
+    }
+    if (best.m !== cur && !switchMethod(w, c, b, best.m.id) && aiTrace.on) {
+      aiTrace.on(w, c, 'switchIn', b.typeId, best.m.id, b.level, o); aiTrace.on(w, c, 'switchOut', b.typeId, cur.id, -b.level, o);
+    }
+  }
+  // 굶은 주 수 (TUNE.starveWeeks): 지금 방식으로 투입 충족 < STARVE_FILL 인 주를 센다 (방식을 바꾸면 처음부터)
+  if (TUNE.starveWeeks > 0) {
+    if (starved && b.methodId === cur.id) b.starvedWeeks = (b.starvedWeeks ?? 0) + 1; else clearWeeks(b, 'starvedWeeks');
+  }
+  if (b.active) return;
+  b.pausedWeeks += 1;
+  if (current.margin > RESTART_MARGIN && inputsAvailable(w, cur, b.level, b)) {
+    applyCommand(w, c.id, { type: 'setActive', buildingId: b.id, active: true });
+    b.utilization = RESTART_UTILIZATION;
+    b.lossWeeks = 0; b.profitEma = 0;
+  }
+}
