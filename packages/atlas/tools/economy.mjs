@@ -24,8 +24,8 @@ window.atlasForecast=(region,type,levels)=>{
   queueMicrotask(updateForecast)
 }
 let industryRegion=0,facility=0
-function updateIndustry(){
-  if(industryRegion && latest)send('industry',JSON.stringify(industry(latest,industryRegion,facility,state.buildings)))
+function updateIndustry(previous){
+  if(industryRegion && latest)send('industry',JSON.stringify(industry(latest,industryRegion,facility,state.buildings,previous)))
 }
 window.atlasIndustry=(id,buildingId)=>{
   industryRegion=id
@@ -326,6 +326,7 @@ function receive({data:m}){
     for(const r of m.world.regions)r.name=places[r.id-1].name
     const summary=snapshot(m.world)
     if(monthly&&state&&Math.floor(summary.tick/30)>Math.floor(state.tick/30))requestSave('monthly')
+    const previous=latest
     latest=m.world
     householdAverages=m.householdAverages
     activity=m.constructionActivity
@@ -335,7 +336,7 @@ function receive({data:m}){
     updateUnread()
     updateMarket()
     updatePopulation()
-    updateIndustry()
+    updateIndustry(previous)
     updateForecast()
     updatePage()
     clock(m.hour)

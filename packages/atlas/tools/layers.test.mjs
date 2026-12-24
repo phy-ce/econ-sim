@@ -6,6 +6,31 @@ import {clearAuction,bidFactor} from '../../sim/src/allocation.ts'
 import {nationalTrade} from './transit.mjs'
 import {catalogue,industry} from './management.mjs'
 
+test('industry follows a full upgrade into the matching royal tier during expansion',()=>{
+  const w=createWorld(52,{expanded:true})
+  w.config.atlasTiers=true
+  const me=playerCompany(w), regionId=w.regions.find(r=>r.kingdomId===me.kingdomId).id
+  me.research.known.push('iron_tools')
+  const build=()=>assert.equal(applyCommand(w,me.id,{type:'build',typeId:'farm',regionId}),null)
+  const finish=j=>{j.points=j.required;advanceConstruction(w)}
+  build()
+  finish(w.constructions.at(-1))
+  const b=w.buildings.find(x=>x.companyId===me.id&&x.regionId===regionId&&x.typeId==='farm')
+  build()
+  const view=()=>industry(w,regionId,b.id)
+  assert.equal(view().actions.upgradeMax,b.level)
+  assert.equal(applyCommand(w,me.id,{type:'upgradeBuilding',buildingId:b.id,levels:b.level}),null)
+  assert.equal(view().actions.queued,1)
+  assert.equal(view().actions.freeLevels,0)
+  const previous=structuredClone(w)
+  finish(w.constructions.find(j=>j.upgrade&&j.targetBuildingId===b.id))
+  const next=industry(w,regionId,b.id,undefined,previous)
+  assert.equal(next.method,'farm_tools')
+  assert.equal(next.tier,2)
+  assert.ok(next.editable)
+  assert.notEqual(next.id,b.id)
+})
+
 test('national trade aggregates external flows at capitals and keeps ocean separate',()=>{
   const regions=[1,1,2].map((realm,i)=>({realm,id:i+1,market:{grain:{price:i+1,demand:5,supply:3}}}))
   const flows=[[1,2,20],[2,3,7],[1,3,4],[3,1,1],[0,2,3]].map(([from,to,quantity])=>({from,to,quantity,goods:{grain:quantity}}))

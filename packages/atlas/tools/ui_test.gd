@@ -182,7 +182,7 @@ func run():
 	root.add_child(english_flow)
 	english_flow.update(70,12,5)
 	check(english_flow.sales.text == "Daily sales ƒ70" and english_flow.chart.get_meta("hint")[1].contains("Net ƒ53"),"format flow hints after translation")
-	check(hud.tr("공사 중 철거 불가") == "Construction in progress" and hud.tr("%s행  %s") % ["West","25"] == "To West  25","English construction and cargo labels")
+	check(hud.tr("승급 예약 완료") == "All levels queued for upgrade" and hud.tr("%s행  %s") % ["West","25"] == "To West  25","English construction and cargo labels")
 	english_flow.free()
 	for key in ["검색 결과 0건","저택·금융가 0곳","건물 0개","소식 0건","공사 0건","30일 간격  ·  기록 0건"]:
 		check(hud.tr(key) != key,"English empty label "+key)
@@ -562,11 +562,13 @@ func run():
 	facility.methods[1].requires = null
 	panel.industry.update_view(facility,cities)
 	check(panel.industry.upgrades.get_child_count() == 0,"method unlocked")
-	panel.industry.update_actions()
+	facility.actions = {"upgradeMax":1,"freeLevels":1,"queued":2,"shrinking":0}
+	panel.industry.update_view(facility,cities)
+	check(not panel.industry.change.disabled and panel.industry.count.max_value==1,"upgrade during expansion")
 	panel.industry.change.pressed.emit()
 	var upgrade = JSON.parse_string(sent.pop_back()[1])
 	check(upgrade.type=="upgradeBuilding" and upgrade.buildingId==7 and upgrade.levels==1,"upgrade one level")
-	facility.actions = {"typeId":"farm","regionId":1,"methodId":"sample","level":1,"queued":0,"shrinking":0,"days":28,"limit":{"max":2,"reason":""},
+	facility.actions = {"typeId":"farm","regionId":1,"methodId":"sample","level":1,"queued":2,"freeLevels":1,"upgradeMax":1,"shrinking":0,"days":28,"limit":{"max":2,"reason":""},
 		"salvage":[{"id":"timber","name":"목재","quantity":200}],"sale":null,"escrow":0,"cost":975}
 	panel.industry.update_view(facility,cities)
 	panel.industry.show_page(3)
@@ -596,6 +598,21 @@ func run():
 	facility_controls.remove.pressed.emit()
 	facility_controls.remove.pressed.emit()
 	check(JSON.parse_string(sent.pop_back()[1]).type == "demolish","confirmed demolition")
+	facility.actions.level = 4
+	facility.actions.freeLevels = 2
+	facility.actions.upgradeMax = 2
+	facility.list.append({"id":8,"name":"행정청","tier":2,"level":2,"owner":"왕실"})
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.members.visible and panel.industry.members.get_item_text(0).begins_with("T1") and panel.industry.members.get_item_text(1).begins_with("T2"),"distinct tier choices")
+	check(facility_controls.removal_count.max_value==2 and panel.industry.count.max_value==2,"only free levels")
+	facility_controls.removal_count.value = 2
+	facility_controls.remove.pressed.emit()
+	facility_controls.remove.pressed.emit()
+	check(JSON.parse_string(sent.pop_back()[1]).levels == 2,"remove during construction")
+	facility.actions.freeLevels = 0
+	facility.actions.upgradeMax = 0
+	panel.industry.update_view(facility,cities)
+	check(panel.industry.change.disabled and panel.industry.change.text=="승급 예약 완료" and facility_controls.remove.disabled,"fully booked")
 	facility.actions.shrinking = 1
 	facility.actions.limit = {"max":0,"reason":"철거 대기 중"}
 	panel.industry.update_view(facility,cities)

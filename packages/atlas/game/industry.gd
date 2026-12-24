@@ -148,8 +148,8 @@ func update_actions():
 	actions.set_locked(locked or current.is_empty())
 	members.disabled = locked
 	buildings.disabled = locked
-	count.editable = not locked
-	change.disabled = locked or current.is_empty() or not change.visible or (current.get("actions")!=null and current.actions.queued>0)
+	change.disabled = locked or not change.visible or not current.get("actions") or current.actions.upgradeMax <= 0
+	count.editable = not change.disabled
 	toggle.disabled = locked or current.is_empty() or not current.canToggle
 	for link in upgrades.get_children(): link.disabled = locked or current.is_empty()
 	for link in ownership_links.get_children(): link.disabled = locked or current.is_empty()
@@ -210,7 +210,7 @@ func update_view(data: Dictionary, cities: Array):
 			buildings.select(buildings.item_count-1)
 			Art.hint(buildings,label,level)
 			for item in group:
-				members.add_item("%s · T%d · %s · %s #%d" % [tr(item.name),item.get("tier",1),tr(item.owner),tr("%d레벨") % item.level,item.id])
+				members.add_item("T%d · %s · %s · %s #%d" % [item.get("tier",1),tr(item.name),tr(item.owner),tr("%d레벨") % item.level,item.id])
 				members.set_item_metadata(members.item_count-1,item.id)
 				if item.id==data.id:
 					members.select(members.item_count-1)
@@ -263,7 +263,8 @@ func update_view(data: Dictionary, cities: Array):
 	upgrades.visible = data.editable and target.get("requires")!=null
 	next_tier.visible = data.editable and not target.is_empty()
 	change.visible = next_tier.visible and not upgrades.visible
-	count.visible = change.visible
+	var maximum := int(data.actions.upgradeMax) if data.get("actions") else 0
+	count.visible = change.visible and maximum > 0
 	if next_tier.visible:
 		var people := 0
 		for n in target.get("workers",{}).values(): people += int(n)
@@ -271,7 +272,15 @@ func update_view(data: Dictionary, cities: Array):
 		for output in target.get("products",[]): next_tier.text += "  ·  %s %s" % [tr(output.name),UI.number(output.quantity)]
 		change.text = tr("승급 공사")+"  ·  50%"
 		Art.hint(change,tr("승급 공사"),"선택한 수량만 다음 티어로 교체합니다. 같은 수량을 건설할 때 필요한 건설점의 절반을 사용합니다. Ctrl 또는 Shift를 누르면 대기열 맨 앞에 넣습니다.")
-		count.max_value = mini(100,int(data.actions.level)) if data.get("actions") else 1
+		count.min_value = mini(1,maximum)
+		count.max_value = maximum
+		if change.visible and maximum == 0 and data.get("actions"):
+			var a: Dictionary = data.actions
+			if a.shrinking or (not a.freeLevels and a.get("demolishing",0)): change.text = tr("철거 대기 중")
+			elif not a.freeLevels: change.text = tr("승급 예약 완료")
+			elif a.get("full",false): change.text = tr("동시 공사 한도 도달")
+			else: change.text = tr("건축사무소 필요")
+			Art.hint(change,tr("승급 공사"),change.text)
 	toggle.visible = data.canToggle
 	toggle.text = tr("가동 중지") if data.active else tr("가동 재개")
 	update_ownership(data,cities)
