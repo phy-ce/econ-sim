@@ -8,9 +8,10 @@ test('facilities consuming a good match active recipes, market scope and the ind
   const w=createWorld(42)
   step(w)
   const own=playerCompany(w).kingdomId
-  const region=4
   const users=w.buildings.filter(b=>getMethod(b.typeId,b.methodId).inputs.tools)
-  const paused=users.find(b=>b.regionId===region)
+  // First-step farms and lumber camps use no tools, so not every region has a user.
+  const paused=users.find(b=>w.regions.find(r=>r.id===b.regionId).kingdomId===own)
+  const region=paused.regionId
   paused.active=false
   for(const scope of ['local','kingdom','world']){
     const {consumers}=marketView(w,[],region,'tools',scope)

@@ -350,9 +350,9 @@ async function runChecks(){
     await capture('pc-freight')
     await press({x:122,y:218})
     await capture('pc-market-tabs')
-    await press({x:208,y:441})
+    await press({x:201,y:376})
     await capture('pc-transactions')
-    await press({x:52,y:218})
+    await press({x:50,y:192})
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:476,y:770})
     await sleep(800)
     await capture('pc-money')
@@ -375,16 +375,16 @@ async function runChecks(){
       await click('#language')
       await wait('Korean population',()=>evaluate("document.documentElement.lang==='ko'"))
     }
-    await press({x:54,y:218})
+    await press({x:50,y:192})
   }
   if(process.argv.includes('--quotes') || process.argv.includes('--quote-history') || process.argv.includes('--quote-scroll')){
     await press({x:122,y:218})
     await sleep(450)
-    await press({x:260,y:417})
+    await press({x:253,y:355})
     await sleep(450)
-    await press({x:244,y:455})
+    await press({x:229,y:384})
     await sleep(400)
-    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:152,y:494})
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:145,y:451})
     await sleep(850)
     await capture('pc-quotes',{x:0,y:200,width:420,height:590,scale:1})
     if(process.argv.includes('--quote-scroll')){
@@ -403,7 +403,7 @@ async function runChecks(){
       await sleep(450)
     }
     if(process.argv.includes('--quote-history')){
-      await press({x:152,y:494})
+      await press({x:145,y:451})
       await sleep(600)
       await navigate('back')
       await wait('quote navigation',()=>evaluate("current===model.cities[3].id && !$('#regions [value=forward]').disabled"))
@@ -412,7 +412,7 @@ async function runChecks(){
       await navigate('forward')
       await sleep(450)
     }
-    await press({x:54,y:218})
+    await press({x:50,y:192})
   }
   if(process.argv.includes('--facilities')){
     await press({x:122,y:218})
@@ -441,17 +441,17 @@ async function runChecks(){
       await click('#language')
       await wait('Korean facilities',()=>evaluate("document.documentElement.lang==='ko'"))
     }
-    await press({x:54,y:218})
+    await press({x:50,y:192})
   }
   if(process.argv.includes('--sources')){
     await press({x:122,y:218})
     await sleep(450)
-    await press({x:145,y:417})
+    await press({x:145,y:355})
     await sleep(600)
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:209,y:506})
     await sleep(800)
     await capture('pc-sources',{x:0,y:200,width:420,height:600,scale:1})
-    await press({x:54,y:218})
+    await press({x:50,y:192})
   }
   if(process.argv.includes('--capacity')){
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:71,y:493})
@@ -467,7 +467,7 @@ async function runChecks(){
       await sleep(650)
       await capture('pc-'+name,{x:0,y:200,width:420,height:500,scale:1})
     }
-    await press({x:53,y:217})
+    await press({x:50,y:192})
   }
   if(process.argv.includes('--tech-language')){
     await keyPress('r',82,'KeyR')
@@ -572,7 +572,7 @@ async function runChecks(){
       await click('#language')
       await wait('Korean news',()=>evaluate("document.documentElement.lang==='ko'"))
     }
-    await press({x:1223,y:311})
+    await press({x:1253,y:236})
     await wait('mark read',async()=>/미확인 0건/.test(await count()),4000)
     await capture('pc-read')
     await click('[data-page="research"]')
@@ -594,8 +594,8 @@ async function runChecks(){
     await speed(0)
     await keyPress('r',82,'KeyR')
     await capture('pc-research')
-    await dragPanel(1080,167,-225,-54)
-    await dragPanel(155,131,185,24)
+    await dragPanel(1115,115,-225,54)
+    await dragPanel(149,115,185,24)
     await capture('pc-moved')
     const positions=()=>evaluate("['region','management'].map(k=>window.atlasReadPosition(k))")
     for(const stored of await positions()){
@@ -604,11 +604,13 @@ async function runChecks(){
       assert.ok(coords.every(x=>Number.isFinite(x)&&x>=0&&x<=1))
     }
     await keyPress('Home',36)
-    await press({x:850,y:113})
+    await press({x:644,y:130})
     await keyPress('Home',36)
     await capture('pc-reset')
     assert.deepEqual(await positions(),['',''])
-    await press({x:1000,y:325})
+    await press({x:1253,y:201})
+    await sleep(500)
+    await press({x:1115,y:251})
     await keyPress('5',53,'Digit5')
     await keyPress('b',66,'KeyB')
     await speed(0)

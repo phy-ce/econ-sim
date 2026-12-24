@@ -10,6 +10,8 @@ describe('production diagram', () => {
     setLang('en');
     const world = createWorld(42),
       b = world.buildings.find((b) => b.typeId === 'farm')!;
+    // The first farming step uses no tools.
+    b.methodId = 'farm_tools';
     b.active = true;
     b.idle = false;
     b.last.output.grain = 123.456;

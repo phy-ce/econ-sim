@@ -302,10 +302,16 @@ test('building flows and household members are scoped to one workplace',()=>{
   const farm=w.buildings.find(b=>b.typeId==='farm' && b.last.output.grain>0)
   const flows=production(w,farm)
   assert.equal(flows.outputs.find(g=>g.id==='grain').amount,farm.last.output.grain)
-  assert.ok(flows.inputs.length>0)
-  assert.equal(flows.inputs[0].amount,flows.inputs[0].capacity*farm.last.inputFill)
-  const stopped=production(w,{...farm,active:false})
-  assert.ok([...stopped.inputs,...stopped.outputs].every(item=>item.amount===0))
+  // First-step farming works bare-handed, so check materials at a workplace that buys them.
+  assert.equal(flows.inputs.length,0)
+  const shop=w.buildings.find(b=>b.typeId!=='farm' && b.last.inputFill>0 && production(w,b).inputs.length>0 && production(w,b).outputs.some(g=>g.amount>0))
+  const used=production(w,shop)
+  assert.equal(used.inputs[0].amount,used.inputs[0].capacity*shop.last.inputFill)
+  assert.ok(used.inputs[0].amount>0)
+  for(const place of [farm,shop]){
+    const stopped=production(w,{...place,active:false})
+    assert.ok([...stopped.inputs,...stopped.outputs].every(item=>item.amount===0))
+  }
   const row={prof:'farmer',work:12,quals:{},food:1,lastSpend:2,lastIncome:8}
   const groups=workplace({pops:[{...row,size:1,sol:4},{...row,size:3,sol:8},{...row,work:13,size:99,sol:11}]},12)
   assert.equal(groups[0].size,4)
