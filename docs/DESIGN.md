@@ -97,7 +97,7 @@
 | capitalist | 자본가 | 4 | 자리가 없고 시작 인구 0 (4단계에서 없앰) |
 | aristocrat | 상급 귀족 | 4 | 저택에 앉는다. 저택 지분 배당 |
 
-- 소유 건물(저택·금융가)은 지역마다 자동으로 생긴다. 레벨은 가진 건물 레벨 × `OWNER_SEATS_PER_LEVEL` ÷ `OWNERSHIP_SEATS`와 앉을 사람 수로 정한다 (`production.ts updateOwnership`). 금융가는 가진 레벨 1당 전문가 `financeStaff`명이다.
+- 소유 건물(저택·금융가)은 지역마다 자동으로 생긴다. 저택 레벨은 상급 귀족 자리 ÷ `OWNERSHIP_SEATS`, 금융가 레벨은 가진 레벨 × 전문가 `financeStaff`명 ÷ `OWNERSHIP_SEATS`이고 올림한다 (`production.ts updateOwnership`).
 - 저택 자리에는 임금이 없다. **저택 수입은 앉은 사람이 아니라 지분 주인에게 간다** (`manorShares` 1, 기본, 9.3). 국영 건물은 모든 자리가 임금이다 (`ownership.ts paysDividend`).
 - 상급 귀족 자리 (`production.ts nobleSeatsOf`, `pops.ts matchNobles`): 저택마다 목표 자리 = 저택이 가진 주간 경제 규모(가진 레벨의 산출 가치 + 그 지역 소작지 수확 가치, 기본가) ÷ `nobleEconPer`. 자리는 하루 `nobleAdjust`씩 목표로 간다. 자리 없는 귀족은 같은 속도로 하급 귀족이 되고, 빈 자리는 하급 귀족이 채운다.
 - 하급 귀족은 저택에 앉지 않고 노동자·농부·소작 자리에 가지 못한다 (`labor.ts isOwnerClass`, 사용자 결정 7-44). 정부·학교·무역회사 자리가 없으면 실업으로 지분 배당에 산다.
@@ -693,7 +693,7 @@
 | `IG_*`, `VOTE_*`, `LAW_OPPOSE_MULT`, `LAW_CROWN_PER_STEP` (interestGroups) | 코드 | 이익집단 (9.6, 결과에 효과 없음) | 값마다의 출처는 VIC3_REFERENCE "이 게임의 이익집단 값". `IG_SOL_PER`와 기술자·전문가·하급 귀족 끌림, 투자법 입장은 근거 없음 (7-45) |
 | `WORKFORCE_RATIO` (data) | 0.25 | 노동 인구 비율 | 근거 없음 |
 | `SUBSISTENCE.output` (data) | 코드 | 소작농 1명당 하루 곡물·의복·목재·술 | **재검증 필요 (기준 임금)** 4장. 곡물 7-24 (보고서 2026-10-23-tenantcut), 의복·술 2026-10-25 (보고서 2026-10-25-tenant20), 가구·공구 0은 7-25: 공장이 팔 곳을 남긴다 |
-| `OWNER_SEATS_PER_LEVEL`, `SUBSISTENCE.workersPerCell` (data) | 5, 500 | 소유 레벨 1당 자리, 소작지 1칸 인원 | 1레벨이 일꾼 500명이 되어 절반으로 (2026-10-22). 비교 안 함 |
+| `SUBSISTENCE.workersPerCell` (data) | 500 | 소작지 1칸 인원 | 1레벨이 일꾼 500명이 되어 절반으로 (2026-10-22). 비교 안 함 |
 | `SKILL_DEFS.baseWage` (data) | `ruleBaseWage` | 숫자 규칙의 기준 임금 (7.1) | 사용자 7-31. 직종 비율 `BASE_WAGE_RATIO`는 옛 임금표에서 왔고 근거 없음 |
 | `STEP_PROFIT_MULT` (data) | 2 | 방식 한 단계마다 레벨당 이익 배율 | 사용자 결정 (2026-10-22) |
 | 공사 포인트 계수 `BUILD_POINT_FACTOR` (data) | 0.15 | 1레벨 공사 포인트 = 기본 방식 하루 이익 × 계수 | **재검증 필요 (기준 임금)** 0.1·0.15·0.2 비교 (20년 × 시드 1~4): 시드 1·2에서 가장 높았고 1~4 평균은 0.2가 높았다 ⚠ |

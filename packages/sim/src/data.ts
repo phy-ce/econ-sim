@@ -172,8 +172,6 @@ const jobs = (unskilled: number, skilled = 0, expert = 0) => ({ unskilled, skill
 const farmJobs = (farmer: number, skilled = 0, expert = 0) => ({ farmer, skilled, expert });
 /** 소유 건물(저택·금융가) 1레벨의 소유주 자리 */
 export const OWNERSHIP_SEATS = 100;
-/** 소유한 건물 1레벨마다 소유 건물에 생기는 소유주 자리 (비교 안 함) */
-export const OWNER_SEATS_PER_LEVEL = 5;
 /** 방식 사다리: 한 단계 오를 때마다 레벨당 이익 배율 (2026-10-22 사용자 결정) */
 export const STEP_PROFIT_MULT = 2;
 /** 공사 포인트 = 기본 방식 하루 이익(기본가·기본 임금) × 이 계수, 50 단위 (DESIGN 11, 재검증 필요) */

@@ -11,7 +11,7 @@
 import {
   BUILDING_BY_ID, BUILDING_TYPES, CLASS_DEFS, CONSUMPTION_PER_CAPITA, DEPENDENT_CONSUMPTION, GOODS, GOOD_IDS,
   HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, MAX_POINTS_PER_LEVEL_DAY, NEEDS, OWNERSHIP_SEATS,
-OWNER_SEATS_PER_LEVEL, REGIONS, ATLAS_REGIONS, EXPANDED_REGIONS, STEP_PROFIT_MULT, BUILD_POINT_FACTOR, INDUSTRIES, INDUSTRY_SKILL_TOL, INDUSTRY_UPPER_INPUT_TOL, industryOf, SKILL_DEFS, SUBSISTENCE, tenantIncomeAtBase, tenantYield, TAX_PEOPLE_PER_LEVEL, TECHS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR,
+REGIONS, ATLAS_REGIONS, EXPANDED_REGIONS, STEP_PROFIT_MULT, BUILD_POINT_FACTOR, INDUSTRIES, INDUSTRY_SKILL_TOL, INDUSTRY_UPPER_INPUT_TOL, industryOf, SKILL_DEFS, SUBSISTENCE, tenantIncomeAtBase, tenantYield, TAX_PEOPLE_PER_LEVEL, TECHS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR,
   GATED_GOODS, NEED_LUXURY_FROM, NEED_STANDARD_FROM, PLOT_JITTER, TIER_JITTER, TUNE, WORKFORCE_RATIO, getMethod, goodTechs, needsAt, rawMax, regionPerk, scaleBonus,
   buildPointsOf, TRADING_POST, TRADE_STEP_MULT, TRADE_ESCROW_SHARE, tradeReserveOf,
 } from './data';
@@ -1116,8 +1116,8 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   // ================================================================ 소유·금융
   {
     id: 'owner-buildings', category: 'ownership', title: t('저택과 금융가', 'Manors and financial districts'),
-    rule: t('지역마다 저택(귀족)과 금융가(지분을 파는 펀드)가 저절로 생긴다. 둘 다 금고를 갖고 어떤 민간 건물의 레벨이든 짓거나 사서 갖는다. 소작 지대는 그 지역 저택이 받는다. 상급 귀족 자리 = 저택의 주간 경제 규모(가진 레벨 산출 + 소작지 수확, 기본가) ÷ {2}, 하루 {3}씩 다가간다. 자리를 넘는 귀족은 하급 귀족이 된다. 저택은 1레벨 자리 {0}, 가진 레벨마다 {1}자리. 금융가는 가진 레벨마다 전문가 {4}명이 일한다. 시작 상급 귀족은 지역 티어 값 × {5}.', 'Each region has a manor (nobles) and a financial district (a fund that sells units). Both keep a treasury and can build or buy levels of any private building. Tenant rent goes to the regional manor. High-noble seats = the manor\'s weekly economy (owned levels\' output + tenant harvest, base prices) ÷ {2}, approached {3} a day; nobles beyond the seats become gentry. Manors have {0} seats per level and {1} seats per owned level. Financial districts employ {4} experts per owned level. Starting high nobles = regional tier value × {5}.'),
-    params: [p('1레벨 자리', 'Seats per level', () => OWNERSHIP_SEATS, 'people'), p('소유 레벨당 자리', 'Seats per owned level', () => OWNER_SEATS_PER_LEVEL, 'people'), tune('nobleEconPer', '귀족 자리 1당 경제 규모', 'Economy per noble seat', 'florin'), tune('nobleAdjust', '하루 조정 비율', 'Daily adjustment', 'pct'), tune('financeStaff', '금융가 레벨당 전문가', 'Experts per finance level', 'people'), tune('aristStart', '시작 귀족 배율', 'Starting noble multiple', 'x')],
+    rule: t('지역마다 저택(귀족)과 금융가(지분을 파는 펀드)가 저절로 생긴다. 둘 다 금고를 갖고 어떤 민간 건물의 레벨이든 짓거나 사서 갖는다. 소작 지대는 그 지역 저택이 받는다. 상급 귀족 자리 = 저택의 주간 경제 규모(가진 레벨 산출 + 소작지 수확, 기본가) ÷ {1}, 하루 {2}씩 다가간다. 자리를 넘는 귀족은 하급 귀족이 된다. 저택 레벨 = 상급 귀족 자리 ÷ {0}. 금융가는 가진 레벨마다 전문가 {3}명이 일한다. 시작 상급 귀족은 지역 티어 값 × {4}.', 'Each region has a manor (nobles) and a financial district (a fund that sells units). Both keep a treasury and can build or buy levels of any private building. Tenant rent goes to the regional manor. High-noble seats = the manor\'s weekly economy (owned levels\' output + tenant harvest, base prices) ÷ {1}, approached {2} a day; nobles beyond the seats become gentry. Manor level = high-noble seats ÷ {0}. Financial districts employ {3} experts per owned level. Starting high nobles = regional tier value × {4}.'),
+    params: [p('1레벨 자리', 'Seats per level', () => OWNERSHIP_SEATS, 'people'), tune('nobleEconPer', '귀족 자리 1당 경제 규모', 'Economy per noble seat', 'florin'), tune('nobleAdjust', '하루 조정 비율', 'Daily adjustment', 'pct'), tune('financeStaff', '금융가 레벨당 전문가', 'Experts per finance level', 'people'), tune('aristStart', '시작 귀족 배율', 'Starting noble multiple', 'x')],
     live: {
       pick: ['region'], run: (w, ctx) => {
         const r = regionOf(w, ctx), out: EncRow[] = [];
