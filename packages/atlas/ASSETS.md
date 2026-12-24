@@ -5,7 +5,7 @@ The old web client and its art moved out of this repository on 2026-12-25 (last 
 | File | Source |
 |---|---|
 | `art/icons/*.webp`, `art/icons/manifest.json` | Generated for this project, see below. `tools/icons.mjs` packs them into `game/icons.webp` and `game/icons.json` |
-| `tools/art/` (28 newer icons, read by `tools/icons.mjs`) | Kept outside git with its own README; a fresh clone cannot repack the icons |
+| `tools/art/` (28 newer icons, read by `tools/icons.mjs`) | Generated for this project on 2026-12-24: `terrain-facilities.png` and `economy.png`. Prompts are in `tools/art/README.md` |
 | `game/fonts/` | Nanum Gothic, SIL Open Font License (`game/fonts/OFL.txt`) |
 | `game/landscape.webp`, `game/regions.png` | No source record found |
 
