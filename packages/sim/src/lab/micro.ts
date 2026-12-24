@@ -68,7 +68,7 @@ export interface MicroOptions {
   typeScale?: Record<string, number>;
 }
 
-/** 기본 시작 건물 (배율 1/50에서 일자리 약 63: 농장 2 = 농부 20, 섬유 농장 10, 벌목 10, 방직 6, 공방 6, 건축사무소 10, 행정청 하급 귀족 1) */
+/** 기본 시작 건물 (배율 1/50에서 일자리 약 59: 농장 2 = 농부 20, 섬유 농장 10, 벌목 10, 방직 6, 공방 6, 건축사무소 6, 행정청 하급 귀족 1) */
 export const MICRO_DEFAULT_BUILDINGS: MicroBuilding[] = [
   { type: 'farm', levels: 2 },
   { type: 'fiber_farm', levels: 1 },

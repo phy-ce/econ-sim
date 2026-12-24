@@ -32,7 +32,7 @@ export const START_SAVINGS: Record<PopClass, number> = { peasant: 5, unskilled: 
 /** 처음부터 아는 기술: 손베틀·손가구·목공구 등 수공업 방식 */
 export const START_TECHS = ['spinning', 'guilds'];
 /** 왕실이 갖고 시작하는 건축사무소 레벨 (목조 건설. 공사 하나는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 포인트까지).
- *  1레벨이 일꾼 500명이 되어 1,000명 시절 10레벨과 같은 인원·포인트 */
+ *  목조가 300명이 되어(2026-12-24) 시작 일꾼은 왕국마다 10,000 → 6,000명이고 포인트는 그대로다. 같은 포인트로 시작하도록 레벨은 두었다 */
 export const START_OFFICE_LEVELS = 20;
 /** 왕실마다 시작 학교 레벨 (인구가 가장 많은 지역, 귀족 가정교사) */
 export const START_SCHOOL_LEVELS = 1;

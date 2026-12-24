@@ -427,12 +427,12 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     // 이익 규칙 밖 (포인트당 비용 = (임금 + 원료) ÷ 포인트): 목조 3,190 → 0.7점 (포인트당 약 4,560), 비계 2,740 → 1.4점 (약 1,960), 철골 3,100 → 2.1점 (약 1,480).
     // 기준 임금 재계산(2026-11-01): 다른 건물의 공사 포인트가 약 0.35배가 되어 포인트(2·4·6)와 원료를 0.35배로 줄였다. 일꾼은 그대로라 포인트당 비용(그 전 4,425·1,925·1,460)과
     // 건물 1레벨을 짓는 데 드는 사무소 레벨·일꾼·목재(목재도 0.35배로 나온다)가 그 전과 거의 같다. 포인트는 둥근 수 규칙(0.5 단위)에서 벗어난다 (0.7·1.4·2.1)
-    // 일꾼 1명당 포인트는 1,000명 시절과 같다 (500명 2점, 400명 4점, 300명 6점). 정부 건물 중 이것만 공장 부지를 쓴다 (빅토리아3 건설 부문만 주마다 레벨 상한이 있다)
+    // 일꾼 300 → 250 → 150명, 숙련 비율 10 → 24 → 47% (2026-12-24 사용자가 고른 E안에 세 단계를 맞춤, DECISIONS 7-79. 그 전 500 → 400 → 300명). 정부 건물 중 이것만 공장 부지를 쓴다 (빅토리아3 건설 부문만 주마다 레벨 상한이 있다)
     id: 'builder', name: '건축사무소', nameEn: 'Construction office', land: 'plot', buildPoints: 50,
     methods: [
-      m({ id: 'build_manual', name: '목조 건설', nameEn: 'Timber building', workers: jobs(450, 50), inputs: { tools: 10, timber: 530, fiber: 90 }, outputs: {}, construction: 0.7 }),
-      m({ id: 'build_scaffold', name: '목재 비계', nameEn: 'Timber scaffolding', tech: 'scaffolding', workers: jobs(300, 100), inputs: { tools: 30, timber: 280, ore: 70 }, outputs: {}, construction: 1.4 }),
-      m({ id: 'build_steel', name: '철골 건축', nameEn: 'Iron frames', tech: 'steel_frame', workers: jobs(150, 130, 20), inputs: { tools: 30, metal: 160 }, outputs: {}, construction: 2.1 }),
+      m({ id: 'build_manual', name: '목조 건설', nameEn: 'Timber building', workers: jobs(270, 30), inputs: { tools: 10, timber: 530, fiber: 90 }, outputs: {}, construction: 0.7 }),
+      m({ id: 'build_scaffold', name: '목재 비계', nameEn: 'Timber scaffolding', tech: 'scaffolding', workers: jobs(190, 60), inputs: { tools: 30, timber: 280, ore: 70 }, outputs: {}, construction: 1.4 }),
+      m({ id: 'build_steel', name: '철골 건축', nameEn: 'Iron frames', tech: 'steel_frame', workers: jobs(80, 50, 20), inputs: { tools: 30, metal: 160 }, outputs: {}, construction: 2.1 }),
     ],
   },
   {
