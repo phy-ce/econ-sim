@@ -41,6 +41,7 @@ describe('인구 증감', () => {
     expect(w.pops.some((p) => p.living! > 0)).toBe(true);
   });
 
+  const weekday = (w: World, p: Pop, seed = w.seed) => growthWeekday(seed, p.regionId, p.prof, w.buildings.find((b) => b.id === p.work)?.typeId ?? '');
   // 채점만 따로 돌린다: 날마다 식량을 정해 주고 updateGrowth 를 부른다
   const small = () => {
     const w = createWorld(3);
@@ -51,16 +52,16 @@ describe('인구 증감', () => {
   };
   const day = (w: World, food: number) => { for (const p of w.pops) p.food = food; updateGrowth(w); w.tick += 1; };
   /** 채점하고 하루 지난 날까지 돌려 빈 주에서 시작한다 */
-  const settle = (w: World, p: Pop) => { while ((w.tick + 6) % 7 !== growthWeekday(w.seed, p)) day(w, 1); p.size = 1000; };
+  const settle = (w: World, p: Pop) => { while ((w.tick + 6) % 7 !== weekday(w, p)) day(w, 1); p.size = 1000; };
 
   it('채점 요일은 시드와 집단으로 정해지고 7일에 고르게 퍼진다', () => {
-    const count = new Array(7).fill(0), w = createWorld(52);
-    let changed = 0;
-    for (const p of w.pops) { count[growthWeekday(w.seed, p)]++; if (growthWeekday(53, p) !== growthWeekday(w.seed, p)) changed++; }
-    const mean = w.pops.length / 7;
-    // 고르게 뽑을 때의 표준편차 약 √mean 의 다섯 배 안
-    for (const n of count) expect(Math.abs(n - mean)).toBeLessThan(5 * Math.sqrt(mean));
-    expect(changed / w.pops.length).toBeGreaterThan(0.7);
+    const w = createWorld(52), count = new Array(7).fill(0), SEEDS = 300;
+    for (let s = 1; s <= SEEDS; s++) for (const p of w.pops) count[weekday(w, p, s)]++;
+    // 집단 백여 개로는 우연히 치우치므로 시드 여럿을 합쳐 본다: 요일마다 1/7 에서 5% 안
+    for (const n of count) expect(Math.abs(n / ((w.pops.length * SEEDS) / 7) - 1)).toBeLessThan(0.05);
+    // 시드가 다르면 요일도 다르다 (같을 확률 1/7)
+    const same = w.pops.filter((p) => weekday(w, p, 53) === weekday(w, p)).length;
+    expect(same / w.pops.length).toBeLessThan(0.3);
   });
 
   it('한 주 가운데 하루 굶은 것은 어느 날이든 7일 평균으로 센다', () => {
@@ -75,7 +76,7 @@ describe('인구 증감', () => {
 
   it('7일이 안 된 pop 은 실제로 센 날만 적용한다', () => {
     const { w, p } = small();
-    w.tick = growthWeekday(w.seed, p) + 5; // 채점 요일까지 3일
+    w.tick = weekday(w, p) + 5; // 채점 요일까지 3일
     for (let d = 0; d < 3; d++) day(w, 0.5);
     expect(p.size).toBeCloseTo(1000 * (1 + (3 * yearlyGrowth(0.5, 0)) / 360), 9);
     expect(p.unscored!.days).toBe(0);

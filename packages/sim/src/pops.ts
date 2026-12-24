@@ -2,6 +2,7 @@ import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, WORKFORCE_RATIO, getMethod } from './data';
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
+import { strKey } from './rng/aiRand';
 import { hash01 } from './rng/hash01';
 import { ipow, ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
@@ -400,9 +401,12 @@ export function updateSchooling(w: World) {
 
 // ---------------------------------------------------------------- 인구 증감
 
-/** pop 이 인구 증감을 채점하는 요일 0..6. 시드·지역·직종·일터로 정해져 저장하지 않는다 */
-export const growthWeekday = (seed: number, p: Pick<Pop, 'regionId' | 'prof' | 'work'>) =>
-  Math.floor(hash01(seed, p.regionId, PROF_INDEX[p.prof], p.work) * TICKS_PER_WEEK);
+/**
+ * 인구 증감을 채점하는 요일 0..6. 시드·지역·직종·일터 종류로 정해져 저장하지 않는다.
+ * 일터는 건물 id 가 아니라 종류다 (실업은 ''): id 는 명령 하나에 밀려 결과가 달라진다 (rng/aiRand.ts 의 키 규칙)
+ */
+export const growthWeekday = (seed: number, regionId: number, prof: PopClass, workType: string) =>
+  Math.floor(hash01(seed, regionId, PROF_INDEX[prof], strKey(workType)) * TICKS_PER_WEEK);
 
 /** 오늘 updateGrowth 로 지역마다 는 사람 수 (분석용, 저장하지 않는다) */
 export const grownToday = new WeakMap<World, Map<number, number>>();
@@ -419,10 +423,11 @@ export function updateLiving(w: World) {
 export function updateGrowth(w: World) {
   const weekday = w.tick % TICKS_PER_WEEK, grown = new Map<number, number>();
   grownToday.set(w, grown);
+  const workType = new Map(w.buildings.map((b) => [b.id, b.typeId]));
   for (const p of w.pops) {
     const u = unscoredOf(p);
     u.days += 1; u.food += p.life?.food ?? p.food; u.living += p.life?.living ?? p.living ?? 0;
-    if (growthWeekday(w.seed, p) !== weekday) continue;
+    if (growthWeekday(w.seed, p.regionId, p.prof, workType.get(p.work) ?? '') !== weekday) continue;
     const g = yearlyGrowth(u.food / u.days, u.living / u.days) / TICKS_PER_YEAR, before = p.size;
     p.growth = (ipowBin(1 + g, TICKS_PER_YEAR) - 1) * 100;
     p.size = Math.max(0, before * (1 + g * u.days));
