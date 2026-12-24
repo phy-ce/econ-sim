@@ -34,9 +34,9 @@ const EXPECTED: Record<string, [number, number]> = {
   'lab/micro.ts': [1, 8],
   // 저택 지분 사기 (nobleInvest): pop 저축 → 저택·금융가 금고 (toTreasury) (±= 1)
   // 해상 시장 (Atlas): 산 무역회사 금고에서 값+관세를 빼고(charge), 값은 판 무역회사 금고(없으면 w.fund), 관세는 국고(payTariff)로 간다.
-  // 자기 시장 clearBasin 과 옆 시장 매입 oceanOrders 에 한 벌씩 (±= 2, 대입 2)
+  // 자기 시장 매입과 옆 시장 매입이 trade.ts payLot 하나를 같이 쓴다 (±= 1, 대입 1)
   'market.ts': [4, 1],
-  'trade.ts': [4, 4],
+  'trade.ts': [3, 3],
   'invest.ts': [3, 0],
   'harvest.ts': [1, 0],
   'pops.ts': [8, 0],
