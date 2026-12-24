@@ -5,7 +5,7 @@
 //     상위 원료(공구·석탄·철·정밀 기기) 값과 레벨당 산출 값은 는다
 //  4. 전문가는 증기 시대 방식(증기기관이거나 증기기관이 선행인 기술)과 사치품 방식에만, 레벨당 20명까지
 //     (대륙 전문가는 약 1천 명이고 거의 다 금융가에 있다. 그 전 방식이 전문가를 쓰면 아무도 바꾸지 못한다)
-//  5. 기본 방식은 공구 10~30 (빅토리아3 광산 기본 방식이 공구를 쓰는 1차 산업이라 원료가 공구뿐이다. 목공구와 맨손인 농사·벌목(2026-12-24 사용자)은 0. 2026-11-01 기준 임금 재계산 뒤 모두 10)
+//  5. 기본 방식은 공구 10~30 (목공구와 맨손인 농사·벌목(2026-12-24 사용자)은 0)
 //  6. 둥근 수: 일자리 10 단위 (합은 되도록 50 단위, 상황에 따라 10 단위라 확인하지 않는다), 1,000 이상인 양은 50 단위, 그 아래는 10 단위
 //  7. 산업 유형 (data.ts INDUSTRIES): 기본 방식 일꾼 합계 = 유형 값, 숙련(기술자+전문가) 비율 = 유형 값 ± INDUSTRY_SKILL_TOL
 //     (농부만 쓰는 농장·목장은 0), 원료비/매출이 유형 범위 안. 윗단계 원료비/매출은 유형 범위 ± INDUSTRY_UPPER_INPUT_TOL
@@ -22,23 +22,20 @@ import {
 } from '../src/data';
 import type { GoodId, MethodDef, Skill } from '../src/types';
 import { SKILLS } from '../src/types';
+import { inputOf, revOf, sumOf, wageOf } from './shared';
 
 const ADVANCED: GoodId[] = ['tools', 'fuel', 'metal', 'electronics'];
 const NO_TOOLS_BASE = new Set(['tools_wood', 'farm_basic', 'fiber_basic', 'lumber_manual']);
 const BASE_TOOLS: [number, number] = [10, 30];
 const LUXURY: GoodId[] = ['luxury_cloth', 'luxury_furniture'];
 const steamEra = (m: MethodDef) => !!m.tech && (m.tech === 'steam_engine' || TECH_BY_ID[m.tech].requires.includes('steam_engine'));
-const sum = <K extends string>(o: Partial<Record<K, number>>, f: (k: K, n: number) => number) => (Object.entries(o) as [K, number][]).reduce((a, [k, n]) => a + f(k, n), 0);
-const wageOf = (m: MethodDef) => sum(m.workers as Record<Skill, number>, (s, n) => n * SKILL_DEFS[s].baseWage);
-const inputOf = (m: MethodDef) => sum(m.inputs as Record<GoodId, number>, (g, q) => q * GOODS[g].basePrice);
-const revOf = (m: MethodDef) => sum(m.outputs as Record<GoodId, number>, (g, q) => q * GOODS[g].basePrice);
 const advOf = (m: MethodDef) => ADVANCED.reduce((a, g) => a + (m.inputs[g] ?? 0) * GOODS[g].basePrice, 0);
-const headOf = (m: MethodDef) => sum(m.workers as Record<Skill, number>, (_s, n) => n);
+const headOf = (m: MethodDef) => sumOf(m.workers as Record<Skill, number>, (_s, n) => n);
 const skillShare = (m: MethodDef) => ((m.workers.skilled ?? 0) + (m.workers.expert ?? 0)) / Math.max(1, headOf(m));
 const mixedOf = (m: MethodDef) => Object.keys(m.outputs).length > 1;
 const luxValue = (m: MethodDef) => LUXURY.reduce((a, g) => a + (m.outputs[g] ?? 0) * GOODS[g].basePrice, 0);
 const luxQty = (m: MethodDef) => LUXURY.reduce((a, g) => a + (m.outputs[g] ?? 0), 0);
-const normalPerLux = (m: MethodDef) => (sum(m.outputs as Record<GoodId, number>, (_g, q) => q) - luxQty(m)) / luxQty(m);
+const normalPerLux = (m: MethodDef) => (sumOf(m.outputs as Record<GoodId, number>, (_g, q) => q) - luxQty(m)) / luxQty(m);
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 let fails = 0;

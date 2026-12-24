@@ -6,5 +6,5 @@ for (const c of w.companies) console.log(c.name, Object.entries(c.wages).map(([k
 const by: Record<string, { lv: number; p: number }> = {};
 for (const b of w.buildings) { if (BUILDING_BY_ID[b.typeId].auto) continue; const x = (by[b.methodId] ??= { lv: 0, p: 0 }); x.lv += b.level; x.p += b.profitEma; }
 console.log(Object.entries(by).map(([k, v]) => `${k} ${v.lv}lv ${(v.p / v.lv).toFixed(1)}/lv`).join(' | '));
-let own = { state: 0, priv: 0 }; for (const b of w.buildings) if (!BUILDING_BY_ID[b.typeId].auto) own[b.stateOwned ? 'state' : 'priv'] += b.level;
+const own = { state: 0, priv: 0 }; for (const b of w.buildings) if (!BUILDING_BY_ID[b.typeId].auto) own[b.stateOwned ? 'state' : 'priv'] += b.level;
 console.log('levels', own);

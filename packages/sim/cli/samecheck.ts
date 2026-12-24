@@ -1,4 +1,4 @@
-// samecheck: 동작이 비트까지 같은지 보는 해시 묶음 (오버홀 A0).
+// samecheck: 동작이 비트까지 같은지 보는 해시 묶음.
 // packages/sim 에서:  npx tsx cli/samecheck.ts [이전 출력 파일]      (빠르게: bash cli/fast.sh samecheck.ts [이전 출력 파일])
 //
 // 입력 셋 (각각 세계 하나 → 키 정렬 정규화 JSON 의 sha256 앞 16자리를 한 줄로 낸다):
@@ -8,13 +8,13 @@
 // 줄 형식: "<이름>\t<해시>\t<참고>". 비교는 이름과 해시만 본다 (참고 칸은 사람이 읽는 값).
 // 인자로 이전 출력 파일을 주면 이름마다 해시를 비교해 하나라도 다르거나 빠지면 종료 코드 1.
 //
-// 두 커밋 비교 (RT·A·정리 단계의 "비트 동일" 확인):
+// 두 커밋 비교:
 //   1) 기준 커밋을 worktree 로 꺼낸다:  git worktree add .tmp/wt/base <기준 커밋>
 //   2) 기준 쪽에서 출력을 파일로 남긴다: (cd .tmp/wt/base/packages/sim && npx tsx cli/samecheck.ts > ../../../samecheck-base.txt)
 //      기준 커밋에 samecheck.ts 가 없으면 이 파일과 test/fixtures/(a0.ts, commands-a0.json, 고정 저장 파일)를 그 worktree 에 복사해 돌린다.
 //   3) 새 쪽에서 그 파일과 비교한다:     (cd packages/sim && npx tsx cli/samecheck.ts ../../.tmp/wt/samecheck-base.txt)
 //   두 쪽 모두 같은 commands-a0.json 과 같은 고정 저장 파일을 써야 한다 (명령열을 바꾸면 기준 출력을 다시 만든다).
-// 해시에서 빼는 칸은 test/fixtures/a0.ts HASH_EXCLUDE (config.rulesHash·config.rulesRev. FlowBook 이 생기면 더한다).
+// 해시에서 빼는 칸은 test/fixtures/a0.ts HASH_EXCLUDE (config.rulesHash·config.rulesRev).
 // 같은 쪽에서 두 번 돌려 해시가 같으면 결정성 확인도 된다. 시간은 stderr 로 낸다.
 import { readFileSync } from 'node:fs';
 import { createWorld, recordHistory, step } from '../src/index';

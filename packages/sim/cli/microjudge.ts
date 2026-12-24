@@ -2,13 +2,12 @@
 // 판정은 시험 실패가 아니라 표다. 값은 주 표본(Week)에서 센다. 지역 0 기준 (two 는 지역 0 대 1 도 본다).
 import { TICKS_PER_WEEK, TICKS_PER_YEAR } from '../src/data';
 import type { RunResult, Week } from './microcheck';
+import { f2, pad } from './shared';
 
-const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : '-');
 const f3 = (x: number) => (Number.isFinite(x) ? x.toFixed(3) : '-');
 const pct = (x: number) => (Number.isFinite(x) ? `${(x * 100).toFixed(1)}%` : '-');
 const mean = (xs: number[]) => { const v = xs.filter((x) => Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
 const std = (xs: number[]) => { const m = mean(xs); return xs.length > 1 ? Math.sqrt(mean(xs.map((x) => (x - m) ** 2))) : NaN; };
-const pad = (s: string, n: number) => s.padStart(n);
 
 const LOWER = ['unskilled', 'farmer'];
 /** 노동자·농부 시장 임금 (고용 가중, 고용이 없으면 단순 평균) */

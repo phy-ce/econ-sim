@@ -1,48 +1,38 @@
-// 마이크로 세계 균형 점검 (src/lab/micro.ts, 2026-11-01 사용자 지시: 작은 모델에서 모든 사람을 추적하며 먼저 확인한다).
-// packages/sim 에서:  npx tsx cli/microcheck.ts [--years 10] [--seed 1] [--at 360] [--runs base,jobs,cloth,people,control] [--every 7] [--out 파일접두] [--scale 0.02] [--people 400] [--floors 0]
-//                       [--build "farm=2,lumber=1,workshop=1,builder=1@crown,admin=1@crown"]  (시작 건물: 종류[:방식]=레벨[@crown])
-//                       [--tune '{"wageTargetSpeed":0.05}']  (실행마다 TUNE 을 바꾸고 끝나면 되돌린다. TUNE 에 없는 키면 멈춘다)
-//                       [--typescale "workshop=0.15,textile=0.25"]  (건물 종류별 추가 축소, micro.ts MicroOptions.typeScale)
-//                       [--preset labor]  (노동시장 검증용 살아 있는 세계: typescale workshop=0.15,textile=0.25,fiber_farm=0.25 + TUNE shrinkWeeks·tradeShrinkWeeks 1e9 (정부 건물·무역소 적자 철거도 멈춘다).
-//                                         기본 세계는 공방·방직 1레벨이 지역 수요의 몇 배라 값이 바닥에 붙어 적자 → 유보 규칙으로 헐리고 → 공구가 끊겨 3년차에 생산 건물이 0 이 된다)
-//                       [--arableslack 1] [--moneypeople 400]  (소작지 칸 배율, 돈 문턱을 셀 인구: 시작 인구만 줄이는 비교용, micro.ts MicroOptions)
-//                       [--quakeloss 0.25 --quakeyears 3]  (quake·quaketwo 실행의 소작지 손실 비율·기간)
-//                       [--sections abcdj]  (j = 노동시장 판정 J1~J4·M 시나리오·해마다 직종 소득 표)
-//                       (k = 상회 현금 표: 해마다 민간 상회 현금 평균·최저, 현금 0 인 날 수, 원료 충족(레벨 가중), 민간 생산 레벨·고용, 주인(저택·금융가) 금고 합, 운전자금 넣은 돈)
-//                       (m = 저택 거둠 표: 소작농 저축·부·생활수준, 상급·하급 귀족 1인 소득·부·생활수준·자리, 저택 금고·필요·거둠, 공산품 지출·소비재 공장 레벨,
-//                        민간 공사 약정, 직종 소득 순서. 조합은 --tune 으로 실행마다 바꾼다: manorTargetMult, manorGentrySeats, manorShares, absenteeShare)
-//                       (n = 귀족 하루 추적 (wt-manor 저택 지분): 날마다 상급·하급 귀족 pop 마다 일터·인원·저축·그날 소득(출처별)·저택/금융가 지분·생활수준을
-//                        <접두>-<이름>-nobles.jsonl 에 쓰고, 해마다 1인 하루 소득 최저·평균·최고, 출처별 몫(배당·지대·임금·기타), 하급 귀족 실업률, 행정청 충원, 저택 지분 값을 낸다)
-//   (빠르게: bash cli/fast.sh microcheck.ts ...)
-// 실행마다 <접두>-<이름>.jsonl 에 관측 줄(src/lab/microtrace.ts, --every 일마다: pop·건물·시장·노동시장·회사·화폐 전부)과 끝에 요약 줄 하나를 쓴다.
-// 판정은 시험 실패가 아니라 표다 (사용자: 시험은 코드 문제만 판정한다). 종료 코드는 늘 0 (실행 오류만 1).
+// 마이크로 세계 균형 점검 (src/lab/micro.ts): 작은 모델에서 모든 사람을 추적한다. 판정은 시험 실패가 아니라 표이고 종료 코드는 실행 오류만 1 이다.
+// packages/sim 에서:  bash cli/fast.sh microcheck.ts [--years 10] [--seed 1] [--at 360] [--runs base,jobs,cloth,people,control] [--every 7] [--out 파일접두] [--scale 0.02] [--people 400] [--floors 0]
+//   --build "farm=2,lumber=1,workshop=1,builder=1@crown"   시작 건물: 종류[:방식]=레벨[@crown]
+//   --tune '{"wageTargetSpeed":0.05}'   실행마다 TUNE 을 바꾸고 끝나면 되돌린다 (TUNE 에 없는 키면 멈춘다)
+//   --typescale "workshop=0.15,textile=0.25"   건물 종류별 추가 축소 (micro.ts MicroOptions.typeScale)
+//   --preset labor   노동시장 검증용 살아 있는 세계 (shared.ts LABOR_PRESET). 기본 세계는 공방·방직 1레벨이 지역 수요의 몇 배라 적자로 헐려 3년차에 생산 건물이 0 이 된다
+//   --arableslack 1, --moneypeople 400   소작지 칸 배율, 돈 문턱을 셀 인구 (시작 인구만 줄이는 비교용)
+//   --quakeloss 0.25, --quakeyears 3, --draindays 14, --droughtcut 0.2, --droughtdays 180   충격 크기·기간
+//   --sections abcd   낼 표 (아래)
+// --out 이 있으면 실행마다 <접두>-<이름>.jsonl 에 관측 줄(src/lab/microtrace.ts, --every 일마다)과 끝에 요약 줄 하나를 쓴다.
 //
-// 실행 (같은 시드·같은 시작):
-//   base    충격 없음
-//   jobs    --at 일에 민간 곡물 농장 2레벨을 공사 없이 더한다 (땅도 2칸 더함): 농부 일자리 +20(배율 1/50), 곡물 공급 + (일손 수요·공급 충격)
-//   cloth   --at 일부터 의복 필요(clothing·standard_clothing) × 1.5 (상품 수요 충격)
-//   people  --at 일에 소작농 100명(식구 포함, 저축 0) 추가 (일손 공급 충격)
-//   control 축소 대조: 배율 1, 인구 × 50, 계층 반올림 단위 50 (축소가 결과를 바꾸는지. 값은 1인당이라 같은 표로 읽는다)
-//   jobsbig --at 일에 민간 곡물 농장 4레벨 (농부 일자리 +40, 소작 예비를 거의 다 쓰는 일손 부족, 시나리오 M2)
-//   cut     --at 일에 곡물 농장을 없앤다 (일손 과잉, M3)
-//   rent    --at 일에 지대(TUNE.rentShare) +0.2, 26주 뒤 되돌림 (바깥 선택지 충격, M4)
-//   skill   --at 일에 장인 가구(furniture_luxury) 2레벨: 기술자 자리 약 +5, 자격자보다 많다 (숙련 부족, M5)
-//   two     지역 2개 (인구 --people 씩), 시작 건물은 지역 0 에만 (지역 0 일손 부족·지역 1 과잉, M6)
-//   quake   --at 일에 소작지 재해: 지역 0 소작지 칸의 --quakeloss(기본 25%)를 --quakeyears(기본 3)년 동안 못 쓴다 (land.ts SCRIPTED_QUAKES, 2026-11-01 사용자 "소작지가 지진 같은 것에 의해 변동")
-//   drain   --at 일부터 --draindays(기본 14)일 동안 매일 민간 상회 현금을 0 으로 (그 돈을 레벨 주인 저택·금융가 금고로 옮긴다, 현금 0 함정 재현, DECISIONS 7-40).
-//           하루만 비우면 원료 재고 2일분으로 판 돈이 들어와 스스로 풀린다 (main d964485, labor 시드 1). 여러 날 비우면 원료 재고가 바닥난 채 현금 0 이 된다
-//   quaketwo 지역 2개(two 와 같은 시작)에서 지역 0 에 같은 재해 (이주를 보려고)
-//   drought --at 일부터 --droughtdays(기본 180)일 동안 지역 0 소작지·농지 산출 × (1 − --droughtcut, 기본 0.2) (land.ts SCRIPTED_HARVESTS 가뭄,
-//           wt-wagelag: 곡물값이 뛰어 소작 소득이 시장 임금보다 빨리 오를 때 .tmp/y1/RESULT.md)
+// 실행 (같은 시드·같은 시작, 충격은 --at 일):
+//   base 충격 없음 / control 축소 대조: 배율 1, 인구 × 50, 계층 반올림 단위 50 (값은 1인당이라 같은 표로 읽는다)
+//   jobs, jobsbig  민간 곡물 농장 2·4레벨을 공사 없이 더한다 (땅도 더함): 농부 일자리 +20·+40 (배율 1/50)
+//   cut     곡물 농장을 없앤다 (일손 과잉)
+//   cloth   의복 필요(clothing·standard_clothing) × 1.5
+//   people  소작농을 --people 의 1/4 만큼(식구 포함, 저축 0) 더한다
+//   rent    지대(TUNE.rentShare) +0.2, 26주 뒤 되돌림
+//   skill   장인 가구(furniture_luxury) 2레벨: 기술자 자리가 자격자보다 많다
+//   two     지역 2개 (인구 --people 씩), 시작 건물은 지역 0 에만
+//   quake, quaketwo  소작지 재해: 지역 0 소작지 칸의 일부를 못 쓴다 (land.ts SCRIPTED_QUAKES). quaketwo 는 지역 2개
+//   drain   여러 날 매일 민간 상회 현금을 0 으로 (레벨 주인 금고로 옮긴다, 현금 0 함정 재현, DECISIONS 7-40). 하루만 비우면 원료 재고로 판 돈이 들어와 스스로 풀린다
+//   drought 지역 0 소작지·농지 산출 × (1 − droughtcut) (land.ts SCRIPTED_HARVESTS)
 //
-// 점검 (주 단위 표본):
+// 표 (주 단위 표본):
 //   (a) 상품: S/D(공급·수요 이동평균의 비) > 1.05 인 주에 다음 주 가격이 내렸나(또는 바닥), < 0.95 면 올랐나(또는 천장). 12주 뒤 |ln S/D| 가 줄었나. 해마다 S/D
-//   (b) 노동: 회사·직종별 빈자리율 > 5% 인 주에 다음 주 임금이 올랐나, < 2% 면 내렸나. 실업(구직자) > 빈자리 인 주에 임금이 내렸나. 임금이 오른 뒤 4주 안에 고용이 늘었나
-//   (c) 노동자(일하는 노동자·농부) 1인 소득·부·생활수준 대 소작농. 해마다
-//   (d) 화폐: 매일 moneyIdentity 어긋남 (화폐 총량 대비)
-//   (w) 임금 지연 표 (wt-wagelag): 4주마다 노동자 시장 임금 ÷ 소작 1인 소득, 상회 노동자 임금(웃돈 포함) ÷ 소작, 생산 고용(민간·왕실 생산 건물), 건축사무소·행정청 충원율,
-//       곡물값/기본가, 국영 임금 단계, 세전 흐름(pop 소득 wages+dividends+rent+sales 주 합). --out 이 있으면 <접두>-<이름>-w.json 에 주마다 값을 쓴다
-//   (q) 재해 실행(quake·quaketwo, 재해 없는 실행은 같은 날짜 대조): 지역마다 소작지 칸·일하는 소작농·노동자·실업 소작농·인구, 노동자 시장 임금, 소작 1인 소득, 곡물 S/D·값, 생활수준. 해마다와 재해 앞뒤 주
+//   (b) 노동: 회사·직종별 빈자리율 > 5% 인 주에 다음 주 임금이 올랐나, < 2% 면 내렸나. 실업 > 빈자리 인 주에 임금이 내렸나. 임금이 오른 뒤 4주 안에 고용이 늘었나
+//   (c) 노동자(일하는 노동자·농부) 1인 소득·부·생활수준 대 소작농
+//   (d) 화폐: 매일 moneyIdentity 어긋남 (늘 낸다). 충격 실행 − 기준 실행 표
+//   (j) 노동시장 판정 J1~J4·시나리오·해마다 직종 소득 (microjudge.ts)
+//   (k) 상회 현금, 현금 0 인 날, 원료 충족, 민간 생산 레벨·고용, 주인 금고, 운전자금
+//   (m) 저택 거둠: 소작농·귀족 1인 값, 저택 금고·필요·거둠, 공산품 지출, 민간 공사 약정, 직종 소득 순서
+//   (n) 귀족 하루 추적: 소득 최저·평균·최고와 출처별 몫, 하급 귀족 실업, 행정청 충원, 저택 지분 값. --out 이 있으면 날마다 pop 한 줄을 <접두>-<이름>-nobles.jsonl 에 쓴다
+//   (q) 재해 앞뒤 지역 값 (재해 없는 실행은 같은 날짜 대조)
+//   (w) 임금 지연: 4주마다 시장·상회 임금 대 소작 소득, 고용, 충원, 곡물값, 국영 임금 단계, 세전 흐름. --out 이 있으면 <접두>-<이름>-w.json 에 주마다 값을 쓴다
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { BUILDING_BY_ID, GOODS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, getMethod, checkTuneKeys, overrideTune } from '../src/data';
@@ -51,36 +41,28 @@ import { companyById, isGovernment, wagesAt } from '../src/economy';
 import { FLOW } from '../src/kingdoms';
 import { manorNeed } from '../src/invest';
 import { workforce } from '../src/pops';
-import { step } from '../src/index';
+import { moneyIdentity, step, totalMoney } from '../src/index';
 import { createHash } from 'node:crypto';
 import { applyMicroShock, createMicroWorld, microInfo, restoreMicroScale } from '../src/lab/micro';
-import type { MicroBuilding, MicroOptions, MicroShock } from '../src/lab/micro';
+import type { MicroOptions, MicroShock } from '../src/lab/micro';
 import { microTrace } from '../src/lab/microtrace';
 import type { MicroRow } from '../src/lab/microtrace';
 import type { World } from '../src/types';
 import { laborJudge, laborYearly } from './microjudge';
-import { moneyIdentity, totalMoney } from '../src/index';
+import { LABOR_PRESET, arg, f2, pad, parseBuildings, parseTypeScale } from './shared';
 
-const args = process.argv.slice(2);
-const arg = (k: string, d: string) => { const i = args.indexOf('--' + k); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : d; };
 const YEARS = Number(arg('years', '10')), SEED = Number(arg('seed', '1')), AT = Number(arg('at', '360')), EVERY = Number(arg('every', '7'));
 const OUT = arg('out', '');
 const RUNS = arg('runs', 'base,jobs,cloth,people,control').split(',');
 const SCALE = Number(arg('scale', String(1 / 50))), PEOPLE = Number(arg('people', '400')), FLOORS = arg('floors', '1') !== '0';
-/** --build "farm=2,textile:textile_hand=1,builder=1@crown" → 시작 건물 (없으면 기본 MICRO_DEFAULT_BUILDINGS) */
-const BUILD = arg('build', '');
-const buildings: MicroBuilding[] | undefined = BUILD ? BUILD.split(',').map((x) => {
-  const [lhs, rhs] = x.split('='); const [type, method] = lhs.split(':'); const [lv, owner] = rhs.split('@');
-  return { type, ...(method ? { method } : {}), levels: Number(lv), ...(owner === 'crown' ? { owner: 'crown' as const } : {}) };
-}) : undefined;
+const buildings = parseBuildings(arg('build', ''));
 const KEY_GOODS = ['grain', 'fiber', 'timber', 'cloth', 'tools', 'furniture', 'liquor'];
 const PRESET = arg('preset', '');
-const TUNE_SET: Record<string, unknown> = { ...(PRESET === 'labor' ? { shrinkWeeks: 1e9, tradeShrinkWeeks: 1e9 } : {}), ...JSON.parse(arg('tune', '{}')) };
-const TYPESCALE_ARG = arg('typescale', PRESET === 'labor' ? 'workshop=0.15,textile=0.25,fiber_farm=0.25' : '');
-const typeScale: Record<string, number> | undefined = TYPESCALE_ARG ? Object.fromEntries(TYPESCALE_ARG.split(',').map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; })) : undefined;
+const TUNE_SET: Record<string, unknown> = { ...(PRESET === 'labor' ? LABOR_PRESET.tune : {}), ...JSON.parse(arg('tune', '{}')) };
+const typeScale = parseTypeScale(arg('typescale', PRESET === 'labor' ? LABOR_PRESET.typescale : ''));
 const SECTIONS = arg('sections', 'abcd');
-/** 재해 실행(quake·quaketwo)의 손실 비율·기간(년) */
 const DRAIN_DAYS = Number(arg('draindays', '14'));
+/** 재해 실행(quake·quaketwo)의 손실 비율·기간(년) */
 const QLOSS = Number(arg('quakeloss', '0.25')), QYEARS = Number(arg('quakeyears', '3'));
 /** 흉작 실행(drought)의 산출 감소율·기간(일) */
 const DCUT = Number(arg('droughtcut', '0.2')), DDAYS = Number(arg('droughtdays', '180'));
@@ -290,7 +272,7 @@ function cashDay(w: World): CashDay {
   }
   return { t: w.tick, cash: firm.cash, fill: fw > 0 ? fl / fw : NaN, lv, emp, owner, call: (FLOW['call.manor'] ?? 0) + (FLOW['call.finance'] ?? 0) };
 }
-/** 임금 지연 표(w) 주 표본: wt-wagelag */
+/** 임금 지연 표(w) 주 표본 */
 interface LagWeek { t: number; wageMkt: number; wagePaid: number; tenant: number; prodEmp: number; prodJobs: number; office: number; admin: number; grain: number; stateStep: number; flow: number }
 const lagFlow = { v: 0 };
 function lagWeek(w: World): LagWeek {
@@ -318,7 +300,7 @@ function lagWeek(w: World): LagWeek {
     office: offLv > 0 ? offSt / offLv : NaN, admin: admLv > 0 ? admSt / admLv : NaN, grain: g ? g.price / GOODS.grain.basePrice : NaN, stateStep: k0.budget.wages, flow,
   };
 }
-/** (w) 날마다 지역 0 시장 임금 (직종 순서 SKILLS)·소작 1인 소득: 임금 경로 추적 (wt-wagespeed) */
+/** (w) 날마다 지역 0 시장 임금 (직종 순서 SKILLS)·소작 1인 소득 */
 let wageDays: number[][] = [];
 function wageDay(w: World): number[] {
   const r0 = w.regions[0];
@@ -342,24 +324,29 @@ export interface RunResult { lag?: LagWeek[]; wageDays?: number[][]; def: RunDef
 
 const stateHash = (w: World) => createHash('sha1').update(JSON.stringify({ ...w, config: { ...w.config, rulesHash: '' } })).digest('hex').slice(0, 12);
 
-/** J1 결정성: 같은 시드로 다시 돌리며 중간(reloadAt 일)에 JSON 저장/불러오기를 한 번 해서 끝 상태가 같은지 */
-function replay(def: RunDef, reloadAt: number): string {
-  const saved: Record<string, unknown> = {};
-  for (const k of Object.keys(TUNE_SET)) saved[k] = (TUNE as Record<string, unknown>)[k];
+/** 실행의 TUNE 과 축소를 걸고 만든 세계로 body 를 돌린 뒤 모두 되돌린다. shock 은 오늘의 충격을 준다 */
+function withMicro<T>(def: RunDef, body: (w: World, shock: (w: World) => void) => T): T {
+  const saved = Object.fromEntries(Object.keys(TUNE_SET).map((k) => [k, (TUNE as Record<string, unknown>)[k]]));
   overrideTune(TUNE_SET, 'microcheck --tune');
   const tuneSaved: Record<string, number> = {};
-  let w = createMicroWorld(def.opts);
-  const shocks = [...def.shocks];
-  for (let d = 0; d < YEARS * TICKS_PER_YEAR; d++) {
-    for (const s of shocks) if (s.t === w.tick) applyShock(w, s, tuneSaved);
-    if (w.tick === reloadAt) w = JSON.parse(JSON.stringify(w)) as World;
-    step(w);
-  }
-  const h = stateHash(w);
+  const out = body(createMicroWorld(def.opts), (w) => { for (const s of def.shocks) if (s.t === w.tick) applyShock(w, s, tuneSaved); });
   Object.assign(TUNE, tuneSaved);
   restoreMicroScale();
   Object.assign(TUNE, saved);
-  return h;
+  return out;
+}
+
+/** J1 결정성: 같은 시드로 다시 돌리며 중간(reloadAt 일)에 JSON 저장/불러오기를 한 번 해서 끝 상태가 같은지 */
+function replay(def: RunDef, reloadAt: number): string {
+  return withMicro(def, (w0, shock) => {
+    let w = w0;
+    for (let d = 0; d < YEARS * TICKS_PER_YEAR; d++) {
+      shock(w);
+      if (w.tick === reloadAt) w = JSON.parse(JSON.stringify(w)) as World;
+      step(w);
+    }
+    return stateHash(w);
+  });
 }
 
 function applyShock(w: World, s: LabShock, tuneSaved: Record<string, number>) {
@@ -368,19 +355,13 @@ function applyShock(w: World, s: LabShock, tuneSaved: Record<string, number>) {
   for (const [k, v] of Object.entries(s.set)) { if (!(k in tuneSaved)) tuneSaved[k] = (TUNE as unknown as Record<string, number>)[k]; (TUNE as unknown as Record<string, number>)[k] = v; }
 }
 
-function run(def: RunDef): RunResult {
+const run = (def: RunDef): RunResult => withMicro(def, (w, shock) => {
   const t0 = Date.now();
-  const saved: Record<string, unknown> = {};
-  for (const k of Object.keys(TUNE_SET)) saved[k] = (TUNE as Record<string, unknown>)[k];
-  overrideTune(TUNE_SET, 'microcheck --tune');
-  const tuneSaved: Record<string, number> = {};
-  const w = createMicroWorld(def.opts);
   const file = OUT ? `${OUT}-${def.name}.jsonl` : '';
   if (file) { mkdirSync(dirname(file) || '.', { recursive: true }); writeFileSync(file, JSON.stringify({ kind: 'meta', run: def.name, opts: def.opts, shocks: def.shocks, info: microInfo(w) }) + '\n'); }
   const weeks: Week[] = [];
   const m0 = moneyIdentity(w);
   let drift = 0, driftAbs = 0, driftTick = 0, rows = 0;
-  const shocks = [...def.shocks];
   const days: CashDay[] = [];
   const nobles: NobleDay[] = [];
   const lag: LagWeek[] = [];
@@ -393,7 +374,7 @@ function run(def: RunDef): RunResult {
   write(microTrace(w));
   flowLast = { skim: FLOW['skim.manor'] ?? 0, release: FLOW['release.manor'] ?? 0 };
   for (let d = 0; d < YEARS * TICKS_PER_YEAR; d++) {
-    for (const s of shocks) if (s.t === w.tick) applyShock(w, s, tuneSaved);
+    shock(w);
     step(w);
     if (SECTIONS.includes('k')) { const cd = cashDay(w); cd.call -= call0; days.push(cd); }
     if (SECTIONS.includes('w')) { lagDay(w); if (w.tick % TICKS_PER_WEEK === 0) lag.push(lagWeek(w)); wageDays.push(wageDay(w)); }
@@ -409,19 +390,13 @@ function run(def: RunDef): RunResult {
     }
   }
   if (file && buf.length) appendFileSync(file, buf.join('\n') + '\n');
-  const hash = stateHash(w);
-  Object.assign(TUNE, tuneSaved);
-  restoreMicroScale();
-  Object.assign(TUNE, saved);
   if (nobleBuf.length) { appendFileSync(`${OUT}-${def.name}-nobles.jsonl`, nobleBuf.join('\n') + '\n'); nobleBuf = []; }
-  return { def, weeks, days, lag, wageDays, nobles, drift, driftAbs, driftTick, ms: Date.now() - t0, rows, hash };
-}
+  return { def, weeks, days, lag, wageDays, nobles, drift, driftAbs, driftTick, ms: Date.now() - t0, rows, hash: stateHash(w) };
+});
 
 // ---------------------------------------------------------------- 표
 
-const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : '-');
 const pct = (x: number) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : '-');
-const pad = (s: string, n: number) => s.padStart(n);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 const gmean = (xs: number[]) => { const v = xs.filter((x) => x > 0 && Number.isFinite(x)); return v.length ? Math.exp(mean(v.map(Math.log))) : NaN; };
 const byYear = (r: RunResult) => Array.from({ length: YEARS }, (_, y) => r.weeks.filter((wk) => wk.t > y * TICKS_PER_YEAR && wk.t <= (y + 1) * TICKS_PER_YEAR));

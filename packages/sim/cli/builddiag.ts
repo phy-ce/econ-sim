@@ -1,6 +1,6 @@
 // 건물이 어느 길로 늘어나는가: npx tsx cli/builddiag.ts '<TUNE JSON>' [seed] [years] [good]
 // AI 판단(ai.ts aiTrace)이 공사를 넣고·헐고·방식을 바꿀 때마다 길별로 레벨을 센다 (왕실 S / 민간 P).
-// 길: pick 보통 후보, loss 손해 후보, govInputs 왕실 원료 확보, office 사무소, shrink 철거, swap 땅 바꾸기 철거, switchIn·switchOut 방식 바꾸기.
+// 길: pick 보통 후보, govInputs 왕실 원료 확보, shrink 철거, swap 땅 바꾸기 철거, switchIn·switchOut 방식 바꾸기.
 // 해마다 한 줄 (good, 기본 fiber): 그 상품을 만드는 건물에 대해
 //   lv 연말 레벨 S/P, 길별 그해 레벨, S/D 연말 대륙 공급 ÷ 수요 (이동평균),
 //   pickGlut: pick 으로 넣은 레벨 중 넣을 때 전망 수요(잠재 제외) ÷ (공급 + 공사 중 산출 + 이 공사의 산출) < 1 이었던 레벨
@@ -10,16 +10,15 @@
 // PROBE=1: 그 상품 건물의 pick 마다 한 줄 (지역, 레벨, 전망 가격 전·후 ÷ 기본가, 현지 가격 ÷ 기본가, 대륙 수요·공급·잠재, 1레벨 장기 손익 항목, 가동률, 회사 임금)
 // 시뮬레이션 상태를 바꾸지 않고 무작위 수열을 쓰지 않는다 (같은 시드면 결과가 sweep 과 같다)
 import { aiTrace } from '../src/ai';
-import { BUILDING_BY_ID, GOOD_IDS, GOODS, TICKS_PER_YEAR, getMethod, overrideTune } from '../src/data';
-import { createWorld, step } from '../src/index';
+import { BUILDING_BY_ID, GOOD_IDS, GOODS, TICKS_PER_YEAR, getMethod } from '../src/data';
+import { step } from '../src/index';
 import { regionById } from '../src/economy';
 import { marketOutlook, valueMethod } from '../src/outlook';
 import type { GoodId } from '../src/types';
+import { tunedWorld } from './shared';
 
-overrideTune(JSON.parse(process.argv[2] ?? '{}'), 'cli/builddiag');
-const seed = Number(process.argv[3] ?? 1), years = Number(process.argv[4] ?? 30);
+const { seed, years, w } = tunedWorld('cli/builddiag', 30);
 const focus = (process.argv[5] ?? 'fiber') as GoodId;
-const w = createWorld(seed, { withPlayer: false });
 const PATHS = ['pick', 'govInputs', 'switchIn', 'switchOut', 'shrink', 'swap'] as const;
 const makes = (typeId: string, g: GoodId) => BUILDING_BY_ID[typeId].methods.some((m) => (m.outputs[g] ?? 0) > 0);
 

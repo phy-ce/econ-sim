@@ -24,27 +24,20 @@ import { wealthOf } from '../src/types';
 import { aiTrace } from '../src/ai';
 import { reserveRuled } from '../src/aiBuild';
 import { createMicroWorld, restoreMicroScale } from '../src/lab/micro';
-import type { MicroBuilding } from '../src/lab/micro';
 import type { GoodId, World } from '../src/types';
+import { LABOR_PRESET, arg, parseBuildings, parseTypeScale } from './shared';
 
-const args = process.argv.slice(2);
-const arg = (k: string, d: string) => { const i = args.indexOf('--' + k); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : d; };
-const FULL = args.includes('--full');
+const FULL = process.argv.includes('--full');
 const YEARS = Number(arg('years', '10')), SEED = Number(arg('seed', '1')), SALT = Number(arg('salt', '0'));
 const G = arg('good', 'grain') as GoodId;
 const WEEKLY = arg('weekly', '0') !== '0';
 const OUT = arg('out', '');
-const YOUT = arg('yout', ''); // 해마다 한 줄 JSON (wt-grainrule)
+const YOUT = arg('yout', ''); // 해마다 한 줄 JSON
 const TUNE_SET: Record<string, unknown> = JSON.parse(arg('tune', '{}'));
 const PRESET = arg('preset', '');
-if (PRESET === 'labor') { TUNE_SET.shrinkWeeks ??= 1e9; TUNE_SET.tradeShrinkWeeks ??= 1e9; } // microcheck --preset labor 와 같다 (wt-simplify 1-F 뒤로 reserveShrinkWeeks 는 shrinkWeeks. 두 키로 정부 건물·무역소 적자 철거도 멈춘다)
-const TYPESCALE_ARG = arg('typescale', PRESET === 'labor' ? 'workshop=0.15,textile=0.25,fiber_farm=0.25' : '');
-const typeScale = TYPESCALE_ARG ? Object.fromEntries(TYPESCALE_ARG.split(',').map((x) => { const [k, v] = x.split('='); return [k, Number(v)]; })) : undefined;
-const BUILD = arg('build', '');
-const buildings: MicroBuilding[] | undefined = BUILD ? BUILD.split(',').map((x) => {
-  const [lhs, rhs] = x.split('='); const [type, method] = lhs.split(':'); const [lv, owner] = rhs.split('@');
-  return { type, ...(method ? { method } : {}), levels: Number(lv), ...(owner === 'crown' ? { owner: 'crown' as const } : {}) };
-}) : undefined;
+if (PRESET === 'labor') for (const [k, v] of Object.entries(LABOR_PRESET.tune)) TUNE_SET[k] ??= v;
+const typeScale = parseTypeScale(arg('typescale', PRESET === 'labor' ? LABOR_PRESET.typescale : ''));
+const buildings = parseBuildings(arg('build', ''));
 const SLACK = arg('arableslack', '');
 
 checkTuneKeys(TUNE_SET, 'graindiag --tune');
@@ -72,7 +65,7 @@ interface Acc {
   lv: Record<string, number>; utilLv: number; rev: number; inCost: number; wageCost: number; resv: number; cap: number; brokeMax: number;
   wageFarm: number; tenantInc: number; nw: number; beSigma: number; nbe: number;
   psdLv: number; lvAll: number; band: [number, number, number]; pending: number; lvMin: number;
-  // 2026-11-02 wt-grainrule: 계층·총생산·다른 상품 (날마다 합)
+  // 계층·총생산·다른 상품 (날마다 합)
   popAll: number; surp: number; foodLow: number; popLow: number; popPeas: number; solPeas: number; popUnsk: number; solUnsk: number; gdp: number; lvProd: number;
   oS: Record<string, number>; oD: Record<string, number>; oP: Record<string, number>; wageUnsk: number;
 }

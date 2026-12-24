@@ -1,13 +1,11 @@
 // 왕실 국고 진단: npx tsx cli/treasury.ts '<TUNE JSON>' [seed] [years]
 // 해마다 왕국별 국고·빚 변화, 정책 단계와 임금 지수, 1년 국정 수지(lastBudget 키 그대로: 세입·관세 / 행정청·학교 임금·원료·이자·복지·왕실 공사(build) / 국영 사업 손익(firms, 그중 사무소 office)·민간 수수료(fees, 지표용))와
 // 1년 장부(세입·지출 항목), 왕실 건물 종류별 인건비+원료를 하루 평균으로 출력한다
-import { overrideTune } from '../src/data';
-import { createWorld, step } from '../src/index';
+import { step } from '../src/index';
 import { LEDGER_KEYS } from '../src/types';
+import { tunedWorld } from './shared';
 
-overrideTune(JSON.parse(process.argv[2] ?? '{}'), 'cli/treasury');
-const seed = Number(process.argv[3] ?? 1), years = Number(process.argv[4] ?? 10);
-const w = createWorld(seed, { withPlayer: false });
+const { years, w } = tunedWorld('cli/treasury', 10);
 const govs = w.kingdoms.map((k) => w.companies.find((c) => c.id === k.governmentId)!);
 type Acc = { ledger: Record<string, number>; budget: Record<string, number>; byType: Record<string, number>; cash0: number; debt0: number };
 const fresh = (): Acc[] => govs.map((g) => ({ ledger: {}, budget: {}, byType: {}, cash0: g.cash, debt0: g.debt }));

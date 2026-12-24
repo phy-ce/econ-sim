@@ -1,4 +1,4 @@
-// golden: 골든 해시와 규칙 판 이력 (오버홀 0a, T13).
+// golden: 골든 해시와 규칙 판 이력.
 // packages/sim 에서:  npx tsx cli/golden.ts            골든 해시만 낸다 (이력 마지막 항목과 같은지 함께)
 //                    npx tsx cli/golden.ts --update   (= npm run golden:update) 마지막 항목과 다르면 golden.json 에 항목 하나를 덧붙인다
 //

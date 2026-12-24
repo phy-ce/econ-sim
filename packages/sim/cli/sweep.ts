@@ -285,10 +285,8 @@ aiTrace.on = (_w, _c, path, _t, _m, levels) => {
   else if (path === 'reserveShrink') pathAcc.resShLv -= levels;
   else if (path === 'trial' || path === 'latentTrial') pathAcc.trialLv += levels;
 };
-const t0 = performance.now();
-for (let d = 0; d < years * 360; d++) {
-  step(w);
-  fullDay(w);
+/** 소작 시장·곡물 도시/농촌·소작농 묶음의 하루 합 */
+function tenantDay() {
   for (const r of w.regions) {
     yearAcc.subG += r.market.grain.supplyBy?.subsistence ?? 0; yearAcc.demG += r.market.grain.demand;
     yearAcc.subT += r.market.timber.supplyBy?.subsistence ?? 0; yearAcc.demT += r.market.timber.demand;
@@ -304,137 +302,135 @@ for (let d = 0; d < years * 360; d++) {
   // 소작농 묶음 충족률·부 (인구 가중, 하루 평균)
   { let n = 0, f = 0, wl = 0; for (const p of w.pops) if (p.prof === 'peasant') { n += p.size; f += p.size * p.fulfillment; wl += p.size * p.wealth; }
     if (n > 0) { yearAcc.pFul += f / n; yearAcc.pW += wl / n; } }
-  if (w.tick % 7 === 0) for (const k of w.kingdoms) welAcc += k.lastBudget?.welfare ?? 0;
-  {
-    let tight = 0, tax = 0, weeks = 0;
-    w.kingdoms.forEach((k, i) => {
-      const c = w.companies.find((x) => x.id === k.governmentId);
-      if (!c) return;
-      if (treasuryTight(w, c, k)) tight++;
-      tax += k.budget.tax;
-      weeks += Math.min(520, (k.expenseEma ?? 0) > 0 ? c.cash / k.expenseEma! : 520);
-      const on = (k.welfareLaw ?? 'none') !== 'none';
-      if (on) { aiAcc.welOn++; aiAcc.welStp += k.budget.welfare; }
-      if (on !== welPrev[i]) aiAcc.welFlips++;
-      welPrev[i] = on;
-      if (k.budget.tax > taxPrev[i]) aiAcc.ups++;
-      taxPrev[i] = k.budget.tax;
-    });
-    const n = w.kingdoms.length;
-    aiAcc.tight += tight / n; aiAcc.tax += tax / n; aiAcc.weeks += weeks / n; aiAcc.days++;
-    for (const r of w.regions) for (const g in r.market) { const m = r.market[g as keyof typeof r.market]; aiAcc.soldV += m.sold * m.price; aiAcc.supV += m.supply * m.price; }
+}
+/** 해마다 소작 시장 줄 (yearAcc 의 하루 평균) */
+function tenantYear(y: number) {
+  let cash = 0, n = 0;
+  for (const p of w.pops) if (p.prof === 'peasant' && p.work !== 0) { cash += Math.max(0, p.incomeEma); n += p.size; }
+  yearly[y] = {
+    subG: +(yearAcc.subG / 360 / 1e4).toFixed(1), demG: +(yearAcc.demG / 360 / 1e4).toFixed(1),
+    subT: +(yearAcc.subT / 360 / 1e4).toFixed(1), demT: +(yearAcc.demT / 360 / 1e4).toFixed(1),
+    shG: +(yearAcc.subG / Math.max(1, yearAcc.hG)).toFixed(3), shT: +(yearAcc.subT / Math.max(1, yearAcc.hT)).toFixed(3), shF: +(yearAcc.subF / Math.max(1, yearAcc.hF)).toFixed(3),
+    landTax: +(yearAcc.landTax / 360 / 1e3).toFixed(1),
+    peasBuyG: +(yearAcc.pG / 360 / 1e3).toFixed(1),
+    // 소작농이 산 의복·가구·목재·섬유 (천/일), 묶음 충족률, 부
+    pbC: +(yearAcc.pC / 360 / 1e3).toFixed(1), pbFu: +(yearAcc.pFu / 360 / 1e3).toFixed(1), pbT: +(yearAcc.pT / 360 / 1e3).toFixed(1), pbFi: +(yearAcc.pFi / 360 / 1e3).toFixed(1),
+    peasFul: +(yearAcc.pFul / 360).toFixed(2), peasW: +(yearAcc.pW / 360).toFixed(2),
+    gSD: +((yearAcc.supU + yearAcc.supR) / Math.max(1, yearAcc.demU + yearAcc.demR)).toFixed(2),
+    gSDu: +(yearAcc.supU / Math.max(1, yearAcc.demU)).toFixed(2), gSDr: +(yearAcc.supR / Math.max(1, yearAcc.demR)).toFixed(2),
+    gPu: +(yearAcc.pU / 360).toFixed(2), gPr: +(yearAcc.pR / 360).toFixed(2), cashPeas: +(n > 0 ? cash / n : 0).toFixed(3),
+  };
+  for (const key of Object.keys(yearAcc) as (keyof typeof yearAcc)[]) yearAcc[key] = 0;
+}
+/** 왕실의 하루: 조임, 세금 단계, 국고 주치, 복지법, 팔린 비율 */
+function courtDay() {
+  let tight = 0, tax = 0, weeks = 0;
+  w.kingdoms.forEach((k, i) => {
+    const c = w.companies.find((x) => x.id === k.governmentId);
+    if (!c) return;
+    if (treasuryTight(w, c, k)) tight++;
+    tax += k.budget.tax;
+    weeks += Math.min(520, (k.expenseEma ?? 0) > 0 ? c.cash / k.expenseEma! : 520);
+    const on = (k.welfareLaw ?? 'none') !== 'none';
+    if (on) { aiAcc.welOn++; aiAcc.welStp += k.budget.welfare; }
+    if (on !== welPrev[i]) aiAcc.welFlips++;
+    welPrev[i] = on;
+    if (k.budget.tax > taxPrev[i]) aiAcc.ups++;
+    taxPrev[i] = k.budget.tax;
+  });
+  const n = w.kingdoms.length;
+  aiAcc.tight += tight / n; aiAcc.tax += tax / n; aiAcc.weeks += weeks / n; aiAcc.days++;
+  for (const r of w.regions) for (const g in r.market) { const m = r.market[g as keyof typeof r.market]; aiAcc.soldV += m.sold * m.price; aiAcc.supV += m.supply * m.price; }
+}
+function courtYear() {
+  let gdp = 0, crown = 0, debt = 0, firms = 0, man = 0, fin = 0, hh = 0;
+  for (const k of w.kingdoms) gdp += kingdomGdp(w, k.id);
+  for (const c of w.companies) { if (c.state) { crown += c.cash; debt += c.debt; } else firms += c.cash; }
+  for (const b of w.buildings) { if (b.typeId === 'manor') man += b.cash ?? 0; if (b.typeId === 'finance') fin += b.cash ?? 0; }
+  for (const p of w.pops) hh += p.savings;
+  const R = (x: number) => +(x / Math.max(1, gdp)).toFixed(3), M = (x: number) => +(x / 1e6).toFixed(1), d = Math.max(1, aiAcc.days);
+  aiY[w.tick / 360] = {
+    gdpY: M(gdp), rCrown: R(crown - debt), rFin: R(fin), rMan: R(man), rFirm: R(firms), rHh: R(hh),
+    mCrown: M(crown - debt), mFin: M(fin), mMan: M(man), mFirm: M(firms), mHh: M(hh),
+    taxStep: +(aiAcc.tax / d).toFixed(2), tight: +(aiAcc.tight / d).toFixed(3), tWeeks: Math.round(aiAcc.weeks / d), taxUps: aiAcc.ups,
+    sellThru: +(aiAcc.soldV / Math.max(1, aiAcc.supV)).toFixed(3), minted: M(w.mint.minted - mintPrev),
+    welOn: +(aiAcc.welOn / w.kingdoms.length / d).toFixed(3), welStp: +(aiAcc.welOn > 0 ? aiAcc.welStp / aiAcc.welOn : 0).toFixed(2), welFlips: aiAcc.welFlips,
+  };
+  Object.assign(aiY[w.tick / 360], officeYear());
+  mintPrev = w.mint.minted;
+  for (const key of Object.keys(aiAcc) as (keyof typeof aiAcc)[]) aiAcc[key] = 0;
+}
+function officeYear() {
+  // 건축사무소 (해마다, 왕국 합): ofLevel 레벨, ofPts 하루 포인트, ofUsed 쓰인 포인트(buildUsed), ofBacklog 남은 공사 ÷ 하루 포인트(일, 왕국 평균),
+  // ofProfit·ofFees·ofBuild 지난주 사무소 손익·민간 수수료·왕실 공사 수수료(천), ofRes 사무소 유보 자산(천). 옛 sim 에는 office·build 가 없어 0
+  let lv = 0, pts = 0, used = 0, back = 0, prof = 0, fees = 0, bld = 0, res = 0;
+  for (const b of w.buildings) if (b.typeId === 'builder') { lv += b.level; pts += b.last.points; res += b.reserve ?? 0; }
+  for (const k of w.kingdoms) {
+    const g = w.companies.find((c) => c.id === k.governmentId);
+    if (!g) continue;
+    used += g.buildUsed ?? 0;
+    const left = w.constructions.filter((x) => w.companies.find((c) => c.id === x.companyId)?.kingdomId === k.id).reduce((a, x) => a + x.required - x.points, 0);
+    const p = w.buildings.filter((b) => b.companyId === g.id && b.typeId === 'builder').reduce((a, b) => a + b.last.points, 0);
+    back += p > 0 ? left / p / w.kingdoms.length : 0;
+    const lb = k.lastBudget as { office?: number; fees?: number; build?: number } | undefined;
+    prof += lb?.office ?? 0; fees += lb?.fees ?? 0; bld += lb?.build ?? 0;
   }
-  if (w.tick % 360 === 0) {
-    let gdp = 0, crown = 0, debt = 0, firms = 0, man = 0, fin = 0, hh = 0;
-    for (const k of w.kingdoms) gdp += kingdomGdp(w, k.id);
-    for (const c of w.companies) { if (c.state) { crown += c.cash; debt += c.debt; } else firms += c.cash; }
-    for (const b of w.buildings) { if (b.typeId === 'manor') man += b.cash ?? 0; if (b.typeId === 'finance') fin += b.cash ?? 0; }
-    for (const p of w.pops) hh += p.savings;
-    const R = (x: number) => +(x / Math.max(1, gdp)).toFixed(3), M = (x: number) => +(x / 1e6).toFixed(1), d = Math.max(1, aiAcc.days);
-    aiY[w.tick / 360] = {
-      gdpY: M(gdp), rCrown: R(crown - debt), rFin: R(fin), rMan: R(man), rFirm: R(firms), rHh: R(hh),
-      mCrown: M(crown - debt), mFin: M(fin), mMan: M(man), mFirm: M(firms), mHh: M(hh),
-      taxStep: +(aiAcc.tax / d).toFixed(2), tight: +(aiAcc.tight / d).toFixed(3), tWeeks: Math.round(aiAcc.weeks / d), taxUps: aiAcc.ups,
-      sellThru: +(aiAcc.soldV / Math.max(1, aiAcc.supV)).toFixed(3), minted: M(w.mint.minted - mintPrev),
-      welOn: +(aiAcc.welOn / w.kingdoms.length / d).toFixed(3), welStp: +(aiAcc.welOn > 0 ? aiAcc.welStp / aiAcc.welOn : 0).toFixed(2), welFlips: aiAcc.welFlips,
-    };
-    {
-      // 건축사무소 (해마다, 왕국 합): ofLevel 레벨, ofPts 하루 포인트, ofUsed 쓰인 포인트(buildUsed), ofBacklog 남은 공사 ÷ 하루 포인트(일, 왕국 평균),
-      // ofProfit·ofFees·ofBuild 지난주 사무소 손익·민간 수수료·왕실 공사 수수료(천), ofRes 사무소 유보 자산(천). 옛 sim 에는 office·build 가 없어 0
-      let lv = 0, pts = 0, used = 0, back = 0, prof = 0, fees = 0, bld = 0, res = 0;
-      for (const b of w.buildings) if (b.typeId === 'builder') { lv += b.level; pts += b.last.points; res += b.reserve ?? 0; }
-      for (const k of w.kingdoms) {
-        const g = w.companies.find((c) => c.id === k.governmentId);
-        if (!g) continue;
-        used += g.buildUsed ?? 0;
-        const left = w.constructions.filter((x) => w.companies.find((c) => c.id === x.companyId)?.kingdomId === k.id).reduce((a, x) => a + x.required - x.points, 0);
-        const p = w.buildings.filter((b) => b.companyId === g.id && b.typeId === 'builder').reduce((a, b) => a + b.last.points, 0);
-        back += p > 0 ? left / p / w.kingdoms.length : 0;
-        const lb = k.lastBudget as { office?: number; fees?: number; build?: number } | undefined;
-        prof += lb?.office ?? 0; fees += lb?.fees ?? 0; bld += lb?.build ?? 0;
-      }
-      const T = (x: number) => Math.round(x / 1e3);
-      Object.assign(aiY[w.tick / 360], { ofLevel: lv, ofPts: Math.round(pts), ofUsed: Math.round(used), ofBacklog: Math.round(back), ofProfit: T(prof), ofFees: T(fees), ofBuild: T(bld), ofRes: T(res) });
-    }
-    mintPrev = w.mint.minted;
-    for (const key of Object.keys(aiAcc) as (keyof typeof aiAcc)[]) aiAcc[key] = 0;
+  const T = (x: number) => Math.round(x / 1e3);
+  return { ofLevel: lv, ofPts: Math.round(pts), ofUsed: Math.round(used), ofBacklog: Math.round(back), ofProfit: T(prof), ofFees: T(fees), ofBuild: T(bld), ofRes: T(res) };
+}
+function welfareYear(y: number) {
+  let n = 0, lo = 0, nf = 0, sf = 0;
+  for (const p of w.pops) {
+    if (p.prof === 'aristocrat' || p.prof === 'gentry' || p.prof === 'capitalist') continue;
+    n += p.size; if (p.sol < 3) lo += p.size;
+    if (p.prof === 'farmer') { nf += p.size; sf += p.size * p.sol; }
   }
-  if (w.tick % 360 === 0) {
-    // 해마다 지표 (w.metrics 는 30년까지만 남아 따로 모은다)
-    const last = w.metrics[w.metrics.length - 1];
-    if (last?.tick === w.tick) yearPts.push(last);
-    const y = w.tick / 360;
-    classInc[y] = classIncome(w);
-    fullY[y] = fullYear(w);
-    {
-      let n = 0, lo = 0, nf = 0, sf = 0;
-      for (const p of w.pops) {
-        if (p.prof === 'aristocrat' || p.prof === 'gentry' || p.prof === 'capitalist') continue;
-        n += p.size; if (p.sol < 3) lo += p.size;
-        if (p.prof === 'farmer') { nf += p.size; sf += p.size * p.sol; }
-      }
-      const laws = ['none', 'poor', 'wage', 'universal'];
-      welY[y] = { welY: +(welAcc / 1e6).toFixed(2), welS: +(w.kingdoms.reduce((a, k) => a + k.budget.welfare, 0) / w.kingdoms.length).toFixed(2),
-        below3: +(lo / Math.max(1, n)).toFixed(3), solFarm: +(sf / Math.max(1, nf)).toFixed(2),
-        ...Object.fromEntries(w.kingdoms.map((k, i) => [`welL${i}`, laws.indexOf(k.welfareLaw ?? 'none')])),
-        ...Object.fromEntries(w.kingdoms.map((k, i) => [`tax${i}`, k.budget.tax])) };
-      welAcc = 0;
-    }
-    admY[y] = adminSnap(w);
-    {
-      let lv = 0, st = 0;
-      for (const b of w.buildings) if (b.typeId === 'mine') { lv += b.level; st += b.level * b.last.staffing; }
-      const sup = (g: 'ore' | 'metal') => Math.round(w.regions.reduce((a, r) => a + r.market[g].supplyEma, 0) / 1e3);
-      const dem = (g: 'ore' | 'metal') => Math.round(w.regions.reduce((a, r) => a + r.market[g].demandEma, 0) / 1e3);
-      ironY[y] = { mineSt: +(lv > 0 ? st / lv : 0).toFixed(2), oreSup: sup('ore'), oreDem: dem('ore'), metalSup: sup('metal'), metalDem: dem('metal') };
-    }
-    let cash = 0, n = 0;
-    for (const p of w.pops) if (p.prof === 'peasant' && p.work !== 0) { cash += Math.max(0, p.incomeEma); n += p.size; }
-    yearly[y] = {
-      subG: +(yearAcc.subG / 360 / 1e4).toFixed(1), demG: +(yearAcc.demG / 360 / 1e4).toFixed(1),
-      subT: +(yearAcc.subT / 360 / 1e4).toFixed(1), demT: +(yearAcc.demT / 360 / 1e4).toFixed(1),
-      shG: +(yearAcc.subG / Math.max(1, yearAcc.hG)).toFixed(3), shT: +(yearAcc.subT / Math.max(1, yearAcc.hT)).toFixed(3), shF: +(yearAcc.subF / Math.max(1, yearAcc.hF)).toFixed(3),
-      landTax: +(yearAcc.landTax / 360 / 1e3).toFixed(1),
-      peasBuyG: +(yearAcc.pG / 360 / 1e3).toFixed(1),
-      // 소작농이 산 의복·가구·목재·섬유 (천/일), 묶음 충족률, 부
-      pbC: +(yearAcc.pC / 360 / 1e3).toFixed(1), pbFu: +(yearAcc.pFu / 360 / 1e3).toFixed(1), pbT: +(yearAcc.pT / 360 / 1e3).toFixed(1), pbFi: +(yearAcc.pFi / 360 / 1e3).toFixed(1),
-      peasFul: +(yearAcc.pFul / 360).toFixed(2), peasW: +(yearAcc.pW / 360).toFixed(2),
-      gSD: +((yearAcc.supU + yearAcc.supR) / Math.max(1, yearAcc.demU + yearAcc.demR)).toFixed(2),
-      gSDu: +(yearAcc.supU / Math.max(1, yearAcc.demU)).toFixed(2), gSDr: +(yearAcc.supR / Math.max(1, yearAcc.demR)).toFixed(2),
-      gPu: +(yearAcc.pU / 360).toFixed(2), gPr: +(yearAcc.pR / 360).toFixed(2), cashPeas: +(n > 0 ? cash / n : 0).toFixed(3),
-    };
-    for (const key of Object.keys(yearAcc) as (keyof typeof yearAcc)[]) yearAcc[key] = 0;
+  const laws = ['none', 'poor', 'wage', 'universal'];
+  welY[y] = { welY: +(welAcc / 1e6).toFixed(2), welS: +(w.kingdoms.reduce((a, k) => a + k.budget.welfare, 0) / w.kingdoms.length).toFixed(2),
+    below3: +(lo / Math.max(1, n)).toFixed(3), solFarm: +(sf / Math.max(1, nf)).toFixed(2),
+    ...Object.fromEntries(w.kingdoms.map((k, i) => [`welL${i}`, laws.indexOf(k.welfareLaw ?? 'none')])),
+    ...Object.fromEntries(w.kingdoms.map((k, i) => [`tax${i}`, k.budget.tax])) };
+  welAcc = 0;
+}
+function ironYear(y: number) {
+  let lv = 0, st = 0;
+  for (const b of w.buildings) if (b.typeId === 'mine') { lv += b.level; st += b.level * b.last.staffing; }
+  const sup = (g: 'ore' | 'metal') => Math.round(w.regions.reduce((a, r) => a + r.market[g].supplyEma, 0) / 1e3);
+  const dem = (g: 'ore' | 'metal') => Math.round(w.regions.reduce((a, r) => a + r.market[g].demandEma, 0) / 1e3);
+  ironY[y] = { mineSt: +(lv > 0 ? st / lv : 0).toFixed(2), oreSup: sup('ore'), oreDem: dem('ore'), metalSup: sup('metal'), metalDem: dem('metal') };
+}
+/** 줄어든 학교 레벨 (철거) 을 주마다 센다 */
+function schoolWeek() {
+  const now = new Map<number, number>();
+  for (const b of w.buildings) if (b.typeId === 'school') now.set(b.id, b.level);
+  for (const [id, lv] of schoolLevels) schDem += Math.max(0, lv - (now.get(id) ?? 0));
+  schoolLevels.clear();
+  for (const [id, lv] of now) schoolLevels.set(id, lv);
+}
+/** 5년마다: 하급 귀족, 교육, 민간 투자, AI 길별 레벨 */
+function fiveYear() {
+  let n = 0, lit = 0, qs = 0;
+  for (const p of w.pops) { n += p.size; lit += basicOf(p) / 0.25; qs += p.prof === 'skilled' ? workforce(p) : (p.quals.skilled ?? 0); }
+  const sch = w.buildings.filter((b) => b.typeId === 'school').reduce((a, b) => a + b.level, 0);
+  // veins: 찾은 광맥 레벨 합 (모든 지역·자원)
+  const veins = w.regions.reduce((a, r) => a + Object.values(r.deposits).reduce((b, x) => b + x, 0), 0);
+  const g = { n: 0, job: 0, sol: 0, man: 0, an: 0, ajob: 0, sch: 0, adm: 0 };
+  const typeOf = new Map(w.buildings.map((b) => [b.id, b.typeId] as const));
+  const manors = new Set(w.buildings.filter((b) => b.typeId === 'manor').map((b) => b.id));
+  for (const p of w.pops) {
+    const wf = workforce(p);
+    if (p.prof === 'gentry') { g.n += wf; g.sol += p.sol * wf; if (p.work === 0) g.job += wf; if (manors.has(p.work)) g.man += wf; const t = typeOf.get(p.work); if (t === 'school') g.sch += wf; if (t === 'admin') g.adm += wf; }
+    if (p.prof === 'aristocrat') { g.an += wf; if (p.work === 0) g.ajob += wf; }
   }
-  if (w.tick % 7 === 0) {
-    // 줄어든 학교 레벨 (철거) 을 센다
-    const now = new Map<number, number>();
-    for (const b of w.buildings) if (b.typeId === 'school') now.set(b.id, b.level);
-    for (const [id, lv] of schoolLevels) schDem += Math.max(0, lv - (now.get(id) ?? 0));
-    schoolLevels.clear();
-    for (const [id, lv] of now) schoolLevels.set(id, lv);
-  }
-  if (w.tick % 1800 === 0 || w.tick === years * 360) {
-    let n = 0, lit = 0, qs = 0;
-    for (const p of w.pops) { n += p.size; lit += basicOf(p) / 0.25; qs += p.prof === 'skilled' ? workforce(p) : (p.quals.skilled ?? 0); }
-    const sch = w.buildings.filter((b) => b.typeId === 'school').reduce((a, b) => a + b.level, 0);
-    // veins: 찾은 광맥 레벨 합 (모든 지역·자원)
-    const veins = w.regions.reduce((a, r) => a + Object.values(r.deposits).reduce((b, x) => b + x, 0), 0);
-    const g = { n: 0, job: 0, sol: 0, man: 0, an: 0, ajob: 0, sch: 0, adm: 0 };
-    const typeOf = new Map(w.buildings.map((b) => [b.id, b.typeId] as const));
-    const manors = new Set(w.buildings.filter((b) => b.typeId === 'manor').map((b) => b.id));
-    for (const p of w.pops) {
-      const wf = workforce(p);
-      if (p.prof === 'gentry') { g.n += wf; g.sol += p.sol * wf; if (p.work === 0) g.job += wf; if (manors.has(p.work)) g.man += wf; const t = typeOf.get(p.work); if (t === 'school') g.sch += wf; if (t === 'admin') g.adm += wf; }
-      if (p.prof === 'aristocrat') { g.an += wf; if (p.work === 0) g.ajob += wf; }
-    }
-    const f3 = (x: number) => +x.toFixed(3);
-    gent[w.tick / 360] = { gJob: f3(g.job / Math.max(1, g.n)), aJob: f3(g.ajob / Math.max(1, g.an)), gSol: +(g.sol / Math.max(1, g.n)).toFixed(2), gMan: f3(g.man / Math.max(1, g.n)), gSch: Math.round(g.sch), gAdm: Math.round(g.adm), tut: w.buildings.filter((b) => b.methodId === 'school_tutor').reduce((a, b) => a + b.level, 0) };
-    edu[w.tick / 360] = { lit: +(lit / n).toFixed(3), sch, qs: Math.round(qs / 1e3), schDem, veins };
-    inv[w.tick / 360] = investSnapshot(w);
-    pathY[w.tick / 360] = { ...pathAcc };
-    pathAcc.swLv = 0; pathAcc.pickLv = 0; pathAcc.shrinkLv = 0;
-  }
-  if (w.tick % 28 !== 0) continue;
+  const f3 = (x: number) => +x.toFixed(3);
+  gent[w.tick / 360] = { gJob: f3(g.job / Math.max(1, g.n)), aJob: f3(g.ajob / Math.max(1, g.an)), gSol: +(g.sol / Math.max(1, g.n)).toFixed(2), gMan: f3(g.man / Math.max(1, g.n)), gSch: Math.round(g.sch), gAdm: Math.round(g.adm), tut: w.buildings.filter((b) => b.methodId === 'school_tutor').reduce((a, b) => a + b.level, 0) };
+  edu[w.tick / 360] = { lit: +(lit / n).toFixed(3), sch, qs: Math.round(qs / 1e3), schDem, veins };
+  inv[w.tick / 360] = investSnapshot(w);
+  pathY[w.tick / 360] = { ...pathAcc };
+  pathAcc.swLv = 0; pathAcc.pickLv = 0; pathAcc.shrinkLv = 0;
+}
+/** 4주마다 왕국별: 법·기술이 열린 해, 법 실패, 정책 단계 */
+function policyCheck() {
   w.kingdoms.forEach((k, i) => {
     // 법이 열린 해(금융가 자산 비율이 기준을 처음 넘은 때)와 실제로 바뀐 해 (0.1년)
     const r = financeRatio(w, k.id), yr = +(w.tick / 360).toFixed(1), L = (lawY[i] ??= {});
@@ -453,6 +449,30 @@ for (let d = 0; d < years * 360; d++) {
     for (const kind of ['tax', 'invest'] as const) { const ft = k.lawFail?.[kind]; if (ft != null && ft > w.tick - 28) F[kind].push(+(ft / 360).toFixed(1)); }
     trace[i].push({ tax: k.budget.tax, wages: k.budget.wages, weeks: (k.expenseEma ?? 0) > 0 ? g.cash / k.expenseEma! : Infinity, debt: g.debt > 0 });
   });
+}
+const t0 = performance.now();
+for (let d = 0; d < years * 360; d++) {
+  step(w);
+  fullDay(w);
+  tenantDay();
+  if (w.tick % 7 === 0) for (const k of w.kingdoms) welAcc += k.lastBudget?.welfare ?? 0;
+  courtDay();
+  if (w.tick % 360 === 0) {
+    courtYear();
+    // 해마다 지표 (w.metrics 는 30년까지만 남아 따로 모은다)
+    const last = w.metrics[w.metrics.length - 1];
+    if (last?.tick === w.tick) yearPts.push(last);
+    const y = w.tick / 360;
+    classInc[y] = classIncome(w);
+    fullY[y] = fullYear(w);
+    welfareYear(y);
+    admY[y] = adminSnap(w);
+    ironYear(y);
+    tenantYear(y);
+  }
+  if (w.tick % 7 === 0) schoolWeek();
+  if (w.tick % 1800 === 0 || w.tick === years * 360) fiveYear();
+  if (w.tick % 28 === 0) policyCheck();
 }
 const simMs = performance.now() - t0;
 
@@ -517,7 +537,6 @@ out.traj = yearPts.map((m) => {
     // 세법·투자법 단계 (왕국 평균: 토지 0 / 인두 1 / 소득 2, 귀족 0 … 노동자·농부 3), 주간 세입(천), 징수율
     taxIdx: +(Object.values(m.kingdoms).reduce((a, k) => a + ['land', 'poll', 'income'].indexOf(k.taxLaw ?? 'land'), 0) / Object.keys(m.kingdoms).length).toFixed(2),
     invIdx: +(Object.values(m.kingdoms).reduce((a, k) => a + ['nobles', 'upper', 'middle', 'lower'].indexOf(k.investLaw ?? 'nobles'), 0) / Object.keys(m.kingdoms).length).toFixed(2),
-
     treasury: Math.round(sum(m, (k) => k.treasury - k.debt) / 1e6),
     lvMan: sum(m, (k) => k.levelsManor ?? 0), lvFin: sum(m, (k) => k.levelsFinance ?? 0),
     manCash: +(sum(m, (k) => k.manorCash ?? 0) / 1e6).toFixed(1), finCash: +(sum(m, (k) => k.financeCash ?? 0) / 1e6).toFixed(1),

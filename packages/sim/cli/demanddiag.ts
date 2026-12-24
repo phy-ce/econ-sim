@@ -2,7 +2,7 @@
 // 해마다 한 줄 (cli/report.py 가 읽는다): 총생산·인구·기본가 산출, 운송·종이·정밀 기기와 철 사슬 상품의 공급·수요·값 (한 해 주마다 평균),
 // 주민 수요 (pop: 몫), 건물 레벨, 그 상품을 만들 기술을 연 왕국 수. 값은 지역 평균 ÷ 기본가, 판매율은 팔린 양 ÷ 공급 (한 해 평균).
 import './lowprio';
-import { BUILDING_BY_ID, GOODS, GOOD_IDS, TICKS_PER_YEAR, TUNE, overrideTune } from '../src/data';
+import { BUILDING_BY_ID, GOODS, GOOD_IDS, TICKS_PER_YEAR, overrideTune } from '../src/data';
 import { companyById, knowsTech } from '../src/economy';
 import { kingdomGdp } from '../src/money';
 import { createWorld, step } from '../src/index';
@@ -15,7 +15,6 @@ const WATCH: GoodId[] = ['transport', 'paper', 'electronics', 'furniture', 'meta
 const TECH: Record<string, string> = { transport: 'wagonway', paper: 'printing', electronics: 'steam_engine' };
 const LV = ['railway', 'paper_mill', 'fab', 'smelter', 'mine', 'coal_mine', 'furniture', 'lumber', 'workshop'];
 const f = (x: number, n = 2) => +x.toFixed(n);
-void TUNE;
 for (let y = 1; y <= years; y++) {
   const acc: Record<string, { S: number; D: number; H: number; sold: number; p: number; pmin: number; pmax: number }> = {};
   for (const g of WATCH) acc[g] = { S: 0, D: 0, H: 0, sold: 0, p: 0, pmin: 0, pmax: 0 };

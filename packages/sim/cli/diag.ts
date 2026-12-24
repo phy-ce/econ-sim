@@ -1,5 +1,5 @@
 // 진단: 왕국별 국영·민간 건물, 소유주 자리와 소유 직종 인구, 운송 수급, 회사 현금
-import { BUILDING_BY_ID, GOOD_IDS, OWNERS, createWorld, slots, step, workforce } from '../src';
+import { BUILDING_BY_ID, OWNERS, createWorld, slots, step, workforce } from '../src';
 const seed = Number(process.argv[2] ?? 1);
 const years = process.argv.slice(3).map(Number);
 const w = createWorld(seed, { withPlayer: false });
@@ -28,5 +28,4 @@ for (const y of years.length ? years : [2, 5, 10]) {
   console.log('  ' + w.companies.map((c) => `${c.name} ${Math.round(c.cash / 1000)}k/${Math.round(c.debt / 1000)}k wk${Math.round(c.lastWeekProfit / 1000)}k`).join(' | '));
   const mob = Object.entries(w.mobility ?? {}).map(([k, v]) => `${k} ${Math.round(v / 1000)}k`).join(', ');
   console.log('  mobility ' + mob);
-  void GOOD_IDS;
 }
