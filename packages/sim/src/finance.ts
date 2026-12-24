@@ -34,8 +34,8 @@ export function chargeInterest(w: World) {
 
 // ---------------------------------------------------------------- 연구
 
-/** 기술은 왕국 단위다: 민간은 따로 연구하지 않고 그 왕국 왕실이 연 기술을 쓴다 */
-function shareTechs(w: World) {
+/** 기술은 왕국 단위다: 민간은 따로 연구하지 않고 그 왕국 왕실이 연 기술을 쓴다 (매일) */
+export function doResearch(w: World) {
   for (const k of w.kingdoms) {
     const gov = companyById(w, k.governmentId);
     if (!gov) continue;
@@ -47,10 +47,6 @@ function shareTechs(w: World) {
       c.research.points = 0;
     }
   }
-}
-
-export function doResearch(w: World) {
-  shareTechs(w);
 }
 
 /** 왕국 노동 인구 가운데 졸업자 비율 0..1 (고등 졸업자는 기초에도 들어간다) */
@@ -98,14 +94,14 @@ function dailyOutput(w: World, kingdomId: number): number {
 }
 
 /** 정책 단계(1~5)의 배율: 세금 수준 TUNE.taxLevels, 국영 임금 수준 TUNE.govWageLevels. 복지 수준은 목표 생활수준 TUNE.welfareLevels */
-export function budgetMult(k: Kingdom, item: BudgetItem): number {
-  const table = item === 'tax' ? TUNE.taxLevels : item === 'wages' ? TUNE.govWageLevels : TUNE.welfareLevels;
-  return table[k.budget[item] - 1];
+export function levelMult(item: BudgetItem, step: number): number {
+  return (item === 'tax' ? TUNE.taxLevels : item === 'wages' ? TUNE.govWageLevels : TUNE.welfareLevels)[step - 1];
 }
+/** 그 왕국의 지금 단계 배율 */
+export const budgetMult = (k: Kingdom, item: BudgetItem): number => levelMult(item, k.budget[item]);
 
-/** 지금 세율 = 세법의 기본 세율(TUNE) × 세금 수준 배율. 세법 하나가 세금 하나만 걷는다 (land 토지세, poll 인두세, income 소득세) */
-export function taxRates(k: Kingdom, law: TaxLaw = k.taxLaw): { land: number; poll: number; income: number } {
-  const m = budgetMult(k, 'tax');
+/** 세율 = 세법의 기본 세율(TUNE) × 세금 수준 배율 m (기본은 지금 단계). 세법 하나가 세금 하나만 걷는다 (land 토지세, poll 인두세, income 소득세) */
+export function taxRates(k: Kingdom, law: TaxLaw = k.taxLaw, m = budgetMult(k, 'tax')): { land: number; poll: number; income: number } {
   return { land: law === 'land' ? TUNE.landTax * m : 0, poll: law === 'poll' ? TUNE.pollTax * m : 0, income: law === 'income' ? TUNE.incomeTax * m : 0 };
 }
 
@@ -141,12 +137,12 @@ export function applyStateWages(w: World, k: Kingdom) {
   if (!gov) return;
   const t = (gov.stateWages ??= { ...gov.wages });
   const mult = budgetMult(k, 'wages');
-  // 지역 시장 임금: 정부 건물은 그 지역 시장 임금 × 단계 배율 × (1 + AI 왕실 웃돈) (Region.stateWages). 왕실 국영 임금표는 왕국 지역들의 평균 (화면·추정용 대표값)
+  // 정부 건물은 그 지역 값(Region.stateWages)을 준다. 왕실 국영 임금표(Company.stateWages)는 왕국 지역들의 평균 (화면·추정용 대표값)
   for (const r of w.regions) {
     if (r.kingdomId !== k.id) continue;
     const wages = ensureWages(w, r);
     const st = (r.stateWages ??= { ...wages });
-    // AI 왕실의 지역 웃돈 (TUNE.aiStatePremium, aiPolicy.ts adjustStatePremium). 없으면 시장 임금 × 단계 배율
+    // AI 왕실의 지역 웃돈 (TUNE.aiStatePremium, aiPolicy.ts adjustStatePremium)
     const prem = gov.statePremium?.[r.id];
     for (const s of SKILLS) st[s] = round2(wages[s] * mult * (prem ? 1 + prem[s] : 1));
   }
@@ -218,19 +214,18 @@ export function taxCapacity(w: World, kingdomId: number): number {
   return cap;
 }
 
-/**
- * 세금: 인두세(1인당 하루)와 소득세(최근 하루 소득 × 세율). 시장에서 쓰기 전에 걷고, 저축을 넘게는 못 걷는다.
- * 징수율은 행정청 한도와 인구의 비로 정한다 (collectionRatio). 모두에게 같은 비율로 덜 걷고, 못 걷은 몫은 백성 손에 남는다.
- */
+/** 그 세율로 pop 이 하루에 내야 할 세금 */
+export function taxAt(p: Pop, t: { land: number; poll: number; income: number }): number {
+  return p.prof === 'peasant' ? p.size * t.land : p.size * t.poll + Math.max(0, p.incomeEma) * t.income;
+}
+
 /**
  * 그 pop 이 하루에 내야 할 세금 (저축 한도 전, 빅토리아3): 토지세 = 소작농 1인당 정액, 인두세 = 소작농을 뺀 1인당 정액,
  * 소득세 = 소작농을 뺀 소득(임금·배당 이동평균) × 세율 (자급 소득은 면제)
  */
 export function taxDue(w: World, p: Pop, law?: TaxLaw): number {
   const k = kingdomById(w, kingdomOf(w, p.regionId));
-  const t = taxRates(k, law ?? k.taxLaw);
-  if (p.prof === 'peasant') return p.size * t.land;
-  return p.size * t.poll + Math.max(0, p.incomeEma) * t.income;
+  return taxAt(p, taxRates(k, law));
 }
 
 /** 그 세법으로 지금 하루에 걷힐 세금 (징수율 전): pop 마다 min(저축, 낼 세금) */
@@ -247,15 +242,18 @@ export function budgetEmaWeight(w: World, late: number): number {
   return w.tick < 8 * TICKS_PER_WEEK ? Math.min(1, late * 3) : late;
 }
 
+/**
+ * 세금 걷기 (매일): 시장에서 쓰기 전에 걷고, 저축을 넘게는 못 걷는다.
+ * 징수율은 행정청 한도와 인구의 비로 정한다 (collectionRatio). 모두에게 같은 비율로 덜 걷고, 못 걷은 몫은 백성 손에 남는다
+ */
 export function collectIncomeTax(w: World) {
   const people = new Map<number, number>(), owed = new Map<number, number>();
   // 예산 미리보기: 세금 수준 단계 1~5 각각이었다면 오늘 걷었을 pop 세금 (저축 한도 포함, 징수율 전)
   const byStep = new Map<number, number[]>();
-  const due = (p: Pop) => taxDue(w, p);
   for (const p of w.pops) {
     const kid = kingdomOf(w, p.regionId);
     people.set(kid, (people.get(kid) ?? 0) + p.size);
-    const d = due(p);
+    const d = taxDue(w, p);
     owed.set(kid, (owed.get(kid) ?? 0) + Math.min(p.savings, d));
     if (d <= 0) continue;
     const k = kingdomById(w, kid), m = budgetMult(k, 'tax');
@@ -264,7 +262,6 @@ export function collectIncomeTax(w: World) {
     if (!arr) byStep.set(kid, arr = TUNE.taxLevels.map(() => 0));
     TUNE.taxLevels.forEach((ms, i) => { arr![i] += Math.min(p.savings, (d / m) * ms); });
   }
-  const taxOf = (p: Pop) => Math.min(p.savings, due(p));
   const ratio = new Map<number, number>();
   for (const k of w.kingdoms) {
     const n = people.get(k.id) ?? 0, cap = taxCapacity(w, k.id);
@@ -279,7 +276,7 @@ export function collectIncomeTax(w: World) {
   for (const p of w.pops) {
     const kid = kingdomOf(w, p.regionId);
     const gov = companyById(w, kingdomById(w, kid).governmentId);
-    const tax = taxOf(p) * (ratio.get(kid) ?? 1);
+    const tax = Math.min(p.savings, taxDue(w, p)) * (ratio.get(kid) ?? 1);
     if (!gov || tax <= 0) continue;
     p.savings -= tax;
     p.lastIncome -= tax; recordPopIncome(p, 'tax', tax);
@@ -351,11 +348,16 @@ export function committedCost(w: World, c: Company): number {
 export const MINT_BASE = ABS_LIMITS.mintBase;
 export const MINT_RATE = 0.03;
 
+/** 이번 주 주조액 */
+export function weeklyMint(w: World, kingdomId: number): number {
+  return ABS_LIMITS.mintBase + (kingdomGdp(w, kingdomId) * TICKS_PER_WEEK / 360) * MINT_RATE;
+}
+
 export function mintMoney(w: World) {
   for (const k of w.kingdoms) {
     const gov = companyById(w, k.governmentId);
     if (!gov) continue;
-    const amt = ABS_LIMITS.mintBase + (kingdomGdp(w, k.id) * TICKS_PER_WEEK / 360) * MINT_RATE;
+    const amt = weeklyMint(w, k.id);
     // 예산 미리보기 기준값 (화면 전용): 이번 주 주조액 (주 1회만 바뀐다)
     (k.budgetBase ??= {}).mint = amt;
     gov.cash += amt;

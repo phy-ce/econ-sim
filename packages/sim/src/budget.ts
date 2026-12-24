@@ -3,11 +3,11 @@ import { companyById, isBudgetFunded, marketWages, regionById, slots, wagesAt } 
 import { kingdomGdp } from './money';
 import { paysDividend } from './ownership';
 import { builderOf, officesOf, officeFull, officeFeeMult } from './construction';
-import { DAILY_INTEREST, MINT_RATE } from './finance';
+import { DAILY_INTEREST, MINT_RATE, levelMult, taxAt, taxRates, weeklyMint } from './finance';
 import { kingdomById, kingdomOf } from './kingdoms';
 import { funderShares } from './production';
 import { BUDGET_ITEMS, BUDGET_STEPS, SKILLS, TAX_LAWS } from './types';
-import type { BudgetItem, Building, GoodId, Kingdom, Pop, PopClass, Skill, TaxLaw, WelfareLaw, World } from './types';
+import type { BudgetItem, Building, GoodId, Kingdom, PopClass, Skill, TaxLaw, WelfareLaw, World } from './types';
 import { welfareCovers, welfareIncome, welfareTarget, welfareWeekly } from './welfare';
 import type { WelfareGroup } from './welfare';
 
@@ -221,9 +221,6 @@ const stepsOf = (k: Kingdom, steps: Steps) => {
   return cur;
 };
 
-const levelOf = (item: BudgetItem, step: number) =>
-  (item === 'tax' ? TUNE.taxLevels : item === 'wages' ? TUNE.govWageLevels : TUNE.welfareLevels)[step - 1];
-
 /**
  * 왕국의 주간 예상 국정 수지 (steps 를 넘기면 그 단계로, 빠진 손잡이는 지금 단계).
  * - 세금 = 그 단계였다면 걷혔을 하루 세입의 이동평균 × 7 (pop 마다 저축 한도를 단계별로 다시 건다. 징수율·토지세 포함)
@@ -271,7 +268,7 @@ export function budgetPreview(w: World, kingdomId: number, steps: Steps = {},
   });
   return {
     steps: cur, lines, income, expense, net, netByLevel, groups,
-    firmWages: { weekly: roundBudget(-prodWages - firmBase * levelOf('wages', cur.wages)), byLevel: levels.map((s) => roundBudget(-prodWages - firmBase * levelOf('wages', s))) },
+    firmWages: { weekly: roundBudget(-prodWages - firmBase * levelMult('wages', cur.wages)), byLevel: levels.map((s) => roundBudget(-prodWages - firmBase * levelMult('wages', s))) },
   };
 }
 
@@ -303,18 +300,18 @@ function budgetModel(w: World, k: Kingdom) {
       firmGross += f.sales - f.inputs - pw;
     }
   }
-  const taxPerDay = base.taxBy ?? TUNE.taxLevels.map((m) => ((last?.revenue ?? 0) / TICKS_PER_WEEK / levelOf('tax', k.budget.tax)) * m);
+  const taxPerDay = base.taxBy ?? TUNE.taxLevels.map((m) => ((last?.revenue ?? 0) / TICKS_PER_WEEK / levelMult('tax', k.budget.tax)) * m);
   // 왕실 공사 = 이번 주 왕실 공사에 쓰일 포인트 × 포인트당 수수료. 아직 하루도 돌지 않았으면(기록 없음) 지난주 장부
   const hasRecord = base.build != null;
   const buildLast = last?.build ?? soFar(k.spentWeek?.build);
   const fixed = {
     tariffs: base.tariffs ?? soFar(k.tariffWeek),
-    mint: base.mint ?? (gov ? ABS_LIMITS.mintBase + (kingdomGdp(w, k.id) * TICKS_PER_WEEK / 360) * MINT_RATE : 0),
+    mint: base.mint ?? (gov ? weeklyMint(w, k.id) : 0),
     goods: -(base.goods ?? last?.goods ?? soFar(k.spentWeek?.goods)),
     interest: -Math.max(0, gov?.debt ?? 0) * DAILY_INTEREST * TICKS_PER_WEEK,
   };
   const value = (key: BudgetLineKey, st: Record<BudgetItem, number>): number => {
-    const m = levelOf('wages', st.wages);
+    const m = levelMult('wages', st.wages);
     switch (key) {
       case 'tax': return (taxPerDay[st.tax - 1] ?? 0) * TICKS_PER_WEEK;
       case 'build': return hasRecord ? -office.plan(m).crown * office.feePerPoint(m) : -buildLast;
@@ -403,7 +400,7 @@ const byWeekly = <T extends { weekly: number }>(rows: T[]) => rows.sort((a, b) =
 
 /** 정부 건물(행정청·학교) 임금 (지금 고용, 그 단계) */
 export function drillWages(w: World, kid: number, steps: Steps = {}): WageDrill {
-  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelOf('wages', st.wages), model = budgetModel(w, k), mw = model.office.mw;
+  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelMult('wages', st.wages), model = budgetModel(w, k), mw = model.office.mw;
   const rows: WageDrillRow[] = [];
   for (const b of govBuildings(w, k)) {
     if (!isBudgetFunded(b.typeId)) continue;
@@ -432,7 +429,7 @@ export function drillWages(w: World, kid: number, steps: Steps = {}): WageDrill 
 
 /** 국영 사업 손익 (왕실 생산 건물·건축사무소마다, 그 국영 임금 단계) */
 export function drillStateFirms(w: World, kid: number, steps: Steps = {}): FirmDrill {
-  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelOf('wages', st.wages), { value, office } = budgetModel(w, k), mw = office.mw;
+  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelMult('wages', st.wages), { value, office } = budgetModel(w, k), mw = office.mw;
   const rows: FirmDrillRow[] = [];
   for (const b of govBuildings(w, k)) {
     if (isBudgetFunded(b.typeId)) continue;
@@ -475,18 +472,16 @@ export function drillGoods(w: World, kid: number): GoodsDrill {
 
 /** 세금 (지금 세법, 그 단계 세율): 지역 × 직종. 오늘 저축 한도와 징수율로 센다 */
 export function drillTax(w: World, kid: number, steps: Steps = {}): TaxDrill {
-  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelOf('tax', st.tax), ratio = k.taxRatio ?? 1;
-  const ratesOf = (law: TaxLaw) => ({ land: law === 'land' ? TUNE.landTax * mult : 0, poll: law === 'poll' ? TUNE.pollTax * mult : 0, income: law === 'income' ? TUNE.incomeTax * mult : 0 });
-  const due = (p: Pop, t: { land: number; poll: number; income: number }) => (p.prof === 'peasant' ? p.size * t.land : p.size * t.poll + Math.max(0, p.incomeEma) * t.income);
+  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelMult('tax', st.tax), ratio = k.taxRatio ?? 1;
   const mine = w.pops.filter((p) => kingdomOf(w, p.regionId) === k.id);
   const laws = TAX_LAWS.map((law) => {
-    const t = ratesOf(law);
-    return { law, weekly: mine.reduce((a, p) => a + Math.min(Math.max(0, p.savings), due(p, t)), 0) * ratio * TICKS_PER_WEEK };
+    const t = taxRates(k, law, mult);
+    return { law, weekly: mine.reduce((a, p) => a + Math.min(Math.max(0, p.savings), taxAt(p, t)), 0) * ratio * TICKS_PER_WEEK };
   });
-  const t = ratesOf(k.taxLaw);
+  const t = taxRates(k, k.taxLaw, mult);
   const rows = new Map<string, TaxDrillRow>();
   for (const p of mine) {
-    const d = due(p, t);
+    const d = taxAt(p, t);
     if (d <= 0) continue;
     const key = `${p.regionId}|${p.prof}`;
     const base: TaxLaw = p.prof === 'peasant' ? 'land' : k.taxLaw === 'income' ? 'income' : 'poll';
@@ -545,7 +540,7 @@ export function drillMint(w: World, kid: number): MintDrill {
 
 /** 왕실 공사 (그 국영 임금 단계) */
 export function drillBuild(w: World, kid: number, steps: Steps = {}): BuildDrill {
-  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelOf('wages', st.wages);
+  const k = kingdomById(w, kid), st = stepsOf(k, steps), mult = levelMult('wages', st.wages);
   const { value, office, hasRecord } = budgetModel(w, k);
   const total = value('build', st), p = office.plan(mult), officeSales = office.sales(mult);
   const sh = hasRecord ? (p.crown + p.priv > 0 ? p.crown / (p.crown + p.priv) : 0) : null;

@@ -1,4 +1,5 @@
 import { GOODS, LAW_TECH, TICKS_PER_WEEK, TUNE } from './data';
+import { roundBudget } from './budget';
 import { logEvent } from './economy';
 import { stepOf, weeklyOutputValue } from './owners';
 import { INVEST_LAWS, TAX_LAWS, WELFARE_LAWS } from './types';
@@ -134,15 +135,9 @@ export function policyStatus(w: World, kingdomId: number): { financeRatio: numbe
     invest: { current: k.investLaw, pending: pi, ...(pi ? { pendingOk: lawConditionMet(k, 'invest', pi.to, ratio) } : {}), options: INVEST_LAWS.map((id) => opt('invest', id, k.investLaw)) },
     welfare: {
       current: k.welfareLaw, pending: k.lawChange?.welfare,
-      options: WELFARE_LAWS.map((id) => ({ id, threshold: null, eligible: true as const, weekly: -roundWeekly(welfareWeekly(k, id, k.budget.welfare)) })),
+      options: WELFARE_LAWS.map((id) => ({ id, threshold: null, eligible: true as const, weekly: -roundBudget(welfareWeekly(k, id, k.budget.welfare)) })),
     },
   };
-}
-
-/** 화면에 보일 둥근 주간 금액 (budget.ts roundBudget 과 같은 규칙: 1,000 이상 100 단위, 그 아래 10 단위) */
-function roundWeekly(x: number): number {
-  const unit = Math.abs(x) >= 1000 ? 100 : 10;
-  return Math.round(x / unit) * unit + 0;
 }
 
 /** 바꾸기를 시작한다 (같은 법이면 바뀌는 중인 것을 취소). 기술이 안 열렸거나 조건이 안 맞으면 false */
