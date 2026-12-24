@@ -62,9 +62,6 @@ var cities := []
 var techs := {}
 var selected_tech := ""
 var tech_filter := "전체"
-var import_good := "grain"
-var import_origin := 0
-var exporting := false
 var graph_open := false
 var grip := preload("res://window_grip.gd").new()
 var successors := {}
@@ -907,9 +904,6 @@ func budget():
 
 func toggle_law(key: String):
 	expanded_law = "" if expanded_law == key else key
-	if fields.has("trade_form"):
-		fields.trade_form.visible = expanded_law=="imports"
-		fields.trade_header.set_pressed_no_signal(expanded_law=="imports")
 	for id in LAW_TYPES:
 		if not fields.has("options_"+id): continue
 		fields["options_"+id].visible = expanded_law == id
@@ -942,110 +936,8 @@ func law_hint(key: String, policy: Dictionary, opt: Dictionary) -> String:
 			text += tr("\n%+d점   %s") % [points," · ".join(groups[points])]
 	return text
 
-func import_form():
-	var en := TranslationServer.get_locale()=="en"
-	fields.trade_header = button(body,"Trade tariffs & restrictions" if en else "수출입 관세 · 거래 제한",toggle_law.bind("imports"))
-	fields.trade_header.toggle_mode = true
-	fields.trade_header.set_pressed_no_signal(expanded_law=="imports")
-	Art.badge(fields.trade_header,"m-ship",29)
-	var box := VBoxContainer.new()
-	fields.trade_form = box
-	body.add_child(box)
-	box.visible = expanded_law=="imports"
-	var directions := HBoxContainer.new()
-	box.add_child(directions)
-	fields.directions = []
-	for outgoing in [false,true]:
-		var title := ("Exports" if en else "수출") if outgoing else ("Imports" if en else "수입")
-		var tab := button(directions,title,select_trade_side.bind(outgoing))
-		tab.toggle_mode = true
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.disabled = outgoing and not data.has("exports")
-		fields.directions.append(tab)
-	var picks := HBoxContainer.new()
-	box.add_child(picks)
-	for key in ["goods","partners"]:
-		var menu := OptionButton.new()
-		fields[key] = menu
-		picks.add_child(menu)
-		menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		menu.fit_to_longest_item = false
-		menu.clip_text = true
-		menu.custom_minimum_size.y = 32
-		menu.get_popup().add_theme_font_override("font",UI.FONT)
-		menu.get_popup().max_size = Vector2i(310,320)
-		var choices: Array = data.imports[key].duplicate()
-		if key=="partners": choices.push_front({"id":0,"name":"All origins" if en else "전체 국가 기본값"})
-		for item in choices:
-			menu.add_item(tr(item.name))
-			menu.set_item_metadata(menu.item_count-1,item.id)
-			if item.id==(import_good if key=="goods" else import_origin): menu.select(menu.item_count-1)
-		menu.item_selected.connect(func(_i): read_import())
-	fields.applied = cell(box,"")
-	fields.applied.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var controls := HBoxContainer.new()
-	box.add_child(controls)
-	var block := CheckButton.new()
-	fields.blocked = block
-	block.text = "Ban imports" if en else "수입 금지"
-	controls.add_child(block)
-	var rate := SpinBox.new()
-	fields.rate = rate
-	rate.min_value = 0
-	rate.max_value = 100
-	rate.suffix = "%"
-	rate.prefix = "Duty" if en else "관세"
-	rate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls.add_child(rate)
-	block.toggled.connect(func(value): rate.editable = not value)
-	var actions := HBoxContainer.new()
-	box.add_child(actions)
-	var apply := button(actions,"Apply" if en else "적용",send_import.bind(false))
-	Art.primary(apply)
-	fields.restore = button(actions,"Reset" if en else "기본값 복원",send_import.bind(true))
-	Art.hint(apply,tr("수출입 관세 · 거래 제한"),"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
-	select_trade_side(exporting and data.has("exports"))
-
-func select_trade_side(outgoing: bool):
-	exporting = outgoing
-	var en := TranslationServer.get_locale()=="en"
-	fields.directions[0].set_pressed_no_signal(not exporting)
-	fields.directions[1].set_pressed_no_signal(exporting)
-	fields.blocked.text = ("Ban exports" if en else "수출 금지") if exporting else ("Ban imports" if en else "수입 금지")
-	var all := ("All destinations" if en else "전체 수출 대상국") if exporting else ("All origins" if en else "전체 수입 원산국")
-	fields.partners.set_item_text(0,all)
-	read_import()
-
-func read_import():
-	var en := TranslationServer.get_locale()=="en"
-	var policy: Dictionary = data.exports if exporting else data.imports
-	var item: Dictionary = policy.goods[fields.goods.selected]
-	import_good = item.id
-	import_origin = int(fields.partners.get_selected_metadata())
-	var key := str(import_origin)
-	var rule: Dictionary = item.partners.get(key,item)
-	fields.rate.value = roundi(rule.rate*100)
-	fields.blocked.button_pressed = rule.blocked
-	fields.rate.editable = not rule.blocked
-	fields.restore.disabled = not (item.custom if not import_origin else item.partners.has(key))
-	var status: String = fields.blocked.text if rule.blocked else ("Duty %d%%" if en else "관세 %d%%") % fields.rate.value
-	if import_origin:
-		status += (" · Override" if en else " · 개별 설정") if item.partners.has(key) else (" · Default" if en else " · 기본값")
-	else:
-		status += (" · %d exceptions" if en else " · 국가별 예외 %d건") % item.partners.size()
-	fields.applied.text = ("Current · " if en else "현재 적용 중  ·  ")+status
-	fields.restore.text = ("Use default" if en else "기본값 사용") if import_origin else (("Reset to %d%%" if en else "기본 %d%% 복원") % roundi(policy.get("defaultRate",0.1)*100))
-
-func send_import(reset_rule: bool):
-	if fields.rate.get_line_edit().has_focus(): fields.rate.apply()
-	var rule = null if reset_rule else {"percent":int(fields.rate.value),"blocked":fields.blocked.button_pressed}
-	if exporting:
-		order({"type":"setExportRule","good":import_good,"destination":import_origin,"rule":rule})
-	else:
-		order({"type":"setImportRule","good":import_good,"origin":import_origin,"rule":rule})
-
 func laws():
-	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("priceBand"),data.get("imports"),data.get("exports")]
+	var states := [TranslationServer.get_locale(),data.get("allocation"),data.get("priceBand")]
 	for key in LAW_TYPES:
 		var policy: Dictionary = data[key]
 		states.append([policy.current,policy.get("pending")])
@@ -1061,7 +953,6 @@ func laws():
 		Art.hint(fields.ratio,tr("금융가 자산 비율"),tr("저택과 금융가의 자산 합계 중 금융가의 몫입니다. 세법 변경과 투자 대상 확대 시 심의가 끝나는 날에도 조건을 충족해야 합니다."))
 		fields.asset_bar = Art.meter(Art.GOLD)
 		body.add_child(fields.asset_bar)
-		if data.has("imports"): import_form()
 		for id in ["allocation","priceBand"]:
 			if not data.has(id): continue
 			var law := preload("res://allocation_law.gd").new()

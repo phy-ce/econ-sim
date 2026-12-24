@@ -437,3 +437,24 @@ test('management views do not mutate the world and reflect live commands',()=>{
   assert.deepEqual(chart.ticks,[30])
   for(const k of chart.realms)assert.equal(k.values[0][0],w.metrics[0].kingdoms[k.id].gdp)
 })
+
+test('trade window reads defaults, exceptions, bans and resets separately from laws',()=>{
+  const w=createWorld(52,{expanded:true}),me=playerCompany(w)
+  const partner=w.kingdoms.find(k=>k.id!==me.kingdomId).id
+  const goods=side=>management(w,'trade_policy')[side].goods.find(g=>g.id==='grain')
+  const send=cmd=>assert.equal(applyCommand(w,me.id,{good:'grain',...cmd}),null)
+  const laws=management(w,'laws')
+  assert.ok(!('imports' in laws)&&!('exports' in laws))
+  const base=goods('imports').rate
+  send({type:'setImportRule',origin:0,rule:{blocked:false,percent:24}})
+  send({type:'setImportRule',origin:partner,rule:{blocked:true,percent:3}})
+  send({type:'setExportRule',destination:partner,rule:{blocked:false,percent:16}})
+  assert.equal(goods('imports').rate,0.24)
+  assert.equal(goods('imports').partners[partner].blocked,true)
+  assert.equal(goods('exports').partners[partner].rate,0.16)
+  send({type:'setImportRule',origin:0,rule:null})
+  assert.equal(goods('imports').rate,base)
+  send({type:'setExportRule',destination:partner,rule:null})
+  assert.equal(goods('exports').partners[partner],undefined)
+  assert.equal(goods('imports').partners[partner].blocked,true)
+})

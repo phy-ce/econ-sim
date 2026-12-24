@@ -1,6 +1,12 @@
 extends RefCounted
 
 const EN := {
+	"수출입 정책":"Trade rules",
+	"수입":"Import",
+	"수출":"Export",
+	"금지":"Ban",
+	"전체 국가":"All countries",
+	"별도 설정 %d건":"Custom rules · %d",
 	"%d명/레벨":"%d workers/level",
 	"%s 연구 필요":"Requires %s",
 	"철거 공사 완료 후  ·  회수 자재 %d일간 판매":"Sell recovered materials for %d days after demolition",

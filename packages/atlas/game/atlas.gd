@@ -34,6 +34,7 @@ var clock_panel := preload("res://time_controls.gd").new()
 var hud := preload("res://map_controls.gd").new()
 var help := preload("res://help.gd").new()
 var details := preload("res://region_panel.gd").new()
+var trade_policy := preload("res://trade_policy.gd").new()
 var management := preload("res://management.gd").new()
 
 var terrain := preload("res://terrain_view.gd").new()
@@ -57,9 +58,22 @@ func _ready():
 		hud.install_shortcuts(management)
 		hud.add_child(options)
 		options.changed.connect(refresh)
+		hud.add_child(trade_policy)
+		trade_policy.action.connect(command)
+		trade_policy.closed.connect(func():
+			if not management.visible: browser.atlasPage("")
+			sync_panels())
 		options.imports_requested.connect(func():
-			management.open("laws")
-			if management.expanded_law!="imports": management.toggle_law("imports"))
+			if management.locked: return
+			if trade_policy.visible:
+				trade_policy.close()
+				return
+			if management.visible: management.close()
+			manifest.dismiss()
+			hud.move_child(trade_policy,hud.slots.notice.get_index()-1)
+			trade_policy.open(hud.density)
+			browser.atlasPage("trade_policy")
+			sync_panels())
 		options.switch_scope.connect(func(n):
 			manifest.dismiss()
 			countries = n
@@ -90,7 +104,7 @@ func _ready():
 		hud.add_child(management)
 		hud.move_child(management,hud.slots.notice.get_index())
 		hud.add_child(manifest)
-		for panel in [details,management,manifest]:
+		for panel in [details,management,manifest,trade_policy]:
 			hud.legend.watch_window(panel)
 			panel.item_rect_changed.connect(schedule_labels)
 			panel.visibility_changed.connect(schedule_labels)
@@ -100,6 +114,7 @@ func _ready():
 		management.action.connect(command)
 		management.page_requested.connect(func(page):
 			if page != "":
+				trade_policy.close()
 				hud.move_child(management,hud.slots.notice.get_index()-1)
 				var owner := get_viewport().gui_get_focus_owner()
 				if owner and details.is_ancestor_of(owner): owner.release_focus()
@@ -120,6 +135,7 @@ func resize_hud():
 	if browser:
 		browser.atlasLayout(JSON.stringify(hud.layout(size,float(browser.innerWidth),clock_panel)))
 		if manifest.visible: manifest.place(hud.density)
+		if trade_policy.visible: trade_policy.place(hud.density)
 	refresh()
 
 func sync_options():
@@ -314,6 +330,7 @@ func navigate(forward: bool):
 	var source := next_views if forward else previous_views
 	var destination := previous_views if forward else next_views
 	if source.is_empty(): return
+	trade_policy.close()
 	management.close()
 	destination.append(map_view())
 	var view: Dictionary = source.pop_back()
@@ -357,6 +374,7 @@ func command(args:Array):
 			elif details.tab == 3 and not details.industry.current.is_empty():
 				details.industry.update_view(details.industry.current,data.cities)
 			management.refresh_language()
+			if trade_policy.visible and not trade_policy.data.is_empty(): trade_policy.update_policy(trade_policy.data)
 			browser.atlasDate(clock_panel.set_calendar(clock_panel.last_tick,clock_panel.last_hour))
 			if details.state.has("cash"):
 				browser.atlasDisplay(speed,clock_panel.set_treasury(details.state.name,details.state.cash))
@@ -429,6 +447,9 @@ func command(args:Array):
 			if manifest.visible:
 				manifest.dismiss()
 				return
+			if trade_policy.visible and not region_in_front():
+				trade_policy.close()
+				return
 			if management.visible and not region_in_front():
 				management.close()
 				return
@@ -437,6 +458,7 @@ func command(args:Array):
 			previous_views.clear()
 			next_views.clear()
 			sync_navigation()
+			trade_policy.close()
 			management.reset(JSON.parse_string(args[1]),data.cities)
 			return
 		"regions":
@@ -455,7 +477,8 @@ func command(args:Array):
 				management.open(management.page)
 			return
 		"management":
-			management.update(args[1],JSON.parse_string(args[2]))
+			if args[1] == "trade_policy": trade_policy.update_policy(JSON.parse_string(args[2]))
+			else: management.update(args[1],JSON.parse_string(args[2]))
 			return
 		"royal":
 			if not management.locked:
@@ -477,6 +500,7 @@ func command(args:Array):
 			hud.set_locked(args[1])
 			details.set_locked(args[1])
 			management.locked = args[1]
+			trade_policy.set_locked(args[1])
 			sync_options()
 			return
 		"clockKey":
@@ -561,6 +585,7 @@ func command(args:Array):
 			dragging = false
 			browser.atlasInit(args[1],callback)
 		"mode":
+			trade_policy.close()
 			mode = int(args[1]) if mode!=int(args[1]) else 0
 			countries = false
 			manifest.dismiss()
@@ -595,17 +620,18 @@ func region(point:Vector2)->int:
 
 func region_in_front() -> bool:
 	if not details.visible: return false
-	if not management.visible: return true
+	var right: Control = trade_policy if trade_policy.visible else management
+	if not right.visible: return true
 	var owner := get_viewport().gui_get_focus_owner()
 	if owner and details.is_ancestor_of(owner): return true
-	if owner and management.is_ancestor_of(owner): return false
-	return details.get_index() > management.get_index()
+	if owner and right.is_ancestor_of(owner): return false
+	return details.get_index() > right.get_index()
 
 func _input(e):
 	if browser and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		# Keep both desktop panels above map labels and below notices.
 		var hit := get_viewport().gui_get_hovered_control()
-		for panel in [details,management]:
+		for panel in [details,management,trade_policy]:
 			if hit and (panel == hit or panel.is_ancestor_of(hit)):
 				hud.move_child(panel,hud.slots.notice.get_index()-1)
 				break
@@ -616,6 +642,7 @@ func _input(e):
 	if not owner and e.keycode == KEY_TAB:
 		var first: Control
 		if region_in_front(): first = details.tabs[details.tab]
+		elif trade_policy.visible: first = trade_policy.grip
 		elif management.visible: first = management.tabs[management.page]
 		elif manifest.visible: first = manifest.grip
 		if first and first.is_visible_in_tree():
@@ -657,6 +684,7 @@ func _unhandled_input(e):
 					if chosen: remember_detail()
 					chosen = 0
 					if management.visible: management.close()
+					trade_policy.close()
 					manifest.market_focus = focus
 					manifest.index = road
 					manifest.render(trade_data,trade_state,hud.density)

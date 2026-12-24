@@ -16,7 +16,7 @@ func run():
 	var atlas = load("res://atlas.tscn").instantiate()
 	root.add_child(atlas)
 	# Native headless runs skip the web bridge. Attach the controls for cleanup.
-	for panel in [atlas.clock_panel,atlas.hud,atlas.options,atlas.help,atlas.details,atlas.management,atlas.manifest]:
+	for panel in [atlas.clock_panel,atlas.hud,atlas.options,atlas.help,atlas.details,atlas.management,atlas.trade_policy,atlas.manifest]:
 		atlas.add_child(panel)
 	atlas.draw.connect(func(): draws += 1)
 	atlas.mode = 2

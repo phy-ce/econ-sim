@@ -45,7 +45,7 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 	var en := TranslationServer.get_locale()=="en"
 	local.text = "Regional trade" if en else "지역별 교역"
 	national.text = "National trade" if en else "나라별 교역"
-	imports.text = "Trade rules" if en else "수출입 정책"
+	imports.text = tr("수출입 정책")
 	imports.visible = mode==2
 	imports.disabled = locked
 	local.visible = mode==2

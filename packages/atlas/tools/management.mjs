@@ -233,17 +233,21 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const allocation={current:(k.allocationLaw??DEFAULT_ALLOCATION).share,pending:pending(k.lawChange?.allocation,k.lawChange?.allocation?.to.share),
         goods:[...new Set(basket)].map(id=>GOODS[id].name),
         classes:Object.entries(ALLOCATION_SUPPORT).map(([id,points])=>({name:CLASS_DEFS[id].name,points}))}
+      const priceBand={current:k.priceBand??DEFAULT_PRICE_BAND,pending:k.lawChange?.priceBand}
+      return {...laws,allocation,priceBand,tick:w.tick,lawDays:TUNE.lawDays}
+    }
+    case 'trade_policy': {
+      const k=w.kingdoms.find(k=>k.id===me.kingdomId)
       const imports={defaultRate:DEFAULT_TARIFF,partners:w.kingdoms.filter(o=>o.id!==k.id).map(o=>({id:o.id,name:o.name})),
         goods:Object.values(GOODS).filter(g=>!g.perishable).map(g=>({id:g.id,name:g.name,
           rate:k.tariff[g.id]??DEFAULT_TARIFF,blocked:!!k.importBans?.[g.id],custom:k.tariff[g.id]!=null,
           partners:Object.fromEntries(Object.entries(k.partnerImports??{}).filter(([,r])=>r[g.id]).map(([id,r])=>[id,r[g.id]]))}))}
-      const priceBand={current:k.priceBand??DEFAULT_PRICE_BAND,pending:k.lawChange?.priceBand}
       const exports={defaultRate:0,partners:imports.partners,goods:imports.goods.map(({id,name})=>{
         const base=k.exportRules?.[0]?.[id]
         return {id,name,rate:base?.rate??0,blocked:base?.blocked??false,custom:!!base,
           partners:Object.fromEntries(Object.entries(k.exportRules??{}).filter(([key,r])=>key!=='0'&&r[id]).map(([key,r])=>[key,r[id]]))}
       })}
-      return {...laws,imports,exports,allocation,priceBand,tick:w.tick,lawDays:TUNE.lawDays}
+      return {imports,exports}
     }
     case 'news': {
       if(news.companyId!=null){

@@ -846,18 +846,19 @@ func run():
 	var policies := {"financeRatio":0.25,"lawDays":180,"tax":{"current":"land","options":[
 		{"id":"poll","threshold":0.35,"eligible":false,"reactions":[{"name":"농민","points":5}]}]},
 		"invest":{"current":"nobles","options":[]},"welfare":{"current":"none","options":[]}}
-	policies.imports = {"partners":[{"id":2,"name":"벨로니아"}],"goods":[{"id":"grain","name":"곡물","rate":0.1,"custom":false,"blocked":false,"partners":{}}]}
+	var trade_data := {}
+	trade_data.imports = {"partners":[{"id":2,"name":"벨로니아"}],"goods":[{"id":"grain","name":"곡물","rate":0.1,"custom":false,"blocked":false,"partners":{}}]}
 	policies.allocation = {"current":50,"goods":["곡물","의복"],"classes":[{"name":"농민","points":2.0}]}
 	policies.priceBand = {"current":10,"pending":{"to":20,"startTick":0,"endTick":180}}
 	policies.tick = 30
-	policies.exports = {"defaultRate":0,"partners":policies.imports.partners,"goods":[{"id":"grain","name":"곡물","rate":0,"custom":false,"blocked":false,"partners":{"2":{"rate":0.15,"blocked":false}}}]}
+	trade_data.exports = {"defaultRate":0,"partners":trade_data.imports.partners,"goods":[{"id":"grain","name":"곡물","rate":0,"custom":false,"blocked":false,"partners":{"2":{"rate":0.15,"blocked":false}}}]}
 	office.update("laws",policies)
 	office.fields.allocation.header.pressed.emit()
 	check(office.fields.allocation.form.visible and not office.fields.priceBand.form.visible,"separate allocation and price band drawers")
 	office.fields.allocation.slider.value = 40
 	check(office.fields.allocation.goods.text.contains("곡물, 의복") and office.fields.allocation.preview.text.contains("40"),"allocation goods and example")
 	check(not office.fields.priceBand.goods.visible and not office.fields.priceBand.preview.visible,"price band has no goods or example")
-	check(office.fields.has("trade_form") and office.fields.has("priceBand"),"trade rules and price band together")
+	check(not office.fields.has("trade_form") and not office.fields.has("trade_header") and office.fields.has("priceBand"),"laws exclude trade rules")
 	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
 	office.fields.allocation.submit.pressed.emit()
 	var share_order = JSON.parse_string(sent.pop_back()[1])
@@ -868,27 +869,47 @@ func run():
 	office.fields.priceBand.submit.pressed.emit()
 	var band_order = JSON.parse_string(sent.pop_back()[1])
 	check(band_order.type=="setPriceBand" and band_order.band==5,"price band order "+str(band_order))
-	office.fields.trade_header.pressed.emit()
-	office.fields.partners.select(1)
-	office.read_import()
-	office.fields.rate.value = 25
-	office.fields.blocked.button_pressed = true
-	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
-	office.send_import(false)
+	var trade_window := preload("res://trade_policy.gd").new()
+	root.add_child(trade_window)
+	trade_window.open(0.875)
+	trade_window.update_policy(trade_data)
+	check(trade_window.grip.storage_key=="trade_policy" and trade_window.rules.get_child_count()==1,"dedicated trade window shows partner override")
+	trade_window.rules.get_child(0).pressed.emit()
+	check(trade_window.exporting and trade_window.fields.partners.selected==1 and trade_window.fields.rate.value==15,"edit listed export exception")
+	trade_window.select_trade_side(false)
+	trade_window.fields.partners.select(1)
+	trade_window.read_import()
+	trade_window.fields.rate.value = 25
+	trade_window.fields.blocked.button_pressed = true
+	trade_window.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	trade_window.send_import(false)
 	var tariff = JSON.parse_string(sent.pop_back()[1])
 	check(tariff.type=="setImportRule" and tariff.good=="grain" and tariff.origin==2 and tariff.rule.percent==25 and tariff.rule.blocked,"origin import control "+str(tariff))
-	office.fields.directions[1].pressed.emit()
-	check(office.fields.rate.value==15 and not office.fields.blocked.button_pressed and not office.fields.restore.disabled,"destination export override")
-	office.fields.blocked.button_pressed = true
-	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
-	office.send_import(false)
+	trade_window.fields.directions[1].pressed.emit()
+	check(trade_window.fields.rate.value==15 and not trade_window.fields.blocked.button_pressed and not trade_window.fields.restore.disabled,"destination export override")
+	trade_window.fields.blocked.button_pressed = true
+	trade_window.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	trade_window.send_import(false)
 	var sale = JSON.parse_string(sent.pop_back()[1])
 	check(sale.type=="setExportRule" and sale.destination==2 and sale.rule.percent==15 and sale.rule.blocked,"export ban by destination")
-	office.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
-	office.send_import(true)
+	trade_window.action.connect(func(args): sent.append(args),CONNECT_ONE_SHOT)
+	trade_window.send_import(true)
 	check(JSON.parse_string(sent.pop_back()[1]).rule==null,"export reset")
-	office.fields.directions[0].pressed.emit()
-	check(office.fields.rate.value==10 and not office.fields.blocked.button_pressed,"import rule preserved")
+	trade_window.fields.directions[0].pressed.emit()
+	check(trade_window.fields.rate.value==10 and not trade_window.fields.blocked.button_pressed,"import rule preserved")
+	trade_data.imports.goods[0].custom = true
+	trade_data.imports.goods[0].blocked = true
+	trade_window.update_policy(trade_data)
+	check(trade_window.rules.get_child_count()==2 and trade_window.rules.get_child(0).text.contains("금지"),"global and partner rules")
+	trade_window.rules.get_child(0).pressed.emit()
+	check(not trade_window.exporting and trade_window.fields.partners.selected==0 and trade_window.fields.blocked.button_pressed,"edit global ban")
+	preload("res://language.gd").select("en")
+	trade_window.update_policy(trade_data)
+	check(trade_window.title.text=="Trade rules" and trade_window.rules.get_child(0).text.contains("All countries"),"trade window English labels")
+	preload("res://language.gd").select("ko")
+	trade_window.close_button.pressed.emit()
+	check(not trade_window.visible,"trade close")
+	trade_window.queue_free()
 	office.fields.law_tax.pressed.emit()
 	var hint: String = office.fields.poll.get_meta("hint")[1]
 	check(office.fields.poll.text == "인두세" and hint.contains("35%") and hint.contains("+5점   농민"),"law conditions and reactions on demand")
