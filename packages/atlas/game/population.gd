@@ -116,6 +116,7 @@ func render():
 			var tint: Color = ring.palette.get(h.id,Art.SOFT)
 			Art.bottom_bar(b,tint if page == 0 else Art.GOLD)
 			if page == 0:
+				Art.table_row(b)
 				var swatch := ColorRect.new()
 				swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				swatch.color = tint

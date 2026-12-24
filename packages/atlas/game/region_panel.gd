@@ -426,6 +426,7 @@ func show_markets(good: String):
 		clear_rows(compare)
 		for r in state.regions:
 			var b := Button.new()
+			Art.table_row(b)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.custom_minimum_size.y = 35

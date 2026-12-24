@@ -70,6 +70,7 @@ func render():
 		return a[sort_by] > b[sort_by] if descending else a[sort_by] < b[sort_by])
 	while rows.get_child_count() < quotes.size():
 		var b := Button.new()
+		Art.table_row(b)
 		b.toggle_mode = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.y = 36

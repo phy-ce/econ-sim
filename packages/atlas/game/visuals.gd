@@ -88,6 +88,15 @@ static func window_button(b: Button, closing := true):
 		b.add_theme_stylebox_override("hover",box(Color("713a32"),4,4))
 		b.add_theme_color_override("font_hover_color",Color.WHITE)
 
+static func table_row(b: Button):
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["pressed","hover_pressed"]:
+		var selected := box(Color("16483f") if state == "pressed" else Color("20594c"),4,4)
+		selected.border_color = MINT
+		selected.border_width_left = 3
+		b.add_theme_stylebox_override(state,selected)
+		b.add_theme_color_override("font_"+state+"_color",Color.WHITE)
+
 # A separate value column keeps prices aligned as names and selection change.
 static func row_value(b: Button, value: String, inset := 9, column := "Metric") -> Label:
 	var label := b.get_node_or_null(NodePath(column)) as Label
@@ -102,7 +111,7 @@ static func row_value(b: Button, value: String, inset := 9, column := "Metric") 
 		label.offset_right = -inset
 		label.offset_bottom = -2
 	label.text = value
-	label.add_theme_color_override("font_color",Color("102128") if b.button_pressed else Color("e2f3f2"))
+	label.add_theme_color_override("font_color",MINT if b.button_pressed else Color("e2f3f2"))
 	return label
 
 static func primary(b: Button):
