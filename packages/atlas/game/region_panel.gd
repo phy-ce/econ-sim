@@ -17,6 +17,7 @@ var invest_toggle := Button.new()
 const LAWS := {"nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지"}
 var scroll := ScrollContainer.new()
 var pending_scroll := {}
+var last_closed := {}
 var frame := VBoxContainer.new()
 var header := VBoxContainer.new()
 var body := VBoxContainer.new()
@@ -507,6 +508,10 @@ func clear_rows(container: Control):
 
 func select_region(id: int, cities: Array, density: float, in_trade: bool):
 	var map_changed := not is_same(locations,cities)
+	if map_changed:
+		last_closed = {}
+	elif selected and not id:
+		last_closed = {"id":selected,"view":navigation_state()}
 	locations = cities
 	trade = in_trade
 	freight.visible = trade and tab < 2 and scope == "local"
@@ -529,6 +534,8 @@ func select_region(id: int, cities: Array, density: float, in_trade: bool):
 	refresh_location()
 	scroll.scroll_vertical = 0
 	render()
+	if last_closed.get("id") == id: restore_navigation(last_closed.view)
+	last_closed = {}
 	resize_panel()
 
 func fit_location_name():

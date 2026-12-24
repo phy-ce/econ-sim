@@ -49,6 +49,7 @@ const ACCOUNT_HELP := {
 }
 var page := "research"
 var loaded_page := ""
+var last_closed := {}
 const ACCOUNT_ICONS := {"tax":"coin","wages":"wages","stateFirms":"state-firms","build":"ev-build","welfare":"welfare","tariffs":"m-ship","goods":"materials","interest":"interest","mint":"mint"}
 var tabs := {}
 var scroll := ScrollContainer.new()
@@ -177,6 +178,7 @@ func place(density: float):
 func reset(catalog: Array, locations: Array):
 	needs_research = false
 	close()
+	last_closed = {}
 	cities = locations
 	selected_tech = ""
 	private_projects = false
@@ -196,6 +198,8 @@ func reset(catalog: Array, locations: Array):
 		for id in tech.requires: successors[id].append(tech.id)
 
 func close():
+	if visible and loaded_page == page:
+		last_closed = {"page":page,"signature":signature,"scroll":scroll.scroll_vertical}
 	hide()
 	page_requested.emit("")
 
@@ -208,6 +212,7 @@ func require_research():
 
 func open(key: String):
 	if locked: return
+	if visible or last_closed.get("page") != key: last_closed = {}
 	research_notice.visible = key == "research" and needs_research
 	loaded_page = ""
 	if key != page: expanded_law = ""
@@ -235,7 +240,7 @@ func clear(keep: Control = null):
 	for child in research_top.get_children():
 		research_top.remove_child(child)
 		child.queue_free()
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",7)
 	fields.clear()
 	for child in body.get_children():
 		if child == keep: continue
@@ -288,6 +293,16 @@ func update(key: String, values: Dictionary):
 				fields.chart.visit.connect(visit_building)
 				body.add_child(fields.chart)
 			fields.chart.set_history(data)
+	if not last_closed.is_empty():
+		var prior := last_closed
+		last_closed = {}
+		if prior.scroll > 0 and signature == prior.signature: restore_offset(prior)
+
+func restore_offset(prior: Dictionary):
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if visible and page == prior.page and signature == prior.signature and scroll.scroll_vertical == 0:
+		scroll.scroll_vertical = prior.scroll
 
 func tech_status(id: String) -> String:
 	if id in data.known: return "완료"

@@ -360,6 +360,11 @@ func run():
 	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
 	for i in 4: await process_frame
 	check(panel.scroll.scroll_vertical == 240 and panel.pending_scroll.is_empty(),"restore scroll on late market response")
+	panel.select_region(0,cities,1,true)
+	panel.select_region(2,cities,1,true)
+	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
+	for i in 4: await process_frame
+	check(panel.tab == 1 and chart.metric == 5 and chart.quotes.sort_by == "price" and not chart.quotes.descending and panel.scroll.scroll_vertical == 240,"reopening the same region restores its table and offset")
 	panel.scroll.scroll_vertical = 0
 	chart.select_metric(3)
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
