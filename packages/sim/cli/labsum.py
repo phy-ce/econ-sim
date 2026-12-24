@@ -1,6 +1,6 @@
 # 0b 측정 분석: python cli/labsum.py a.jsonl [b.jsonl ...] [--k 1] [--md 결과.md] [--empty 지표,지표,...] [--specs 명세.json]   (packages/sim 에서)
 # 후보 비교 (0b′): python cli/labsum.py a.jsonl --compare g0 [--runs g1.25,g1.5] [--metrics gdp,sd.grain,margR.*] [--k all] [--md 결과.md]
-# 입력은 cli/lab.ts·lab.sh 의 jsonl. 판정 규칙은 docs/overhaul/0B_PREREG.md 를 그대로 따른다 (결과를 본 뒤 규칙을 바꾸지 않는다):
+# 입력은 cli/lab.ts·lab.sh 의 jsonl. 판정 규칙은 0b 사전 등록이다 (결과를 본 뒤 규칙을 바꾸지 않는다):
 #   (a) 기준선 대역: 실행 'base' 의 salt 0..3, 해마다 지표마다 min–max (2장). K=4 대역 폭 ÷ 카드 기준 단위 한 줄.
 #   (b) 단서: salt 0 실행 하나가 2년차부터 3년 이상 연속, 같은 부호로 같은 시드의 대역 밖 (2장). 국고 비용 누계를 같이.
 #   (c) 효과: salt 1..3 이 있는 칸만, 5년차, 그 칸의 단서 지표에서 처방 4개와 대조(기준선) 4개가 완전히 갈리는가 (2장).
@@ -36,7 +36,7 @@ EMPTY5 = ['peas', 'taxRatio', 'jobless', 'grain', 'solUnsk']
 NAME = dict(CORE) | {'peas': '소작 비율', 'jobless': '실업', 'pop': '인구', 'taxRatio': '징수율', 'basic': '기초 졸업', 'higher': '고등 졸업', 'regionGap': '지역 격차',
                      'welShare': '소작농·노동자·농부 소득 중 복지 비율', 'gdpPre': '세전 총생산', 'debtLimit': '한도 대비 부채', 'labShare': '노동 몫', 'wagePeas': '임금 ÷ 소작 소득',
                      'lowInc': '소작농·노동자·농부 소득 ÷ 생활비', 'solLower': '소작농·노동자·농부 생활수준', 'fulfil': '충족률', 'realW.unskilled': '실질 임금 (노동자, 고정 묶음)', 'backlog': '대기 일수'}
-FALSE_ALARM = '0a null 에서 5지표 × 5년 가족 오경보율 45% (docs/overhaul/0A_PROBE.md)'
+FALSE_ALARM = '0a null 에서 5지표 × 5년 가족 오경보율 45%'
 
 
 def flat(d, pre=''):

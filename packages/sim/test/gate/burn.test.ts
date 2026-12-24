@@ -4,7 +4,7 @@ import type { World } from '../../src/index';
 import { rand } from '../../src/rng';
 import { firstDiff } from '../helpers';
 
-// T5b (docs/overhaul/10_ARCHITECTURE.md 3.4·3.8·8.1): 효과 없이 id 하나와 공유 난수 하나를 소비한 세계(burn)와 원본의 지표 궤적이 비트까지 같다.
+// T5b: 효과 없이 id 하나와 공유 난수 하나를 소비한 세계(burn)와 원본의 지표 궤적이 비트까지 같다.
 // 0a 이전에는 AI 가 공유 난수열(rng.ts rand)을 써서 이것만으로 궤적이 갈라졌다. 0a 뒤 AI 난수는 키의 해시라(rng/aiRand.ts) 같아야 한다.
 // 측정이 아니라 단언이다. burn 은 3.8 의 개발 훅과 같은 것(lab/ 이 아직 없어 여기에 둔다).
 

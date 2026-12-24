@@ -1,4 +1,4 @@
-// 저장/불러오기(JSON 왕복 + migrateWorld, 화면 워커와 같은 경로)는 세계 구조를 그대로 돌려준다 (오버홀 T4, docs/overhaul/10_ARCHITECTURE.md 8.1).
+// 저장/불러오기(JSON 왕복 + migrateWorld, 화면 워커와 같은 경로)는 세계 구조를 그대로 돌려준다 (오버홀 T4).
 // determinism.test.ts 는 JSON.parse 만 거친 이어 달리기를 본다. 여기서는 JSON 이 잃는 값(undefined·NaN·Infinity·−0·Map·Set·클래스)이 없는지와 compat 경로를 본다.
 import { describe, expect, it } from 'vitest';
 import { createWorld, migrateWorld, step } from '../../src/index';

@@ -1,3 +1,4 @@
+# 스크린샷 묶음 둘 비교: python tools/cssv/compare.py <앞> <뒤>. 개발 서버를 켠 뒤 첫 실행은 결과가 다를 수 있으니 한 번 더 돌린다.
 import json, sys, os
 from PIL import Image, ImageChops
 a, b = sys.argv[1], sys.argv[2]

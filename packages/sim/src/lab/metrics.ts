@@ -1,4 +1,4 @@
-// 0b 측정 지표 수집기 (오버홀 0b, docs/overhaul/01_VISION.md 10장 "0b 측정 항목 표", 10_ARCHITECTURE.md 3.1·3.8).
+// 0b 측정 지표 수집기 (오버홀 0b).
 // 세계를 읽기만 한다: step 사이에 불러 상태를 읽고 lab 쪽 누적기에만 쓴다 (test/gate/lab.test.ts 가 lab 실행과 그냥 step 의 세계 해시가 같은지 본다).
 // 해마다 연말(w.tick % 360 === 0)에 왕국별 한 줄과 왕국 합계 한 줄(k: 'all')을 낸다. 키 목록과 정의는 LAB_KEYS (아래)와 cli/labsum.py 가 같이 쓴다.
 // 날마다 세는 값(체류일·바닥에 붙은 주·한계 켜진 날)은 after() 가 step 뒤에 센다. 지표 정의가 문서에 없는 것은 넣지 않는다 (DEFINED_NOT 목록).
@@ -213,7 +213,7 @@ class Acc {
   sellDemo = 0; marginDemo = 0; marginBlock = 0; marginOk = 0;
   // 넘침 퇴출 (이슈 #11 F3, TUNE.aiTrimSD): 헌 레벨('trimDemo'), 진입 문턱 아래로 내려갈까 봐 쉰 번('trimHold', 지역·상품·주), 헐어도 S/D 가 줄지 않아 길게 쉰 번('trimStop')
   trimDemo = 0; trimHold = 0; trimStop = 0;
-  // 노동시장 개편 (LABOR_MARKET.md 9.2): 주마다 노동자·농부 임금 (고용 가중) 표본. 연말에 주간 변화율 표준편차를 낸다
+  // 노동시장 개편: 주마다 노동자·농부 임금 (고용 가중) 표본. 연말에 주간 변화율 표준편차를 낸다
   wkWage: number[] = [];
   constructor() { for (let c = 0; c < NC; c++) this.burdenRing.push(new Float64Array(0)); }
 }
@@ -826,7 +826,7 @@ export class Collector {
       SKILLS.forEach((s, j) => { emp[j] += b.employed[s]; paid[j] += b.employed[s] * (c ? wagesAt(c, b.typeId, w, b.regionId)[s] : 0); });
       if (b.typeId === TRADING_POST && b.level > 0 && postUsable(b) > 0) posts++;
       if (isProduction(b)) {
-        // 시작 인구 비교 (POP_SPECS): 생산 건물의 노동자·농부 일자리 (레벨 × 방식 정원, 가동률 무시)와 그 재직자
+        // 시작 인구 비교 (startPopScale): 생산 건물의 노동자·농부 일자리 (레벨 × 방식 정원, 가동률 무시)와 그 재직자
         const mw = getMethod(b.typeId, b.methodId).workers;
         jobsLow += ((mw.unskilled ?? 0) + (mw.farmer ?? 0)) * b.level; empLow += b.employed.unskilled + b.employed.farmer;
         const t = Math.min(MAX_TIER, methodTier(b.typeId, b.methodId));
@@ -835,7 +835,7 @@ export class Collector {
       }
     }
     const wageOf = (s: Skill) => div(paid[SKILLS.indexOf(s)], emp[SKILLS.indexOf(s)]);
-    // 노동시장 개편 (LABOR_MARKET.md 9.2, 관측만): 지역·직종 노동시장 표(labor.ts labourTable)의 합 — 빈자리율 = Σ max(0, 자리 − 재직) ÷ Σ 자리,
+    // 노동시장 개편 (관측만): 지역·직종 노동시장 표(labor.ts labourTable)의 합 — 빈자리율 = Σ max(0, 자리 − 재직) ÷ Σ 자리,
     // 오려는 사람 ÷ 자리. 자리 임금은 지역 시장 임금 (없으면 그 지역 고용 가중 임금, 고용이 없으면 직종 전체 임금)
     const lab = this.labourRows(w, inScope, wageOf);
     // 0b′ 5-1: 저택·금융가 금고 합, 남은 금고 공사 약정액 (약정 − 낸 공사비, finance.ts pledgeLeft 의 합), 행정청 인원·레벨
@@ -981,7 +981,7 @@ export class Collector {
       // 04 L6·L7
       lowInc: sig(div(ring[0], ring[1]) ?? NaN), lowIncAvg: sig(div(a.lowNum, a.lowDen) ?? NaN),
       wagePeas: sig(wU != null && peasantIncome ? wU / peasantIncome : NaN), peasantIncome: sig(peasantIncome ?? NaN),
-      // 노동시장 개편 (LABOR_MARKET.md 9.2): 직종 순서 위반 수 (연말 고용 가중 임금: 노동자 < 소작 소득, 기술자 ≤ 노동자, 전문가 ≤ 기술자, 0~3),
+      // 노동시장 개편: 직종 순서 위반 수 (연말 고용 가중 임금: 노동자 < 소작 소득, 기술자 ≤ 노동자, 전문가 ≤ 기술자, 0~3),
       // 직종별 빈자리율·오려는 사람 ÷ 자리, 노동자·농부 임금 주간 변화율 표준편차
       ordViol: ordViolations(wU, peasantIncome, wageOf('skilled'), wageOf('expert')), labour: lab, wageSdW: sig(weeklySd(a.wkWage)),
       wage, realW: real, realWageU04: sig(wU != null && bkw > 0 ? wU / (bkWorker / bkw) : NaN),
@@ -1024,7 +1024,7 @@ export class Collector {
       harvDays: a.harvDays, k4Share: sig(div(k4n, k4d) ?? NaN), lim,
       // 소작지 재해 (관측 전용): 걸린 지역·날, 못 쓰는 소작지 칸 (날 평균, 지역 합), 실업 소작농 노동 인구 (날 평균, 천 명)
       quakeDays: a.quakeDays, quakeCells: sig(a.quakeCells / d), peasIdle: sig(a.peasIdle / d / K),
-      // 시작 인구 비교 (POP_SPECS, 관측 전용, 천 명, 연말): 노동자·농부 인원, 소작농·노동자·농부 노동 인구, 생산 건물의 노동자·농부 일자리·재직자
+      // 시작 인구 비교 (startPopScale, 관측 전용, 천 명, 연말): 노동자·농부 인원, 소작농·노동자·농부 노동 인구, 생산 건물의 노동자·농부 일자리·재직자
       unskK: sig(n[CI.unskilled] / K), farmerK: sig(n[CI.farmer] / K), wfLowK: sig((wf[CI.peasant] + wf[CI.unskilled] + wf[CI.farmer]) / K), jobsLowK: sig(jobsLow / K), empLowK: sig(empLow / K),
       ...tech,
       ...(isAll ? { lvType: Object.fromEntries(Object.entries(lvByType).map(([t, v]) => [t, Object.fromEntries(v.map((x, j) => [j, x]).filter(([j, x]) => j > 0 && x > 0))])) } : {}),

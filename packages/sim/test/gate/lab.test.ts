@@ -4,7 +4,7 @@ import { drain, runSpec } from '../../src/lab/run';
 import type { LabSpec } from '../../src/lab/run';
 import { worldHash } from '../fixtures/a0';
 
-// 0b 측정 도구 (src/lab, docs/overhaul/10_ARCHITECTURE.md 3.1·3.8): 관측이 세계를 바꾸지 않고, 같은 명세는 같은 줄을 낸다.
+// 0b 측정 도구 (src/lab): 관측이 세계를 바꾸지 않고, 같은 명세는 같은 줄을 낸다.
 // 1) 명령 없는 lab 실행 = 그냥 step 의 세계 (해시). 2) 관측을 켠 실행 = 끈 실행 (고정 연구·처방 매크로 포함). 3) 같은 명세 두 번 = 같은 jsonl 줄.
 
 const YEAR = 360;

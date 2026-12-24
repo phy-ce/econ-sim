@@ -1,4 +1,4 @@
-// 0b 실행기 (오버홀 0b, docs/overhaul/10_ARCHITECTURE.md 3.1·3.8, 0B_PREREG.md): 실행 명세 하나 → 해마다 지표 줄.
+// 0b 실행기 (오버홀 0b): 실행 명세 하나 → 해마다 지표 줄.
 // lab 은 sim 의 무엇이든 import 해도 되지만 sim 코어는 lab 을 import 하지 않는다 (test/core/layers.test.ts).
 // 세계에 손대는 길은 셋뿐이다: applyCommandMsg (화면과 같은 명령 길), forceLaw (개발용 법 강제, 10 3.8), shock (고갈 처방, 05 8.3).
 // 관측(Collector)은 읽기만 한다 (test/gate/lab.test.ts).

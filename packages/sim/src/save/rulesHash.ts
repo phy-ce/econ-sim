@@ -3,7 +3,7 @@ import type { World } from '../types';
 import golden from '../../golden.json';
 
 /**
- * 규칙 식별 (오버홀 0a, docs/overhaul/10_ARCHITECTURE.md 3.9).
+ * 규칙 식별 (오버홀 0a).
  * - rulesHash: 규칙 표(TUNE 전 키 + 건물·상품·기술·산업·필요 표)를 키 정렬 JSON 으로 만든 해시. 플레이어에게 보이지 않고, 재생·공유의 '일치' 판정에만 쓴다.
  *   sweep·worldtune 이 표를 직접 고치므로 부를 때마다 계산한다 (data.ts 표가 모듈 평가 때 만들어지므로 모듈 평가 때는 계산하지 않는다).
  *   AI 판단·식 같은 코드 변경은 이 해시에 안 잡힌다: 그것은 골든 이력(cli/golden.ts)이 맡는다.

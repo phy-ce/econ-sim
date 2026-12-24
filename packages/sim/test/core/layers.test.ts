@@ -1,4 +1,4 @@
-// 위쪽 층 import 금지 (오버홀 구조 시험, docs/overhaul/10_ARCHITECTURE.md 3.1): src/ 바로 아래 파일은 index.ts(공개 통로)만 빼고 read/·save/·lab/ 을 import 하지 않는다.
+// 위쪽 층 import 금지 (오버홀 구조 시험): src/ 바로 아래 파일은 index.ts(공개 통로)만 빼고 read/·save/·lab/ 을 import 하지 않는다.
 // 2026-10-30 (main 9b46c2d) 에는 이 폴더들이 아직 없어 당연히 통과한다. 0a 이후 새 폴더가 생길 때의 방향(sim 코어 → 읽기·저장·실험 층 금지)을 미리 건다.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';

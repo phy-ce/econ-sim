@@ -1,4 +1,4 @@
-// 돈이 움직이는 줄 수 래칫 (오버홀 T14, docs/overhaul/10_ARCHITECTURE.md 3.6): src/ 에서 돈 계정 칸을 바꾸는 줄이 파일별 표와 같아야 한다.
+// 돈이 움직이는 줄 수 래칫 (오버홀 T14): src/ 에서 돈 계정 칸을 바꾸는 줄이 파일별 표와 같아야 한다.
 // 줄이 늘거나 줄면 표를 고친다 (늘릴 때는 몫의 장부 기록도 같이 넣는다). 힌트일 뿐이고 보증은 화폐 보존 시험과 장부 닫힘 시험(T8)이다.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

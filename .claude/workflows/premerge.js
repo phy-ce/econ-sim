@@ -5,7 +5,7 @@ export const meta = {
   phases: [
     { title: 'Scope', detail: 'size the checks to the diff: docs, value or full' },
     { title: 'Gate', detail: 'typecheck and tests, as far as the scope needs' },
-    { title: 'Review', detail: 'lenses for the scope: design/encyclopedia, rationale, stale text, handoff/UI docs; yearly profit margins (report only)' },
+    { title: 'Review', detail: 'lenses for the scope: design/encyclopedia, rationale, stale text, handoff docs; yearly profit margins (report only)' },
     { title: 'Fix', detail: 'one agent applies the findings on the branch' },
     { title: 'Verify', detail: 'gate again' },
   ],
@@ -22,7 +22,7 @@ const branch = A.branch
 const wt = A.worktree ?? `.tmp/wt/${branch.replace(/^wt-/, '')}`
 
 const SAFETY = `Repo root: C:/Users/phyju/Desktop/Coding_Desk/2026/estera economy sim. Work only in the worktree ${wt} (branch ${branch}); if it does not exist, create it with \`git worktree add ${wt} ${branch}\` and run \`npm ci --prefer-offline --no-audit --no-fund\` there.
-SAFETY: never use delete commands (rm/del/Remove-Item); never git clean/reset --hard/restore/stash/branch -D/worktree remove/force push; stage explicit paths only (no -A/./-a). Never touch the main checkout or merge into main. Don't edit packages/client except a minimal compile fix noted in docs/UI_CHANGES.md.
+SAFETY: never use delete commands (rm/del/Remove-Item); never git clean/reset --hard/restore/stash/branch -D/worktree remove/force push; stage explicit paths only (no -A/./-a). Never touch the main checkout or merge into main. Don't edit packages/client except a minimal compile fix noted in docs/GODOT_PROGRESS.md.
 The change under review is \`git diff main...${branch}\` (and \`git log main..${branch}\`).`
 
 const GATE_SCHEMA = {
@@ -96,7 +96,7 @@ const LENSES = [
   },
   {
     key: 'handoff',
-    prompt: `Lens: hand-over docs. Check: HANDOFF.md has a section for this branch (what changed, numbers, open questions); if any sim API/type the client uses changed, docs/UI_CHANGES.md has a "0. 지금 할 일" line and a section in chapter 2 (client compile fixes listed by file:line); UI_CHANGES section numbers don't collide with main's; DECISIONS.md has entries for anything awaiting a user decision; comparison results are in a report (tools/reports/public/data/<id>.json) when the branch tuned values.`,
+    prompt: `Lens: hand-over docs. Check: HANDOFF.md has a section for this branch (what changed, numbers, open questions); if any sim API/type the client uses changed, docs/GODOT_PROGRESS.md lists it under "화면 작업자에게 넘길 일" (client compile fixes listed by file:line); DECISIONS.md has entries for anything awaiting a user decision; comparison results are in a report (tools/reports/public/data/<id>.json) when the branch tuned values.`,
   },
 ]
 

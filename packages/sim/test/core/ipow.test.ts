@@ -1,4 +1,4 @@
-// 정수 거듭제곱 (오버홀 0a, docs/overhaul/10_ARCHITECTURE.md 4.2): 곱셈 순서를 고정해 엔진마다 같은 비트를 낸다
+// 정수 거듭제곱 (오버홀 0a): 곱셈 순서를 고정해 엔진마다 같은 비트를 낸다
 import { describe, expect, it } from 'vitest';
 import { ipow, ipowBin } from '../../src/rng/ipow';
 

@@ -4,7 +4,7 @@ import { newMarketGood } from './world';
 import { writePool } from './round';
 import type { Building, Company, World } from './types';
 
-// 화면 호환용 껍데기와 저장 불러오기. 껍데기는 sim 에서 없앤 제도들이다. 화면이 UI_CHANGES 2-17 을 반영하면 껍데기는 지운다.
+// 화면 호환용 껍데기와 저장 불러오기. 껍데기는 sim 에서 없앤 제도들이다. 화면은 이제 쓰지 않는다.
 
 /** 부실 제도는 없앴다: 늘 false */
 export function isDistressed(_w: World, _c: Company): boolean {

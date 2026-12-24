@@ -1,6 +1,6 @@
-// 0b 측정 실행 (docs/overhaul/01_VISION.md 10장, 0B_PREREG.md): 명세 → 해마다 지표 jsonl (stdout).
+// 0b 측정 실행: 명세 → 해마다 지표 jsonl (stdout).
 //   npx tsx cli/lab.ts <명세.json | '{"name":..,"seed":..}'> [--key 키] [--index i] [--only 이름,이름] [--list]
-// 명세 파일은 배열이거나 {specs: [...]} (docs/overhaul/0B_SPECS.json). --key 는 그 파일 안 다른 배열 키 (예: specs20, 기본 specs).
+// 명세 파일은 배열이거나 {specs: [...]}. --key 는 그 파일 안 다른 배열 키 (예: specs20, 기본 specs).
 // --index 는 그 순번 하나만, --list 는 "순번 이름 seed salt years optional" 줄만 낸다.
 // 줄: 해마다 {"y","seed","salt","run","k"(왕국 id 또는 "all"),...} 와 실행 끝에 {"run","seed","salt","control"(명세에 있으면),"log":[...],"ms"} 한 줄.
 import './lowprio';

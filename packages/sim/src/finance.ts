@@ -108,7 +108,7 @@ export function taxRates(k: Kingdom, law: TaxLaw = k.taxLaw): { land: number; po
 
 /**
  * 임금 지수 (매주, 빅토리아3의 '보통 임금'): 왕국 민간 건물 노동자·농부의 평균 임금 ÷ 기본 임금 (고용 가중)의 이동평균.
- * 기본 임금 대신 그 지역 소작 1인 소득 × switchPremium 으로 나눈다 (1 = 일손이 남는 지역의 균형, LABOR_MARKET.md 7장).
+ * 기본 임금 대신 그 지역 소작 1인 소득 × switchPremium 으로 나눈다 (1 = 일손이 남는 지역의 균형).
  * 국영 임금 계산에는 쓰지 않고, AI 가 국영 임금 단계를 고를 때 본다 (ai.ts). 민간 노동자 고용이 없으면 그대로 둔다
  */
 export function updateWageIndex(w: World, k: Kingdom) {
@@ -440,7 +440,7 @@ function payFinance(w: World, o: Building, amount: number) {
   payByWeights(holders, held, rest - keep, 'dividends');
 }
 
-// ---------------------------------------------------------------- 저택 지분 (TUNE.manorShares, docs/overhaul/MANOR_SHARES.md 1단계)
+// ---------------------------------------------------------------- 저택 지분 (TUNE.manorShares)
 // 저택 지분은 금융가 지분과 같은 Pop.fund 에 든다 (건물 id 가 겹치지 않는다). 상급·하급 귀족만 사고, 지분 값(nav)에 저택에서 사고 저택에 판다.
 // 돈 길: 사기 = pop 저축 → 저택 금고, 팔기·되사기 = 저택 금고 → pop 저축. 지분 수와 지분 값은 돈이 아니다.
 

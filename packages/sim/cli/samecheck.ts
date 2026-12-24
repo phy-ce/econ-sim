@@ -1,4 +1,4 @@
-// samecheck: 동작이 비트까지 같은지 보는 해시 묶음 (오버홀 A0, docs/overhaul/10_ARCHITECTURE.md 8.2).
+// samecheck: 동작이 비트까지 같은지 보는 해시 묶음 (오버홀 A0).
 // packages/sim 에서:  npx tsx cli/samecheck.ts [이전 출력 파일]      (빠르게: bash cli/fast.sh samecheck.ts [이전 출력 파일])
 //
 // 입력 셋 (각각 세계 하나 → 키 정렬 정규화 JSON 의 sha256 앞 16자리를 한 줄로 낸다):

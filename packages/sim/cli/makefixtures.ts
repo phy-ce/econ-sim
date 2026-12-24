@@ -1,4 +1,4 @@
-// 고정 저장 파일 만들기 (오버홀 A0, docs/overhaul/10_ARCHITECTURE.md 3.4). packages/sim 에서: npx tsx cli/makefixtures.ts [짧은 커밋]
+// 고정 저장 파일 만들기 (오버홀 A0). packages/sim 에서: npx tsx cli/makefixtures.ts [짧은 커밋]
 // (가) 시드 1 을 100일 돌린 세계, (나) 시드 1 을 8년 돌리며 test/fixtures/commands-a0.json 명령열을 applyCommandMsg 길로 넣은 세계를
 // 화면과 같은 형식(sim.worker.ts 'save': JSON.stringify(world), 새 게임은 createWorld(seed) + recordHistory)으로 써서 gzip 한다.
 // 출력: test/fixtures/save-v<판>-100d-<커밋>.json.gz, save-v<판>-8y-<커밋>.json.gz. 커밋을 안 주면 git HEAD 의 짧은 해시.

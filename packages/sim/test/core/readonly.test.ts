@@ -1,4 +1,4 @@
-// 읽기 함수는 세계를 바꾸지 않는다 (오버홀 C3, docs/overhaul/10_ARCHITECTURE.md 3.3): 부르기 전후 JSON·rngState·nextId 가 같고, 얼린 세계에서 예외가 없다.
+// 읽기 함수는 세계를 바꾸지 않는다 (오버홀 C3): 부르기 전후 JSON·rngState·nextId 가 같고, 얼린 세계에서 예외가 없다.
 // 명세의 READERS 등록부와 config.tune 덮어쓰기 경우는 아직 코드에 없어(0a·A 단계) 지금 index.ts 가 내보내는 읽기 함수 목록을 이 파일에 둔다.
 import { describe, expect, it } from 'vitest';
 import {

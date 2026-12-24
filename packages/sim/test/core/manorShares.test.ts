@@ -1,4 +1,4 @@
-// 저택 지분 (TUNE.manorShares, docs/overhaul/MANOR_SHARES.md): 사기·팔기·발행·되사기·부재 지주 몫이 돈을 만들거나 없애지 않고, 저장/불러오기에도 결정적인가.
+// 저택 지분 (TUNE.manorShares): 사기·팔기·발행·되사기·부재 지주 몫이 돈을 만들거나 없애지 않고, 저장/불러오기에도 결정적인가.
 // 경제 결과는 판정하지 않는다 (코드 문제만).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TICKS_PER_WEEK, TUNE, createWorld, moneyIdentity, step, totalMoney } from '../../src/index';

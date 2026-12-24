@@ -2,7 +2,7 @@ import { TICKS_PER_WEEK } from '../data';
 import type { World } from '../types';
 
 /**
- * AI 난수 (오버홀 0a, docs/overhaul/10_ARCHITECTURE.md 3.2·4.1).
+ * AI 난수 (오버홀 0a).
  * 공유 난수열(rng.ts rand) 대신 (시드, 소금, 태그, 키들)의 해시로 0..1 을 낸다. 같은 키면 언제 몇 번째로 불러도 같은 값이라,
  * 플레이어 명령이 건물·공사를 하나 더해도 다른 후보가 받는 난수가 밀리지 않는다.
  * 키는 시작 때 고정이거나 데이터 id 인 것만 쓴다 (회사 id, 지역 id, 종류·방식·기술 id 문자열, 주, 묶음 안 순번).

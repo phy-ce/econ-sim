@@ -189,7 +189,7 @@ LABELS.update({
     'mktIncome': L('1인 시장 소득', '소득', '/일', '복지 뺀 소득 합 ÷ 인구 ÷ 360'), 'welfareY': L('복지 지급', '왕실', '백만/년'),
 })
 
-# 0b 측정 (cli/lab.ts, src/lab/metrics.ts): 정의는 metrics.ts 주석과 docs/overhaul/0B_SPECS.json
+# 0b 측정 (cli/lab.ts, src/lab/metrics.ts): 정의는 metrics.ts 주석 
 LAB = {'solPeasAvg': ('소작농 생활수준 (연평균)', ''), 'solUnskAvg': ('노동자 생활수준 (연평균)', ''), 'solLower': ('소작농·노동자·농부 생활수준', ''), 'fulfil': ('소작농·노동자·농부 충족률', ''),
        'foodLow': ('소작농·노동자·농부 식량 충족', ''), 'grainAvg': ('곡물 가격비 (연평균)', ''), 'gdpPre': ('세전 총생산', '백만/년'), 'debtLimit': ('한도 대비 부채', ''),
        'welShare': ('소작농·노동자·농부 소득 중 복지 비율', ''), 'lowInc': ('소작농·노동자·농부 소득 ÷ 생활비 (마지막 7일)', ''), 'lowIncAvg': ('소작농·노동자·농부 소득 ÷ 생활비 (연평균)', ''),

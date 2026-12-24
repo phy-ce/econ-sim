@@ -1,4 +1,4 @@
-// 엔진(브라우저·Node)마다 값이 다를 수 있는 수학을 sim 이 쓰지 않는다 (오버홀 T15, docs/overhaul/10_ARCHITECTURE.md 3.2·8.1).
+// 엔진(브라우저·Node)마다 값이 다를 수 있는 수학을 sim 이 쓰지 않는다 (오버홀 T15).
 // encyclopedia.ts(표시용)를 뺀 src/ 에서 허용한 Math 함수 밖의 것과 ** 를 찾는다. 사칙연산·sqrt 는 IEEE 754 가 결과를 정하지만 pow·exp·log·sin 등은 정하지 않는다.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,4 +1,4 @@
-// 이익집단 (단계 0: 읽기 전용 층, docs/overhaul/INTEREST_GROUPS.md, DESIGN 9.6, DECISIONS 7-45).
+// 이익집단 (단계 0: 읽기 전용 층, DESIGN 9.6, DECISIONS 7-45).
 // 세계를 바꾸지 않는다. sim 은 이 파일을 부르지 않는다 (화면·사전·진단 CLI 만 부른다). 그래서 이 층이 있어도 결과는 비트까지 같다.
 //
 // 한 줄 규칙:
@@ -24,7 +24,7 @@ export const IG_NAMES: Record<IgId, { ko: string; en: string }> = {
 };
 
 /**
- * 직종별 끌림 가중치 (빅토리아3 Interest_groups 의 직종 가중치를 우리 직종에 옮김, 근거는 INTEREST_GROUPS.md 3장).
+ * 직종별 끌림 가중치 (빅토리아3 Interest_groups 의 직종 가중치를 우리 직종에 옮김, 근거는 docs/VIC3_REFERENCE.md "이익집단 값").
  * pop 은 (이 가중치 + 지식인 끌림 + 자본가 지분 끌림) 의 비율대로 지지를 나눈다
  */
 export const IG_ATTRACT: Record<PopClass, Partial<Record<IgId, number>>> = {
@@ -59,11 +59,11 @@ export const VOTING_NAMES: Record<VotingLaw, { ko: string; en: string }> = {
   census: { ko: '인구 조사 선거', en: 'Census suffrage' },
   universal: { ko: '보통 선거', en: 'Universal suffrage' },
 };
-/** 지금 상황에 가장 가까운 투표법 (모든 왕국): 왕실 하나가 법을 정하고 선거가 없다 (오버홀 05 SD6) */
+/** 지금 상황에 가장 가까운 투표법 (모든 왕국): 왕실 하나가 법을 정하고 선거가 없다 */
 export const DEFAULT_VOTING_LAW: VotingLaw = 'autocracy';
 /**
  * 선거 보정치 (사용자 결정 7-45: "총 부에 선거 보정치를 곱한다"). 값 = 직업 지위 (소작농·노동자·농부 0.05, 기술자·전문가·하급 귀족 0.2, 자본가·상급 귀족 1) × 빅토리아3 정치 힘 배율 + 표.
- * 근거는 INTEREST_GROUPS.md 5.2. 인구 조사 선거는 VOTE_SCHOOLED 의 직종에 기초 졸업자 비율을 더한다
+ * 근거는 docs/VIC3_REFERENCE.md "이익집단 값". 인구 조사 선거는 VOTE_SCHOOLED 의 직종에 기초 졸업자 비율을 더한다
  */
 export const VOTE_MOD: Record<VotingLaw, Record<PopClass, number>> = {
   autocracy: { peasant: 0.05, unskilled: 0.05, farmer: 0.05, skilled: 0.2, expert: 0.2, gentry: 0.3, capitalist: 1, aristocrat: 1.5 },
@@ -80,7 +80,7 @@ export const VOTE_SCHOOLED: Partial<Record<VotingLaw, PopClass[]>> = {
 
 export type IgLawKind = 'tax' | 'invest' | 'welfare' | 'voting';
 export interface IgStanceTable { tax: Record<TaxLaw, number>; invest: Record<InvestLaw, number>; welfare: Record<WelfareLaw, number>; voting: Record<VotingLaw, number> }
-/** 법 입장: +2 강하게 찬성, +1 찬성, 0 중립, −1 반대, −2 강하게 반대 (근거는 INTEREST_GROUPS.md 4장) */
+/** 법 입장: +2 강하게 찬성, +1 찬성, 0 중립, −1 반대, −2 강하게 반대 (근거는 docs/VIC3_REFERENCE.md "이익집단 값") */
 export const IG_STANCES: Record<IgId, IgStanceTable> = {
   landowners: {
     tax: { land: 1, poll: 0, income: -1 },

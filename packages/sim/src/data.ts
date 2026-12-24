@@ -578,7 +578,7 @@ export const TUNE = {
   switchRate: 0.005,
   switchPremium: 1.1,
   switchMax: 0.05,
-  // 지역 시장 임금 (2026-11-01 사용자 승인 "지역 임금 규칙 검증", docs/overhaul/LABOR_MARKET.md 1단계 (가), 2026-11-02 기본): 지역·직종마다 시장 임금 하나를 모든 임금 건물이 준다
+  // 지역 시장 임금 (2026-11-01 사용자 승인 "지역 임금 규칙 검증", 2026-11-02 기본): 지역·직종마다 시장 임금 하나를 모든 임금 건물이 준다
   // (AI 회사는 웃돈 ai.ts adjustPremium·crownPioneerPremium 을 얹을 수 있다). 시장 임금은 맞는 임금 쪽으로 움직인다 (2026-11-02 사용자 "수요-공급 차에 따라서 숫자가(하한/상한 수렴값은 존재함) 변하게",
   // DECISIONS 7-43 확인 2026-11-02, labor.ts updateMarketWages). 스위치 wageMarket·wageTarget 과 옛 갈래의 키(wageMarketRate·wageMarketRateUp)는 2026-11-02 wt-simplify 1-E 에서 지웠다.
   // 목표 임금까지 거리 중 하루에 움직이는 비율 (가격 PRICE_SPEED 0.03 과 같은 꼴). 후보 0.03 / 0.05 / 0.1 (보고서 2026-11-02-wagespeed), 0.2 (2026-11-02-wagespan). 근거: DESIGN 11
@@ -604,7 +604,7 @@ export const TUNE = {
   wealthSavBuffer: 8,
   manorTargetMult: 0, // 비교 전 (0 = 끔, 후보 2·3)
   manorGentrySeats: 0, // 비교 전 (0 = 끔, 후보 100·50·25)
-  // 저택 지분 (2026-11-02 사용자 결정, docs/overhaul/MANOR_SHARES.md 1단계, DECISIONS 7-44): 1 = 저택은 금융가처럼 지분 회사다. 지분(Pop.fund, 같은 건물 id 공간)은 상급·하급 귀족만 가지고,
+  // 저택 지분 (2026-11-02 사용자 결정, DECISIONS 7-44): 1 = 저택은 금융가처럼 지분 회사다. 지분(Pop.fund, 같은 건물 id 공간)은 상급·하급 귀족만 가지고,
   // 저택 수입(배당·지대)은 지분 수대로 나눈다 (어디서 일하든). 귀족은 남는 현금으로 수익률(받은 배당 이동평균 ÷ 지분 값, 디버프 반영)이 가장 높은 저택(어느 지역·왕국이든)이나 자기 지역 금융가 지분을 사고,
   // 현금이 생활비 cashBufferDays 일치 아래면 저택 지분을 지분 값에 저택에 판다. 귀족이 아니게 된 pop 의 저택 지분은 저택이 매주 되산다. 하급 귀족은 저택에 앉지 않고,
   // 노동자·농부·소작 자리에 가지 못한다 (일자리가 없으면 실업으로 배당에 산다). 0 = 앉은 귀족 몫 (옛 동작).
@@ -616,7 +616,7 @@ export const TUNE = {
   // 2026-11-02 기본 1 (20년 × 시드 1·2 × salt 0..3, wt-manor 743c8c6: 5·10·15·20년차 세전 총생산 평균 512/520/571/671 대 0 의 498/497/536/622, salt 띠는 겹침. 근거 DESIGN 11)
   manorInvestSplit: 1,
   // 부재 지주 몫 (2026-11-02 사용자 결정 "다른 지역 배당 디버프", DECISIONS 7-44): 저택·금융가가 자기 지역 밖 건물에서 받는 배당의 이 비율은 그 건물 지역의 저택으로 간다 (finance.ts payDividends). 0 = 끔
-  // 저택 지분 값에 지대를 넣는다 (2026-11-05 사용자 결정, MANOR_SHARES.md 2단계, DECISIONS 7-44): 자산 += 주간 지대 × manorNavRentWeeks. 0 = 끔.
+  // 저택 지분 값에 지대를 넣는다 (2026-11-05 사용자 결정, DECISIONS 7-44): 자산 += 주간 지대 × manorNavRentWeeks. 0 = 끔.
   // 26·52·104 와 짓는 공사 넣기를 비교해 52 (근거 DESIGN 11, 보고서 2026-11-05-manornav). manorNavBuilds 1 = 짓고 있는 공사에 낸 돈도 자산이다 (finance.ts ownerAssets, 기본 끔: 시드 2개 비교에서 뚜렷이 나아지지 않아 규칙을 늘리지 않는다)
   manorNavRentWeeks: 52,
   manorNavBuilds: 0,
@@ -695,12 +695,12 @@ export const TUNE = {
   harvestChance: 0.05, // 계절마다 지역마다 5% (측정에서 가장 나았던 0.03에 가장 가까운 둥근 값, DECISIONS 7-6)
   harvestIntensity: [2, 6] as [number, number], // 빅토리아3 가뭄과 같은 범위 (−10~−30%)
   // 소작지 재해 (2026-11-01 사용자 "소작지가 지진 같은 것에 의해 변동이 있게 해서 노동자로 보내볼까", 시제품, DESIGN 4): 0 = 끔.
-  // 후보 확률 0.02 / 0.05, 손실 10% / 25%, 기간 1 / 3년 (docs/overhaul/QUAKE_SPECS.json). 비교 전, 근거 없음
+  // 후보 확률 0.02 / 0.05, 손실 10% / 25%, 기간 1 / 3년. 비교 전, 근거 없음
   // 소작지 여유 (2026-11-01 마이크로 시제품 microB S3, 세계 규칙, 사용자 결정 대기 DECISIONS 7-37): > 0 이면 소작지 1인 수확 × (1 + tenantSlack × clamp(1 − 채움 ÷ 기준 채움, 0, 1)).
   // 기준 채움 = 켜진 뒤 첫 수확 날 그 지역 채움 (Region.tenantFill0). 시작 상태에서 1배라 중립이고, 모두 떠나면 1 + tenantSlack 배 (market.ts tenantSlackMult).
   // 0 = 끔. 후보 0.5 (마이크로 시제품의 α). 2026-11-02 사용자 "소작지 수확 체감은 일단 메모만" 으로 끈 채 둔다 (DECISIONS 7-38, DESIGN 11)
   tenantSlack: 0,
-  // 곡물 S/D 1.3 세계 규칙 후보 (이슈 #11, 2026-11-02 wt-grainrule, docs/overhaul/GRAIN_RULES.md, DECISIONS 7-51 결정 2026-11-02). ①~④ 는 0 = 끔 (실험 스위치로 남김, ⑦ 만 기본 켬).
+  // 곡물 S/D 1.3 세계 규칙 후보 (이슈 #11, 2026-11-02 wt-grainrule, DECISIONS 7-51 결정 2026-11-02). ①~④ 는 0 = 끔 (실험 스위치로 남김, ⑦ 만 기본 켬).
   // ① wageFloorWeeks > 0: 노동자·농부 임금 아래 끝(시장 임금의 바닥, startWage·outsideWage)에 쓰는 소작 1인 소득을 그 주 수의 지수 이동평균으로 잰다 (Region.tenantAvg).
   //    사람이 옮기는 판단(누가 오려는가)은 지금 소작 소득 그대로다 (labor.ts moveRegionWages). 후보 52 / 104
   wageFloorWeeks: 0,
@@ -734,7 +734,7 @@ export const TUNE = {
   reserveGrowFrom: 0.5,
   // 유보 기준 증설의 과잉 검사 (오버홀 03 5-1, 0b′, AI 판단): > 0 이면 증설 전에 그 지역 그 방식 산출의 예상 공급 ÷ 수요(economy.ts methodSD, 산출이 여럿이면 기본가 값 가중 평균. 상품마다 projectedSD:
   // 공급 이동평균 + 모든 회사의 공사 중 레벨 산출, ÷ 수요 이동평균)가 이 값을 넘는 주는 증설하지 않는다. 0 = 검사 없음 (그 전과 같음).
-  // 후보 1.25 / 1.5 / 1.75 와 0 을 비교 중 (docs/overhaul/0BP_5-1_SPECS.json), 근거 없음
+  // 후보 1.25 / 1.5 / 1.75 와 0 을 비교 중, 근거 없음
   aiGlutSD: 1.5,
   // 행정청 철거 판단 (이슈 #4, 2026-11-02 wt-admin4, AI 판단): 1 = AI 왕실은 행정청 1레벨을 마지막 한 칸(징수율 곡선 끝 기울기 × 걷을 세금)이 아니라
   // 평균(행정청 전체가 걷는 세금 ÷ 징세 한도 × 1레벨 한도 − 1레벨 비용)으로 보고 헐며, 왕국의 마지막 행정청 레벨은 남긴다 (ai.ts adminAverage·reviewLevels).
@@ -773,7 +773,7 @@ export const TUNE = {
   outputStep: 0.1, // 한 번에 움직이는 가동률
   outputBand: 0.25, // 공급 ÷ 수요가 1 + 이 값을 넘으면 줄인다
   // 시작 인구 배율 (2026-11-01 사용자 "노동자 공급을 받아 주면서 임금을 유지할 만큼의 산업 성장이 일어나지 않는 것 같은데. 초기 인구를 좀 줄여볼까?", 비교용).
-  // 1 = 지금 세계 (비트 동일). 후보 0.75 / 0.5 × startPopLand 0 / 1 (docs/overhaul/POP_SPECS.json). 비교 중, 근거 없음
+  // 1 = 지금 세계 (비트 동일). 후보 0.75 / 0.5 × startPopLand 0 / 1. 비교 중, 근거 없음
   startPopScale: 1,
   startPopLand: 0,
   // AI 수정 비교 (2026-10-22, 기본값 = 지금 동작). crownGdpReserve: 왕실이 남길 국고 = 연간 총생산 × 이 비율 (0 = 지출 treasuryHighWeeks 주치)
@@ -793,12 +793,12 @@ export const TUNE = {
 };
 
 /**
- * TUNE 덮어쓰기에 TUNE 에 없는 키가 있으면 멈춘다 (2026-11-02 wt-simplify, docs/overhaul/SIMPLIFY_AUDIT.md 3-3).
+ * TUNE 덮어쓰기에 TUNE 에 없는 키가 있으면 멈춘다 (2026-11-02 wt-simplify).
  * 지운 키를 쓰는 옛 비교 명세가 오류 없이 기본값으로 도는 것을 막는다. where 는 오류에 붙일 출처 (명세 이름, CLI 이름 등)
  */
 export function checkTuneKeys(over: Record<string, unknown>, where = 'TUNE 덮어쓰기'): void {
   const bad = Object.keys(over).filter((k) => !Object.prototype.hasOwnProperty.call(TUNE, k));
-  if (bad.length) throw new Error(`${where}: TUNE 에 없는 키 ${bad.join(', ')} (지운 키는 docs/DECISIONS.md 4-1·7-46)`);
+  if (bad.length) throw new Error(`${where}: TUNE 에 없는 키 ${bad.join(', ')} (지운 키는 git 기록)`);
 }
 
 /** 비교 도구(sweep·lab·microcheck·진단 CLI)가 TUNE 을 덮는 한 길: 키를 검사(checkTuneKeys)하고 덮는다 */

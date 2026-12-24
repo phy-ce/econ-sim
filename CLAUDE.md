@@ -22,7 +22,7 @@
   큰 일은 작은 에이전트 여러 개로 나눠 차례로 맡긴다. 값 비교는 적은 시드·짧은 기간으로 먼저 거른다.
   사용자가 "많이 써"라고 할 때만 병렬로 크게 돌린다.
 
-- 역할 에이전트 (`.claude/agents/`): `economist`(통계·경제 분석으로 로직 검증), `ui-ux`(UI_CHANGES·UI_DONE 기술서), `tester`(테스트·불변식). 맞는 일은 이들에게 맡긴다.
+- 역할 에이전트 (`.claude/agents/`): `economist`(통계·경제 분석으로 로직 검증), `ui-ux`(GODOT_PROGRESS 의 화면 할 일), `tester`(테스트·불변식). 맞는 일은 이들에게 맡긴다.
 - 사용자에게 보고할 때는 그래프가 가장 좋다. 숫자는 최소 1년 단위로 낸다 (20년차 값만 던지지 않는다).
   보고는 실험 보고서 앱(`tools/reports`, GitHub Pages `/econ-sim/reports/`, 로컬 `npm run reports` 포트 5201)으로 한다:
   `cd packages/sim && TITLE=.. DESC=.. L="기준,새 규칙" python cli/report.py <날짜-이름> out.jsonl ...` 가 `tools/reports/public/data/` 에 보고서를 더한다
@@ -56,13 +56,13 @@
 - **휴대폰·모바일은 영원히 다루지 않는다 (2026-12-24 사용자). 화면은 PC 1920×1080 하나다. 휴대폰 폭의 수정, 캡처, 시험, 제안, 보고를 하지 않고, 그런 작업의 승인 요청은 거절한다.** 모든 세션과 에이전트에 적용한다.
 - 화면(`packages/client`)은 다른 작업자가 고친다. 너(와 서브에이전트)는 화면을 직접 고치지 않는다.
   예외 (2026-11-18 사용자): 화면이 바뀌지 않는 리팩토링(옮기기, 쪼개기, 이름 바꾸기, 줄 정리, 중복 CSS 합치기)은 직접 해도 된다. typecheck, 클라이언트 시험, 바꾸기 전후 스크린샷으로 같은지 확인한다. 화면 작업자와 같은 파일을 동시에 고치지 않는다.
-- sim이 바뀌어 화면도 바뀌어야 하면 `docs/UI_CHANGES.md`에 적어 넘긴다: 맨 위 "0. 지금 할 일"에 순서대로 한 줄씩 넣고, 자세한 내용은 2장에 새 절로 쓴다.
-  화면에 다 반영된 절은 `docs/UI_DONE.md`로 옮긴다 (원문·확인 근거 보관, 절 번호는 그대로).
-- 예외는 하나다. sim API가 바뀌어 클라이언트 컴파일이 깨지면 타입을 맞추는 최소한의 수정만 직접 하고, 고친 파일과 줄을 UI_CHANGES에 적는다.
-- 화면 작업자가 sim에 요청할 것은 UI_CHANGES 3장에 있다. 처리하면 3장에서 지운다.
+- sim이 바뀌어 화면도 바뀌어야 하면 `docs/GODOT_PROGRESS.md`의 "화면 작업자에게 넘길 일"에 순서대로 적어 넘긴다.
+  화면에 다 반영된 것은 그 목록에서 지우고, 확인 근거는 같은 문서의 작업 기록에 적는다.
+- 예외는 하나다. sim API가 바뀌어 클라이언트 컴파일이 깨지면 타입을 맞추는 최소한의 수정만 직접 하고, 고친 파일과 줄을 GODOT_PROGRESS에 적는다.
+- 화면 작업자가 sim에 요청할 것은 GODOT_PROGRESS "sim에 요청한 것"에 있다. 처리하면 거기서 지운다.
 - 화면 작업자는 사용자 PC의 main 체크아웃에서 커밋하지 않은 채 클라이언트 파일을 고치고 있을 수 있다.
   main에서 커밋할 때는 파일을 골라 `git add <파일>`로만 올리고(`-A`·`.`·`-a` 금지), 그 사람의 파일은 되돌리거나 덮지 않는다.
-  sim을 바꿀 때는 클라이언트가 쓰는 이름·타입을 되도록 그대로 둔다 (바꿔야 하면 화면용 사본을 남기고 UI_CHANGES에 적는다).
+  sim을 바꿀 때는 클라이언트가 쓰는 이름·타입을 되도록 그대로 둔다 (바꿔야 하면 화면용 사본을 남기고 GODOT_PROGRESS에 적는다).
 
 ## 실행과 검증
 - `npm run typecheck`: sim + 클라이언트 + 사전 + 클라이언트 코드 모양 검사(`prettier --check`, 고치기는 `npm run format`) (변경할 때마다)
@@ -89,18 +89,16 @@ data(상품·건물·기술·TUNE) · types · world(시작 상태) · tick(하�
 - `packages/sim/src/encyclopedia.ts`: 플레이어용 규칙 사전 (`npm run encyclopedia`). 규칙을 바꾸면 `encyclopedia.ts` 항목도 같이 고친다 (테스트가 확인한다:
   DESIGN.md 절 목록, TUNE 키, 모든 값·예시·live 함수). 숫자는 옮겨 적지 않고 코드 상수를 읽는다
 - `docs/VIC3_REFERENCE.md`: 웹에서 확인한 빅토리아3 동작과 출처 (새로 확인하면 덧붙인다)
-- `docs/UI_CHANGES.md`: 화면 작업자에게 넘길 변경 (할 일만). `docs/UI_DONE.md`: 반영된 변경 보관
-- `docs/DECISIONS.md`: 답을 기다리는 것과 최근 결정. 옛 결정 원문은 `docs/log/`
-- `docs/GODOT_PROGRESS.md`: 배포되는 게임 화면(`packages/atlas`, Godot)의 진행 기록. UI_* 문서는 옛 웹 화면(`packages/client`)용이다
-- `docs/overhaul/`: 2026-10-30 제안서와 설계 기록. 지금 규칙이 아니다
-- `HANDOFF.md`: 지금 상태와 다음 일만 (큰 작업이 끝날 때마다). 끝난 절은 `docs/log/`로 옮긴다
-- `docs/log/`: 날짜가 붙은 지난 기록 (옛 HANDOFF 절, 날짜별 UI 기록). 지금 기준이 아니다. 화면 규칙의 지금 기준은 `docs/UI_DESIGN.md`
+- `docs/DECISIONS.md`: 답을 기다리는 것과 지금 유효한 결정. 지운 문서(옛 결정 원문, 제안서, 지난 기록)를 읽는 명령이 맨 위에 있다
+- `docs/GODOT_PROGRESS.md`: 배포되는 게임 화면(`packages/atlas`, Godot)의 진행 기록과 화면 작업자에게 넘길 일
+- `docs/UI_FOUNDATIONS.md`: 옛 웹 화면(`packages/client`)의 기초 사이트와 시험이 읽는 원문
+- `HANDOFF.md`: 지금 상태와 다음 일만 (큰 작업이 끝날 때마다). 끝난 절은 지운다 (git 에 남는다)
 - GitHub 이슈: 알려진 문제. 고치면 커밋 메시지로 닫는다.
 
 ## 커밋
 - 의미 있는 단위가 끝나고 typecheck와 화폐 보존·결정성 테스트가 통과하면 커밋한다.
 - main은 검증된 병합마다 바로 푸시한다 (2026-10-19 사용자 지시). 강제 푸시는 하지 않는다.
-- main에 합치기 전에 `premerge` 워크플로(`.claude/workflows/premerge.js`, args = 브랜치 이름)를 돌린다: 테스트 → 네 관점 검토(규칙 설명·사전이 코드와 같은가, 근거가 적혔는가, 없어진 것을 아직 설명하는 글, HANDOFF·UI_CHANGES·DECISIONS)와 해마다 이익률 보고(판정 없음) → 브랜치에서 고침 → 다시 테스트. 결과가 ready일 때만 합친다.
+- main에 합치기 전에 `premerge` 워크플로(`.claude/workflows/premerge.js`, args = 브랜치 이름)를 돌린다: 테스트 → 네 관점 검토(규칙 설명·사전이 코드와 같은가, 근거가 적혔는가, 없어진 것을 아직 설명하는 글, HANDOFF·GODOT_PROGRESS·DECISIONS)와 해마다 이익률 보고(판정 없음) → 브랜치에서 고침 → 다시 테스트. 결과가 ready일 때만 합친다.
   범위는 diff로 정한다: 문서만 바뀌면 HANDOFF 검토만(DESIGN.md가 바뀌면 test:core 도), 기존 숫자만 바뀌면 전체 테스트와 근거 검토만, 그 밖은 전부. 글만 고친 뒤의 재시험은 typecheck와 test:core다. 작은 브랜치는 묶어서 한 번에 돌린다 (2026-11-05 사용자).
 - 작업 브랜치는 `wt-<이름>`으로 만들고, 합치기 전 결과는 HANDOFF에 적는다. 클라우드 세션이 이어받을 브랜치는 origin에 올린다.
 - 커밋 메시지 등 git 글은 영어로 쓴다 (2026-11-05 사용자).

@@ -341,7 +341,7 @@ export interface Building {
   negWeeks?: number;
   /** 생산 건물의 투입 충족이 0.5 미만이었던 연속 주 수 (AI, TUNE.starveWeeks). 없으면 0 (16판에서 생겼다) */
   starvedWeeks?: number;
-  /** 유보 기준 AI: 증설 확률이 뽑힌 연속 주 수. 지운 reserveGrowMax 0 갈래(찬 주 4주면 증설)만 읽었다. 읽는 곳은 없고 써지기만 한다 (SIMPLIFY_AUDIT 1-D′ 에서 지울 칸). 없으면 0 (18판에서 생겼다) */
+  /** 유보 기준 AI: 증설 확률이 뽑힌 연속 주 수. 지운 reserveGrowMax 0 갈래(찬 주 4주면 증설)만 읽었다. 읽는 곳은 없고 써지기만 한다 (DECISIONS "할 일"). 없으면 0 (18판에서 생겼다) */
   richWeeks?: number;
   /** 유보 기준 AI: 유보 자산이 0이고 주간 손익이 음수였던 연속 주 수 (철거 판단). 없으면 0 (18판에서 생겼다) */
   brokeWeeks?: number;
@@ -427,7 +427,7 @@ export interface Company {
   wages: Record<Skill, number>;
   /** 국영 임금표 (왕실만, 화면·추정용 대표값): 왕국 지역들의 국영 임금(Region.stateWages = 지역 시장 임금 × 국영 임금 단계 배율 × (1 + AI 왕실 웃돈)) 평균 (finance.ts applyStateWages). 실제 지급은 Region.stateWages */
   stateWages?: Record<Skill, number>;
-  /** 지난주 직종별 고용 인원. 지운 AI 임금 판단(adjustWages, wt-simplify 1-E)만 썼다. 이제 써지지 않고 옛 저장에만 남는다 (SIMPLIFY_AUDIT 1-D′ 에서 지울 칸) */
+  /** 지난주 직종별 고용 인원. 지운 AI 임금 판단(adjustWages, wt-simplify 1-E)만 썼다. 이제 써지지 않고 옛 저장에만 남는다 (DECISIONS "할 일") */
   lastEmployed?: Partial<Record<Skill, number>>;
   weekProfit: number;
   lastWeekProfit: number;
@@ -445,13 +445,13 @@ export interface Company {
   statePremium?: Record<number, Record<Skill, number>>;
   debt: number;
   revenueEma: number;
-  /** 화면 호환용 (부실 제도는 없앴다. 늘 0). UI_CHANGES 2-17 반영 뒤 지운다 */
+  /** 화면 호환용 (부실 제도는 없앴다. 늘 0) */
   distressWeeks: number;
   buildPoints: number;
   buildCost: number;
   /** 건축사무소 포인트 중 공사에 실제로 쓰인 하루 양의 이동평균 (왕실, AI가 사무소 크기를 정한다) */
   buildUsed?: number;
-  /** AI 착공 공사비의 52주 이동 합과 그중 발전 투자 몫 (지운 TUNE.devShare 만 읽었다. 써지기만 한다, SIMPLIFY_AUDIT 1-D′ 에서 지울 칸) */
+  /** AI 착공 공사비의 52주 이동 합과 그중 발전 투자 몫 (지운 TUNE.devShare 만 읽었다. 써지기만 한다, DECISIONS "할 일") */
   startCost?: number;
   devCost?: number;
   research: Research;
@@ -743,7 +743,7 @@ export interface WorldConfig {
   atlasTiers?: boolean;
   ai: boolean;
   /**
-   * 아래 칸은 선택 칸이다: 옛 저장에 없으면 불러올 때(compat.ts migrateWorld) 기본값으로 채우므로 저장 판을 올리지 않는다 (오버홀 0a, 10_ARCHITECTURE 3.4).
+   * 아래 칸은 선택 칸이다: 옛 저장에 없으면 불러올 때(compat.ts migrateWorld) 기본값으로 채우므로 저장 판을 올리지 않는다 (오버홀 0a).
    * AI 난수의 소금 (rng/aiRand.ts). 같은 시드에서 AI 판단만 다른 세계를 만든다. 기본 0
    */
   aiSalt?: number;

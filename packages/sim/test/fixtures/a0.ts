@@ -1,5 +1,5 @@
 // A0 안전망이 같이 쓰는 것: 고정 명령열(commands-a0.json)을 applyCommandMsg 길로 넣는 실행기, 고정 저장 파일 읽기, 정규화 해시.
-// cli/makefixtures.ts, cli/samecheck.ts, test/gate/*.test.ts 가 쓴다 (docs/overhaul/10_ARCHITECTURE.md 3.4·8.2).
+// cli/makefixtures.ts, cli/samecheck.ts, test/gate/*.test.ts 가 쓴다.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

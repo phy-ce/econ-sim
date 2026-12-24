@@ -1,4 +1,4 @@
-// AI 난수 분리 (오버홀 0a, docs/overhaul/10_ARCHITECTURE.md 3.2·4.1·4.7, 8.1 의 T5·T6).
+// AI 난수 분리 (오버홀 0a, T5·T6).
 // AI 난수는 공유 난수열이 아니라 (시드, 소금, 태그, 키) 의 해시다. 플레이어 명령이 건물·공사를 하나 더해도 다른 후보가 받는 난수가 밀리지 않는다.
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDING_TYPES, GOODS, TECHS, TUNE, RULES_REV, applyCommandMsg, createWorld, migrateWorld, moneyIdentity, rulesHash, step, totalMoney } from '../../src/index';

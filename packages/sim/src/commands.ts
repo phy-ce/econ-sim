@@ -229,7 +229,7 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
       b.active = cmd.active;
       return null;
     }
-    // 화면 슬라이더를 지울 때까지 명령 이름만 남긴다 (UI_CHANGES 2-99)
+    // 화면 슬라이더를 지울 때까지 명령 이름만 남긴다
     case 'setUtilization':
       return fail('가동률은 건물이 공급과 수요를 보고 스스로 정합니다.', 'Buildings set their own utilisation from supply and demand.');
     case 'demolish': {

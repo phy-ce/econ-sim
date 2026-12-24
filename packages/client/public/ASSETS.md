@@ -36,3 +36,5 @@ Icon generation template (subject lists recorded in manifest; actual artwork ins
 Layout repair template (five original sheets attached individually):
 
 > Fix this spritesheet layout ONLY, keep the same six subjects and same art style. All icons MUST be smaller with generous transparent space. EXACT canvas1536x1024. Divide into STRICT3columns x2rows equal512pixel cells, centers (256,256),(768,256),(1280,256),(256,768),(768,768),(1280,768). SHRINK each icon to maximum320px wide and320px tall. Place precisely at its own cell center. At least96px completely transparent padding on all four sides within every cell. No object may touch or cross a cell edge. No frames, labels, grid, backdrop. Subjects row-major: [subjects]. Empty slots remain completely transparent. Preserve dark contour, bold distinct colors and simplified cartoon painted style.
+
+Before public release the user still has to confirm the usage terms of the generated images (no record of confirmation).

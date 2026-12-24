@@ -396,7 +396,17 @@
   - 단계마다 성공·정체가 실제로 몇 % 인지 예시 숫자는 위키에 없다 (확인 못 함).
 - 급진·충성: 생활수준이 오르면 덜 급진·더 충성, 내리면 급진 ("a quick route to increased radicalism"). 기대 생활수준 아래에 머물면 급진이 쌓인다. 변하는 속도 숫자는 문서에 없다 (확인 못 함).
 
-## 소유 건물·소유 이동·임금 조정 (2026-11-02 확인, 위키 1.13, 저택 지분 설계 `docs/overhaul/MANOR_SHARES.md`)
+### 이 게임의 이익집단 값 (`interestGroups.ts`)이 어디서 왔나
+위 위키 문서를 우리 직종과 법에 옮긴 것이다. 여기 "근거 없음"이라고 적은 값은 유추하거나 둥글게 정했다. 비교 실행으로 고른 값은 없다.
+- 직종 끌림 `IG_ATTRACT`: 귀족 +250 (지주), 자본가 +250, 농업 일꾼 100 (농민), 농부의 지주 +25, 농업 밖 노동자 +50+50 (노동조합)은 위키 값이다. 소작지가 "농업"에 드는지는 확인 못 함. 기술자, 전문가, 하급 귀족의 값은 근거 없음 (빅토리아3 기계공·사무원, 기술자, 성직자·장교·관료를 섞어 둥글게).
+- 지식인 끌림: 위키 "문해력 1%당 +0.2, 50% 미만 0"을 기초 졸업자 비율에 쓴다.
+- 자본가 지분 끌림: 1년 생활비만큼 지분을 가지면 50 (빅토리아3 기술자의 자본가 +50), 상한 250. 소득이 아니라 생활비로 나누는 것은 배당이 주마다 출렁여 소득으로 나누면 영향력이 오르내렸기 때문이다.
+- 뺀 것: 군부와 종교 (군대와 종교가 없다), 끌림의 생활수준 항 (우리 생활수준은 척도가 다르다).
+- 법 입장 `IG_STANCES`: 토지세 = Land-Based, 인두세 = Per-Capita, 소득세 = Proportional, 구빈법, 임금 보조, 보편 보장 = 노령 연금, 투표법은 이름이 같은 권력 분배법의 입장이다. 투자법 입장 전부와 농민의 복지법 입장은 근거 없음. 위키에서 확인 못 한 나머지 칸은 0 이다.
+- 선거 보정치 `VOTE_MOD` = 직업 지위 × 위키의 정치 힘 배율 + 표 (표당 +50 = 1, 지주 투표의 귀족 +100 = 2). 직업 지위 0.05 는 과두정에서 상급 귀족 1명이 노동자 약 450명 무게가 되게 한 손 계산이다 (위키 "수백~수천 배", 시드 1 10년차 부). 0.2 는 근거 없음. 재산 투표의 부 문턱 20 과 인구 조사 선거의 문턱 10 을 직업으로 옮긴 것도 근거 없음.
+- 승인: 법 입장 ±5, 법 바꾸기 5·10·20 과 5년, 충성·급진 ±15 는 위키 값이다. 생활수준 배율 25 는 근거 없음 (50 이면 자본가 집단이 해마다 한도에 닿았다, 시드 1, 20년).
+
+## 소유 건물·소유 이동·임금 조정 (2026-11-02 확인, 위키 1.13)
 출처: https://vic3.paradoxwikis.com/Patch_1.7, https://vic3.paradoxwikis.com/Building, https://vic3.paradoxwikis.com/Investment_pool, https://vic3.paradoxwikis.com/Companies, https://vic3.paradoxwikis.com/Characters, https://vic3.paradoxwikis.com/Profession, https://vic3.paradoxwikis.com/Building_modding, https://www.thegamer.com/victoria-3-sphere-of-influence-guide-to-nationalization/ (공식이 아닌 안내서).
 - 소유 개편은 1.5 가 아니라 **1.7** (Sphere of Influence) 이다. 1.7 패치 노트: "Ownership is represented by two new buildings, Manor Houses (housing the Aristocracy) and Financial Sectors (housing Capitalists)", 이들은 "can own buildings outside their own states or even their country" (Patch_1.7, 직접 확인).
   - 그래서 **저택이 자기 주(state) 건물만 갖는다는 제한은 없다.** 같은 주·다른 주 소유에 대한 산출·배당 보정은 찾지 못했다 (확인 못 함).
@@ -419,3 +429,7 @@
   - 자격이 없는 pop 은 뽑지 않는다.
   - 채용 속도: 건물 정의 키 `min/max_hiring_rate` = 한 주에 뽑을 수 있는 인원 비율, 소유 건물은 `hiring_rate = 1.0`, `min_raise_to_hire` = 옮기는 데 필요한 최소 임금 인상 (Building_modding, 조사 에이전트 확인). 기본값 숫자와 주마다 임금 변동 폭: 확인 못 함 (유보 자산 절의 "주마다 최대 10%" 는 Treasury·Defines 문서 기준).
 - 이 게임과 다른 점: 저택 지분 설계는 몫을 "고용"이 아니라 pop 의 재산(`Pop.fund`)으로 둔다. 빅토리아3 와 다르다 (사용자 결정 2026-11-02).
+
+## 임금과 이주의 경제학 근거 (2026-11-01 확인)
+- 자본주의 부문 임금은 자급 소득보다 보통 30% 이상 높다: Lewis (1954) https://www.depfe.unam.mx/doctorado/teorias-crecimiento-desarrollo/lewis_1954.pdf
+- 소득 차이와 일자리를 얻을 가능성을 함께 보고 옮기는 모형: https://en.wikipedia.org/wiki/Harris%E2%80%93Todaro_model (지금 이주 규칙은 이것이 아니라 DECISIONS 7-73)

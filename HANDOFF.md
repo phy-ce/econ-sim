@@ -1,7 +1,7 @@
-# 인수인계 (2026-12-24 기준)
+# 인수인계 (2026-12-25 기준)
 
 에스테라 왕국 경제 시뮬레이션. 빅토리아3의 경제 루프에서 영감을 받은 근세 왕국 경영 게임이다. 공개 배포가 목표다.
-이 문서에는 **지금 상태와 다음 일만** 적는다. 끝난 세션의 기록은 `docs/log/` 로 옮긴다.
+이 문서에는 **지금 상태와 다음 일만** 적는다. 끝난 세션의 기록은 지운다 (git 에 남는다).
 
 ## 무엇을 읽나
 
@@ -10,11 +10,9 @@
 | 작업 규칙 | `CLAUDE.md` |
 | 지금 경제 규칙과 조정값 | `docs/DESIGN.md` |
 | 사용자 결정과 답을 기다리는 것 | `docs/DECISIONS.md` |
-| 게임 화면 (Godot, 배포되는 것) | `docs/GODOT_PROGRESS.md`, `packages/atlas/README.md` |
-| 옛 웹 화면 (React) | `docs/UI_CHANGES.md` (할 일), `docs/UI_DESIGN.md` (기준), `docs/UI_DONE.md` (끝난 것) |
+| 게임 화면 (Godot, 배포되는 것)과 화면에 넘길 일 | `docs/GODOT_PROGRESS.md`, `packages/atlas/README.md` |
 | 빅토리아3 근거 | `docs/VIC3_REFERENCE.md` |
-| 2026-10-30 오버홀 제안서 (구현 기록 아님) | `docs/overhaul/00_INDEX.md` |
-| 지난 기록 | `docs/log/README.md` |
+| 지운 문서 (제안서, 옛 결정 원문, 지난 기록) | `docs/DECISIONS.md` 맨 위의 명령 |
 
 - 저장소: https://github.com/phy-ce/econ-sim. main 에 푸시하면 Pages 로 공개 배포된다.
 - 알려진 문제: GitHub 이슈.
@@ -39,6 +37,7 @@
 | 티어가 다르면 언제나 다른 건물, 공사 중 승급·증설 (7-80) | main (푸시 전). 화면은 남음 (GODOT_PROGRESS 3D-16) |
 | 왕실 건축사무소 민영화 (7-81) | main (푸시 전) |
 | 옛 인구 증감과 하층·중간층·상층 삭제, 인구 식 하나 (7-82) | main (푸시 전). 20년 시드 1·2 인구는 7-82 표. Atlas 세계의 여러 해 인구는 보지 않았다 |
+| 문서 정리: 옛 제안서·기록·옛 화면 문서를 지우고 DESIGN·DECISIONS 를 줄임 (2026-12-25) | main (푸시 전). 읽는 명령은 DECISIONS 맨 위 |
 | 가계 새 규칙, 사용할 수 있는 물품 목록 (7-68) | 꺼져 있음 (`WorldConfig.households`) |
 
 **알려진 문제 (가계 새 규칙을 켠 세계, 시드 52, 3년)**

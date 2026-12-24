@@ -4,7 +4,7 @@ import type { World } from '../../src/index';
 import { firstDiff } from '../helpers';
 import { loadScript, runScript } from '../fixtures/a0';
 
-// T9 (docs/overhaul/10_ARCHITECTURE.md 3.4·8.1): 두 세계를 하루씩 번갈아 돌린 결과가 각각 따로 돌린 결과와 같다.
+// T9: 두 세계를 하루씩 번갈아 돌린 결과가 각각 따로 돌린 결과와 같다.
 // 모듈 전역 캐시·상태를 세계끼리 나눠 쓰면 여기서 갈라진다 (한 워커가 여러 세계를 다루는 실험 워커·분기의 전제).
 // 실험 슬롯(덮어쓴 config.tune)을 불러온 뒤 기본 슬롯을 불러오면 기본 값만 남는지 보는 경우는 applyRules 가 생기면(3.9) 여기에 더한다.
 

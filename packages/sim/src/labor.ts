@@ -343,7 +343,7 @@ const clampWage = (s: Skill, v: number) => clamp(v, SKILL_DEFS[s].baseWage * MAR
 
 /**
  * 시작 임금과 고용 0 대체값: 한 칸 아래 직종의 시장 임금 × switchPremium (노동자·농부는 소작 1인 소득 × switchPremium).
- * 사람이 옮기려면 지금 소득보다 switchPremium 배 넘게 나아야 하므로, 이 값이 일손이 남는 지역의 균형 근처다 (LABOR_MARKET.md 7장)
+ * 사람이 옮기려면 지금 소득보다 switchPremium 배 넘게 나아야 하므로, 이 값이 일손이 남는 지역의 균형 근처다 
  */
 export function startWage(wages: Partial<Record<Skill, number>>, s: Skill, tenant: number): number {
   const below = WAGE_LADDER[s];
@@ -520,7 +520,7 @@ function moveRegionWages(w: World, r: Region, wages: Record<Skill, number>, loca
 }
 
 /**
- * 지역 시장 임금이 가는 쪽 (읽기 전용, 화면용 UI_DONE 2-86): 직종마다 updateMarketWages 가 지금 세계에서 다음에 움직일 목표.
+ * 지역 시장 임금이 가는 쪽 (읽기 전용, 화면용): 직종마다 updateMarketWages 가 지금 세계에서 다음에 움직일 목표.
  * target = 맞는 임금 clearingWage (자리가 없으면 시작 임금 startWage 로 바로 간다, 자격자가 없으면 지금 임금), lo·hi = 아래 끝·위 끝,
  * jobs = 채울 수 있는 자리, willing = 지금 시장 임금에서 오려는 사람. 같은 셈(moveRegionWages)을 지역 임금표의 사본에 돌린다:
  * 위 직종의 아래 끝은 아래 직종이 그날 움직인 뒤 값이다 (updateMarketWages 와 같다).

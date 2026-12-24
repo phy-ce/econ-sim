@@ -3,7 +3,7 @@ import { moneyIdentity, step, totalMoney } from '../../src/index';
 import type { World } from '../../src/index';
 import { fixtureFiles, loadFixture, readFixtureRaw } from '../fixtures/a0';
 
-// T11 (docs/overhaul/10_ARCHITECTURE.md 3.4·8.1): 고정 저장 파일(test/fixtures/save-v<판>-<기간>-<커밋>.json.gz)을 화면과 같은 길
+// T11: 고정 저장 파일(test/fixtures/save-v<판>-<기간>-<커밋>.json.gz)을 화면과 같은 길
 // (sim.worker.ts 'load' → migrateWorld)로 불러와 30일 돌린다. 화폐 보존과 예외 없음을 본다.
 // 18판 파일은 A0 에서 0a 이전 코드(9b46c2d)로 cli/makefixtures.ts 가 만들었다. 다시 만들지 않는다 (0a 가 더하는 선택 칸이 없는 진짜 옛 저장이어야 한다).
 

@@ -1,4 +1,4 @@
-// 마이크로 세계 노동시장 판정 (cli/microcheck.ts --sections j). docs/overhaul/LABOR_MARKET.md 9.1 의 J1~J4 와 시나리오 M1~M6·M8.
+// 마이크로 세계 노동시장 판정 (cli/microcheck.ts --sections j): J1~J4 와 시나리오 M1~M6·M8.
 // 판정은 시험 실패가 아니라 표다. 값은 주 표본(Week)에서 센다. 지역 0 기준 (two 는 지역 0 대 1 도 본다).
 import { TICKS_PER_WEEK, TICKS_PER_YEAR } from '../src/data';
 import type { RunResult, Week } from './microcheck';
