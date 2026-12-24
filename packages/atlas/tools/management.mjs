@@ -96,17 +96,25 @@ export function catalogue(w,me){
 function facilityActions(w,me,b,buildings){
   const entry=buildings.find(item=>item.id===b.typeId)
   const limit=entry?.capacity?.[b.regionId]??{max:0,reason:'건설 불가'}
-  const queued=w.constructions.filter(job=>job.targetBuildingId===b.id).reduce((n,job)=>n+(job.levels??1),0)
+  let queued=0,upgrading=0,demolishing=0
+  for(const job of w.constructions){
+    if(job.targetBuildingId!==b.id)continue
+    if(job.upgrade)upgrading+=job.levels??1
+    else if(job.demolition)demolishing+=job.levels??1
+    else queued+=job.levels??1
+  }
   const mats=b.materials??materialsPerLevel(w,undefined,b.typeId)
   // 승급과 철거가 아직 걸리지 않은 레벨, 그중 지금 한 번에 승급을 걸 수 있는 레벨
   const free=freeLevels(w,b)
   const next=BUILDING_BY_ID[b.typeId].methods[buildingTier(b.typeId,b.methodId)]
+  const full=w.constructions.filter(j=>j.companyId===me.id).length>=MAX_CONCURRENT_CONSTRUCTIONS
   const open=w.config.atlasTiers&&b.typeId!==TRADING_POST&&!b.shrinking&&next&&knowsTech(me,next.tech)&&
-    (b.typeId==='builder'||hasBuilder(w,me))&&w.constructions.filter(j=>j.companyId===me.id).length<MAX_CONCURRENT_CONSTRUCTIONS
+    (b.typeId==='builder'||hasBuilder(w,me))&&!full
   const salvage=Object.entries(mats).filter(([,v])=>v>0).map(([id,v])=>({
     id,name:GOODS[id].name,quantity:v*TUNE.salvageShare
   }))
   return {regionId:b.regionId,typeId:b.typeId,methodId:b.methodId,level:b.level,queued,freeLevels:free,upgradeMax:open?Math.min(free,MAX_LEVELS_PER_PROJECT):0,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
+    upgrading,demolishing,full,projectMax:MAX_LEVELS_PER_PROJECT,
     limit:b.shrinking ? {max:0,reason:'철거 대기 중'} : limit,cost:entry?.cost,escrow:entry?.escrow??0,
     sale:b.stateOwned && sellsShares(b.typeId) ? {...privatizePrice(w,me,b),on:!!b.privatize} : null}
 }
@@ -117,7 +125,7 @@ export function facilityLabel({typeId,methodId}){
   return rail?{name:rail.name,tier:buildingTier(typeId,methodId)}:{name:def.name}
 }
 
-export function industry(w,regionId,buildingId,buildings){
+export function industry(w,regionId,buildingId,buildings,previous){
   const me=playerCompany(w)
   const local=w.buildings.filter(b=>b.regionId===regionId)
   const auto=b=>BUILDING_BY_ID[b.typeId].auto||(w.config.atlasTiers&&b.typeId===TRADING_POST)
@@ -129,7 +137,13 @@ export function industry(w,regionId,buildingId,buildings){
     mine(b)?'왕실':auto(b)?'자동':b.stateOwned?'국영':'민간'
   const list=local.map(b=>({tier:buildingTier(b.typeId,b.methodId),id:b.id,type:b.typeId,name:BUILDING_BY_ID[b.typeId].name,level:b.level,
     owner:operator(b)}))
-  const b=local.find(b=>b.id===buildingId)??local[0]
+  let b=local.find(b=>b.id===buildingId)
+  if(!b&&buildingId&&previous){
+    // A completed full upgrade removes its source, even when the target already existed.
+    const job=previous.constructions.find(j=>j.upgrade&&j.targetBuildingId===buildingId&&j.regionId===regionId)
+    if(job)b=local.find(x=>x.companyId===job.companyId&&x.typeId===job.typeId&&x.methodId===job.methodId)
+  }
+  b??=local[0]
   if(!b)return {regionId,list}
   const holdings=isOwnerBuilding(b.typeId)||b.typeId===TRADING_POST?holdingsOf(w,b).map(({building:h,kind,share})=>({
     id:h.id,regionId:h.regionId,type:h.typeId,...facilityLabel(h),kind,share

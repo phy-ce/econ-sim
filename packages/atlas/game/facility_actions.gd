@@ -15,17 +15,20 @@ var sale_note := Label.new()
 var recovery := Label.new()
 var salvage := HFlowContainer.new()
 var remove := Button.new()
+var removal_count := SpinBox.new()
 var keep := Button.new()
 var cancel := Button.new()
 
 func _ready():
 	add_theme_constant_override("separation",8)
-	for node in [status,build_buttons,estimate,sale,sale_note,HSeparator.new(),recovery,salvage,remove,keep,cancel]:
+	for node in [status,build_buttons,estimate,sale,sale_note,HSeparator.new(),recovery,salvage,removal_count,remove,keep,cancel]:
 		add_child(node)
 		if node is Label: node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if node is Button: node.custom_minimum_size.y = 32
 	Art.badge(sale,"private-purse",26)
 	Art.badge(remove,"demolish",28)
+	removal_count.min_value = 1
+	removal_count.value_changed.connect(func(_value): clear_confirmation())
 	remove.add_theme_color_override("font_color",Art.CORAL)
 	estimate.add_theme_color_override("font_color",Art.GOLD)
 	recovery.add_theme_font_size_override("font_size",12)
@@ -68,17 +71,18 @@ func order_build(count: int):
 	changed.emit({"type":"build","regionId":data.regionId,"typeId":data.typeId,"methodId":data.methodId,"levels":count})
 
 func request_removal():
-	if locked or data.is_empty() or data.queued or data.shrinking >= data.level: return
+	if locked or data.is_empty() or remove.disabled or removal_count.value > data.freeLevels: return
 	if not confirm:
 		confirm = true
 		render()
 		return
 	clear_confirmation()
-	changed.emit({"type":"demolish","buildingId":selected,"levels":1})
+	changed.emit({"type":"demolish","buildingId":selected,"levels":int(removal_count.value)})
 
 func update_view(id: int, values: Dictionary):
-	if selected != id or data.is_empty() or values.level != data.level or values.shrinking != data.shrinking or values.queued:
+	if selected != id or data.is_empty() or values.level != data.level or values.shrinking != data.shrinking or values.freeLevels != data.freeLevels or values.get("full",false):
 		confirm = false
+	if selected != id: removal_count.set_value_no_signal(1)
 	selected = id
 	data = values
 	render()
@@ -87,7 +91,9 @@ func render():
 	if data.is_empty(): return
 	status.text = tr("현재 %d레벨") % data.level
 	if data.queued: status.text += tr("  ·  건설 %d") % data.queued
-	if data.shrinking: status.text += tr("  ·  철거 대기 %d") % data.shrinking
+	if data.get("upgrading",0): status.text += tr("  ·  승급 %d") % data.upgrading
+	var pending := int(data.shrinking)+int(data.get("demolishing",0))
+	if pending: status.text += tr("  ·  철거 대기 %d") % pending
 	var limit: String = tr(data.limit.reason)
 	if data.limit.max > 0:
 		limit = tr("최대 %d레벨") % data.limit.max
@@ -117,6 +123,11 @@ func render():
 		sale_note.text = tr("레벨당 매각가 ƒ%s") % UI.number(data.sale.price)
 		for control in [sale,sale_note]:
 			Art.hint(control,tr("민영화  ·  레벨당 ƒ")+UI.full_number(data.sale.price),tr("왕실 지분을 민간에 팔 수 있도록 허용합니다. 매주 최대 1레벨씩 매각될 수 있습니다. 중단해도 이미 팔린 지분은 돌아오지 않습니다."))
+	var maximum := mini(int(data.freeLevels),int(data.get("projectMax",data.freeLevels)))
+	removal_count.visible = maximum > 1
+	removal_count.editable = not locked and not data.get("full",false)
+	removal_count.max_value = maxi(1,maximum)
+	var levels := int(removal_count.value)
 	recovery.text = tr("철거 공사 완료 후  ·  회수 자재 %d일간 판매") % data.days
 	while salvage.get_child_count() < data.salvage.size():
 		var chip := HBoxContainer.new()
@@ -129,15 +140,16 @@ func render():
 		if chip.visible:
 			var item: Dictionary = data.salvage[i]
 			chip.get_child(0).texture = Art.icon(item.get("id",""))
-			chip.get_child(1).text = "%s %s" % [tr(item.name),UI.number(item.quantity)]
-	remove.disabled = locked or data.queued > 0 or data.shrinking >= data.level
-	remove.text = tr("공사 중 철거 불가") if data.queued else tr("1레벨 철거 예약")
+			chip.get_child(1).text = "%s %s" % [tr(item.name),UI.number(item.quantity*levels)]
+	remove.disabled = locked or maximum == 0 or data.get("full",false)
+	remove.text = tr("%d레벨 철거 예약") % levels
 	if confirm:
-		remove.text = tr("마지막 레벨 철거 확정") if data.shrinking+1 == data.level else tr("1레벨 철거 확정")
+		remove.text = tr("마지막 레벨 철거 확정") if levels == data.level else tr("%d레벨 철거 확정") % levels
 	var warning := tr("공사 대기열에 등록됩니다. Ctrl 또는 Shift로 맨 앞에 넣습니다. 이미 철거한 레벨은 되돌릴 수 없습니다.")
-	if data.queued: warning = tr("시설 공사가 끝나거나 취소된 뒤 철거할 수 있습니다.")
-	elif data.shrinking >= data.level: warning = tr("남은 레벨이 모두 철거 대기 중입니다.")
-	elif data.shrinking+1 == data.level: warning = tr("마지막 레벨을 철거하면 건물이 사라집니다.\n")+warning
+	if maximum == 0: remove.text = tr("철거 대기 중") if pending else tr("승급 예약 완료")
+	elif data.get("full",false): remove.text = tr("동시 공사 한도 도달")
+	if remove.disabled: warning = remove.text
+	elif levels == data.level: warning = tr("마지막 레벨을 철거하면 건물이 사라집니다.\n")+warning
 	Art.hint(remove,remove.text,warning)
 	keep.visible = confirm
 	cancel.visible = data.shrinking > 0
