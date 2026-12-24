@@ -22,9 +22,8 @@ function tenantFill(w: World, b: Building, pop = findPop(w, b.regionId, 'peasant
 }
 
 /**
- * 소작지 여유 배율 (시제품 TUNE.tenantSlack > 0, 2026-11-01 마이크로 microB S3): 1 + tenantSlack × clamp(1 − 채움 ÷ 기준 채움, 0, 1).
- * 기준 채움(Region.tenantFill0) = 켜진 뒤 첫 수확 날의 채움이라 시작 상태에서 1배다 (시제품은 1 − 채움을 써서 시작 채움이 1 보다 낮은 세계에서 첫날부터 수확이 늘었다).
- * 소작농이 떠나 칸이 빌수록 남은 사람의 1인 수확이 늘고 (모두 떠나면 1 + tenantSlack 배), 기준보다 차면 1배다. 끔·기준 없음이면 1
+ * 소작지 여유 배율 (TUNE.tenantSlack > 0): 1 + tenantSlack × clamp(1 − 채움 ÷ 기준 채움, 0, 1). 소작농이 떠나 칸이 빌수록 남은 사람의 1인 수확이 는다.
+ * 기준 채움(Region.tenantFill0)은 켜진 뒤 첫 수확 날의 채움이라 시작 상태에서 1배다. 끔·기준 없음이면 1
  */
 export function tenantSlackMult(w: World, r: Region, b?: Building, pop?: Pop): number {
   const a = TUNE.tenantSlack, f0 = r.tenantFill0;
@@ -43,7 +42,7 @@ function harvestOutput(wf: number): GoodBag {
 
 /**
  * 소작지 수확 (빅토리아3 자급 산출): 소작농 노동 인구 × 1인당 산출.
- * 지대: 수확의 TUNE.rentShare 를 먼저 떼어 바로 시장에 팔고 대금은 그 지역 저택으로 간다 (그 지역 저택에 귀족이 있을 때. 소작농 부가 patronWealth 아래면 patronShare 만큼 덜 뗀다).
+ * 지대(harvestShares)를 먼저 떼어 바로 시장에 팔고 대금은 그 지역 저택으로 간다.
  * 남은 수확에서 식구가 그날 쓸 만큼 남기고 나머지를 판다 (splitHarvest). 판매 대금은 소작농 것이다 (토지세는 1인당 정액으로 따로 걷는다).
  */
 export function harvest(w: World, book: Book) {
@@ -54,9 +53,8 @@ export function harvest(w: World, book: Book) {
     if (!pop || pop.size <= 0) continue;
     const r = regionById(w, b.regionId);
     const { rent } = harvestShares(w, r, wealthOf(pop));
-    // 소작지 여유 (TUNE.tenantSlack): 켜진 뒤 첫 수확 날의 채움을 기준으로 남긴다
     if (TUNE.tenantSlack && r.tenantFill0 === undefined) { const f = tenantFill(w, b, pop); if (f !== null && f > 0) r.tenantFill0 = f; }
-    // 기상 조건이 걸리면 수확이 그만큼 줄어든다 (land.ts harvestFactor). 소작지 여유 배율 (끔이면 1)
+    // 기상 조건이 걸리면 수확이 그만큼 줄어든다 (land.ts harvestFactor)
     const out = harvestOutput(workforce(pop) * harvestFactor(w, r.id, 'arable') * tenantSlackMult(w, r, b, pop));
     const plannedWealth = w.config.atlasTiers && pop.consumptionPlan?.day === planDay(w,pop.id)
       ? pop.consumptionPlan.wealth : wealthOf(pop);

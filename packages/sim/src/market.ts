@@ -66,7 +66,7 @@ export interface PopPlan {
   foodNeed: number;
   foodInKind: number;
   foodBuy: { good: GoodId; gi: number; qty: number; units: number }[];
-  /** ⑦ 필요 밖으로 더 사는 곡물 수량과 그 기준(식량 필요를 곡물로 채울 양, TUNE.grainSurplusCap). 끔이면 0 */
+  /** 필요 밖으로 더 사는 곡물 수량과 그 기준(식량 필요를 곡물로 채울 양, TUNE.grainSurplusCap). 끔이면 0 */
   extraGrain: number;
   grainBase: number;
 }
@@ -80,10 +80,10 @@ export interface Book {
   plans: PopPlan[];
   /** 오늘 산 무역소 화물: 도착 시장(mkey)·산 무역소마다 하나로 합친다 (열쇠 = mkey × 1e9 + 무역소 id) */
   fresh: Map<number, Shipment>;
-  /** ⑦ 시장(mkey)별 필요 밖으로 더 사는 곡물 (TUNE.grainSurplusCap). 필요 주문이 다 찬 뒤 남는 물건만 받는다 (clearMarkets). 끔이면 비어 있다 */
+  /** 시장(mkey)별 필요 밖으로 더 사는 곡물 (TUNE.grainSurplusCap). 필요 주문이 다 찬 뒤 남는 물건만 받는다 (clearMarkets). 끔이면 비어 있다 */
   extra?: Map<number, number>;
 }
-/** ⑦ 곡물 칸과 식량 필요 1단위를 곡물로 채우는 수량 (NEEDS 식량의 곡물 선택지 units) */
+/** 곡물 칸과 식량 필요 1단위를 곡물로 채우는 수량 (NEEDS 식량의 곡물 선택지 units) */
 const GRAIN_I = GOOD_INDEX.grain;
 const GRAIN_UNITS = NEEDS.find((n) => n.id === 'nourishment')!.options.find((o) => o.good === 'grain')!.units;
 /** 시장 (지역, 상품) 의 숫자 키 */
@@ -415,7 +415,7 @@ function fitBudget(goods: number[], foodBuy: PopPlan['foodBuy'], ask: number[], 
   return restFrac >= 1 && foodFrac >= 1;
 }
 
-/** ⑦ 남는 식량 (TUNE.grainSurplusCap > 0): 곡물이 기본가보다 싸면 묶음을 다 사고 남는 돈(left)으로 곡물을 더 산다 (필요량은 그대로) */
+/** 남는 식량 (TUNE.grainSurplusCap > 0): 곡물이 기본가보다 싸면 묶음을 다 사고 남는 돈(left)으로 곡물을 더 산다 (필요량은 그대로) */
 function addExtraGrain(book: Book, plan: PopPlan, price: number, limit: number, left: number) {
   const s = price > 0 ? Math.min(limit, GOODS.grain.basePrice / price - 1) : 0;
   if (!(s > 0)) return;
@@ -508,7 +508,7 @@ interface Clearing {
   freight: Map<number, Order[]>;
   /** 시장(mkey)별 체결률 */
   buyFill: number[];
-  /** ⑦ 더 사는 곡물의 체결률 (필요 주문이 다 찬 뒤 남는 물건 ÷ 더 사려는 양). 없는 시장은 buyFill 과 같다 */
+  /** 더 사는 곡물의 체결률 (필요 주문이 다 찬 뒤 남는 물건 ÷ 더 사려는 양). 없는 시장은 buyFill 과 같다 */
   extraFill: number[];
   companyOf: Map<number, Company>;
   postOf: Map<number, Building>;
@@ -632,7 +632,7 @@ function clearMarket(w: World, book: Book, cl: Clearing, r: Region, gi: number) 
     mg.auction = { reference: mg.price, price: result.price, reserved: result.reserved, household: result.household };
   }
   cl.buyFill[mk] = mg.demand > 0 ? sold / mg.demand : 1;
-  // ⑦ 더 사는 곡물은 뒤 순서: 필요 주문(d0)을 먼저 채우고 남는 물건만 받는다 (전체 체결량 sold 는 같다)
+  // 더 사는 곡물은 뒤 순서: 필요 주문(d0)을 먼저 채우고 남는 물건만 받는다 (전체 체결량 sold 는 같다)
   const ex = book.extra?.get(mk) ?? 0;
   if (ex > 0) {
     const d0 = Math.max(0, mg.demand - ex);
@@ -779,7 +779,7 @@ function settleHousehold(w: World, plan: PopPlan, cl: Clearing) {
   }
   p.food = plan.foodNeed > 0 ? Math.min(1, fed / plan.foodNeed) : 1;
   p.living = livingOf(p.size, used, unmadeIn(w, cl, d.r.kingdomId));
-  // ⑦ 더 먹은 곡물 (체결된 만큼) ÷ 기준. 끔이면 칸을 만들지 않는다
+  // 더 먹은 곡물 (체결된 만큼) ÷ 기준. 끔이면 칸을 만들지 않는다
   if (TUNE.grainSurplusCap > 0) p.foodSurplus = plan.grainBase > 0 ? (plan.surplusBid?.filled ?? plan.extraGrain * (extraFill[base + GRAIN_I] ?? 1)) / plan.grainBase : 0;
   updateWealth(p, d, plan);
 }

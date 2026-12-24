@@ -10,9 +10,7 @@ import { basketCostDay } from './market';
 
 export const GOOD_INDEX = Object.fromEntries(GOOD_IDS.map((g, i) => [g, i])) as Record<GoodId, number>;
 
-// ---------------------------------------------------------------- 하루 표 (속도용)
-// 값은 needSplit·basketCostAt 과 같다 (같은 계산을 같은 순서로). 찾는 길만 짧다: 지역마다 상품 순서 가격 배열과
-// 필요별 비중(그 필요의 선택지 가격이 바뀌면 지운다)을 지역 객체에 붙여 둔다 (WeakMap: 세계·불러오기마다 새로 만든다).
+// 속도용 하루 표(market.ts RegionDay, 지역마다 상품 순서 가격 배열과 필요별 비중)의 값은 needSplit·basketCostAt 과 같다 (같은 계산을 같은 순서로).
 // 시장 단계(collectOrders·clearMarkets) 시작마다 지금 가격에 맞추고, 그 단계 안에서는 가격이 바뀌지 않는다
 
 export const NG = GOOD_IDS.length;
@@ -158,7 +156,7 @@ export function affordableWealth(r: Region, size: number, income: number): numbe
 
 /**
  * 부 단계 이동: 실제 소득(현금 소득 + 직접 쓴 현물)과 생활비로만 정한다. 저축을 꺼내 쓰는 돈과, 내놓았지만 안 팔리고 사라진 물건은 소득이 아니다
- * (TUNE.wealthSavWeeks > 0 이면 (기본 52) 생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주를 소득에 더한다).
+ * (TUNE.wealthSavWeeks > 0 이면 SAVINGS_COUNT 직업은 생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주를 소득에 더한다).
  * 소득이 다음 단계 묶음 비용의 102%를 넘으면 오르고, 지금 단계의 98%에 못 미치면 내린다.
  * 물건이 없어 필요를 못 채운 것은 생활수준(popSol)에만 나타난다
  */
@@ -172,11 +170,9 @@ export function updateWealth(p: Pop, rd: RegionDay, plan: PopPlan) {
 /** 저축 일부를 부를 정하는 소득에 더하는 직업 (TUNE.wealthSavWeeks) */
 export const SAVINGS_COUNT: readonly PopClass[] = ['peasant', 'unskilled', 'farmer'];
 
-/** 부 이동 한 번의 셈 (updateWealth·wealthDrivers 가 같이 쓴다): 소득 = 현금 소득 이동평균 + 쓴 현물 (+ 소작농·노동자·농부의 저축 몫), 하루 부 변화 drift */
+/** 부 이동 한 번의 셈 (updateWealth·wealthDrivers 가 같이 쓴다): 소득 = 현금 소득 이동평균(판 돈 포함) + 쓴 현물 + 저축 몫, 하루 부 변화 drift */
 function wealthMove(p: Pop, L: number, inKind: number, costCur: number, costNext: number) {
-  // 소득 = 판 돈(현금 소득에 들어 있다) + 먹고 쓴 현물
   const income = Math.max(0, p.incomeEma);
-  // 저축을 부에 넣기 (TUNE.wealthSavWeeks > 0, 기본 52, SAVINGS_COUNT 직업만): 생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주
   const fromSavings = TUNE.wealthSavWeeks > 0 && SAVINGS_COUNT.includes(p.prof)
     ? Math.max(0, p.savings - TUNE.wealthSavBuffer * TICKS_PER_WEEK * costCur) / (TUNE.wealthSavWeeks * TICKS_PER_WEEK) : 0;
   const total = income + inKind + fromSavings;

@@ -76,7 +76,7 @@ export function subsistenceWage(w: World, r: Region): number {
 
 /**
  * 소유 건물(저택·금융가)에서 직종 s 한 사람이 받는 하루 배당·지대 추정: 받은 배당의 이동평균 × 1명 몫 ÷ 앉은 사람의 몫 합
- * (붐비는 자리일수록 낮다. 저택은 귀족 1몫·하급 귀족 TUNE.gentryShare 몫, ownership.ts shareWage. TUNE.manorShares 이면 저택은 0 (지분 주인에게 간다))
+ * (붐비는 자리일수록 낮다. ownership.ts shareWage. TUNE.manorShares 이면 저택은 0: 지분 주인에게 간다)
  */
 export function dividendWage(b: Building, s: Skill): number {
   return shareWage(b, s);
@@ -345,7 +345,7 @@ const clampWage = (s: Skill, v: number) => clamp(v, SKILL_DEFS[s].baseWage * MAR
 
 /**
  * 시작 임금과 고용 0 대체값: 한 칸 아래 직종의 시장 임금 × switchPremium (노동자·농부는 소작 1인 소득 × switchPremium).
- * 사람이 옮기려면 지금 소득보다 switchPremium 배 넘게 나아야 하므로, 이 값이 일손이 남는 지역의 균형 근처다 
+ * 사람이 옮기려면 지금 소득보다 switchPremium 배 넘게 나아야 하므로, 이 값이 일손이 남는 지역의 균형 근처다
  */
 export function startWage(wages: Partial<Record<Skill, number>>, s: Skill, tenant: number): number {
   const below = WAGE_LADDER[s];

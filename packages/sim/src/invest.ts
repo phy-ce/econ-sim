@@ -14,11 +14,10 @@ import type { Building, Pop, World } from './types';
 export const INVEST_RATE = 0.05;
 
 /**
- * 팝의 남는 현금 (빅토리아3 투자 풀 대신 금융가 펀드): 생활비와 세금의 며칠분(TUNE.cashBufferDays)을 넘는 현금의 INVEST_RATE 가 매일
- * 그 지역 금융가 지분을 사는 데 쓰인다 (투자법이 허용한 계층만). 이것이 민간 투자의 재원이다. 쓰고 남는 소득이 꾸준하면 부 단계가 올라 쓰는 양이 는다.
- * 투자법 밖 계층은 저축을 그대로 들고 있는다. 소작농만 예외: 생활비와 세금의 TUNE.peasantKeepWeeks 주치를 넘는 저축은 그날 그 지역 저택 금고로 간다
- * (지분도 대가도 없다. 저택이 없는 지역이면 그 왕국에서 id 가 가장 작은 저택). TUNE.manorTargetMult > 0 이면 저택은 앉은 귀족의 몫이 목표에 못 미치는 만큼만 거둔다
- * (manorNeed, 소작농 인원 비율로 나눈다). 나머지는 소작농 저축에 남는다.
+ * 팝의 남는 현금 (민간 투자의 재원, 빅토리아3 투자 풀 대신): 생활비와 세금의 TUNE.cashBufferDays 일치를 넘는 현금의 INVEST_RATE 로 매일
+ * 그 지역 금융가 지분을 산다 (투자법이 허용한 계층만, 귀족은 nobleInvest). 투자법 밖 계층은 저축을 그대로 들고 있는다.
+ * 소작농은 다르다: 생활비와 세금의 TUNE.peasantKeepWeeks 주치를 넘는 저축은 그날 그 지역 저택 금고로 간다 (지분도 대가도 없다. manorOf).
+ * TUNE.manorTargetMult > 0 이면 저택은 필요한 만큼만 거둔다 (manorTake).
  * 세금은 걷는 쪽과 같은 계산(taxDue)이다: 토지세법이면 소작농은 1인당 정액을 현금으로 내고, 다른 pop 은 낼 세금이 없다.
  */
 export function investSurplus(w: World, p: Pop, cashCost: number) {
@@ -58,10 +57,7 @@ export function buyFinanceUnits(w: World, p: Pop, over: number) {
 
 /**
  * 귀족의 남는 현금 (저택 지분 TUNE.manorShares, AI 판단): 현금이 생활비·세금 cashBufferDays 일치보다 모자라면 저택 지분을 판다 (owners.ts sellManorUnits).
- * 넘으면 넘는 돈의 INVEST_RATE 로, 지분 수익률(owners.ts choiceYield: 받은 배당 이동평균 ÷ 지분 값 (부재 지주 몫이 오간 뒤), TUNE.nobleChoice 1 이면 새 돈의 기대 수익률 ownerViews)이
- * 가장 높은 곳의 지분을 산다: 금고가 목표(treasuryTarget)에 못 미친 저택 (TUNE.manorBuyScope 범위: 어느 지역·왕국이든 / 같은 왕국 / 자기 지역, 목표까지 남은 만큼만), 또는 (투자법이 허용하면) 자기 지역 금융가.
- * 같은 수익률이면 자기 지역 저택, 그다음 id 가 작은 저택. 저택은 금고 목표를 넘겨 새 지분을 팔지 않는다 (넘는 금고는 돌려주므로, 넘겨 팔면 산 돈이 바로 되돌아와 돈다).
- * TUNE.manorSellCap > 0: 저택 하나가 하루에 파는 새 지분은 받은 배당·지대 이동평균(하루) × 그 값까지 (manorRoom)
+ * 넘으면 넘는 돈의 INVEST_RATE 로 지분을 산다 (buyNobleUnits)
  */
 function nobleInvest(w: World, p: Pop, daily: number, financeOk: boolean) {
   const gap = daily * TUNE.cashBufferDays - p.savings;
@@ -69,9 +65,14 @@ function nobleInvest(w: World, p: Pop, daily: number, financeOk: boolean) {
   buyNobleUnits(w, p, -gap * INVEST_RATE, financeOk);
 }
 
+/**
+ * 수익률(owners.ts choiceYield)이 가장 높은 저택과, 투자법이 허용하면(financeOk) 자기 지역 금융가의 지분을 산다.
+ * 살 수 있는 저택은 TUNE.manorBuyScope 범위에서 금고가 목표에 못 미친 곳이고, 목표까지 남은 만큼(manorRoom)만 산다 (넘겨 팔면 넘는 금고를 돌려주느라 돈이 바로 되돌아온다).
+ * 같은 수익률이면 자기 지역 저택, 그다음 id 가 작은 저택
+ */
 export function buyNobleUnits(w: World, p: Pop, over: number, financeOk: boolean) {
   if (!(over > 0)) return;
-  // 살 수 있는 저택 (TUNE.manorBuyScope): 'world' 어느 저택이든, 'kingdom' 같은 왕국, 'region' 자기 지역만
+  // 'world' 어느 저택이든, 'kingdom' 같은 왕국, 'region' 자기 지역만
   const scope = TUNE.manorBuyScope, kid = scope === 'kingdom' ? kingdomOf(w, p.regionId) : 0;
   let best: Building | undefined, by = -1, room = Infinity;
   for (const x of manorRanks(w).list) {
