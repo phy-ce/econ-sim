@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDING_BY_ID, TICKS_PER_WEEK, applyCommandMsg, createWorld, isGovernment, step } from '../../src/index';
-import type { QueuedCommand, World } from '../../src/index';
-import { firstDiff } from '../helpers';
-
-/** 저장/불러오기 (게임이 쓰는 것과 같은 JSON 왕복) */
-const reload = (w: World): World => JSON.parse(JSON.stringify(w));
-
-/** w 를 tick 까지 진행한다 */
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
-
-/** 두 세계가 같은지: 문자열로 비교하고, 다르면 처음 갈라진 경로를 알려 준다 */
-function expectSame(got: World, want: string, label: string) {
-  const s = JSON.stringify(got);
-  if (s === want) return;
-  expect.fail(`${label}: ${firstDiff(JSON.parse(s), JSON.parse(want))}`);
-}
+import type { QueuedCommand } from '../../src/index';
+import { expectSame, reload, runTo } from '../helpers';
 
 describe('결정성', () => {
   // a 는 끊김 없이, b 는 두 번 저장/불러오기 하며 같은 시드로 돌린다.

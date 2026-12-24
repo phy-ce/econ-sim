@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BUDGET_GROUPS, TICKS_PER_WEEK, applyCommandMsg, budgetDrill, budgetLineRaw, budgetPreview, createWorld, playerCompany, step } from '../../src/index';
+import { BUDGET_GROUPS, TICKS_PER_WEEK, applyCommandMsg, budgetDrill, budgetLineRaw, budgetPreview, createWorld, playerCompany } from '../../src/index';
 import type { BudgetPreview, World } from '../../src/index';
+import { runTo } from '../helpers';
 
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
 const lineOf = (p: BudgetPreview, key: string) => p.lines.find((l) => l.key === key)!.weekly;
 type Ledger = NonNullable<World['kingdoms'][number]['lastBudget']>;
 /** 장부의 국고 순변화: 세입 − 정부 건물 임금·원료 − 이자 − 복지 − 왕실 공사 + 국영 사업 손익 */

@@ -1,4 +1,4 @@
-// 엔진(브라우저·Node)마다 값이 다를 수 있는 수학을 sim 이 쓰지 않는다 (오버홀 T15).
+// 엔진(브라우저·Node)마다 값이 다를 수 있는 수학을 sim 이 쓰지 않는다.
 // encyclopedia.ts(표시용)를 뺀 src/ 에서 허용한 Math 함수 밖의 것과 ** 를 찾는다. 사칙연산·sqrt 는 IEEE 754 가 결과를 정하지만 pow·exp·log·sin 등은 정하지 않는다.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,10 +9,8 @@ const SRC = fileURLToPath(new URL('../../src', import.meta.url));
 const SKIP_FILES = new Set(['encyclopedia.ts']);
 const SAFE_MATH = new Set(['abs', 'min', 'max', 'floor', 'ceil', 'round', 'trunc', 'sign', 'sqrt', 'imul', 'fround']);
 
-/** 허용 목록: 파일 + 줄 내용 일부 (줄 번호 대신이라 줄이 옮겨도 덜 깨진다). 2026-10-30 wt-a0 (main 9b46c2d) 에서 grep 한 것 */
+/** 허용 목록: 파일 + 줄 내용 일부 (줄 번호 대신이라 줄이 옮겨도 덜 깨진다) */
 const ALLOWED: { file: string; has: string; why: string }[] = [
-  // 꺼진 비교 경로 둘(taxCurve 'exp', priceExp)은 2026-11-02 wt-simplify 1-B·1-C 에서 지웠다
-  // data.ts tradeReserveOf·market.ts 대체재 비중·pops.ts Pop.growth 의 Math.pow·** 3곳은 0a 에서 rng/ipow.ts 로 바꿨다
 ];
 
 /** 주석을 지운 줄 목록 (블록 주석은 줄 수를 지켜 비운다. src 에는 문자열 안 // 가 없다) */

@@ -1,4 +1,3 @@
-// AI 난수 분리 (오버홀 0a, T5·T6).
 // AI 난수는 공유 난수열이 아니라 (시드, 소금, 태그, 키) 의 해시다. 플레이어 명령이 건물·공사를 하나 더해도 다른 후보가 받는 난수가 밀리지 않는다.
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDING_TYPES, GOODS, TECHS, TUNE, RULES_REV, applyCommandMsg, createWorld, migrateWorld, moneyIdentity, rulesHash, totalMoney } from '../../src/index';
@@ -94,7 +93,7 @@ describe('같은 키 같은 난수 (T5, 4.7)', () => {
   const insertFront = (w: World, like: Building) => { w.buildings.unshift({ ...structuredClone(like), id: w.nextId++, companyId: 100 }); };
   /**
    * 이 세계의 주간 AI 가 실제로 증설 난수를 뽑는 첫 AI 생산 건물 (키 = 회사, 지역, 종류, 방식, 주, 묶음 순번).
-   * 첫 생산 건물을 그냥 고르면 세계 숫자가 바뀔 때 뽑지 않는 건물이 걸린다 (2026-11-02 wt-grainrule: ⑦ 을 켜자 140일 첫 농장이 뽑지 않았다)
+   * 첫 생산 건물을 그냥 고르면 세계 숫자가 바뀔 때 뽑지 않는 건물이 걸린다
    */
   const aiGrowBuilding = (w: World) => {
     const drawn = new Set([...growOf(w).got.keys()].map((k) => k.split(',').slice(0, 4).join(',')));

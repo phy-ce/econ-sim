@@ -1,14 +1,14 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { ABS_LIMITS, BUILDING_TYPES, SUBSISTENCE, TUNE, createWorld, moneyIdentity, step, totalMoney } from '../../src/index';
+import { ABS_LIMITS, BUILDING_TYPES, SUBSISTENCE, TUNE, createWorld, moneyIdentity, step } from '../../src/index';
 import type { World } from '../../src/index';
 import { applyMicroShock, createMicroWorld, microInfo, microScaleActive, restoreMicroScale } from '../../src/lab/micro';
 import type { MicroOptions } from '../../src/lab/micro';
 import { microTrace } from '../../src/lab/microtrace';
 import { worldHash } from '../fixtures/a0';
+import { moneyDrift } from '../helpers';
 
 // 마이크로 세계 (src/lab/micro.ts): 만들기·1년 돌리기가 예외 없이 끝나고, 매일 화폐 항등식을 지키고, 같은 opts 는 같은 세계를 내고,
 // 관측(microTrace)은 세계를 바꾸지 않고, 축소를 끄면 표가 본 게임 값으로 돌아온다.
-// 화폐 허용 오차는 test/core/money.test.ts 와 같은 화폐 총량 × 1e-12.
 
 const YEAR = 360;
 const tables = () => JSON.stringify({ b: BUILDING_TYPES, s: SUBSISTENCE, t: TUNE, a: ABS_LIMITS });
@@ -35,7 +35,7 @@ describe('마이크로 세계', () => {
     let worst = 0;
     for (let d = 0; d < YEAR; d++) {
       step(w);
-      worst = Math.max(worst, Math.abs(moneyIdentity(w) - m0) / Math.max(1, totalMoney(w)));
+      worst = Math.max(worst, moneyDrift(w, m0));
     }
     expect(worst).toBeLessThan(1e-12);
     expect(w.tick).toBe(YEAR);

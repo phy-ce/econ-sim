@@ -7,10 +7,9 @@ import { RENT_ASSET_WEEKS, beginStep, ownerViews, sellManorUnits, treasuryFree, 
 import { lawSteer } from '../../src/policy';
 import { FLOW } from '../../src/kingdoms';
 import { addFund, fundOf } from '../../src/pops';
-import { firstDiff } from '../helpers';
+import { expectSameAfterReload, moneyDrift } from '../helpers';
 
 const TOL = 1e-12;
-const drift = (w: World, m0: number) => Math.abs(moneyIdentity(w) - m0) / Math.max(1, totalMoney(w));
 const manors = (w: World) => w.buildings.filter((b) => b.typeId === 'manor');
 const unitsOf = (w: World, id: number) => w.pops.reduce((a, p) => a + fundOf(p, id), 0);
 
@@ -45,7 +44,7 @@ describe('저택 지분', () => {
     let worst = 0, at = 0;
     for (let d = 0; d < 720; d++) {
       step(w);
-      const x = drift(w, m0);
+      const x = moneyDrift(w, m0);
       if (x > worst) { worst = x; at = w.tick; }
     }
     expect(worst, `가장 큰 어긋남 ${at}일`).toBeLessThan(TOL);
@@ -100,17 +99,7 @@ describe('저택 지분', () => {
 
   it('같은 시드는 같은 결과를 낸다 (저장/불러오기 포함)', () => {
     expect(147 % TICKS_PER_WEEK).toBe(0);
-    const a = createWorld(42);
-    while (a.tick < 200) step(a);
-    const want = JSON.stringify(a);
-    let b = createWorld(42);
-    while (b.tick < 100) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 147) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 200) step(b);
-    const got = JSON.stringify(b);
-    if (got !== want) expect.fail(firstDiff(JSON.parse(got), JSON.parse(want)) ?? "다름");
+    expectSameAfterReload(() => createWorld(42), [100, 147], 200);
   });
 });
 
@@ -128,7 +117,7 @@ describe('저택 지분 고침', () => {
     for (let d = 0; d < 720; d++) {
       step(w);
       steered ||= w.kingdoms.some((k) => lawSteer(w, k.id));
-      const x = drift(w, m0);
+      const x = moneyDrift(w, m0);
       if (x > worst) { worst = x; at = w.tick; }
     }
     expect(worst, `가장 큰 어긋남 ${at}일`).toBeLessThan(TOL);
@@ -150,17 +139,7 @@ describe('저택 지분 고침', () => {
   });
 
   it('같은 시드는 같은 결과를 낸다 (저장/불러오기 포함)', () => {
-    const a = createWorld(42);
-    while (a.tick < 200) step(a);
-    const want = JSON.stringify(a);
-    let b = createWorld(42);
-    while (b.tick < 100) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 147) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 200) step(b);
-    const got = JSON.stringify(b);
-    if (got !== want) expect.fail(firstDiff(JSON.parse(got), JSON.parse(want)) ?? "다름");
+    expectSameAfterReload(() => createWorld(42), [100, 147], 200);
   });
 });
 
@@ -223,23 +202,13 @@ describe('저택 지분 값의 지대', () => {
     let worst = 0, at = 0;
     for (let d = 0; d < 720; d++) {
       step(w);
-      const x = drift(w, m0);
+      const x = moneyDrift(w, m0);
       if (x > worst) { worst = x; at = w.tick; }
     }
     expect(worst, `가장 큰 어긋남 ${at}일`).toBeLessThan(TOL);
   });
 
   it('같은 시드는 같은 결과를 낸다 (저장/불러오기 포함)', () => {
-    const a = createWorld(42);
-    while (a.tick < 200) step(a);
-    const want = JSON.stringify(a);
-    let b = createWorld(42);
-    while (b.tick < 100) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 147) step(b);
-    b = JSON.parse(JSON.stringify(b));
-    while (b.tick < 200) step(b);
-    const got = JSON.stringify(b);
-    if (got !== want) expect.fail(firstDiff(JSON.parse(got), JSON.parse(want)) ?? "다름");
+    expectSameAfterReload(() => createWorld(42), [100, 147], 200);
   });
 });

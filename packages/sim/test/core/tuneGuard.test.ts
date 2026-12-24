@@ -1,4 +1,4 @@
-// TUNE 덮어쓰기 가드 (2026-11-02 wt-simplify): sweep·lab·microcheck·진단 CLI 가 쓰는 data.ts overrideTune 은
+// TUNE 덮어쓰기 가드: sweep·lab·microcheck·진단 CLI 가 쓰는 data.ts overrideTune 은
 // TUNE 에 없는 키(지운 키, 오타)가 있으면 아무것도 바꾸지 않고 멈춘다. 있는 키는 그대로 덮는다.
 import { afterEach, describe, expect, it } from 'vitest';
 import { TUNE, checkTuneKeys, overrideTune } from '../../src/data';

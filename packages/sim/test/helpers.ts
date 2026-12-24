@@ -1,7 +1,37 @@
-import { GOOD_IDS, GOODS, WEALTH_MAX, isOwnerBuilding, step, wealthOf } from '../src/index';
+import { expect } from 'vitest';
+import { GOOD_IDS, GOODS, WEALTH_MAX, isOwnerBuilding, moneyIdentity, step, totalMoney, wealthOf } from '../src/index';
 import type { World } from '../src/index';
 
 export const run = (w: World, ticks: number) => { for (let i = 0; i < ticks; i++) step(w); };
+export const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
+/** 저장/불러오기 (게임이 쓰는 것과 같은 JSON 왕복) */
+export const reload = (w: World): World => JSON.parse(JSON.stringify(w));
+
+/**
+ * 화폐 장부의 허용 오차: 화폐 총량 × 1e-12.
+ * 돈은 반올림하지 않은 double 이라 큰 계정에 더하고 빼는 순간 그 계정의 ulp(약 1e-8~1e-7)만큼 어긋날 수 있다.
+ * 그것이 쌓여도 화폐 총량의 1e-14 언저리이고 (시드 7, 3년: 최대 8e-15), 짝 없는 돈은 대개 1e-12 보다 몇 자리 크다
+ */
+export const MONEY_TOLERANCE = 1e-12;
+/** 시작 장부 m0 에서 어긋난 돈 ÷ 화폐 총량 */
+export const moneyDrift = (w: World, m0: number) => Math.abs(moneyIdentity(w) - m0) / Math.max(1, totalMoney(w));
+
+/** 두 세계가 같은지: 문자열로 비교하고, 다르면 처음 갈라진 경로를 알려 준다 */
+export function expectSame(got: World, want: string, label = '불러온 세계') {
+  const s = JSON.stringify(got);
+  if (s !== want) expect.fail(`${label}: ${firstDiff(JSON.parse(s), JSON.parse(want)) ?? '키 순서가 다름'}`);
+}
+
+/** make 의 세계를 end 일까지 끊김 없이 돌린 것과, saves 날마다 저장/불러오기 하며 돌린 것이 같다. onSave 는 저장 직전의 세계를 본다 */
+export function expectSameAfterReload(make: () => World, saves: number[], end: number, onSave?: (w: World) => void) {
+  const a = make();
+  runTo(a, end);
+  const want = JSON.stringify(a);
+  let b = make();
+  for (const t of saves) { runTo(b, t); onSave?.(b); b = reload(b); }
+  runTo(b, end);
+  expectSame(b, want);
+}
 
 /** 노동자의 식량 충족률 (인구 가중). 기아는 부가 아니라 이것으로 판정한다 */
 export function laborerFood(w: World): number {
@@ -26,9 +56,7 @@ export function firstDiff(a: unknown, b: unknown, path = '$'): string | null {
 
 /**
  * 상태 값 범위 검사 (코드 정확성: 값이 NaN·Infinity·음수·규칙의 범위 밖이 되지 않는다). 어긋난 칸을 flag 로 알린다.
- * 비교는 !(a >= b) 꼴로 써서 NaN 도 어긋남으로 잡는다. test/core/ranges.test.ts (2년 매일) 와 test/long (20년 매일) 이 같이 쓴다.
- * 가격 범위는 시장 규칙(기본가 × 0.25 ~ 1.75), 부는 1 ~ WEALTH_MAX, 식량 충족은 0 ~ 1. 돈 칸은 음수가 될 수 없다 (빚은 debt 칸).
- * 건물 금고: 저택·금융가 금고는 음수가 될 수 없다. 무역소 금고는 유한한지만 본다 (아래 주석).
+ * 비교는 !(a >= b) 꼴로 써서 NaN 도 어긋남으로 잡는다. 가격 범위는 시장 규칙(기본가 × 0.25 ~ 1.75)이고 돈 칸은 음수가 될 수 없다 (빚은 debt 칸)
  */
 export function stateFlags(w: World, flag: (msg: string) => void) {
   for (const r of w.regions) for (const g of GOOD_IDS) {
@@ -48,9 +76,7 @@ export function stateFlags(w: World, flag: (msg: string) => void) {
     if (!(c.debt >= -1e-6) || !Number.isFinite(c.debt)) flag(`회사 ${c.id} 부채 ${c.debt}`);
   }
   for (const b of w.buildings) {
-    // 저택·금융가 금고: 민간 공사 완공 정산은 금고에 있는 돈까지만 낸다 (TUNE.settleCap = 1, 이슈 #10). 그 전에는 금고를 보지 않고 빼서
-    // 음수가 됐다 (main 93bc0b0 장기 시험 20년 시드 1·2: 354·204일). 무역소 금고는 유한한지만 본다: 9ba5acc + settleCap 0, 20년 시드 1 에서
-    // 무역소(소유 건물이 아닌 금고)가 음수인 날이 9일 (최저 −4,762) 있었다 (cli/settlediag.ts otherNeg, 원인 확인 못 함). ownerCashLow 가 둘 다 센다
+    // 무역소 금고는 유한한지만 본다: 음수인 날이 있었다 (9ba5acc, 20년 시드 1: 9일, 최저 −4,762. 원인 확인 못 함)
     if (b.cash !== undefined && !Number.isFinite(b.cash)) flag(`건물 ${b.id} 금고 ${b.cash}`);
     if (isOwnerBuilding(b.typeId) && !((b.cash ?? 0) >= -1e-6)) flag(`소유 건물 ${b.id} 금고 ${b.cash}`);
     if (!(b.level >= 0)) flag(`건물 ${b.id} 레벨 ${b.level}`);

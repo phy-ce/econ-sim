@@ -10,28 +10,14 @@ import { laborerFood, ownerCashLow, stateFlags } from '../helpers';
 
 export const LONG_TIMEOUT = 600_000;
 
-// 장기 20년 (시드마다 파일을 나눠 병렬로 돈다). 시험은 코드 문제만 판정하고, 경제 결과는 데이터로 남긴다.
+// 장기 20년 (시드마다 파일을 나눠 병렬로 돈다). 시험은 코드 문제만 판정하고, 경제 결과는 데이터로 남긴다 (2026-11-01 사용자).
 //
-// 판정 (코드 정확성, expect.soft 로 한 번에 모두 보인다):
-//   - 20년(7,200일)을 예외 없이 끝낸다.
-//   - 화폐 보존: 해마다 연말 어긋남(|보존량 − 시작| ÷ 시작)의 최댓값과 끝 값 < 1e-9.
-//   - 상태 값 범위: 매일 helpers.ts stateFlags (NaN·Infinity, 음수가 될 수 없는 인구·저축·회사 현금·부채·공사 맡긴 돈·무역상 현금, 가격 0.25~1.75 × 기본가,
-//     부 1~WEALTH_MAX, 식량 0~1, 저택·금융가 금고 ≥ 0). 무역소 금고는 유한한지만 본다: 음수 건물 금고(무역소 포함, helpers.ts 주석)는 세어 콘솔·meta 에 낸다.
-//
-// 데이터 (판정하지 않음): src/lab/metrics.ts Collector (관측 전용, test/gate/lab.test.ts) 의 해마다 왕국별·대륙(k: 'all') 줄을
-//   저장소 루트 .tmp/test-data/long-<시드>.jsonl 에 쓴다 (git 무시, 실행마다 덮어씀. LONG_DATA_DIR 로 바꾼다).
+// 판정: 20년을 예외 없이 끝낸다 / 연말 화폐 어긋남(|보존량 − 시작| ÷ 시작)의 최댓값과 끝 값 < 1e-9 / 매일 상태 값 범위 (helpers.ts stateFlags).
+//   음수 건물 금고(무역소 포함)는 판정하지 않고 세어 콘솔·meta 에 낸다.
+// 데이터: src/lab/metrics.ts Collector 의 해마다 왕국별·대륙(k: 'all') 줄을 저장소 루트 .tmp/test-data/long-<시드>.jsonl 에 쓴다
+//   (git 무시, 실행마다 덮어씀. LONG_DATA_DIR 로 바꾸고 LONG_DATA=0 이면 끈다. 수집은 step 시간의 약 8%).
 //   첫 줄은 {"meta": {test, seed, years, date, commit, dirty, tick, ownerCashNeg}}, 나머지는 cli/report.py 가 읽는 줄 (run = "long@<커밋>").
-//   LONG_DATA=0 이면 수집을 끈다 (2026-11-01 bb28119, 이 PC: tsx 시드 1 20년에서 수집기 3.9초 ÷ step 48.8초 = 약 8%,
-//   vitest test/long 두 시드 병렬은 끔 54초 · 켬 64~72초, 두 번 잼).
 //   보기: cd packages/sim && python cli/report.py <id> ../../.tmp/test-data/long-1.jsonl ../../.tmp/test-data/long-2.jsonl
-//
-// 2026-11-01 사용자 지시 ("테스트에는 코딩적인 문제가 없는지만 점검하라. 데이터를 취득해서 나중에 로직에 문제가 없는지 본다")로 뺀 단언과 데이터 칸:
-//   - 4단계 기술 연도 ≥ 7          → era4Y (왕국 줄, 대륙 줄은 가장 이른 왕국)
-//   - 소작농→노동자 이동 > 0         → mob["peasant>unskilled"] (대륙 줄, 한 해 이동 천 명)
-//   - 노동자 식량 최저 > 35%, 평균 > 80% → foodUnskMin·foodUnskAvg (날마다 잰 한 해 최저·평균), foodUnsk (연말)
-//   뺀 이유: 경제 결과 기준이라 규칙·AI 를 바꿀 때 푸시를 막았고, 식량 기준은 2026-10-21 cc04a48 에서 그때 결과에 맞춰 낮춘 근거 없는 값이었다.
-//   경제 결과는 이 데이터로 보고서(cli/report.py)·진단에서 본다.
-// 콘솔 요약 한 줄은 예전 정의 그대로 낸다 (노동자 식량은 3년차부터 30일마다 잰 값의 최저·평균, 기술 연도는 연말 기준).
 const DATA_DIR = process.env.LONG_DATA_DIR ?? fileURLToPath(new URL('../../../../.tmp/test-data/', import.meta.url));
 
 function gitInfo(): { commit: string | null; dirty: boolean | null } {

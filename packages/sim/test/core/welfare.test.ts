@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNE, applyCommandMsg, budgetPreview, createWorld, moneyIdentity, step, welfareCovers, welfareGroup } from '../../src/index';
 import type { World } from '../../src/index';
 import { payWelfare, welfareCapDaily, welfareWeekly } from '../../src/welfare';
-import { firstDiff } from '../helpers';
-
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
-const reload = (w: World): World => JSON.parse(JSON.stringify(w));
+import { expectSameAfterReload, runTo } from '../helpers';
 
 /** 모든 왕국에 복지법을 바로 켠다 (180일 기다리지 않는 시험용) */
 function withWelfare(seed: number, law: World['kingdoms'][number]['welfareLaw'], stepNo = 5): World {
@@ -29,15 +26,7 @@ describe('복지', () => {
   });
 
   it('저장/불러오기를 해도 같은 결과', () => {
-    const a = withWelfare(42, 'poor', 4);
-    runTo(a, 120);
-    const want = JSON.stringify(a);
-    let b = withWelfare(42, 'poor', 4);
-    runTo(b, 53);
-    b = reload(b);
-    runTo(b, 120);
-    const got = JSON.stringify(b);
-    if (got !== want) expect.fail(firstDiff(JSON.parse(got), JSON.parse(want)) ?? 'diff');
+    expectSameAfterReload(() => withWelfare(42, 'poor', 4), [53], 120);
   });
 
   it('국고 현금보다 많이 주지 않는다 (같은 비율로 줄인다)', () => {

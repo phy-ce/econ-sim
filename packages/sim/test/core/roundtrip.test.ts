@@ -1,11 +1,10 @@
-// 저장/불러오기(JSON 왕복 + migrateWorld, 화면 워커와 같은 경로)는 세계 구조를 그대로 돌려준다 (오버홀 T4).
+// 저장/불러오기(JSON 왕복 + migrateWorld, 화면 워커와 같은 경로)는 세계 구조를 그대로 돌려준다.
 // determinism.test.ts 는 JSON.parse 만 거친 이어 달리기를 본다. 여기서는 JSON 이 잃는 값(undefined·NaN·Infinity·−0·Map·Set·클래스)이 없는지와 compat 경로를 본다.
 import { describe, expect, it } from 'vitest';
-import { createWorld, migrateWorld, step } from '../../src/index';
+import { createWorld, migrateWorld } from '../../src/index';
 import type { World } from '../../src/index';
-import { firstDiff } from '../helpers';
+import { firstDiff, runTo } from '../helpers';
 
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
 /** 화면이 하는 저장/불러오기: 워커가 JSON.stringify 로 저장하고, 불러올 때 JSON.parse 뒤 migrateWorld 를 거친다 (client sim.worker.ts) */
 const saveLoad = (w: World): World => {
   const loaded = migrateWorld(JSON.parse(JSON.stringify(w)));

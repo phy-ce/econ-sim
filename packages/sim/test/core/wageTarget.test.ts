@@ -1,18 +1,13 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { SKILLS, SKILL_DEFS, TUNE, createWorld, moneyIdentity, step, totalMoney } from '../../src/index';
-import type { World } from '../../src/index';
+import { SKILLS, SKILL_DEFS, TUNE, createWorld, moneyIdentity, step } from '../../src/index';
 import { MARKET_WAGE_RANGE, clearingWage, updateMarketWages, willingAt } from '../../src/labor';
 import { marketWageTargets } from '../../src/index';
-import { firstDiff } from '../helpers';
+import { expectSameAfterReload, moneyDrift, runTo } from '../helpers';
 
-// 목표 임금 (wt-wagespeed, 맞는 임금 쪽으로 움직이는 시장 임금): 하루 비율을 바꿔도 화폐 보존·결정성(저장/불러오기)이 지켜지고 시장 임금이 안전 범위 안에 있다.
-// (비교용 쏠림 규칙 wageTarget 1 과 옛 고정 속도 0 은 wt-simplify 1-E 에서 지웠다)
+// 목표 임금 (맞는 임금 쪽으로 움직이는 시장 임금): 하루 비율을 바꿔도 화폐 보존·결정성(저장/불러오기)이 지켜지고 시장 임금이 안전 범위 안에 있다.
 // 맞는 임금(clearingWage)은 오려는 사람 ≥ min(자리, 상한에서 오려는 사람)이 되는 가장 낮은 임금이다
 const saved = { wageTargetSpeed: TUNE.wageTargetSpeed };
 afterAll(() => { Object.assign(TUNE, saved); });
-
-const reload = (w: World): World => JSON.parse(JSON.stringify(w));
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
 
 describe('맞는 임금 (clearingWage)', () => {
   // 고정 2명, 지금 소득 2·4 인 사람이 각각 1명분 (switchPremium 1.1 → 2.2·4.4 넘게부터 오기 시작해 소득의 2배에서 다 온다)
@@ -42,7 +37,7 @@ describe('맞는 임금 (clearingWage)', () => {
       let worst = 0;
       for (let i = 0; i < 300; i++) {
         step(w);
-        worst = Math.max(worst, Math.abs(moneyIdentity(w) - m0) / Math.max(1, totalMoney(w)));
+        worst = Math.max(worst, moneyDrift(w, m0));
       }
       expect(worst).toBeLessThan(1e-12);
       for (const r of w.regions) for (const s of SKILLS) {
@@ -55,16 +50,7 @@ describe('맞는 임금 (clearingWage)', () => {
 
     it('저장/불러오기 해도 결과가 같다', () => {
       Object.assign(TUNE, { wageTargetSpeed: 0.05 });
-      const a = createWorld(2);
-      runTo(a, 200);
-      const want = JSON.stringify(a);
-      let b = createWorld(2);
-      runTo(b, 143);
-      b = reload(b);
-      runTo(b, 200);
-      const got = JSON.stringify(b);
-      Object.assign(TUNE, saved);
-      if (got !== want) expect.fail(firstDiff(JSON.parse(got), JSON.parse(want)) ?? 'differs');
+      try { expectSameAfterReload(() => createWorld(2), [143], 200); } finally { Object.assign(TUNE, saved); }
     });
   });
 }
@@ -102,7 +88,6 @@ describe('목표 임금 읽기 (marketWageTargets)', () => {
     Object.assign(TUNE, saved);
   });
 
-  // (TUNE.wageMarket·wageTarget 이 아니면 null 이던 경우는 두 키를 wt-simplify 1-E 에서 지워 없어졌다)
   it('지역이 없거나 지역 시장 임금이 없으면 null', () => {
     const w = createWorld(1);
     const id = w.regions[0].id;

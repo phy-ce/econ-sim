@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GOODS, applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory, step } from '../../src/index';
+import { GOODS, applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory } from '../../src/index';
 import type { World } from '../../src/index';
 import { PRICE_MAX, PRICE_MIN, updatePrices } from '../../src/market';
+import { runTo } from '../helpers';
 
 // 반올림은 플레이어에게 보이는 값에만 한다 (CLAUDE.md). sim 이 계산하고 저장하는 값은 반올림하지 않는다 (round.ts).
 // 여기서는 화면에 그대로 나가는 값이 소수 둘째 자리인지, 반올림하지 않은 저장값이 저장/불러오기에서 그대로 돌아오는지, 옛 판 저장 변환을 본다.
@@ -45,7 +46,6 @@ function shown(w: World) {
 
 const save = (w: World) => JSON.stringify(w);
 const expectShownClean = (w: World, label: string) => expect(violations(shown(w), '$'), label).toEqual([]);
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
 
 describe('보이는 값은 소수 둘째 자리, 저장값은 그대로', () => {
   it.each([42, 2])('시드 %i: 1·100·400일, 틱 사이 명령 뒤, 저장/불러오기 뒤에 보이는 값이 소수 둘째 자리 이하다', (seed) => {

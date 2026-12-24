@@ -1,10 +1,11 @@
 // 건축사무소는 그날 맡은 공사에 필요한 포인트만 만들고, 그만큼의 자재만 쓰고 산다 (사용자 결정 2026-11-01, DESIGN.md 8장)
 import { describe, expect, it } from 'vitest';
-import { BUILDING_BY_ID, companyById, createWorld, getMethod, harvestFactor, moneyIdentity, step, totalMoney } from '../../src/index';
+import { BUILDING_BY_ID, companyById, createWorld, getMethod, harvestFactor, moneyIdentity, step } from '../../src/index';
 import type { Building, Company, World } from '../../src/index';
 import { collectOrders, newBook } from '../../src/market';
 import { officeLoad, officeNeed, produce, updateIdleOffices } from '../../src/production';
 import { builderOf } from '../../src/construction';
+import { moneyDrift } from '../helpers';
 
 const officesOf = (w: World, c: Company): Building[] =>
   w.buildings.filter((b) => b.companyId === c.id && b.active && !!getMethod(b.typeId, b.methodId).construction);
@@ -69,7 +70,7 @@ describe('건축사무소 가동 비율', () => {
     const m0 = moneyIdentity(w);
     for (let i = 0; i < 30; i++) {
       step(w);
-      expect(Math.abs(moneyIdentity(w) - m0) / Math.max(1, totalMoney(w))).toBeLessThan(1e-12);
+      expect(moneyDrift(w, m0)).toBeLessThan(1e-12);
     }
   });
 });

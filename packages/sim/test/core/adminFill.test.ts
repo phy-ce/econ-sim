@@ -1,5 +1,5 @@
 // 행정청 한도는 원료 충족률을 따른다 (DESIGN 9.1): 하루 순서가 노동 → 세금 → 생산이라 세금 때는 그날 충족률이 아직 없고,
-// 노동 단계가 b.last 를 새로 만들 때 어제 충족률을 넘긴다 (labor.ts payWages). 전에는 늘 1 로 지워져 종이 없는 전문 관료제도 한도가 그대로였다.
+// 노동 단계가 b.last 를 새로 만들 때 어제 충족률을 넘긴다 (labor.ts payWages).
 import { afterAll, describe, expect, it } from 'vitest';
 import { step } from '../../src/index';
 import { taxCapacity } from '../../src/finance';

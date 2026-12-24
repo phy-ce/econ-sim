@@ -1,5 +1,4 @@
-// 읽기 함수는 세계를 바꾸지 않는다 (오버홀 C3): 부르기 전후 JSON·rngState·nextId 가 같고, 얼린 세계에서 예외가 없다.
-// 명세의 READERS 등록부와 config.tune 덮어쓰기 경우는 아직 코드에 없어(0a·A 단계) 지금 index.ts 가 내보내는 읽기 함수 목록을 이 파일에 둔다.
+// 읽기 함수는 세계를 바꾸지 않는다: 부르기 전후 JSON·rngState·nextId 가 같고, 얼린 세계에서 예외가 없다.
 import { describe, expect, it } from 'vitest';
 import {
   BUDGET_GROUPS, BUILDING_TYPES, DEPOSITS, ENCYCLOPEDIA, ENC_BUILDINGS, GOOD_IDS, INVEST_LAWS, LAND_TYPES, POP_CLASSES, SKILLS, TAX_LAWS,
@@ -8,12 +7,11 @@ import {
   drillTax, drillWages, drillWelfare, estimateAfterEntry, estimateMethod, exampleWorld, financeRatio, freightRate, harvestCondition, harvestFactor,
   harvestLabel, hasBuilder, holdingsOf, isOwnerBuilding, kingdomById, kingdomGdp, kingdomOf, landFree, landUsed, lawUnlocked, levelOwnersOf,
   marketWage, marketWages, moneyIdentity, netMinted, outputCapacity, ownershipAssets, playerCompany, policyStatus, priceIn, privatizePrice,
-  regionById, regionUnemployment, researchableTechs, roomFor, shippingRate, step, taxCapacity, totalMoney, treasuryFree, unemploymentRate, veinsLeft,
+  regionById, regionUnemployment, researchableTechs, roomFor, shippingRate, taxCapacity, totalMoney, treasuryFree, unemploymentRate, veinsLeft,
   createWorld, currentSD, projectedSD, subsistenceWage, marketWageTargets, wealthDrivers, interestGroups, lawChance, VOTING_LAWS, WELFARE_LAWS,
 } from '../../src/index';
 import type { BudgetLineKey, EncCtx, World } from '../../src/index';
-
-const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
+import { runTo } from '../helpers';
 
 /** 이름 → 세계를 읽기만 해야 하는 호출 묶음. 화면(packages/client)이 부르는 것과 사전 live 가 기준이다.
  *  쓰기 함수(step, applyCommand*, recordHistory·recordMetrics, weeklyAlerts, prospect, borrow·repay, migrateWorld)는 넣지 않는다 */
@@ -141,7 +139,7 @@ function changedBy(w: World): string[] {
 }
 
 describe('읽기 함수는 세계를 바꾸지 않는다 (C3)', () => {
-  // 시드 2개 × 0일·140일 (명세의 720일은 test:core 시간 때문에 뺐다)
+  // 시드 2개 × 0일·140일
   for (const seed of [42, 7]) {
     const w = createWorld(seed);
     it(`시드 ${seed} 0일`, () => { expect(changedBy(w)).toEqual([]); });

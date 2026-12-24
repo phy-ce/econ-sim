@@ -3,8 +3,8 @@ import { createWorld } from '../../src/index';
 import { clearMarkets, collectOrders, newBook, resetMarkets } from '../../src/market';
 
 // 가계 계획량이 아주 작으면(≤ 1e-9) 시장 수요(mg.demand)에 넣지 않는다 (market.ts collectOrders).
-// 예전에는 계획량(plan.goods)이 그대로 남아, 그 시장 수요가 0 이면 체결률 1 로 아무도 팔지 않은 물건값을 내고 돈이 사라졌다
-// (마이크로 세계 도구가 찾음, 2026-11-01). 같은 문턱으로 계획량도 0 으로 둔다.
+// 계획량을 남기면 그 시장 수요가 0 이면 체결률 1 로 아무도 팔지 않은 물건값을 내고 돈이 사라진다
+// 같은 문턱으로 계획량도 0 으로 둔다.
 describe('아주 작은 가계 수요', () => {
   it('시장 수요에 넣지 않은 계획량은 돈을 내지 않는다', () => {
     const w = createWorld(7, { withPlayer: false, warm: false });
