@@ -1,6 +1,7 @@
 // 땅·매장량, 농번기 기상, 지진, 탐사
 import { BUILDING_BY_ID, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAND_NAMES, LAND_NAMES_EN, ATLAS_REGIONS, VEIN_NAMES, VEIN_NAMES_EN, TUNE, TRADING_POST, TICKS_PER_YEAR } from './data';
 import { regionNameEn } from './i18n';
+import { hash01 } from './rng/hash01';
 import { DEPOSITS } from './types';
 import type { DepositId, HarvestCondition, LandType, Quake, QuakeKind, Region, World } from './types';
 import { regionById, logEvent } from './economy';
@@ -47,13 +48,6 @@ export function roomFor(w: World, regionId: number, typeId: string): number {
 // - 번짐: 그 계절에 진원지가 된 지역의 이웃마다 HARVEST_SPREAD 확률로 같은 조건(종류·강도·기간)이 걸린다 (빅토리아3 range 1)
 // - 한 지역에는 한 번에 하나: 조건이 걸린 지역은 새로 진원지가 되지도, 번져 오는 것을 받지도 않는다.
 //   같은 계절이면 자기 진원지가 이웃보다 먼저다
-
-/** 정수 4개 → 0..1 (같은 입력이면 늘 같은 값) */
-function hash01(a: number, b: number, c: number, d: number): number {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be59b, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1) ^ Math.imul(d + 0x7f4a7c15, 0x9e3779b1);
-  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
 
 /** 지역 regionId 가 계절 s 에 진원지가 될 패인가: 그 조건 (start·end 는 틱). 그 지역이 비어 있어야 실제로 시작한다 */
 function originAt(seed: number, regionId: number, s: number): HarvestCondition | null {

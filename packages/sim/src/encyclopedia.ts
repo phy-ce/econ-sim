@@ -942,7 +942,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'growth', category: 'people', title: t('인구 증감', 'Population growth'),
-    rule: t('연 증가율 = {0} + {1} × 생활 충족 − {2} × 식량 부족. 모든 직업이 같다. 식량 부족 = 1 − 식량 충족. 생활 충족은 그날 쓴 물건(산 것과 현물)이 생활 칸(식료품·의복·가구·종이·육상 운송)을 채운 비율이고, 같은 물건은 필수 칸이 먼저 받는다. 왕국이 아직 못 만드는 물건의 칸은 그 몫을 다른 생활 칸이 나눠 갖는다. 한 주에 한 번 7일치를 적용한다.', 'Yearly growth = {0} + {1} × living fulfilment − {2} × food shortage, the same for every profession. Food shortage = 1 − food fulfilment. Living fulfilment is how far the goods used that day (bought and in kind) fill the living cells (groceries, clothing, furniture, paper, land freight); basic cells take a good first. The share of a cell whose goods the kingdom cannot make yet is split among the other living cells. It is applied once a week, covering seven days at a time.'),
+    rule: t('연 증가율 = {0} + {1} × 생활 충족 − {2} × 식량 부족. 모든 직업이 같다. 식량 부족 = 1 − 식량 충족. 생활 충족은 쓴 물건(산 것과 현물)이 생활 칸(식료품·의복·가구·종이·육상 운송)을 채운 비율이고, 같은 물건은 필수 칸이 먼저 받는다. 왕국이 아직 못 만드는 물건의 칸은 그 몫을 다른 생활 칸이 나눠 갖는다. 집단마다 정해진 요일에 지난 7일의 평균으로 한 번 적용한다.', 'Yearly growth = {0} + {1} × living fulfilment − {2} × food shortage, the same for every profession. Food shortage = 1 − food fulfilment. Living fulfilment is how far the goods used (bought and in kind) fill the living cells (groceries, clothing, furniture, paper, land freight); basic cells take a good first. The share of a cell whose goods the kingdom cannot make yet is split among the other living cells. Each group is scored once a week on its own weekday, on the average of its last 7 days.'),
     formula: 'yearly growth = {0} + {1} × living − {2} × (1 − food)',
     params: [p('기본', 'Base', () => GROWTH_BASE, 'pct'), p('생활을 다 채우면', 'Full living adds', () => GROWTH_LIVING, 'pct'), p('식량이 없으면', 'No food takes away', () => GROWTH_HUNGER, 'pct')],
     example: () => {
@@ -959,7 +959,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: w.pops.filter((x) => x.regionId === r.id && x.size > 1000).sort((a, b) => b.size - a.size).slice(0, 12).map((x) => bar(classLabel(x.prof), r2(x.growth / 100), 'pct')) };
       },
     },
-    related: ['needs', 'food'], seenIn: ['pops', 'charts'], source: ['pops.ts growthAt', 'household.ts yearlyGrowth', 'household.ts livingOf'], design: ['3.4'],
+    related: ['needs', 'food'], seenIn: ['pops', 'charts'], source: ['pops.ts updateGrowth', 'household.ts yearlyGrowth', 'household.ts livingOf'], design: ['3.4'],
   },
   {
     id: 'food', category: 'people', title: t('굶주림', 'Starvation'),

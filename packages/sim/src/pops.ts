@@ -1,7 +1,8 @@
 import {recordPopIncome} from './popIncome';
-import { ABS_LIMITS, TICKS_PER_YEAR, TUNE, WORKFORCE_RATIO, getMethod } from './data';
+import { ABS_LIMITS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, WORKFORCE_RATIO, getMethod } from './data';
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
+import { hash01 } from './rng/hash01';
 import { ipow, ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
 import type { GoodBag, Household, PopIncomeSource, Pop, PopClass, World } from './types';
@@ -53,7 +54,7 @@ export function getPop(w: World, regionId: number, prof: PopClass, work: number)
   if (found) return found;
   const p: Pop = {
     id: w.nextId++, regionId, prof, work, size: 0, savings: 0, wealth: 5, quals: {}, sol: 0, growth: 0,
-    incomeEma: 0, lastIncome: 0, lastSpend: 0, fulfillment: 1, food: 1, living: 0, inKind: {},
+    incomeEma: 0, lastIncome: 0, lastSpend: 0, fulfillment: 1, food: 1, living: 0, unscored: { days: 0, food: 0, living: 0 }, inKind: {},
   };
   w.pops.push(p);
   const ix = indexed(w);
@@ -96,6 +97,9 @@ export function addFund(p: Pop, b: number, units: number): void {
   else if (i === ids.length) { ids.push(b); f.u.push(0 + units); }
   else { ids.splice(i, 0, b); f.u.splice(i, 0, 0 + units); }
 }
+
+/** 아직 증감에 쓰지 않은 날 (없으면 빈 기록을 만든다) */
+const unscoredOf = (p: Pop) => (p.unscored ??= { days: 0, food: 0, living: 0 });
 
 /** 계층 이동 기록의 키 `출발>도착` (미리 만들어 둔다) */
 const MOBILITY_KEY = Object.fromEntries(
@@ -156,6 +160,13 @@ export function movePeople(w: World, from: Pop, to: Pop, workers: number, qualif
     to.fulfillment = from.fulfillment;
   }
   if (from.life && !to.life) to.life = from.life;
+  // 아직 증감에 쓰지 않은 날도 인구 가중 평균: 옮긴 사람의 날이 빠지거나 두 번 세이지 않는다
+  if (total > 0) {
+    const a = unscoredOf(from), b = unscoredOf(to);
+    b.days = (b.days * before + a.days * people) / total;
+    b.food = (b.food * before + a.food * people) / total;
+    b.living = (b.living * before + a.living * people) / total;
+  }
   const money = from.savings * frac, inc = from.incomeEma * frac;
   from.savings -= money; to.savings += money;
   // 금융가 지분도 사람을 따라간다
@@ -389,22 +400,34 @@ export function updateSchooling(w: World) {
 
 // ---------------------------------------------------------------- 인구 증감
 
-/** pop 의 하루 순증가율 = 연 증가율(household.ts yearlyGrowth) ÷ 360. 오늘 채운 식량과 생활 충족률을 쓴다 */
-export function growthAt(p: Pop): number {
-  return yearlyGrowth(p.life?.food ?? p.food, p.life?.living ?? p.living ?? 0) / TICKS_PER_YEAR;
-}
+/** pop 이 인구 증감을 채점하는 요일 0..6. 시드·지역·직종·일터로 정해져 저장하지 않는다 */
+export const growthWeekday = (seed: number, p: Pick<Pop, 'regionId' | 'prof' | 'work'>) =>
+  Math.floor(hash01(seed, p.regionId, PROF_INDEX[p.prof], p.work) * TICKS_PER_WEEK);
+
+/** 오늘 updateGrowth 로 지역마다 는 사람 수 (분석용, 저장하지 않는다) */
+export const grownToday = new WeakMap<World, Map<number, number>>();
 
 /** 오늘 생활수준을 pop 에 적는다 (매일) */
 export function updateLiving(w: World) {
   for (const p of w.pops) p.sol = popSol(p);
 }
 
-/** 오늘 채운 식량과 생활로 정한 하루 증가율을 days 일치 한 번에 적용한다 */
-export function updateGrowth(w: World, days = 1) {
+/**
+ * 오늘 채운 식량과 생활을 쌓고, 채점 요일인 pop 은 쌓인 날의 평균으로 연 증가율(household.ts yearlyGrowth)을 정해 그 날수만큼 적용한다.
+ * 날수에 비례하게 더하므로(복리 아님) 사람이 pop 사이를 옮겨도 날마다의 몫이 그대로 남는다.
+ */
+export function updateGrowth(w: World) {
+  const weekday = w.tick % TICKS_PER_WEEK, grown = new Map<number, number>();
+  grownToday.set(w, grown);
   for (const p of w.pops) {
-    const g = growthAt(p);
+    const u = unscoredOf(p);
+    u.days += 1; u.food += p.life?.food ?? p.food; u.living += p.life?.living ?? p.living ?? 0;
+    if (growthWeekday(w.seed, p) !== weekday) continue;
+    const g = yearlyGrowth(u.food / u.days, u.living / u.days) / TICKS_PER_YEAR, before = p.size;
     p.growth = (ipowBin(1 + g, TICKS_PER_YEAR) - 1) * 100;
-    p.size = Math.max(0, p.size * ipow(1 + g, days));
+    p.size = Math.max(0, before * (1 + g * u.days));
+    grown.set(p.regionId, (grown.get(p.regionId) ?? 0) + p.size - before);
+    u.days = 0; u.food = 0; u.living = 0;
   }
 }
 

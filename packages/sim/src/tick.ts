@@ -21,7 +21,6 @@ import { POP_CLASSES, SKILLS, emptyLedger } from './types';
 import type { GoodId, HistoryPoint, PopClass, QueuedCommand, Skill, World } from './types';
 
 export { needSplit } from './needs';
-export { growthAt } from './pops';
 
 const HISTORY_CAP = 1500;
 
@@ -64,12 +63,13 @@ export function step(w: World, commands: QueuedCommand[] = []): string[] {
   updatePrices(w);
 
   if (!warm) {
-    // 천천히 움직이는 셈(신분 자격·인구 증감·이주)은 주의 마지막 날에 7일치를 한 번에 한다
+    updateGrowth(w);
+    // 신분 자격과 이주는 주의 마지막 날에 7일치를 한 번에 한다
     const week = (w.tick + 1) % TICKS_PER_WEEK === 0;
     if (week) updateQualifications(w, TICKS_PER_WEEK);
     matchNobles(w);
     updateLiving(w);
-    if (week) { updateGrowth(w, TICKS_PER_WEEK); migrate(w, TICKS_PER_WEEK); }
+    if (week) migrate(w, TICKS_PER_WEEK);
     prunePops(w);
   }
   syncEmployment(w);

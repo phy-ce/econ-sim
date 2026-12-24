@@ -15,8 +15,7 @@ import { PRICE_MAX, PRICE_MIN } from '../market';
 import { basketCostAt, needSharesAt } from '../needs';
 import { postUsable } from '../trade';
 import { financeRatio, lawUnlocked } from '../policy';
-import { basicOf, higherOf, workforce } from '../pops';
-import { ipowBin } from '../rng/ipow';
+import { basicOf, grownToday, higherOf, workforce } from '../pops';
 import { INVEST_LAWS, POP_CLASSES, SKILLS, TAX_LAWS, WEALTH_MIN, WELFARE_LAWS, isLowerJob } from '../types';
 import type { Building, Company, GoodId, Kingdom, PopClass, PopIncomeSource, Skill, World } from '../types';
 
@@ -99,18 +98,6 @@ function basketAtBase(wealth: number): number {
     n.options.forEach((o, i) => { v += per * units * o.units * share[i] * GOODS[o.good].basePrice; });
   }
   return v;
-}
-
-/** (1 + growth/100) 의 360제곱근 = pop 의 하루 증가 배율. Math.pow 대신 뉴턴 반복 (mathgrep.test) */
-function dailyFactor(growthPct: number): number {
-  const x = 1 + growthPct / 100;
-  if (!(x > 0)) return 1;
-  let y = 1 + (x - 1) / TICKS_PER_YEAR;
-  for (let i = 0; i < 4; i++) {
-    const p = ipowBin(y, TICKS_PER_YEAR - 1);
-    y -= (p * y - x) / (TICKS_PER_YEAR * p);
-  }
-  return y;
 }
 
 /** 대칭 표본 규칙: 매주 넘음 여부 하나, 최근 4주 중 3주 이상 넘음 = 켜짐, 3주 이상 아님 = 꺼짐, 2·2 면 그대로 */
@@ -462,8 +449,6 @@ export class Collector {
       const c = CI[p.prof];
       const r = regionById.get(p.regionId);
       const idle = p.prof === 'peasant' && p.work === 0 && p.size > 0 ? workforce(p) : 0;
-      // 인구 증감은 주의 마지막 날에 7일치가 한 번에 들어간다 (tick.ts)
-      const nat = p.size > 0 && w.tick % TICKS_PER_WEEK === 0 ? p.size * (1 - 1 / ipowBin(dailyFactor(p.growth), TICKS_PER_WEEK)) : 0;
       let gross = 0, tax = 0;
       const br = p.incomeBreakdown;
       if (br) for (const k in br) { const v = br[k as PopIncomeSource] ?? 0; if (k === 'tax') tax += v; else if (k !== 'welfare') gross += v; }
@@ -479,9 +464,10 @@ export class Collector {
         if (p.prof === 'unskilled') { a.solUnsk += p.sol * p.size; a.nUnsk += p.size; uFed[si] += p.food * p.size; uPop[si] += p.size; }
         if (WORKERS[c] && r) { lowNum[si] += Math.max(0, p.incomeEma) + inKind; lowDen[si] += (basket1.get(r.id) ?? 0) * p.size; }
         dayTax[si][c] += tax; dayGross[si][c] += gross;
-        natural[si] += nat; popNow[si] += p.size;
+        popNow[si] += p.size;
       }
     }
+    for (const [region, n] of grownToday.get(w) ?? []) for (const si of this.scopes(region)) natural[si] += n;
     for (let si = 0; si <= nk; si++) {
       const a = this.acc[si];
       a.lowNum += lowNum[si]; a.lowDen += lowDen[si];

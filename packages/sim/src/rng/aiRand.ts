@@ -27,7 +27,7 @@ export function strKey(s: string): number {
   return h | 0;
 }
 
-/** 마무리 섞기 (land.ts hash01 의 마무리 단계와 같은 상수) */
+/** 마무리 섞기 (hash01.ts 의 마무리 단계와 같은 상수) */
 function mix(h: number): number {
   h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
   return h;

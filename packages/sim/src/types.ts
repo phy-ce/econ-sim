@@ -243,8 +243,10 @@ export interface Pop {
   missed?: GoodBag;
   /** 직전 틱 생활수준 */
   sol: number;
-  /** 직전 틱 인구 증감률 (연 %) */
+  /** 마지막으로 채점한 인구 증감률 (연 %) */
   growth: number;
+  /** 아직 증감에 쓰지 않은 날: 날수와 그동안의 식량·생활 충족률 합 (1인 평균, pops.ts updateGrowth). 옛 저장에는 없다 */
+  unscored?: { days: number; food: number; living: number };
   /** 소작으로 직접 얻어 먹는 현물 */
   inKind: GoodBag;
   /** 금융가·저택 지분: 건물 id 와 지분 수 (사람을 따라 옮긴다, pops.ts fundOf·addFund) */

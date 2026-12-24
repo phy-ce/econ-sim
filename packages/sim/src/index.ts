@@ -25,7 +25,7 @@ export { MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, migrationScore } from './labo
 export type { ClassLife, WageTarget } from './labor';
 export { officeLoad } from './production';
 export type { CreateWorldOptions } from './world';
-export { step, recordHistory, needSplit, growthAt } from './tick';
+export { step, recordHistory, needSplit } from './tick';
 export { migrateWorld } from './compat';
 export { applyCommand, applyCommandMsg, MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT } from './commands';
 export type { CommandError } from './commands';
