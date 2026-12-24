@@ -281,15 +281,21 @@ function requestSave(key){
 function snapshot(w){
   const me=playerCompany(w)
   const buildings=catalogue(w,me)
+  // One pass per collection per state. Keep construction priority in worker order.
+  const totals=new Map(w.regions.map(r=>[r.id,{pop:0,levels:0,jobs:[]}]))
+  for(const p of w.pops)totals.get(p.regionId).pop+=p.size
+  for(const b of w.buildings)totals.get(b.regionId).levels+=b.level
+  for(const j of w.constructions){
+    if(j.companyId!==me.id)continue
+    totals.get(j.regionId).jobs.push({
+      id:j.id,upgrade:j.upgrade,demolition:j.demolition,...facilityLabel(j),paused:!!j.paused,
+      progress:Math.min(1,j.points/j.required)
+    })
+  }
   const regions=w.regions.map(r=>({
     id:r.id,traits:r.traits?.map(t=>({...t,targets:t.types.map(id=>BUILDING_BY_ID[id].name)})),realm:r.kingdomId,land:r.land,deposits:r.deposits,market:marketSummary(r.market,r),
     freeForest:landFree(w,r.id,'forest'),freeFields:landFree(w,r.id,'arable'),unexplored:{iron:veinsLeft(w,r.id,'iron'),coal:veinsLeft(w,r.id,'coal')},
-    pop:w.pops.reduce((n,p)=>p.regionId===r.id?n+p.size:n,0),
-    levels:w.buildings.reduce((n,b)=>b.regionId===r.id?n+b.level:n,0),
-    jobs:w.constructions.filter(j=>j.regionId===r.id&&j.companyId===me.id).map(j=>({
-      id:j.id,upgrade:j.upgrade,demolition:j.demolition,...facilityLabel(j),paused:!!j.paused,
-      progress:Math.min(1,j.points/j.required)
-    }))
+    ...totals.get(r.id)
   }))
   const {invest}=policyStatus(w,me.kingdomId)
   const ports=w.regions.filter(r=>r.tradeLinks?.port)

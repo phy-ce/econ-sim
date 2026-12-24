@@ -168,6 +168,44 @@ async function checkCityLabels(){
     await inspect('zoom')
   }
 }
+async function profileTrade(){
+  await send('Performance.enable')
+  await evaluate(`(()=>{
+    const report=window.tradeSample={frames:0,states:0}
+    const frame=()=>{report.frames++;requestAnimationFrame(frame)}
+    requestAnimationFrame(frame)
+    // Godot calls atlasDisplay once per economy state (no language changes here).
+    const display=window.atlasDisplay
+    window.atlasDisplay=(...args)=>{report.states++;return display(...args)}
+    send('mode',2)
+    send('royal',JSON.stringify({type:'setResearch',techId:'milling'}))
+  })()`)
+  await wait('trade view and research',()=>evaluate('layer===2 && tradeSample.states>0'))
+  await evaluate("send('speed',10)")
+  await sleep(2500)
+  // Renderer main thread only. Excludes the simulation worker and GPU.
+  const sample=async()=>{
+    const counts=await evaluate('({...tradeSample,seed:model.seed,date:document.querySelector("#date").textContent})')
+    const {metrics}=await send('Performance.getMetrics')
+    const {ThreadTime,Timestamp}=Object.fromEntries(metrics.map(m=>[m.name,m.value]))
+    return {...counts,ThreadTime,Timestamp}
+  }
+  let last=await sample()
+  for(let i=0;i<3;i++){
+    await sleep(5000)
+    const now=await sample()
+    const frames=now.frames-last.frames,states=now.states-last.states
+    const elapsed=now.Timestamp-last.Timestamp
+    assert.notEqual(now.date,last.date)
+    assert.ok(frames>0 && states>0 && now.ThreadTime>last.ThreadTime)
+    console.log('trade',now.seed,frames,states,'CPU ms/frame',((now.ThreadTime-last.ThreadTime)*1000/frames).toFixed(3),
+      'states/s',(states/elapsed).toFixed(2),'fps',(frames/elapsed).toFixed(2))
+    last=now
+  }
+  await evaluate("send('speed',0)")
+  assert.deepEqual(errors,[])
+}
+
 async function runChecks(){
   const page = await wait('DevTools', async () => {
     try {
@@ -190,6 +228,7 @@ async function runChecks(){
   await viewport(1366)
   await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
   await wait('startup', () => evaluate(ready),60000)
+  if(process.argv.includes('--trade-profile'))return profileTrade()
   if(process.argv.includes('--city-labels'))return checkCityLabels()
   if(process.argv.includes('--sea'))await capture('pc-sea')
   if(process.argv.includes('--layers')){
