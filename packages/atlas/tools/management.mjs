@@ -34,12 +34,12 @@ import {freeLevels,landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CO
 
 import {availableMethods,estimateAfterEntry,wagesAt} from '../../sim/src/index.ts'
 
-export function buildForecast(w,region,type,levels){
+export function buildForecast(w,region,type,levels,methodId){
   const me=playerCompany(w)
   if(!w.regions.some(r=>r.id===region&&r.kingdomId===me.kingdomId)||!BUILDING_BY_ID[type]||
     !Number.isInteger(levels)||levels<1||levels>MAX_LEVELS_PER_PROJECT)return null
-  // The atlas build order omits methodId, so commands.ts uses the first unlocked method.
-  const method=availableMethods(me,type)[0]
+  const usable=availableMethods(me,type)
+  const method=methodId?usable.find(m=>m.id===methodId):usable[0]
   if(!method||!Object.keys(method.outputs).length)return null
   const estimate=estimateAfterEntry(w,region,type,method.id,wagesAt(me,type,w,region),levels,'shared')
   const profit=estimate.profit*levels
@@ -54,6 +54,13 @@ export function catalogue(w,me){
   const slots=MAX_CONCURRENT_CONSTRUCTIONS-w.constructions.filter(j=>j.companyId===me.id).length
   const office=hasBuilder(w,me)
   const buildable=BUILDING_TYPES.filter(t=>!w.config.atlasTiers||t.id!==TRADING_POST)
+  const choices=t=>({
+    products:[...new Set(t.methods.flatMap(m=>Object.keys(m.outputs)))],
+    methods:t.methods.map(m=>({id:m.id,tier:buildingTier(t.id,m.id),name:m.name,
+      requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name,
+      workers:Object.values(m.workers).reduce((n,v)=>n+v,0),
+      products:Object.keys(m.outputs).map(id=>GOODS[id].name)}))
+  })
   const available=buildable.filter(t=>canBuildType(me,t)).map(t=>{
     const escrow=t.id===TRADING_POST?tradeEscrowPerLevel():0
     const capacity={}
@@ -84,11 +91,11 @@ export function catalogue(w,me){
       if(t.id==='harbor'&&!r.tradeLinks?.port){max=0;reason='항구 적합지 필요'}
       capacity[r.id]={max:Math.max(0,Math.floor(max)),reason,binding:reason||binding}
     }
-    return {id:t.id,products:Object.keys(availableMethods(me,t.id)[0].outputs),name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
+    return {id:t.id,...choices(t),name:t.name,cost:constructionEstimate(w,me,t.id).cost,escrow,capacity}
   })
   const locked=buildable.filter(t=>!t.auto&&(!t.stateOnly||me.state)&&!canBuildType(me,t))
   return available.concat(locked.map(t=>({
-    id:t.id,products:Object.keys(t.methods[0].outputs),name:t.name+' · 연구 필요',
+    id:t.id,...choices(t),name:t.name+' · 연구 필요',
     options:[...new Set(t.methods.map(m=>m.tech))].map(id=>({id,name:TECH_BY_ID[id].name}))
   })))
 }
@@ -122,7 +129,7 @@ function facilityActions(w,me,b,buildings){
 export function facilityLabel({typeId,methodId}){
   const def=BUILDING_BY_ID[typeId]
   const rail=typeId==='railway'&&def.methods.find(method=>method.id===methodId)
-  return rail?{name:rail.name,tier:buildingTier(typeId,methodId)}:{name:def.name}
+  return rail?{name:rail.name,tier:buildingTier(typeId,methodId)}:{name:def.name,tier:buildingTier(typeId,methodId)}
 }
 
 export function industry(w,regionId,buildingId,buildings,previous){

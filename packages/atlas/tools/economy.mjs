@@ -16,11 +16,11 @@ const local=(ko,en)=>document.documentElement.lang==='en'?en:ko
 let forecast=null
 function updateForecast(){
   if(!forecast||!latest)return
-  const {region,type,levels}=forecast
-  send('forecast',JSON.stringify({...forecast,result:buildForecast(latest,region,type,levels)}))
+  const {region,type,levels,methodId}=forecast
+  send('forecast',JSON.stringify({...forecast,result:buildForecast(latest,region,type,levels,methodId)}))
 }
-window.atlasForecast=(region,type,levels)=>{
-  forecast=region?{region,type,levels}:null
+window.atlasForecast=(region,type,levels,methodId)=>{
+  forecast=region?{region,type,levels,methodId}:null
   queueMicrotask(updateForecast)
 }
 let industryRegion=0,facility=0

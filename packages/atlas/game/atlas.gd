@@ -66,7 +66,12 @@ func _ready():
 			chosen = 0
 			sync_trade()
 			refresh())
-		options.build.connect(func(id): command(["order",JSON.stringify({"type":"build","typeId":id,"levels":1})]))
+		options.build.connect(func(id,method): command(["order",JSON.stringify({"type":"build","typeId":id,"methodId":method,"levels":1})]))
+		details.tier_changed.connect(sync_options)
+		options.tier_changed.connect(func(id,method):
+			details.set_tab(0)
+			details.select_match(id,details.building)
+			details.select_match(method,details.tier_picker))
 		help.key = hud.slots.help
 		help.map_hint = trade_hint
 		add_child(help)
@@ -118,7 +123,7 @@ func resize_hud():
 	refresh()
 
 func sync_options():
-	options.sync(mode,countries,details.state,chosen,hud.density,terrain.ground,details.locked)
+	options.sync(mode,countries,details.state,chosen,hud.density,terrain.ground,details.locked,details.tier_type,details.tier_picker.method_id())
 	options.visible = options.visible and not management.visible
 
 func sync_trade():
@@ -377,7 +382,7 @@ func command(args:Array):
 			browser.atlasTrend(args[1])
 			return
 		"forecast_request":
-			browser.atlasForecast(args[1],args[2],args[3])
+			browser.atlasForecast(args[1],args[2],args[3],args[4])
 			return
 		"forecast":
 			details.update_forecast(JSON.parse_string(args[1]))

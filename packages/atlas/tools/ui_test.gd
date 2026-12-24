@@ -20,13 +20,18 @@ func check_map_numbers():
 	var grain := {"demand":1200000,"supply":12345}
 	var state := {"goods":[{"id":"grain","name":"곡물"}],"realm":1,
 		"regions":[{"id":1,"realm":1,"market":{"grain":grain}}],
-		"buildings":[{"id":"farm","name":"농장","products":["grain"],"capacity":{"1":{"max":1}},"cost":148436}]}
+		"buildings":[{"id":"farm","name":"농장","methods":[{"tier":1,"id":"manual","name":"맨손","workers":100,"products":["곡물"],"requires":null},{"tier":2,"id":"tools","name":"도구","workers":80,"products":["곡물"],"requires":null},{"tier":3,"id":"machines","name":"기계","workers":40,"products":["곡물"],"requires":"증기기관"}],"products":["grain"],"capacity":{"1":{"max":1}},"cost":148436}]}
 	var ground := ShaderMaterial.new()
 	ground.shader = preload("res://terrain_land.gdshader")
 	panel.sync(3,false,state,1,1.0,ground,false)
 	check(panel.info.text=="수요 1.2M   공급 12.3k   차이 +1.2M","supply map compact quantities")
 	var order: Button = panel.offer.get_child(0)
 	check(order.text.contains("ƒ148.4k") and order.get_meta("hint")[1].contains("148,436"),"compact map cost with full tooltip")
+	var map_orders := []
+	panel.build.connect(func(id,method): map_orders.append([id,method]))
+	panel.offer.get_child(1).select(1)
+	order.pressed.emit()
+	check(map_orders == [["farm","tools"]],"map orders the chosen tier")
 	grain.demand = 0.5
 	panel.sync(3,false,state,1,1.0,ground,false)
 	check(panel.info.text.contains("0.5") and panel.info.text.ends_with("-12.3k"),"fractional demand and surplus")
@@ -212,7 +217,7 @@ func run():
 	away.id = 2
 	away.realm = 2
 	panel.state = {"regions":[home,away],"realm":1,"goods":[{"id":"grain","name":"곡물"}],
-		"buildings":[{"id":"farm","name":"농장","cost":1250.5,"escrow":0,"capacity":{"1":{"max":3}}}],
+		"buildings":[{"id":"farm","name":"농장","methods":[{"tier":1,"id":"manual","name":"맨손","workers":100,"products":["곡물"],"requires":null},{"tier":2,"id":"tools","name":"도구","workers":80,"products":["곡물"],"requires":null},{"tier":3,"id":"machines","name":"기계","workers":40,"products":["곡물"],"requires":"증기기관"}],"cost":1250.5,"escrow":0,"capacity":{"1":{"max":3}}}],
 		"transit":{"1:2":{"from":1,"to":2,"goods":{"grain":4}}},
 		"invest":{"current":"nobles","options":[{"id":"nobles","eligible":true},{"id":"upper","eligible":false}]}}
 	cities[0].terrain = {"type":"삼림"}
@@ -253,25 +258,28 @@ func run():
 	panel.build_search.refresh("농장")
 	panel.build_search.results.get_child(0).pressed.emit()
 	check(panel.building.get_selected_metadata() == "farm" and sent.is_empty(),"search without construction")
+	check(panel.tier_picker.method_id()=="manual" and panel.tier_picker.is_item_disabled(2) and panel.tier_picker.get_item_text(2).contains("증기기관"),"default tier and research gate")
+	panel.select_match("tools",panel.tier_picker)
+	check(panel.tier_info.text.contains("80") and panel.tier_info.text.contains("곡물"),"selected tier workforce and output")
 	panel.more.pressed.emit()
 	var limits = panel.capacity_hint({"capacity":{"2":{"max":0,"reason":"건설 부지 부족"}}},{"max":3,"binding":"남은 매장량"})
 	check(limits.contains("선택 2레벨") and limits.contains("남은 매장량") and limits.contains("마을  ·  건설 부지 부족"),"local limit and other regions")
 	check(panel.cost.text.ends_with("2.5k") and panel.cost.get_meta("hint")[1].contains("2,501"),"two-level cost")
 	panel.forecast.button_pressed = true
-	check(sent.pop_back() == ["forecast_request",1,"farm",2],"forecast selected quantity")
-	panel.update_forecast({"region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":90,"payback":28,
+	check(sent.pop_back() == ["forecast_request",1,"farm",2,"tools"],"forecast selected quantity")
+	panel.update_forecast({"methodId":"tools","region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":90,"payback":28,
 		"revenue":120,"inputs":10,"wages":20,"priceChange":-0.01}})
-	panel.update_forecast({"region":1,"type":"farm","levels":1,"result":null})
+	panel.update_forecast({"methodId":"tools","region":1,"type":"farm","levels":1,"result":null})
 	check(panel.outlook.text.contains("회수 28일") and panel.outlook.text.contains("이익 ƒ90"),"ignore stale forecast")
 	check(panel.forecast_chart.visible and panel.forecast_chart.amounts == Vector3(120,10,20),"forecast chart")
-	panel.update_forecast({"region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":-20,"payback":null,
+	panel.update_forecast({"methodId":"tools","region":1,"type":"farm","levels":2,"result":{"method":"재배","profit":-20,"payback":null,
 		"revenue":0.2,"inputs":0.2,"wages":20,"priceChange":0,"utilization":0.25,"fill":0.375,"bottleneck":"공구"}})
 	check(panel.forecast_chart.sales.text.contains("<1") and panel.forecast_note.text.contains("37.5%") and panel.forecast_note.text.contains("공구"),"Small forecast revenue and limiting input")
 	panel.forecast.button_pressed = false
-	check(sent.pop_back() == ["forecast_request",0,"",0],"release forecast")
+	check(sent.pop_back() == ["forecast_request",0,"",0,""],"release forecast")
 	panel.build.pressed.emit()
 	var cmd = JSON.parse_string(sent.pop_back()[1])
-	check(cmd.typeId == "farm" and cmd.levels == 2 and panel.quantity == 1,"build")
+	check(cmd.typeId == "farm" and cmd.methodId == "tools" and cmd.levels == 2 and panel.quantity == 1,"build")
 	panel.toggle_job(5)
 	check(JSON.parse_string(sent.pop_back()[1]).paused,"pause")
 	home.jobs[0].paused = true

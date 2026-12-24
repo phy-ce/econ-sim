@@ -3,7 +3,8 @@ extends PanelContainer
 signal switch_scope(national: bool)
 signal imports_requested
 signal changed
-signal build(id: String)
+signal build(id: String, method: String)
+signal tier_changed(id: String, method: String)
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 var imports := Button.new()
@@ -38,7 +39,7 @@ func _ready():
 	row.add_child(info)
 	box.add_child(offer)
 
-func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: float, ground: ShaderMaterial, locked: bool):
+func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: float, ground: ShaderMaterial, locked: bool, selected_type := "", selected_method := ""):
 	visible = mode in [2,3] and not state.is_empty()
 	if not visible: return
 	var en := TranslationServer.get_locale()=="en"
@@ -84,7 +85,7 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 				if not domestic or good not in b.get("products",[]): continue
 				var limit: Dictionary = b.get("capacity",{}).get(str(chosen),{})
 				var reason: String = limit.get("reason","")
-				entries.append([b.id,tr(b.name),limit.get("max",0)>0,reason,b.get("cost")])
+				entries.append([b.id,tr(b.name),limit.get("max",0)>0,reason,b.get("cost"),b.get("methods",[]),selected_method if b.id==selected_type else ""])
 			var key := JSON.stringify([entries,chosen,good,locked,en,domestic])
 			if signature!=key:
 				signature = key
@@ -108,8 +109,15 @@ func sync(mode: int, countries: bool, state: Dictionary, chosen: int, density: f
 					b.custom_minimum_size.y = 32
 					b.disabled = locked or not entry[2]
 					if entry[2]: Art.primary(b)
-					b.pressed.connect(build.emit.bind(entry[0]))
 					offer.add_child(b)
+					var picker := preload("res://build_tier.gd").new()
+					offer.add_child(picker)
+					picker.configure(entry[5],entry[6])
+					picker.disabled = locked
+					picker.custom_minimum_size.x = 155
+					picker.item_selected.connect(func(_i): tier_changed.emit(entry[0],picker.method_id()))
+					b.pressed.connect(func():
+						if not b.disabled and picker.method_id(): build.emit(entry[0],picker.method_id()))
 	scale = Vector2.ONE*density
 	reset_size()
 	position = Vector2((get_viewport_rect().size.x-size.x*density)*0.5,72*density)

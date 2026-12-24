@@ -4,7 +4,7 @@ import {createWorld,playerCompany,applyCommand,migrateWorld,landFree} from '../.
 import {advanceConstruction} from '../../sim/src/production.ts'
 import {clearAuction,bidFactor} from '../../sim/src/allocation.ts'
 import {nationalTrade} from './transit.mjs'
-import {catalogue,industry} from './management.mjs'
+import {catalogue,industry,buildForecast} from './management.mjs'
 
 test('industry follows a full upgrade into the matching royal tier during expansion',()=>{
   const w=createWorld(52,{expanded:true})
@@ -29,6 +29,33 @@ test('industry follows a full upgrade into the matching royal tier during expans
   assert.equal(next.tier,2)
   assert.ok(next.editable)
   assert.notEqual(next.id,b.id)
+})
+
+test('direct tier orders gate research, forecast the chosen method and expand only its tier',()=>{
+  const w=createWorld(52,{expanded:true})
+  w.config.atlasTiers=true
+  const me=playerCompany(w), regionId=w.regions.find(r=>r.kingdomId===me.kingdomId).id
+  const choices=()=>catalogue(w,me).find(x=>x.id==='farm').methods
+  const order=methodId=>applyCommand(w,me.id,{type:'build',regionId,typeId:'farm',methodId})
+  const finish=()=>{w.constructions.at(-1).points=w.constructions.at(-1).required;advanceConstruction(w)}
+  const [first,second]=choices()
+  assert.ok(second.requires)
+  assert.ok(order(second.id))
+  assert.equal(buildForecast(w,regionId,'farm',1,second.id),null)
+  me.research.known.push('iron_tools')
+  assert.equal(choices()[1].requires,null)
+  assert.equal(buildForecast(w,regionId,'farm',1,second.id).method,second.name)
+  assert.equal(order(first.id),null)
+  finish()
+  assert.equal(order(second.id),null)
+  assert.equal(w.constructions.at(-1).targetBuildingId,null)
+  finish()
+  const target=w.buildings.find(b=>b.companyId===me.id&&b.regionId===regionId&&b.methodId===second.id)
+  assert.equal(order(second.id),null)
+  assert.equal(w.constructions.at(-1).targetBuildingId,target.id)
+  finish()
+  assert.equal(target.level,2)
+  assert.equal(industry(w,regionId,target.id).list.filter(x=>x.type==='farm'&&x.owner==='왕실').length,2)
 })
 
 test('national trade aggregates external flows at capitals and keeps ocean separate',()=>{

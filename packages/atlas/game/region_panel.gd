@@ -2,6 +2,7 @@ extends PanelContainer
 
 signal action(args: Array)
 signal research(id: String)
+signal tier_changed
 const UI = preload("res://time_controls.gd")
 const Art = preload("res://visuals.gd")
 const Trade = preload("res://trade_hint.gd")
@@ -42,6 +43,9 @@ var freight := Label.new()
 var foreign := Label.new()
 var domestic := VBoxContainer.new()
 var building := OptionButton.new()
+var tier_picker := preload("res://build_tier.gd").new()
+var tier_info := Label.new()
+var tier_type := ""
 var cost := Label.new()
 var forecast := Button.new()
 var outlook := Label.new()
@@ -219,6 +223,13 @@ func _ready():
 	row(domestic,building,build)
 	building.get_parent().add_child(facility_art)
 	building.get_parent().move_child(facility_art,0)
+	domestic.add_child(tier_picker)
+	domestic.add_child(tier_info)
+	tier_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tier_info.add_theme_color_override("font_color",Art.SOFT)
+	tier_picker.item_selected.connect(func(_i):
+		update_cost(building.selected)
+		tier_changed.emit())
 	var amounts := HBoxContainer.new()
 	domestic.add_child(amounts)
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -251,10 +262,11 @@ func _ready():
 	domestic.add_child(jobs)
 	building.item_selected.connect(func(index):
 		quantity = 1
-		update_cost(index))
+		update_cost(index)
+		tier_changed.emit())
 	build.pressed.connect(func():
 		if build.disabled: return
-		order({"type":"build","typeId":building.get_selected_metadata(),"levels":quantity})
+		order({"type":"build","typeId":building.get_selected_metadata(),"methodId":tier_picker.method_id(),"levels":quantity})
 		quantity = 1
 		update_cost(building.selected))
 	domestic.add_child(HSeparator.new())
@@ -288,7 +300,7 @@ func _ready():
 	Art.hint(building,"건물 선택","건물 이름이나 필요 기술을 검색하세요. 연구가 필요한 건물은 아래의 기술 버튼을 통해 연구 화면으로 이동합니다.")
 	Art.hint(less,"수량 줄이기","발주할 수량을 한 레벨 줄입니다.")
 	Art.hint(more,"수량 늘리기","발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.")
-	Art.hint(forecast,"수익 전망","선택 수량과 초기 시설 티어에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
+	Art.hint(forecast,"수익 전망","선택 수량과 선택한 시설 티어에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.")
 	Art.hint(invest_toggle,"투자법","투자할 수 있는 계층을 정합니다. 누르면 개정안 선택지가 펼쳐집니다.")
 	grip.attach(self,"region")
 	set_tab(0)
@@ -494,7 +506,7 @@ func set_locked(value: bool):
 		search.input.editable = not locked
 		if locked: search.reset()
 	industry.set_locked(value)
-	for picker in [market,building,law]:
+	for picker in [market,building,tier_picker,law]:
 		picker.disabled = locked
 		if value: picker.get_popup().hide()
 	if selected: render()
@@ -523,6 +535,7 @@ func select_region(id: int, cities: Array, density: float, in_trade: bool):
 		return
 	pending_scroll = {}
 	selected = id
+	tier_type = ""
 	forecast.button_pressed = false
 	goods_search.reset()
 	build_search.reset()
@@ -689,7 +702,18 @@ func adjust_count(delta: int):
 
 func update_cost(index: int):
 	var item: Dictionary = state.buildings[index] if index >= 0 else {}
-	facility_art.texture = Art.icon("b-" + item.get("id",""))
+	var methods: Array = item.get("methods",[])
+	var kind: String = item.get("id","")
+	tier_picker.configure(methods,tier_picker.method_id() if kind == tier_type else "")
+	tier_type = kind
+	tier_info.visible = tier_picker.method_id() != ""
+	var tier := 1
+	if tier_info.visible:
+		var method: Dictionary = methods[tier_picker.selected]
+		tier = int(method.tier)
+		tier_info.text = tr("%d명/레벨") % method.workers
+		for product in method.products: tier_info.text += "  ·  "+tr(product)
+	facility_art.texture = Art.icon(Art.tier_key("b-"+kind,tier))
 	var options: Array = item.get("options",[])
 	requirements.visible = not options.is_empty()
 	if requirements.get_meta("options",[]) != options or requirements.get_meta("locale","") != TranslationServer.get_locale():
@@ -708,7 +732,7 @@ func update_cost(index: int):
 	count_label.text = tr("%d / %d 레벨") % [quantity,limit.max] if limit.max > 0 else "건설 불가"
 	less.disabled = locked or quantity <= 1
 	more.disabled = locked or quantity >= limit.max
-	build.disabled = locked or limit.max < 1
+	build.disabled = locked or limit.max < 1 or tier_picker.method_id().is_empty()
 	Art.hint(build,item.get("name","건설"),cost_reason(item,limit))
 	var capacity := capacity_hint(item,limit)
 	Art.hint(count_label,tr(item.get("name","건설"))+tr("  ·  발주 한도"),capacity)
@@ -758,17 +782,17 @@ func cost_reason(item: Dictionary, limit: Dictionary) -> String:
 
 func request_forecast():
 	outlook.visible = forecast.button_pressed
-	var key := [selected,building.get_selected_metadata(),quantity] if outlook.visible else []
+	var key := [selected,building.get_selected_metadata(),quantity,tier_picker.method_id()] if outlook.visible else []
 	if key == forecast_key: return
 	forecast_key = key
 	forecast_chart.hide()
 	forecast_note.hide()
 	outlook.add_theme_color_override("font_color",Art.SOFT)
 	outlook.text = "계산 중…"
-	action.emit(["forecast_request"] + (key if key else [0,"",0]))
+	action.emit(["forecast_request"] + (key if key else [0,"",0,""]))
 
 func update_forecast(data: Dictionary):
-	if forecast_key != [int(data.region),data.type,int(data.levels)]: return
+	if forecast_key != [int(data.region),data.type,int(data.levels),data.get("methodId","")]: return
 	if data.result == null:
 		forecast_chart.hide()
 		forecast_note.hide()
@@ -804,7 +828,7 @@ func update_jobs():
 	for i in ids.size():
 		var line := jobs.get_child(i)
 		var job: Dictionary = region.jobs[i]
-		line.get_child(0).text = (tr("철거")+" " if job.get("demolition") else (tr("승급")+" " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
+		line.get_child(0).text = (tr("철거")+" " if job.get("demolition") else (tr("승급")+" " if job.get("upgrade") else ""))+"%s %d%%" % ["T%d " % int(job.get("tier",1))+tr(job.name),floori(job.progress*100)]
 		line.get_child(1).text = "재개" if job.paused else "중지"
 		line.get_child(1).disabled = locked
 

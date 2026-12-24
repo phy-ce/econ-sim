@@ -1,6 +1,8 @@
 extends RefCounted
 
 const EN := {
+	"%d명/레벨":"%d workers/level",
+	"%s 연구 필요":"Requires %s",
 	"철거 공사 완료 후  ·  회수 자재 %d일간 판매":"Sell recovered materials for %d days after demolition",
 	"승급 예약 완료":"All levels queued for upgrade",
 	"  ·  승급 %d":"  ·  Upgrading %d",
@@ -43,7 +45,7 @@ const EN := {
 	"수량 줄이기":"Decrease quantity",
 	"발주할 수량을 한 레벨 줄입니다.":"Order one fewer level.",
 	"발주할 수량을 한 레벨 늘립니다. 부지, 매장량, 공사 한도와 예치금에 따라 상한이 달라집니다.":"Order one more level. The limit depends on land, mineral reserves, construction capacity and escrow.",
-	"선택 수량과 초기 시설 티어에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.":"Estimate for this quantity and starting tier. Prices, inputs and employment affect actual profit.",
+	"선택 수량과 선택한 시설 티어에 따른 예상치입니다. 실제 수익은 시장 가격, 원료와 고용에 따라 달라집니다.":"Estimate for this quantity and selected tier. Prices, inputs and employment affect actual profit.",
 	"투자할 수 있는 계층을 정합니다. 누르면 개정안 선택지가 펼쳐집니다.":"Determines which groups can invest. Select to review amendments.",
 	"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다.":"Supply %s  ·  Demand %s\nSelect to open this market.",
 	"%s에서  %s":"From %s  %s",
