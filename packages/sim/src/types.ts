@@ -816,7 +816,7 @@ export type Command =
   /** 철거 대기에 레벨을 올린다 (매주 1레벨씩 헐린다) */
   | { type: 'demolish'; priority?: boolean; buildingId: number; levels?: number }
   | { type: 'cancelDemolish'; buildingId: number }
-  | { type: 'cancelConstruction'; constructionId: number }
+  | { type: 'cancelConstruction'; constructionId: number; onlyIfUntouched?: boolean }
   | { type: 'pauseConstruction'; constructionId: number; paused: boolean }
   /** 내 공사 목록 안에서 위치를 옮긴다 (0 = 맨 앞) */
   | { type: 'moveConstruction'; constructionId: number; index: number }

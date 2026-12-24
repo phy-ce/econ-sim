@@ -819,6 +819,27 @@ func run():
 	office.fields.details0.pressed.emit()
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500"),"expanded project detail")
 	check(office.fields.head0.get_meta("hint")[1].contains("한도 3.5점"),"construction daily cap")
+	office.action.connect(func(args): sent.append(args))
+	var before_cancel := sent.size()
+	var cancel_button: Button = office.fields.cancel0
+	var untouched := job.duplicate()
+	untouched.merge({"spent":0,"points":0,"progress":0},true)
+	var current_jobs := {"jobs":[untouched],"privateJobs":[],"royalPoints":0,"privatePoints":0,"limit":40}
+	office.update("projects",current_jobs)
+	cancel_button.pressed.emit()
+	check(office.cancel_id == -1 and sent.size() == before_cancel+1,"untouched job cancels immediately")
+	if sent.size() > before_cancel:
+		var immediate = JSON.parse_string(sent.pop_back()[1])
+		check(immediate.type=="cancelConstruction" and immediate.constructionId==3 and immediate.onlyIfUntouched,"guard immediate cancellation")
+	for change in [{"spent":1},{"points":0.01}]:
+		current_jobs.jobs = [untouched]
+		office.update("projects",current_jobs)
+		cancel_button = office.fields.cancel0
+		current_jobs.jobs = [untouched.merged(change,true)]
+		office.update("projects",current_jobs)
+		cancel_button.pressed.emit()
+		check(office.cancel_id == 3 and sent.size() == before_cancel,"latest spending or points require confirmation")
+		office.confirm_project(-1)
 	var second := job.duplicate()
 	second.merge({"target":5,"id":7,"today":0,"progress":0.7},true)
 	var works := {"jobs":[job,second],"privateJobs":[],"royalPoints":2,"privatePoints":0,"limit":40}
@@ -836,7 +857,6 @@ func run():
 	office.confirm_project(7)
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500") and office.fields[0].text.contains("ƒ75"),"cancel keeps loss and escrow visible")
 	office.switch_projects(false)
-	office.action.connect(func(args): sent.append(args))
 	office.open("news")
 	var feed := {"tick":50,"filter":"all","query":"","unread":2,"total":0,"events":[],"pauseOnDanger":false}
 	office.update("news",feed)

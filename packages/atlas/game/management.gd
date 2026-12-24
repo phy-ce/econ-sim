@@ -161,6 +161,7 @@ func cell(group: Container, text: String) -> Label:
 func place(density: float):
 	scale = Vector2.ONE * density
 	var area := get_viewport_rect().size / density
+	if fields.has("graph_count"): fields.graph_count.visible = area.x >= 740
 	var bottom := area.y - (116 if area.x <= 660 else 90)
 	size = Vector2(minf(968 if page=="research" and graph_open else 404,area.x-20),clampf(bottom-124,115,610 if page=="research" and graph_open else 550))
 	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-size.y) * density)
@@ -424,6 +425,7 @@ func research_graph():
 			count.add_theme_color_override("font_color",Art.MINT)
 			count.add_theme_stylebox_override("normal",Art.box(Color("104c3d"),6,5))
 			header.add_child(count)
+			fields.graph_count = count
 		fields.begin = button(header,"",func(): change_research(selected_tech))
 		Art.primary(fields.begin)
 		fields.effect = GridContainer.new()
@@ -550,6 +552,15 @@ func choose_tech(id: String):
 	open("research")
 
 func confirm_project(id: int):
+	if locked or private_projects or loaded_page != "projects": return
+	if id != -1:
+		# Rows survive progress updates. Read the current job by ID on click.
+		var index: int = data.jobs.find_custom(func(entry): return entry.id == id)
+		if index < 0: return
+		var job: Dictionary = data.jobs[index]
+		if job.spent == 0 and job.points == 0:
+			order({"type":"cancelConstruction","constructionId":id,"onlyIfUntouched":true})
+			return
 	cancel_id = id
 	projects()
 
@@ -662,7 +673,7 @@ func projects():
 			button(group,"재개" if j.paused else "중지",order.bind({"type":"pauseConstruction","constructionId":j.id,"paused":not j.paused}))
 			if j.target: button(group,tr("건물"),visit_building.bind(int(j.region),int(j.target)))
 			else: button(group,"지역",jump.bind(int(j.region)))
-			button(group,"취소",confirm_project.bind(int(j.id)))
+			fields["cancel"+str(i)] = button(group,"취소",confirm_project.bind(int(j.id)))
 			for control in group.get_children(): control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fields.lanes[0].text = tr("왕실 %d / %d") % [data.jobs.size(),data.limit]
 	fields.lanes[1].text = tr("민간 %d건") % data.privateJobs.size()
