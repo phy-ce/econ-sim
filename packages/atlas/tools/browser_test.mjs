@@ -499,16 +499,17 @@ async function runChecks(){
     await sleep(600)
     await click('#language')
     await wait('English research',()=>evaluate("document.documentElement.lang==='en'"))
-    const clip={x:856,y:160,width:468,height:568,scale:1}
+    const clip={x:440,y:105,width:860,height:620,scale:1}
+    await press({x:1258,y:201}) // Details
     await capture('pc-en-tech',clip)
-    await press({x:1220,y:473})
+    await press({x:1237,y:368})
     await sleep(500)
     const researching=await saveAndRead()
     assert.ok(researching.research,'start selected research')
-    await press({x:1220,y:473})
+    await press({x:1237,y:368})
     await sleep(500)
     assert.equal((await saveAndRead()).research,null,'stop research without advancing time')
-    await press({x:1235,y:412})
+    await press({x:1257,y:320})
     await capture('pc-en-tree',clip)
     await click('#language')
     await wait('Korean research',()=>evaluate("document.documentElement.lang==='ko'"))
