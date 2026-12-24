@@ -393,7 +393,7 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
       const b = ownBuilding(cmd.buildingId);
       if (!b) return fail('소유한 건물이 아닙니다.', 'You do not own that building.');
       if (!company.state) return fail('왕실 건물만 민영화할 수 있습니다.', 'Only royal buildings can be privatised.');
-      if (!sellsShares(b.typeId)) return fail('정부 건물은 민영화할 수 없습니다.', 'Government buildings cannot be privatised.');
+      if (!sellsShares(b.typeId)) return fail('행정청, 학교, 무역회사는 민영화할 수 없습니다.', 'Administrations, schools and trading companies cannot be privatised.');
       if (cmd.on) b.privatize = true; else delete b.privatize;
       return null;
     }

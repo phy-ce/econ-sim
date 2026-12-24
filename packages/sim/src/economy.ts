@@ -361,7 +361,7 @@ export function manorGentrySeats(b: Building): number | undefined {
   return (b.nobleSeats * TUNE.manorGentrySeats) / 100;
 }
 
-/** 정부 건물: 행정청, 건축사무소, 학교 (왕국 운영에 쓰는 건물). 왕실 것은 늘 다 가동하고, 민영화하지 않는다 */
+/** 정부 건물: 행정청, 건축사무소, 학교 (왕국 운영에 쓰는 건물). 왕실 것은 늘 다 가동한다. 민영화할 수 있는지는 sellsShares 가 정한다 */
 export function isGovernment(typeId: string): boolean {
   let v = GOV_TYPES.get(typeId);
   if (v === undefined) {
@@ -423,9 +423,9 @@ export function officeFeeMult(methodId: string): number {
   return 1 / (1 - officeMargin(methodId));
 }
 
-/** 민영화할 수 있는 왕실 건물: 정부 건물, 자동 건물, 무역소(금고를 레벨마다 나누지 않는다)를 뺀 모두 */
+/** 민영화할 수 있는 왕실 건물: 왕실만 짓는 건물(행정청·학교), 자동 건물, 무역소(금고를 레벨마다 나누지 않는다)를 뺀 모두 */
 export function sellsShares(typeId: string): boolean {
-  return !BUILDING_BY_ID[typeId].auto && !isGovernment(typeId) && typeId !== TRADING_POST;
+  return !BUILDING_BY_ID[typeId].auto && !BUILDING_BY_ID[typeId].stateOnly && typeId !== TRADING_POST;
 }
 
 /** 소작지인가 (자동 건물 중 소유 건물이 아닌 것) */
