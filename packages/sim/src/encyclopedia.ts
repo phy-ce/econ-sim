@@ -692,6 +692,12 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     related: ['owner-buildings', 'owner-treasury', 'dividends'], seenIn: ['company'], source: ['economy.ts levelOwnersOf', 'ai.ts buyLevels', 'production.ts privatizeLevel'], design: ['8', '9.3'],
   },
   {
+    id: 'tier-buildings', category: 'construction', title: t('티어와 승급', 'Tiers and upgrades'),
+    rule: t('3D 지도에서는 티어가 다르면 언제나 다른 건물이다. 승급하면 그 레벨이 아래 티어 건물에서 빠져 윗 티어 건물에 더해지고, 윗 티어 건물이 일꾼을 새로 뽑는다. 공사 중에도 승급과 증설을 걸 수 있고, 증설은 주문한 티어로 완공된다. 한 건물에 건 승급과 철거를 합쳐 지금 레벨까지다. 승급은 새로 짓는 건설 포인트의 절반이 든다.', 'On the 3D map, each tier is always a separate building. Upgraded levels leave the lower-tier building and join the higher-tier one, which hires its own workers. Upgrades and expansions can be ordered while work is under way, and an expansion always finishes at the tier ordered. Upgrades and demolitions on a building cannot add up to more than its current levels. An upgrade takes half the construction points of a new level.'),
+    params: [],
+    related: ['build-points', 'demolition', 'ai-methods'], seenIn: ['company', 'region'], source: ['production.ts moveTierLevels', 'economy.ts freeLevels', 'commands.ts startConstruction', 'tradingPosts.ts growTradingPosts'], design: ['8'],
+  },
+  {
     id: 'demolition', category: 'construction', title: t('철거', 'Demolition'),
     rule: t('철거 대기 건물은 주마다 1레벨씩 헐린다 (민간 건물은 레벨을 가장 많이 가진 주인의 것부터). 자재의 {0}를 {1}일에 나눠 판다. 대금은 헐린 레벨의 주인이 받는다 (저택·금융가 금고 또는 국고).', 'Buildings marked for demolition lose one level a week (in private buildings, from the owner holding the most levels). {0} of their materials is sold over {1} days; proceeds go to the owner of that level (a manor or district treasury, or the crown).'),
     params: [tune('salvageShare', '회수 비율', 'Salvage share', 'pct'), tune('salvageDays', '파는 날 수', 'Sale days', 'day')],

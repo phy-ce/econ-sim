@@ -2,6 +2,7 @@ import { BUILDING_BY_ID, GOODS, GOOD_IDS, TICKS_PER_YEAR, TUNE, TRADING_POST, tr
 import { CARTAGE_RATE, GOODS_PER_FREIGHT, RAIL_RATE, companyById, constructionEstimate, landFree, newBuilding, knowsTech, wageCostOf, wagesAt } from './economy';
 import { borderCost } from './kingdoms';
 import { applyCommand, orderFreightFacility } from './commands';
+import { moveTierLevels } from './production';
 import type { Building, MethodDef, Region, World } from './types';
 
 // Estimate the best partner per good before either end has a working quay.
@@ -120,10 +121,10 @@ export function growTradingPosts(w: World) {
   for (const r of w.regions) {
     const firm = w.companies.find(c => c.kingdomId === r.kingdomId && !c.state);
     if (!firm) continue;
-    const existing = w.buildings.find(b => b.regionId===r.id && b.typeId===TRADING_POST);
+    let existing = w.buildings.find(b => b.regionId===r.id && b.typeId===TRADING_POST);
     const method = BUILDING_BY_ID[TRADING_POST].methods.filter(m=>knowsTech(firm,m.tech)).at(-1)!;
     const reserve = tradeReserveOf(method.id);
-    if (existing && existing.companyId === firm.id && existing.methodId !== method.id) existing.methodId = method.id;
+    if (existing && existing.companyId === firm.id && existing.methodId !== method.id) existing = moveTierLevels(w,existing,method.id,existing.level);
     if (existing && (existing.companyId !== firm.id || existing.shrinking || !existing.active || !r.trade || r.trade.cut < reserve*.25 || existing.profitEma <= 0)) continue;
     if (!existing && !r.tradeLinks?.port && !(r.trade && r.trade.cut>0)) continue;
     if (landFree(w,r.id,'plot') < 1 || firm.cash < reserve*2) continue;

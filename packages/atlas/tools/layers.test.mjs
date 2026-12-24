@@ -4,7 +4,7 @@ import {createWorld,playerCompany,applyCommand,migrateWorld,landFree} from '../.
 import {advanceConstruction} from '../../sim/src/production.ts'
 import {clearAuction,bidFactor} from '../../sim/src/allocation.ts'
 import {nationalTrade} from './transit.mjs'
-import {catalogue} from './management.mjs'
+import {catalogue,industry} from './management.mjs'
 
 test('national trade aggregates external flows at capitals and keeps ocean separate',()=>{
   const regions=[1,1,2].map((realm,i)=>({realm,id:i+1,market:{grain:{price:i+1,demand:5,supply:3}}}))
@@ -82,6 +82,13 @@ test('forest cap, partial upgrades, queue order and demolition survive save/load
   assert.equal(cmd({type:'upgradeBuilding',buildingId:farm.id,levels:1,priority:true}),null)
   assert.ok(w.constructions[0].upgrade)
   assert.equal(field(),land)
+  // 공사 중에도 남은 레벨만큼 더 걸 수 있다
+  const left=()=>{const a=industry(w,r.id,farm.id).actions;return [a.freeLevels,a.upgradeMax]}
+  assert.deepEqual(left(),[initial-1,initial-1])
+  assert.equal(cmd({type:'upgradeBuilding',buildingId:farm.id,levels:initial-1}),null)
+  assert.deepEqual(left(),[0,0])
+  assert.ok(cmd({type:'demolish',buildingId:farm.id,levels:1}))
+  assert.equal(cmd({type:'cancelConstruction',constructionId:w.constructions.at(-1).id}),null)
   w=migrateWorld(JSON.parse(JSON.stringify(w)))
   finish(w.constructions[0])
   assert.equal(w.buildings.find(b=>b.id===farm.id).level,initial-1)

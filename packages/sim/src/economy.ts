@@ -915,6 +915,13 @@ export function repay(w: World, c: Company, amount: number): number {
 
 // ---------------------------------------------------------------- 기타
 
+/** 아직 승급이나 철거가 걸리지 않은 레벨 수. 승급과 철거는 이만큼까지만 더 걸 수 있다 */
+export function freeLevels(w: World, b: Building): number {
+  let n = b.level - (b.shrinking ?? 0);
+  for (const k of w.constructions) if (k.targetBuildingId === b.id && (k.upgrade || k.demolition)) n -= k.levels ?? 1;
+  return Math.max(0, n);
+}
+
 /**
  * 회사의 그 지역·그 종류 건물 (공사가 붙을 건물). 한 회사는 지역마다 종류마다 건물 하나다.
  * TUNE.aiMixedMethods 이면 방식마다 하나다 (methodId 가 같은 건물만 찾는다)

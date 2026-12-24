@@ -36,7 +36,8 @@ const EXPECTED: Record<string, [number, number]> = {
   // 자기 시장 clearBasin 과 옆 시장 매입 oceanOrders 에 한 벌씩 (±= 2, 대입 2)
   'market.ts': [12, 5],
   'pops.ts': [8, 0],
-  'production.ts': [7, 8],
+  // 승급 (moveTierLevels, 2026-12-24): 0레벨이 된 무역회사의 금고를 윗 티어 건물이 이어받는다. 같은 금액이고 옛 건물은 없어진다 (대입 1)
+  'production.ts': [7, 9],
   // 무역회사 자동 성장: 민간 회사 현금 → 무역회사 금고, 같은 금액 (±= 1, 대입 1)
   'tradingPosts.ts': [1, 1],
   'welfare.ts': [2, 0],

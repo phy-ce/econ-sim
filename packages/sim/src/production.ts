@@ -413,6 +413,58 @@ function allocateConstruction(w: World) {
   }
 }
 
+/**
+ * 승급 (atlasTiers): 티어가 다르면 언제나 다른 건물이다 (2026-12-24 사용자). 몇 레벨이든 처리는 하나다:
+ * b 에서 add 레벨을 빼고, 같은 회사·지역의 윗 티어 건물에 더한다 (없으면 새로 만든다). 일꾼은 옮기지 않는다. b 가 0레벨이 되면 없앤다.
+ * 그때 남은 유보 자산·재고·금고와 b 를 가리키던 소유·약정·화물은 윗 티어 건물이 이어받는다
+ */
+export function moveTierLevels(w: World, b: Building, methodId: string, add: number): Building {
+  let dest = ownBuildingAt(w, b.companyId, b.regionId, b.typeId, methodId);
+  if (!dest) {
+    dest = newBuilding(w.nextId++, b.typeId, b.regionId, b.companyId, methodId, 0, b.stateOwned);
+    dest.regionalBonus = b.regionalBonus;
+    dest.builtTick = w.tick;
+    dest.materials = b.materials && { ...b.materials };
+    w.buildings.push(dest);
+  }
+  dest.exp = (dest.exp * dest.level + b.exp * 0.5 * add) / (dest.level + add);
+  let remaining = add;
+  for (const [id, count] of Object.entries(b.owners ?? {})) {
+    const n = Math.min(count, remaining);
+    addOwnerLevels(b, +id, -n);
+    addOwnerLevels(dest, +id, n);
+    remaining -= n;
+    if (!remaining) break;
+  }
+  b.level -= add;
+  dest.level += add;
+  dest.lastSwitchTick = w.tick;
+  if (b.level <= 0) inherit(w, b, dest);
+  return dest;
+}
+
+/** 0레벨이 된 건물 b 를 없애고 남은 것을 dest 에 넘긴다 */
+function inherit(w: World, b: Building, dest: Building) {
+  if (b.reserve) dest.reserve = (dest.reserve ?? 0) + b.reserve;
+  if (b.cash) dest.cash = (dest.cash ?? 0) + b.cash;
+  for (const kind of ['stock', 'outStock'] as const) for (const g of GOOD_IDS) {
+    const q = b[kind][g];
+    if (q) dest[kind][g] = (dest[kind][g] ?? 0) + q;
+  }
+  const move = (shares?: Record<number, number>) => {
+    if (shares?.[b.id] === undefined) return;
+    shares[dest.id] = (shares[dest.id] ?? 0) + shares[b.id];
+    delete shares[b.id];
+  };
+  // 무역회사: 가진 항구·철도, 약정한 공사, 보낸 화물
+  for (const x of w.buildings) move(x.owners);
+  for (const k of w.constructions) { move(k.funders); move(k.escrowFrom); }
+  for (const s of w.traders.shipments) if (s.post === b.id) s.post = dest.id;
+  for (const sea of [w.traders.ocean, w.traders.eastOcean]) for (const lot of sea?.lots ?? []) if (lot.post === b.id) lot.post = dest.id;
+  for (const lot of w.salvage) if (lot.ownerId === b.id) lot.ownerId = dest.id;
+  w.buildings = w.buildings.filter((x) => x !== b);
+}
+
 export function advanceConstruction(w: World) {
   const done = w.constructions.filter((k) => { k.ticksElapsed += 1; return k.points >= k.required - 1e-6; });
   for (const k of done) {
@@ -428,37 +480,12 @@ export function advanceConstruction(w: World) {
     if (k.upgrade) {
       const b = w.buildings.find(x => x.id === k.targetBuildingId);
       if (!b || b.level<add) continue;
-      let dest = ownBuildingAt(w,k.companyId,k.regionId,k.typeId,k.methodId);
-      if (!dest && b.level===add) {
-        dest=b;
-        b.methodId=k.methodId;
-        b.exp*=0.5;
-      } else {
-        if (!dest) {
-          dest=newBuilding(w.nextId++,b.typeId,b.regionId,b.companyId,k.methodId,0,b.stateOwned);
-          dest.regionalBonus=b.regionalBonus;
-          dest.builtTick=w.tick;
-          dest.materials=b.materials && {...b.materials};
-          w.buildings.push(dest);
-        }
-        dest.exp=(dest.exp*dest.level+b.exp*0.5*add)/(dest.level+add);
-        let remaining=add;
-        for (const [id,count] of Object.entries(b.owners??{})) {
-          const n=Math.min(count,remaining);
-          addOwnerLevels(b,+id,-n);
-          addOwnerLevels(dest,+id,n);
-          remaining-=n;
-          if (!remaining) break;
-        }
-        b.level-=add;
-        dest.level+=add;
-        if (!b.level) w.buildings=w.buildings.filter(x=>x!==b);
-      }
-      dest.lastSwitchTick=w.tick;
+      const dest = moveTierLevels(w,b,k.methodId,add);
       logEvent(w,k.companyId,`${rname} ${def.name} 승급 완료 · ${getMethod(k.typeId,k.methodId).name}`,{regionId:k.regionId,buildingId:dest.id,en:`${def.nameEn} upgrade complete`});
       continue;
     }
-    const target = (k.targetBuildingId != null ? w.buildings.find((b) => b.id === k.targetBuildingId) : undefined)
+    // 증설은 주문한 티어로 완공된다: 그 건물이 없어졌으면 같은 티어 건물을 찾고, 없으면 새로 만든다
+    const target = (k.targetBuildingId != null ? w.buildings.find((b) => b.id === k.targetBuildingId && (!w.config.atlasTiers || b.methodId === k.methodId)) : undefined)
       ?? ownBuildingAt(w, k.companyId, k.regionId, k.typeId, k.methodId);
     const mats = materialsPerLevel(w, companyById(w, k.companyId), k.typeId);
     // 무역소 공사에 묶인 돈은 완공되면 그 무역소 금고로 간다

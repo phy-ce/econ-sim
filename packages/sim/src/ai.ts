@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, buildPointsOf, BUILDING_TYPES, GOOD_IDS, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, regionPerk, tradeEscrowPerLevel, tradeReserveOf } from './data';
-import { withEstimateCache, regionAvgWealth, regionPopulation, wageCostOf,
+import { ownBuildingAt, withEstimateCache, regionAvgWealth, regionPopulation, wageCostOf,
   availableMethods, builderOf, officesOf, canBuildType, disbanded, kingdomGdp, paysDividend, paysShare, companyById, constructionEstimate, creditLimit, depositFree, efficiency, estimateMethod, harvestFactor, hasBuilder, isGovernment, regionById, wagesAt, researchableTechs, roomFor, sellsShares, slots, mainOutput, methodSD, projectedSD,
   shareWage, collectionRatio, FLOW_ZERO,
 } from './economy';
@@ -18,7 +18,7 @@ import { BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, schooling
 import { clamp } from './rng';
 import { aiRand, keyCompany, keyIdx, keyRegion, keyStr, keyWeek } from './rng/aiRand';
 import { BUDGET_STEPS, INVEST_LAWS, SKILLS, isLowerJob } from './types';
-import type { BudgetItem, Building, Company, GoodId, Kingdom, MethodDef, Pop, Region, Skill, TaxLaw, WelfareLaw, World } from './types';
+import type { BudgetItem, Building, Command, Company, GoodId, Kingdom, MethodDef, Pop, Region, Skill, TaxLaw, WelfareLaw, World } from './types';
 import { welfareShortOf, welfareWeekly } from './welfare';
 
 export { STAFFING_HORIZON, laborAvailability } from './staffing';
@@ -563,7 +563,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
           const v = val(m);
           if (v > bestV) { best = m; bestV = v; }
         }
-        if (best !== cur) { applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId: best.id }); takeFromPool(w, r, best, b.level, c.state, pools, b); }
+        if (best !== cur) { switchMethod(w, c, b, best.id); takeFromPool(w, r, best, b.level, c.state, pools, b); }
       }
       if (!b.active) applyCommand(w, c.id, { type: 'setActive', buildingId: b.id, active: true });
       continue;
@@ -576,7 +576,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
       const starved = b.active && !b.idle && b.last.inputFill < STARVE_FILL;
       const ok = usable.filter((m) => m.construction && (m.id === b.methodId ? !starved : inputsAvailable(w, m, b.level, b)));
       const best = ok.length ? ok.reduce((x, m) => (m.construction! > x.construction! ? m : x)) : null;
-      if (best && best.id !== b.methodId && (starved || w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN)) applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId: best.id });
+      if (best && best.id !== b.methodId && (starved || w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN)) switchMethod(w, c, b, best.id);
       continue;
     }
 
@@ -588,7 +588,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
       const net = (m: MethodDef) => schoolValuation(w, c, r, m, b.level, others).profit;
       const ok = usable.filter((m) => m.seats && (m.id === cur.id || laborAvailability(w, r, m, b.level, c.state) >= MIN_STAFFING()));
       const best = ok.reduce((x, m) => (net(m) > net(x) ? m : x), cur);
-      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId: best.id });
+      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) switchMethod(w, c, b, best.id);
       continue;
     }
 
@@ -600,7 +600,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
       const value = (m: MethodDef) => m.taxCapacity! * (Object.keys(m.inputs).length ? ema : 1);
       let best = cur;
       for (const m of usable) if (m.taxCapacity && m.id !== cur.id && kingdomInputs(w, regionById(w, b.regionId).kingdomId, m, b.level) && value(m) > value(best) * (1 + ADMIN_SWITCH_GAIN)) best = m;
-      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId: best.id });
+      if (best.id !== cur.id && w.tick - b.lastSwitchTick >= SWITCH_COOLDOWN) switchMethod(w, c, b, best.id);
       continue;
     }
 
@@ -620,7 +620,7 @@ function manageBuildings(w: World, c: Company, o: Outlook, pools: Map<string, nu
         const v = estimateMethod(w, b.regionId, b.typeId, m.id, wages, c.state).profit;
         if (v > best.v * (1 + SWITCH_GAIN) + SWITCH_FLOOR) best = { m, v };
       }
-      if (best.m !== cur && !applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId: best.m.id }) && aiTrace.on) {
+      if (best.m !== cur && !switchMethod(w, c, b, best.m.id) && aiTrace.on) {
         aiTrace.on(w, c, 'switchIn', b.typeId, best.m.id, b.level, o); aiTrace.on(w, c, 'switchOut', b.typeId, cur.id, -b.level, o);
       }
     }
@@ -807,7 +807,7 @@ function planConstruction(w: World, c: Company, o: Outlook) {
       }
       const here = spot && offices.find((b) => b.companyId === c.id && b.regionId === spot.regionId);
       const err = !spot ? 'no room or staff'
-        : applyCommand(w, c.id, { type: 'build', typeId: 'builder', regionId: spot.regionId, methodId: here?.methodId ?? m.id, levels: spot.fit });
+        : orderBuild(w, c, { type: 'build', typeId: 'builder', regionId: spot.regionId, methodId: here?.methodId ?? m.id, levels: spot.fit });
       if (!err) toFront(w, c);
       if (!err && spot) aiTrace.on?.(w, c, c.state ? 'office' : 'officePriv', 'builder', m.id, spot.fit);
     }
@@ -820,7 +820,7 @@ function planConstruction(w: World, c: Company, o: Outlook) {
   const free = () => (c.state || c.isPlayer ? freeCash(w, c, est.costPerDay) : ownerFunds(w, c.kingdomId));
   const canStart = () => w.constructions.filter((k) => k.companyId === c.id).length < MAX_CONCURRENT_CONSTRUCTIONS && c.debt <= creditLimit(w, c) * 0.3;
   const start = (pick: Pick, path: string): boolean => {
-    const err = applyCommand(w, c.id, { type: 'build', typeId: pick.typeId, regionId: pick.regionId, methodId: pick.methodId, levels: pick.levels });
+    const err = orderBuild(w, c, { type: 'build', typeId: pick.typeId, regionId: pick.regionId, methodId: pick.methodId, levels: pick.levels });
     if (err) return false;
     aiTrace.on?.(w, c, path, pick.typeId, pick.methodId, pick.levels, o, pick.regionId);
     const cost = constructionEstimate(w, c, pick.typeId).cost * pick.levels;
@@ -886,7 +886,7 @@ function secureGovInputs(w: World, c: Company, o: Outlook, costPerDay: number) {
       if (rebuildBlocked(w, r.id, t.id)) continue;
       const fit = Math.min(levels, Math.floor(roomFor(w, r.id, t.id)));
       if (fit < 1 || laborAvailability(w, r, m, fit, true) < MIN_STAFFING()) continue;
-      const err = applyCommand(w, c.id, { type: 'build', typeId: t.id, regionId: r.id, methodId: m.id, levels: fit });
+      const err = orderBuild(w, c, { type: 'build', typeId: t.id, regionId: r.id, methodId: m.id, levels: fit });
       if (!err) { aiTrace.on?.(w, c, 'govInputs', t.id, m.id, fit, o, r.id); toFront(w, c); o.add(m, fit, 1 + regionPerk(r.id, t.id, w), false, r.id); levels = 0; }
       break;
     }
@@ -1532,6 +1532,14 @@ const perLevelProfit = (b: Building) => b.profitEma / Math.max(1, b.level);
 /** 레벨당 장기 손익이 가장 나쁜 건물 (같으면 목록에서 앞선 것 = w.buildings 순서) */
 const worstPerLevel = (list: Building[]) => list.reduce<Building | null>((x, b) => (!x || perLevelProfit(b) < perLevelProfit(x) ? b : x), null);
 const expanding = (w: World, b: Building) => w.constructions.some((k) => k.targetBuildingId === b.id);
+/** 방식 바꾸기. 티어 세계에서는 1레벨 승급 공사라, 그 건물에 걸린 공사가 끝날 때까지 다시 시키지 않는다 */
+const switchMethod = (w: World, c: Company, b: Building, methodId: string): string | null =>
+  w.config.atlasTiers && expanding(w, b) ? 'busy' : applyCommand(w, c.id, { type: 'setMethod', buildingId: b.id, methodId });
+/** 짓기와 증설. 승급 공사가 걸린 건물은 끝날 때까지 늘리지 않는다 */
+function orderBuild(w: World, c: Company, cmd: Extract<Command, { type: 'build' }> & { methodId: string }): string | null {
+  const b = ownBuildingAt(w, c.id, cmd.regionId, cmd.typeId, cmd.methodId);
+  return b && w.constructions.some((k) => k.upgrade && k.targetBuildingId === b.id) ? 'busy' : applyCommand(w, c.id, cmd);
+}
 
 /**
  * 모든 후보를 같은 기준으로: 장기 손익 / 공사비. 수익률이 기준의 1.25배를 넘는 가장 큰 덩어리를 고른다.

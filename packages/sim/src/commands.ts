@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, buildPointsOf, DEPOSIT_NAMES, DEPOSIT_NAMES_EN, LAND_NAMES, SKILL_DEFS, TECH_BY_ID, TRADING_POST, TUNE, tradeEscrowPerLevel } from './data';
-import { availableMethods, ownBuildingAt, companyById, constructionEstimate, depositFree, emptyJobs, hasBuilder, isGovernment, knowsTech, landFree, logEvent, regionById, sellsShares } from './economy';
+import { availableMethods, freeLevels, ownBuildingAt, companyById, constructionEstimate, depositFree, emptyJobs, hasBuilder, isGovernment, knowsTech, landFree, logEvent, regionById, sellsShares } from './economy';
 import { applyStateWages, chooseFunders } from './finance';
 import { kingdomById, toTreasury } from './kingdoms';
 import { buildingNameEn, landNameEn, regionNameEn, techNameEn } from './i18n';
@@ -10,7 +10,7 @@ import { DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND } from './types';
 import { writePool } from './round';
 import { BUDGET_ITEMS, BUDGET_STEPS, INVEST_LAWS, TAX_LAWS, WELFARE_LAWS } from './types';
 import { lawSteer, lawUnlocked, startLawChange } from './policy';
-import type { Command, World } from './types';
+import type { Building, Command, World } from './types';
 
 /** 명령 오류: 한국어 문장과 같은 내용의 영어 문장 */
 export interface CommandError { text: string; textEn: string }
@@ -69,6 +69,7 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     const b = w.buildings.find((x) => x.id === id);
     return b && b.companyId === actor ? b : undefined;
   };
+  const overLevels = (b: Building) => fail(`이미 건 승급과 철거를 빼면 ${freeLevels(w, b)}레벨까지 할 수 있습니다.`, `Only ${freeLevels(w, b)} levels are free of other upgrades and demolitions.`);
   const autoError = () => fail('자동으로 관리되는 시설입니다.', 'This facility is managed automatically.');
 
   // 플레이어가 여러 레벨을 지으면 1레벨 공사를 그 수만큼 넣는다 (한 건씩 취소·순서 변경). 막히면 거기서 멈추고 넣은 공사는 둔다. AI 는 덩어리 공사 하나다
@@ -86,7 +87,6 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     const region = regionById(w, regionId);
     if (def.auto || (typeId === TRADING_POST && region.tradeLinks)) return autoError();
     if (typeId === 'harbor' && !region.tradeLinks?.port) return fail('항구 적합지에만 건설할 수 있습니다.', 'A suitable port site is required.');
-    if (targetBuildingId != null && w.constructions.some(p=>p.targetBuildingId===targetBuildingId && (p.upgrade || upgrade || p.demolition || demolition))) return fail('기존 공사를 먼저 마치세요.','Finish the current project first.');
     if (targetBuildingId != null && w.buildings.find((b) => b.id === targetBuildingId)?.shrinking) return fail('철거 중에는 같은 시설을 건설할 수 없습니다.', 'Wait for demolition to finish before building.');
     if (def.stateOnly && !company.state) return fail(`${def.name}은(는) 왕실만 지을 수 있습니다.`, `Only the crown can build a ${buildingNameEn(typeId).toLowerCase()}.`);
     if (region.kingdomId !== company.kingdomId) return fail(`${region.name}은(는) 다른 왕국의 땅이라 지을 수 없습니다.`, `${regionNameEn(regionId)} belongs to another kingdom, so you cannot build there.`);
@@ -177,8 +177,9 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     }
     case 'upgradeBuilding': {
       const b = ownBuilding(cmd.buildingId);
-      if (!w.config.atlasTiers || !b || BUILDING_BY_ID[b.typeId].auto || b.typeId === TRADING_POST || !Number.isInteger(cmd.levels) || cmd.levels < 1 || cmd.levels > b.level)
+      if (!w.config.atlasTiers || !b || BUILDING_BY_ID[b.typeId].auto || b.typeId === TRADING_POST || !Number.isInteger(cmd.levels) || cmd.levels < 1)
         return fail('승급 수량과 시설을 확인하세요.', 'Invalid upgrade.');
+      if (cmd.levels > freeLevels(w,b)) return overLevels(b);
       const next = BUILDING_BY_ID[b.typeId].methods[buildingTier(b.typeId,b.methodId)];
       if (!next || !knowsTech(company,next.tech)) return fail('다음 티어를 연구해야 합니다.', 'Research the next tier first.');
       return startConstruction(b.regionId,b.typeId,next.id,b.id,cmd.levels,true);
@@ -235,11 +236,11 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
       const b = ownBuilding(cmd.buildingId);
       if (!b) return fail('소유한 건물이 아닙니다.', 'You do not own that building.');
       if (BUILDING_BY_ID[b.typeId].auto) return autoError();
-      if (w.constructions.some((k) => k.targetBuildingId === b.id)) return fail('공사 중인 건물은 철거할 수 없습니다.', 'A building under construction cannot be demolished.');
+      if (!w.config.atlasTiers && w.constructions.some((k) => k.targetBuildingId === b.id)) return fail('공사 중인 건물은 철거할 수 없습니다.', 'A building under construction cannot be demolished.');
       const n = Math.max(1, Math.floor(cmd.levels ?? 1));
+      if (w.config.atlasTiers && (!Number.isInteger(n) || n > freeLevels(w,b))) return overLevels(b);
       if (w.config.atlasTiers && company.isPlayer) {
         if (b.typeId === TRADING_POST) return autoError();
-        if (!Number.isInteger(n) || n>b.level) return fail('철거 수량을 확인하세요.', 'Invalid demolition quantity.');
         return startConstruction(b.regionId,b.typeId,b.methodId,b.id,n,false,true);
       }
       b.shrinking = Math.min(b.level, (b.shrinking ?? 0) + n);

@@ -29,7 +29,7 @@ function ownershipGroups(w,b){
   return {rows,stats}
 }
 import {buildingEcon,isGovernment,knowsTech,TECH_BY_ID} from '../../sim/src/index.ts'
-import {landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,MAX_POINTS_PER_LEVEL_DAY,
+import {freeLevels,landFree,depositFree,hasBuilder,MAX_LEVELS_PER_PROJECT,MAX_CONCURRENT_CONSTRUCTIONS,MAX_POINTS_PER_LEVEL_DAY,
   TRADING_POST,tradeEscrowPerLevel,BUILDING_TYPES,canBuildType,constructionEstimate} from '../../sim/src/index.ts'
 
 import {availableMethods,estimateAfterEntry,wagesAt} from '../../sim/src/index.ts'
@@ -98,10 +98,15 @@ function facilityActions(w,me,b,buildings){
   const limit=entry?.capacity?.[b.regionId]??{max:0,reason:'건설 불가'}
   const queued=w.constructions.filter(job=>job.targetBuildingId===b.id).reduce((n,job)=>n+(job.levels??1),0)
   const mats=b.materials??materialsPerLevel(w,undefined,b.typeId)
+  // 승급과 철거가 아직 걸리지 않은 레벨, 그중 지금 한 번에 승급을 걸 수 있는 레벨
+  const free=freeLevels(w,b)
+  const next=BUILDING_BY_ID[b.typeId].methods[buildingTier(b.typeId,b.methodId)]
+  const open=w.config.atlasTiers&&b.typeId!==TRADING_POST&&!b.shrinking&&next&&knowsTech(me,next.tech)&&
+    (b.typeId==='builder'||hasBuilder(w,me))&&w.constructions.filter(j=>j.companyId===me.id).length<MAX_CONCURRENT_CONSTRUCTIONS
   const salvage=Object.entries(mats).filter(([,v])=>v>0).map(([id,v])=>({
     id,name:GOODS[id].name,quantity:v*TUNE.salvageShare
   }))
-  return {regionId:b.regionId,typeId:b.typeId,methodId:b.methodId,level:b.level,queued,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
+  return {regionId:b.regionId,typeId:b.typeId,methodId:b.methodId,level:b.level,queued,freeLevels:free,upgradeMax:open?Math.min(free,MAX_LEVELS_PER_PROJECT):0,shrinking:b.shrinking??0,salvage,days:TUNE.salvageDays,
     limit:b.shrinking ? {max:0,reason:'철거 대기 중'} : limit,cost:entry?.cost,escrow:entry?.escrow??0,
     sale:b.stateOwned && sellsShares(b.typeId) ? {...privatizePrice(w,me,b),on:!!b.privatize} : null}
 }
