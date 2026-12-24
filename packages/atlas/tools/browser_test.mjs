@@ -104,7 +104,7 @@ async function saveAndRead() {
   await evaluate(`(() => {
     window.saveDone=false
     const observer=new MutationObserver(()=>{
-      if($('#notice').textContent.includes('저장했습니다')){
+      if($('#notice').textContent.includes(document.documentElement.lang==='en'?'Game saved in this browser.':'저장했습니다')){
         window.saveDone=true
         observer.disconnect()
       }
@@ -837,13 +837,13 @@ async function runChecks(){
     await capture('pc-en-projects',{x:856,y:160,width:468,height:568,scale:1})
     assert.equal(record.jobs.length,2)
     const order=record.jobs.map(j=>j[2]).reverse()
-    await press({x:998,y:460})
+    await press({x:1047,y:353})
     await sleep(500)
     assert.deepEqual((await saveAndRead()).jobs.map(j=>j[2]),order,'project priority follows the down button')
-    await press({x:1075,y:460})
+    await press({x:1115,y:353})
     await sleep(500)
     assert.equal((await saveAndRead()).jobs[0][3],true,'pause the new first job')
-    await press({x:1075,y:460})
+    await press({x:1115,y:353})
     await sleep(500)
     record=await saveAndRead()
     assert.deepEqual(record.jobs.map(j=>j[2]),order,'priority survives resume')
