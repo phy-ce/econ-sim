@@ -12,16 +12,25 @@ import { startAtlas } from '../../atlas/tools/start.mjs';
 const out = process.argv[2], years = Number(process.argv[3] ?? 3);
 const atlas = JSON.parse(readFileSync('../atlas/game/atlas.json', 'utf8'));
 const seed = Number(process.argv[4] ?? atlas.seed);
-// 사무소 수익성 세트 (DECISIONS 7-78, 게임 기본값이 아니다). CASE=A~F: 첫 단계 이익률(단계마다 +10%p)과 목조 일꾼 수. 시작 세계를 만들기 전에 바꾼다
-const SETS: Record<string, { margin: number; crew300?: boolean }> = { A: { margin: 0.3 }, B: { margin: 0.4 }, C: { margin: 0.5 }, D: { margin: 0.2, crew300: true }, E: { margin: 0.3, crew300: true }, F: { margin: 0.5, crew300: true } };
+// 사무소 수익성 세트 (DECISIONS 7-78, 게임 기본값이 아니다). CASE=0,A~F: 첫 단계 이익률(단계마다 +10%p)과 목조 일꾼 수. 비계·철골은 그때 값(400·300명). 시작 세계를 만들기 전에 바꾼다
+// 0 = 7-79 전의 규칙 (4ea73ee), E = 사용자가 고른 세트. CASE 없음 = 지금 기본값 (E 에 비계·철골까지 맞춘 것)
+const SETS: Record<string, { margin: number; crew300?: boolean }> = { 0: { margin: 0.2 }, A: { margin: 0.3 }, B: { margin: 0.4 }, C: { margin: 0.5 }, D: { margin: 0.2, crew300: true }, E: { margin: 0.3, crew300: true }, F: { margin: 0.5, crew300: true } };
 const set = SETS[process.env.CASE ?? ''];
-if (set) { OFFICE_MARGIN.base = set.margin; if (set.crew300) Object.assign(BUILDING_BY_ID.builder.methods[0].workers, { unskilled: 270, skilled: 30 }); }
+if (set) {
+  OFFICE_MARGIN.base = set.margin;
+  const [timber, scaffold, steel] = BUILDING_BY_ID.builder.methods;
+  Object.assign(timber.workers, set.crew300 ? { unskilled: 270, skilled: 30 } : { unskilled: 450, skilled: 50 });
+  Object.assign(scaffold.workers, { unskilled: 300, skilled: 100 });
+  Object.assign(steel.workers, { unskilled: 150, skilled: 130, expert: 20 });
+}
 const w: World = migrateWorld(startAtlas(seed, atlas.cities))!;
 // 원인을 가르는 실험 (게임 규칙이 아니다). CASE=notools: 벌목장이 공구를 쓰지 않는다. CASE=range: 가계 새 규칙(값 범위 1/5~10배)을 켠다
 if (process.env.CASE === 'notools') for (const m of BUILDING_BY_ID.lumber.methods) delete (m.inputs as Record<string, number>).tools;
 if (process.env.CASE === 'range') w.config.households = true;
 // CASE=irontools: 1년째 끝에 모든 왕국에 개량 농기구를 준다 (2단계 방식으로 바꾸는지 본다)
-const grant = () => { for (const c of w.companies) if (c.research && !c.research.known.includes('iron_tools')) c.research.known.push('iron_tools'); };
+// CASE=officetech: 1년째 끝에 모든 왕국에 목재 비계와 철골 건축을 준다 (사무소가 윗단계로 넘어가는지 본다)
+const GRANTS: Record<string, string[]> = { irontools: ['iron_tools'], officetech: ['scaffolding', 'steel_frame'] };
+const grant = GRANTS[process.env.CASE ?? ''] ?? [];
 const T = 'timber' as const, base = GOODS[T].basePrice, MATS = ['timber', 'tools', 'fiber'] as const;
 type Acc = Record<string, number>;
 const week = new Map<number, Acc>(), year = new Map<number, Acc>();
@@ -44,7 +53,7 @@ function row(k: number, a: Acc) {
     '공구.가격비': a.tpx / n, '공구.공급': a.tsup / n, '공구.주문': a.tdem / n, '공구.못 산 비율': (a.tdem - a.tsold) / a.tdem,
     '공방.레벨': lv((b) => b.typeId === 'workshop'), '공방.가동률': a.wUtil / a.wLv, '공방.자재 충족률': a.wFill / a.wLv, '공방.이익률': a.wProfit / a.wRev,
     '섬유.가격비': a.fpx / n, '섬유.공급': a.fsup / n, '섬유.주문': a.fdem / n, '섬유.못 산 비율': (a.fdem - a.fsold) / a.fdem,
-    ...Object.fromEntries((['grain'] as const).flatMap((g) => { const N = GOODS[g].name; return [[`${N}.가격비`, a[`p_${g}`] / n], [`${N}.공급`, a[`s_${g}`] / n], [`${N}.주문`, a[`d_${g}`] / n], [`${N}.못 산 비율`, (a[`d_${g}`] - a[`q_${g}`]) / a[`d_${g}`]]]; })),
+    ...Object.fromEntries((['grain', 'ore', 'metal'] as const).flatMap((g) => { const N = GOODS[g].name; return [[`${N}.가격비`, a[`p_${g}`] / n], [`${N}.공급`, a[`s_${g}`] / n], [`${N}.주문`, a[`d_${g}`] / n], [`${N}.못 산 비율`, (a[`d_${g}`] - a[`q_${g}`]) / a[`d_${g}`]]]; })),
     ...Object.fromEntries((['farm', 'fiber_farm'] as const).flatMap((t) => { const N = BUILDING_BY_ID[t].name; return [[`${N}.레벨`, lv((b) => b.typeId === t)], [`${N}.가동률`, a[`u_${t}`] / a[`l_${t}`]], [`${N}.충원율`, a[`st_${t}`] / a[`l_${t}`]], [`${N}.이익률`, a[`pr_${t}`] / a[`r_${t}`]]]; })),
     ...Object.fromEntries((['farm', 'fiber_farm', 'lumber', 'workshop'] as const).map((t) => [`${BUILDING_BY_ID[t].name}.2단계 이상 레벨 비율`, lv((b) => b.typeId === t && b.methodId !== BUILDING_BY_ID[t].methods[0].id) / lv((b) => b.typeId === t)])),
     '공방.꺼진 레벨': lv((b) => b.typeId === 'workshop' && !b.active),
@@ -59,6 +68,9 @@ function row(k: number, a: Acc) {
     '사무소.왕실 매출': a.feeC / n, '사무소.왕실 손익': a.plC / n, '사무소.민간 매출': a.feeP / n, '사무소.민간 손익': a.plP / n,
     '사무소.포인트당 값': a.fee / (a.useC + a.useP), '사무소.왕실 레벨': lv((b) => b.typeId === 'builder' && b.companyId === gov.id), '사무소.민간 레벨': lv((b) => b.typeId === 'builder' && b.companyId !== gov.id),
     '사무소.2단계 이상 레벨 비율': lv((b) => b.typeId === 'builder' && b.methodId !== 'build_manual') / lv((b) => b.typeId === 'builder'),
+    '철광산.레벨': lv((b) => b.typeId === 'mine'), '제철소.레벨': lv((b) => b.typeId === 'smelter'),
+    // 방식마다: 그해 평균 레벨 (켜져 있는 것), 하루 포인트, 하루 손익, 자재 충족률
+    ...Object.fromEntries(BUILDING_BY_ID.builder.methods.flatMap((m) => [[`${m.name}.평균 레벨`, a[`${m.id}_lv`] / n], [`${m.name}.하루 포인트`, a[`${m.id}_pt`] / n], [`${m.name}.하루 손익`, a[`${m.id}_pl`] / n], [`${m.name}.자재 충족률`, a[`${m.id}_fill`] / a[`${m.id}_run`]]])),
     '공사.왕실 공사 포인트': a.useC / n, '공사.민간 공사 포인트': a.useP / n, '공사.왕실 공사비': a.payC / n, '공사.민간 공사비': (a.fee - a.payC) / n,
     // 왕실 사무소 손익 − 왕실 공사비 = 공사와 사무소로 국고에 실제로 드나든 현금 (왕실이 자기 사무소에 낸 돈은 상쇄된다)
     '공사.국고 실제 현금': (a.plC - a.payC) / n, '공사.왕실이 자기 사무소에 낸 돈': a.self / n, '공사.민간이 왕실 사무소에 낸 돈': (a.feeC - a.self) / n,
@@ -73,7 +85,7 @@ const add = (m: Map<number, Acc>, k: number, d: Acc) => { let a = m.get(k); if (
 
 for (let day = 1; day <= years * TICKS_PER_YEAR; day++) {
   const me = playerCompany(w);
-  if (process.env.CASE === 'irontools' && day === TICKS_PER_YEAR + 1) grant();
+  if (day === TICKS_PER_YEAR + 1) for (const c of w.companies) if (c.research) for (const id of grant) if (!c.research.known.includes(id)) c.research.known.push(id);
   if (me && !me.research.current) { const t = researchableTechs(me)[0]; if (t) applyCommand(w, me.id, { type: 'setResearch', techId: t }); }
   const before = new Map(w.constructions.map((c) => [c.id, { k: w.regions[c.regionId - 1].kingdomId, left: c.required - c.points, lv: c.demolition ? 0 : c.levels ?? 1, crown: !!companyById(w, c.companyId)?.state, points: c.points }]));
   const was = new Map(w.buildings.filter((b) => b.typeId === 'lumber' && b.active).map((b) => [b.id, { u: b.utilization, probe: b.probeProfit }]));
@@ -110,8 +122,8 @@ for (let day = 1; day <= years * TICKS_PER_YEAR; day++) {
         const o = r.market[g];
         d[`${x}px`] += o.price / GOODS[g].basePrice / regs.length; d[`${x}sup`] += o.supply; d[`${x}dem`] += o.demand; d[`${x}sold`] += o.sold;
       }
-      const gr = r.market.grain, fi = r.market.fiber, by = fi.demandBy ?? {}, made = fi.supplyBy?.['bld:fiber_farm'] ?? 0, miss = Math.max(0, fi.demand - fi.sold);
-      ad('p_grain', gr.price / GOODS.grain.basePrice / regs.length); ad('s_grain', gr.supply); ad('d_grain', gr.demand); ad('q_grain', gr.sold);
+      const fi = r.market.fiber, by = fi.demandBy ?? {}, made = fi.supplyBy?.['bld:fiber_farm'] ?? 0, miss = Math.max(0, fi.demand - fi.sold);
+      for (const g of ['grain', 'ore', 'metal'] as const) { const x = r.market[g]; ad(`p_${g}`, x.price / GOODS[g].basePrice / regs.length); ad(`s_${g}`, x.supply); ad(`d_${g}`, x.demand); ad(`q_${g}`, x.sold); }
       ad('fFarm', made); ad('fMade', made > 0 ? 1 / regs.length : 0); ad('fMissAll', miss); ad('fMissHere', made > 0 ? miss : 0);
       for (const [s, q] of Object.entries(by)) ad(s.startsWith('pop') ? 'fPop' : s === 'bld:textile' ? 'fTex' : s === 'bld:builder' ? 'fOff' : s.startsWith('bld') ? 'fOth' : 'fTrade', q);
       d.sup += m.supply; d.dem += m.demand; d.sold += m.sold;
@@ -135,11 +147,14 @@ for (let day = 1; day <= years * TICKS_PER_YEAR; day++) {
       d.wLv += b.level; d.wUtil += b.level * b.utilization; d.wFill += b.level * b.last.inputFill;
       d.wRev += b.last.revenue; d.wProfit += b.last.revenue - b.last.inputCost - b.last.wageCost;
     }
+    for (const m of BUILDING_BY_ID.builder.methods) for (const x of ['lv', 'pt', 'pl', 'fill', 'run']) ad(`${m.id}_${x}`, 0);
     for (const b of officesOf(w, gov)) {
       const cost = b.last.inputCost + b.last.wageCost, own = b.companyId === gov.id;
       d.oLv += b.level; d.oStaff += b.level * b.last.staffing;
       if (!b.idle && b.active && d.load > 0) { d.oFill += b.level * b.last.inputFill; d.oRun += b.level; }
       for (const g of MATS) d[`miss_${g}`] += b.level * (b.missed?.[g] ?? 0);
+      if (b.active) ad(`${b.methodId}_lv`, b.level); ad(`${b.methodId}_pt`, b.last.points); ad(`${b.methodId}_pl`, b.last.revenue - cost);
+      if (!b.idle && b.active && d.load > 0) { ad(`${b.methodId}_fill`, b.level * b.last.inputFill); ad(`${b.methodId}_run`, b.level); }
       d.pts += b.last.points; d.fee += b.last.revenue; d.cost += cost;
       d[own ? 'feeC' : 'feeP'] += b.last.revenue; d[own ? 'plC' : 'plP'] += b.last.revenue - cost;
       if (!getMethod(b.typeId, b.methodId).construction) throw new Error('office');
