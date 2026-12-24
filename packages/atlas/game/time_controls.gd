@@ -182,6 +182,7 @@ static func percent(value: float) -> String:
 	return "%.1f%%" % value
 
 static func number(value: float) -> String:
+	if value != 0 and absf(value) < 1: return quantity(value,2)
 	if absf(value) < 999.5: return full_number(value)
 	var scaled := absf(value)
 	var unit := -1
@@ -194,7 +195,8 @@ static func number(value: float) -> String:
 # Quantities keep their local precision below the shared compact-unit threshold.
 static func quantity(value: float, decimals := 1) -> String:
 	if absf(value) >= 999.5: return number(value)
-	if decimals == 2 and value > 0 and value < 0.01: return "<0.01"
+	if decimals == 2 and value != 0 and absf(value) < 0.01:
+		return "<0.01" if value > 0 else ">-0.01"
 	return "%.*f" % [decimals,value]
 
 static func full_number(value: float) -> String:

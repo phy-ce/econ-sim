@@ -447,9 +447,9 @@ func show_markets(good: String):
 		b.visible = scope == "world" or r.realm == state.realm
 		if not b.visible: continue
 		b.text = tr(locations[int(r.id)-1].name)
-		Art.hint(b,locations[int(r.id)-1].name,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
+		Art.hint(b,locations[int(r.id)-1].name+"  ·  ƒ%.2f" % value.price,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
-		Art.row_value(b,"ƒ%.2f" % value.price)
+		Art.row_value(b,"ƒ"+UI.quantity(value.price,2))
 
 func row(parent: Control, left: Control, right: Control):
 	var line := HBoxContainer.new()

@@ -212,11 +212,11 @@ func render(data: Dictionary, state: Dictionary, density: float):
 			var button := Button.new()
 			Art.badge(button,id)
 			button.text = Trade.name_for(id,state)
-			Art.row_value(button,Trade.amount(goods[id])+"    ›")
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.custom_minimum_size.y = 34
 			button.pressed.connect(select_good.bind(id,direction))
 			rows.add_child(button)
+			Art.row_value(button,Trade.amount(goods[id])+"    ›")
 	if endpoints[1]<=0:
 		rows.add_child(HSeparator.new())
 		if market_focus<=0:

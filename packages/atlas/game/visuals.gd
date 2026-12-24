@@ -114,6 +114,13 @@ static func table_row(b: Button):
 static func row_value(b: Button, value: String, inset := 9, column := "Metric") -> Label:
 	var label := b.get_node_or_null(NodePath(column)) as Label
 	if not label:
+		if column == "Metric":
+			# Reserve the numeric column in every button state, including hover.
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+				var style := b.get_theme_stylebox(state).duplicate() as StyleBox
+				style.content_margin_right = inset + 68
+				b.add_theme_stylebox_override(state,style)
 		label = Label.new()
 		label.name = column
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE

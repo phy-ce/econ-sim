@@ -96,7 +96,7 @@ func render():
 		b.set_meta("good",item.id)
 		Art.badge(b,item.id,28)
 		b.set_pressed_no_signal(item.id == selected)
-		var metric := "ƒ%.2f" % item.price
+		var metric := "ƒ"+UI.quantity(item.price,2)
 		if sort_by == "ratio": metric = "%.1f%%" % (item.ratio*100)
 		if sort_by == "scale": metric = "ƒ%s" % UI.number(item.scale)
 		b.text = tr(item.name)
