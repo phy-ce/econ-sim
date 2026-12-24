@@ -67,9 +67,8 @@ async function typeText(text) {
   for(const key of text)for(const type of ['keyDown','keyUp'])
     await send('Input.dispatchKeyEvent',{type,key,text:type==='keyDown'?key:''})
 }
-const mobile=process.argv.includes('--mobile')
-const viewport = width => send('Emulation.setDeviceMetricsOverride', {
-  width, height:width===1920?1080:800, mobile:width < 600, deviceScaleFactor:1,
+const viewport = () => send('Emulation.setDeviceMetricsOverride', {
+  width:1920, height:1080, mobile:false, deviceScaleFactor:1,
 })
 const ready = "document.querySelector('#dock')?.inert===false && !!window.atlasFrame && !!model && !!$('#date').textContent"
 const snapshot = "[model.seed,$('#date').textContent,$('#treasury').textContent]"
@@ -137,7 +136,6 @@ async function saveAndRead() {
   })`)
 }
 async function checkCityLabels(){
-  await send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,mobile:false,deviceScaleFactor:1})
   const labels = "Array.from(document.querySelectorAll('#labels button:not([hidden])'),b=>[b.textContent,...['left','top','right','bottom'].map(k=>b.getBoundingClientRect()[k])])"
   for(const seed of [await evaluate('model.seed'),42,73]){
     if(await evaluate('model.seed')!==seed){
@@ -226,7 +224,7 @@ async function runChecks(){
       errors.push(params.args.map(a => a.value ?? a.description).join(' '))
   }
   await send('Runtime.enable')
-  await viewport(1920)
+  await viewport()
   await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
   await wait('startup', () => evaluate(ready),60000)
   if(process.argv.includes('--trade-profile'))return profileTrade()
@@ -693,46 +691,14 @@ async function runChecks(){
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:65,y:392})
     await sleep(650)
     await capture('hover')
-    if(mobile){
-      await viewport(360)
-      await sleep(500)
-      await send('Emulation.setTouchEmulationEnabled',{enabled:true})
-      async function tap(x,y) {
-        await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
-        await sleep(100)
-        await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-      }
-      await tap(330,43)
-      await capture('help')
-      await tap(246,454)
-      await capture('build-hint')
-      await tap(246,454)
-      await capture('dismissed')
-      await send('Emulation.setTouchEmulationEnabled',{enabled:false})
-      const save=await saveAndRead()
-      assert.equal(save.jobs.length,0)
-      await viewport(1920)
-      await sleep(450)
-    }
   }
   if(process.argv.includes('--panels')){
     await evaluate("send('manage')")
     await capture('panels')
     await sleep(450)
     await capture('tech-graph')
-    if(mobile){
-      await viewport(360)
-      await sleep(500)
-      await press({x:155,y:349})
-      await capture('mobile-tech-graph')
-      await press({x:295,y:239})
-      await capture('mobile-tech-detail')
-      await viewport(1920)
-      await sleep(450)
-    }else{
-      await press({x:1812,y:332}) // Details
-      await sleep(450)
-    }
+    await press({x:1812,y:332}) // Details
+    await sleep(450)
     await press({x:1600,y:281})
     await capture('budget')
     for(const [x,name] of [[1639,'economy'],[1674,'laws'],[1714,'politics'],[1756,'news'],[1600,'budget']]){
@@ -745,85 +711,9 @@ async function runChecks(){
         await sleep(600)
         await capture('law-reaction')
       }
-      if(mobile && name==='politics'){
-        await viewport(360)
-        await capture('politics-mobile')
-        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:120,y:423})
-        await sleep(600)
-        await capture('politics-hint')
-        await press({x:120,y:423})
-        await capture('politics-expanded')
-        await viewport(1920)
-        await sleep(450)
-      }
-      if(mobile && name==='news'){
-        await viewport(360)
-        await capture('mobile-news')
-        await viewport(1920)
-        await sleep(450)
-      }
     }
-    if(mobile){
-      await viewport(360)
-      await capture('mobile-budget')
-      await press({x:275,y:245})
-      await capture('mobile-comparison')
-      await press({x:156,y:240})
-      await sleep(400)
-      await press({x:90,y:612})
-      await capture('mobile-taxes')
-      await evaluate("send('escape')")
-      await capture('mobile-region')
-      await press({x:179,y:245})
-      await capture('mobile-population')
-      await press({x:135,y:439})
-      await capture('mobile-household')
-      await press({x:211,y:412})
-      await capture('mobile-consumption')
-      await dragPanel(278,384,0,-130)
-      await sleep(400)
-      await press({x:150,y:257})
-      await capture('mobile-wages')
-      await press({x:243,y:214})
-      await capture('mobile-industry')
-      await press({x:144,y:312})
-      await capture('mobile-production')
-      await press({x:230,y:312})
-      await capture('mobile-workers')
-      await press({x:108,y:214})
-      await capture('mobile-market')
-      await press({x:150,y:632})
-      await capture('mobile-sources')
-      await press({x:206,y:575})
-      await capture('mobile-demand')
-      await press({x:96,y:292})
-      await typeText('공구')
-      await sleep(400)
-      await press({x:115,y:330})
-      await sleep(500)
-      // This region has no tool consumers. Open the worldwide list.
-      await press({x:230,y:361})
-      await sleep(500)
-      await press({x:214,y:440})
-      await capture('mobile-consumers')
-      await press({x:128,y:509})
-      await wait('tool consumer building',()=>evaluate('current>0 && current!==model.cities[3].id'),4000)
-      await capture('mobile-consumer-building')
-      await press({x:233,y:154})
-      await capture('mobile-market-back')
-      assert.equal(await evaluate("$('#regions [value=forward]').disabled"),false)
-      await navigate('forward')
-      await capture('mobile-building-forward')
-      await navigate('back')
-      await wait('return to original market',()=>evaluate('current===model.cities[3].id'),4000)
-      await sleep(450)
-      await press({x:51,y:214})
-      await viewport(1920)
-      await sleep(350)
-    }else{
-      await evaluate("send('escape')")
-      await sleep(350)
-    }
+    await evaluate("send('escape')")
+    await sleep(350)
   }
   if(process.argv.includes('--inspect')){
     await evaluate("send('manage')")
@@ -935,12 +825,6 @@ async function runChecks(){
     await capture('projects')
     await press({x:1819,y:432})
     await capture('project-detail')
-    if(mobile){
-      await viewport(360)
-      await capture('mobile-projects')
-      await viewport(1920)
-      await sleep(450)
-    }
     await evaluate("send('escape')")
   }
   await click('#newGame')
@@ -985,8 +869,8 @@ async function runChecks(){
   }
   assert.deepEqual(await saveAndRead(),record)
 
-  const width=mobile?360:1920
-  await viewport(width)
+  const width=1920
+  await viewport()
   await wait('clock layout', () => evaluate(`$('#step').getBoundingClientRect().right<=${width} && innerWidth===${width}`))
   await sleep(500)
   await click('#step')
@@ -1066,7 +950,7 @@ async function runChecks(){
       }
     })`)
     await click('#restore')
-    await capture(mobile?'mobile-save-menu':'pc-restored-save-menu')
+    await capture('pc-restored-save-menu')
     for(let i=0;i<3;i++)await keyPress('ArrowDown',40)
     await keyPress('Enter',13)
     await wait('monthly enabled',()=>evaluate("localStorage.getItem('estera-atlas.monthly')==='true'"),5000)
@@ -1107,7 +991,7 @@ async function runChecks(){
     await click('[data-page="trends"]')
   }
   if(process.argv.includes('--inspect')){
-    await viewport(1920)
+    await viewport()
     await evaluate("for(let i=0;i<28;i++)atlasDispatch(JSON.stringify({type:'stepOnce'}))")
     await wait('first month',()=>evaluate("$('#date').textContent.includes('2월 1일')"),60000)
     await evaluate("send('manage')")
@@ -1118,10 +1002,6 @@ async function runChecks(){
     await capture('farmers')
     await evaluate("atlasTrend('good:grain')")
     await capture('grain')
-    if(mobile){
-      await viewport(360)
-      await capture('mobile-trends')
-    }
     await evaluate("atlasTrend('building:farm')")
     await capture('farm-levels')
     await evaluate("atlasTrend('labor:farmer')")

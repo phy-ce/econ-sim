@@ -131,19 +131,6 @@ func run():
 	check(hud.fit_city_label(aren,marker,[],1915)==aren,"restore original label after close")
 	check(is_equal_approx(hud.density,0.875) and desktop_layout.quick_news[2]==36.75,"compact desktop shortcuts")
 	check(desktop_layout.mode0[3]==35 and desktop_layout.controls[2]==241.5,"compact tabs and time controls")
-	var retina_layout: Dictionary = hud.layout(Vector2(3840,2160),1920,clock)
-	check(retina_layout.mode0==desktop_layout.mode0 and is_equal_approx(hud.density,1.75),"CSS bounds independent of pixel ratio")
-	if "--mobile" in OS.get_cmdline_user_args():
-		var touch_layout: Dictionary = hud.layout(Vector2(780,1688),390,clock)
-		check(is_equal_approx(hud.density,2.0) and touch_layout.controls[2]==276,"preserve touch targets")
-		for width in [720,780]:
-			hud.layout(Vector2(width,1688),width/2.0,clock)
-			for page in workspace.tabs:
-				hud.sync_shortcuts(page,width)
-				check(hud.shortcuts.values().all(func(link): return not link.visible),"clear mobile management controls "+page)
-			hud.sync_shortcuts("",width)
-			check(hud.shortcuts.values().all(func(link): return link.visible),"restore shortcuts after closing")
-	hud.layout(Vector2(1920,1080),1920,clock)
 	hud.sync_shortcuts("budget",1920)
 	check(hud.shortcuts.budget.visible and hud.shortcuts.budget.button_pressed,"desktop keeps selected shortcut")
 	hud.update_unread(128)

@@ -12,7 +12,7 @@ func _initialize():
 	run.call_deferred()
 
 func run():
-	root.size = Vector2i(1280,800)
+	root.size = Vector2i(1920,1080)
 	var atlas = load("res://atlas.tscn").instantiate()
 	root.add_child(atlas)
 	# Native headless runs skip the web bridge. Attach the controls for cleanup.

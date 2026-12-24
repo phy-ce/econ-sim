@@ -5,8 +5,8 @@ config/name="Estera Atlas"
 run/main_scene="res://atlas.tscn"
 
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=800
+window/size/viewport_width=1920
+window/size/viewport_height=1080
 
 [internationalization]
 locale/fallback="ko"
