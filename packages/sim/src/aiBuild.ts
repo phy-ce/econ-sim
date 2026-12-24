@@ -30,7 +30,7 @@ export function planConstruction(w: World, c: Company, o: Outlook) {
   growOffices(w, c, est.pointsPerDay);
   reviewLevels(w, c, o, est.pointsPerDay);
   if (c.state) secureGovInputs(w, c, o);
-  // 착공 공사비 52주 이동 합 (지운 발전 투자 devShare 의 바탕). 이제 읽는 곳이 없지만 세계 상태 칸이라 지우면 해시가 바뀐다 (DECISIONS "할 일")
+  // 착공 공사비 52주 이동 합. 읽는 곳이 없지만 세계 상태 칸이라 지우면 해시가 바뀐다 (DECISIONS "할 일")
   c.startCost = (c.startCost ?? 0) * (1 - 1 / 52);
   c.devCost = (c.devCost ?? 0) * (1 - 1 / 52);
   // 민간 상회는 저택·금융가 금고(약정 뺀 돈)로 짓는다
@@ -467,7 +467,7 @@ function reserveLevels(w: World, c: Company, canStart: () => boolean, free: () =
     // 새 건물은 사람을 뽑으며 내는 적자를 세지 않는다 (시작 건물은 0일에 생긴 것으로 본다)
     const ramping = w.tick - (b.builtTick ?? 0) < RAMP_WEEKS * TICKS_PER_WEEK;
     const broke = res <= 0 && b.profitEma < 0 && !ramping && harvestFactor(w, b.regionId, BUILDING_BY_ID[b.typeId].land) >= 1;
-    // richWeeks 는 지운 reserveGrowMax 0 갈래만 읽던 상태 칸이다. 지우면 세계 해시가 바뀌어 남긴다 (DECISIONS "할 일")
+    // richWeeks 는 읽는 곳이 없지만 세계 상태 칸이라 지우면 해시가 바뀐다 (DECISIONS "할 일")
     const nr = rich ? (b.richWeeks ?? 0) + 1 : 0, nb = broke ? (b.brokeWeeks ?? 0) + 1 : 0;
     if (nr) b.richWeeks = nr; else clearWeeks(b, 'richWeeks');
     if (nb) b.brokeWeeks = nb; else clearWeeks(b, 'brokeWeeks');

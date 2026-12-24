@@ -7,6 +7,7 @@
 // - 승인: 지금 법 입장의 합(±5까지) + 제안 중이거나 최근에 바뀐 법(5년 동안 줄어듦, ±20까지) + 1년 생활수준 변화(±15까지), 합 ±20까지.
 // - 법이 바뀔 확률 (단계 2 규칙의 읽기용 값, lawChance): 찬성 ÷ (찬성 + 반대).
 // 투표법은 아직 법이 아니다 (단계 0): 모든 왕국이 DEFAULT_VOTING_LAW 이고, 진단은 opts.votingLaw 로 바꿔 본다.
+import { allocationApproval } from './allocation';
 import { basketCostAt } from './needs';
 import { basicShare } from './pops';
 import { INVEST_LAWS, POP_CLASSES, TAX_LAWS, WELFARE_LAWS } from './types';
@@ -289,8 +290,6 @@ function solChange(w: World, kingdomId: number): Partial<Record<PopClass, number
   for (const c of POP_CLASSES) if (b[c] > 0 && a[c] > 0) out[c] = a[c] / b[c] - 1;
   return out;
 }
-
-import { allocationApproval } from './allocation';
 
 /** 왕국의 이익집단: 회원·정치 힘·영향력·승인·기분. 세계를 바꾸지 않는다 */
 export function interestGroups(w: World, kingdomId: number, opts: IgOptions = {}): IgStatus {

@@ -154,7 +154,7 @@ export function harvestLabel(w: World, regionId: number, en = false): string | n
     : `${def.name} ${c.lands.map((l) => LAND_NAMES[l]).join('·')} −${pct}% · ${days}일`;
 }
 
-// ---------------------------------------------------------------- 소작지 재해 (시제품, TUNE.quakeChance 기본 0 = 끔)
+// ---------------------------------------------------------------- 소작지 재해 (TUNE.quakeChance 기본 0 = 끔)
 //
 // 한 줄 규칙: 재해(지진·홍수)가 나면 그 지역 소작지 칸의 quakeLoss(반올림)가 quakeYears 년 동안 소작농을 받지 못한다.
 // 기상 조건과 같이 저장하는 상태가 없다: 해 y(1부터)에 지역 r 에서 재해가 나는지, 그해 며칠째인지, 종류는 (시드, r, y) 해시로 정한다.

@@ -34,13 +34,9 @@ export function kingdomGdp(w: World, kingdomId: number): number {
   return daily * 360;
 }
 
-/**
- * 왕실만 빌린다: 국고가 모자라면 국채를 찍어 빌리고(새 돈), 남으면 갚는다(그 돈은 사라진다). 민간 상회는 빌리지 않는다 (한도 0).
- * 국채 한도 = 기본 한도 + 연간 총생산 × STATE_CREDIT_GDP
- */
 export const BASE_CREDIT = ABS_LIMITS.baseCredit;
-/** 국채 한도 = 연간 총생산 × 이 비율 */
 export const STATE_CREDIT_GDP = 0.25;
+/** 국채 한도 = 기본 한도(ABS_LIMITS.baseCredit, 작은 시험 세계가 바꾼다) + 연간 총생산 × STATE_CREDIT_GDP. 왕실만 빌린다: 국고가 모자라면 국채를 찍고(새 돈), 남으면 갚는다(그 돈은 사라진다). 민간은 0 */
 export function creditLimit(w: World, c: Company): number {
   return c.state ? ABS_LIMITS.baseCredit + kingdomGdp(w, c.kingdomId) * STATE_CREDIT_GDP : 0;
 }

@@ -46,92 +46,89 @@ function dayIncome(p: Pop, r: Region): number {
 }
 
 const STEPS = BUDGET_STEPS;
+const zeros = (): number[] => new Array(STEPS).fill(0);
 
 /** 오늘 받을 pop: amt 모자란 돈 */
 interface Due { p: Pop; amt: number }
+/** 무리(또는 지역 × 무리)의 단계별 필요액과 모자란 사람 */
+interface Need { need: number[]; short: number[] }
+/** 한 왕국의 오늘: 무리별·'지역|무리'별 필요액(뒤는 화면 전용), 받을 pop 과 그 합 */
+interface Day { poor: Need; wage: Need; by: Map<string, Need>; due: Due[]; total: number }
 
 /**
  * 매일: 복지를 주고, 무리·단계별 필요액(Kingdom.welfareNeed)을 갱신한다. 하루 소득 이동평균을 갱신하기 전에 부른다 (tick.ts)
  */
 export function payWelfare(w: World) {
-  const nk = w.kingdoms.length;
-  const kIndex = new Map<number, number>();
-  w.kingdoms.forEach((k, i) => kIndex.set(k.id, i));
-  // 왕국별 오늘 필요액: [무리][단계]
-  const need = w.kingdoms.map(() => ({ poor: new Array(STEPS).fill(0), wage: new Array(STEPS).fill(0), poorShort: new Array(STEPS).fill(0), wageShort: new Array(STEPS).fill(0) }));
-  // 화면 전용: 지역·무리별 필요액 ('지역|무리' → 단계별 [필요액, 모자란 사람])
-  const needBy = w.kingdoms.map(() => new Map<string, { need: number[]; short: number[] }>());
-  const due: Due[][] = w.kingdoms.map(() => []);
-  const total = new Array(nk).fill(0);
-  const regionCost = new Map<number, number[]>();
+  const newNeed = (): Need => ({ need: zeros(), short: zeros() });
+  const days = new Map(w.kingdoms.map((k) => [k.id, { k, day: { poor: newNeed(), wage: newNeed(), by: new Map(), due: [], total: 0 } as Day }] as const));
   const regionOf = new Map(w.regions.map((r) => [r.id, r] as const));
+  const regionCost = new Map<number, number[]>();
   for (const p of w.pops) {
     const g = welfareGroup(p);
     if (!g || p.size <= 0) continue;
-    const r = regionOf.get(p.regionId);
-    const ki = r && kIndex.get(r.kingdomId);
-    if (!r || ki === undefined) continue;
-    const k = w.kingdoms[ki];
+    const r = regionOf.get(p.regionId), x = r && days.get(r.kingdomId);
+    if (!r || !x) continue;
+    const { k, day } = x, n = day[g];
     let cost = regionCost.get(r.id);
     if (!cost) regionCost.set(r.id, (cost = TUNE.welfareLevels.map((t) => welfareIncome(r, t))));
     const income = dayIncome(p, r);
-    const n = need[ki];
     const key = `${r.id}|${g}`;
-    let nb = needBy[ki].get(key);
-    if (!nb) needBy[ki].set(key, (nb = { need: new Array(STEPS).fill(0), short: new Array(STEPS).fill(0) }));
+    let nb = day.by.get(key);
+    if (!nb) day.by.set(key, (nb = newNeed()));
     for (let s = 0; s < STEPS; s++) {
       const want = p.size * cost[s];
       const gap = Math.max(0, want - income);
       if (gap <= 0) continue;
       // 필요액은 지급 규칙대로 생활수준이 그 단계 목표 아래인 pop 만, 모자란 사람은 생활수준과 상관없이 소득으로 센다
-      if (p.sol < TUNE.welfareLevels[s]) { n[g][s] += gap; nb.need[s] += gap; }
+      if (p.sol < TUNE.welfareLevels[s]) { n.need[s] += gap; nb.need[s] += gap; }
       const short = p.size * (want > 0 ? gap / want : 0);
-      n[g === 'poor' ? 'poorShort' : 'wageShort'][s] += short;
+      n.short[s] += short;
       nb.short[s] += short;
     }
-    if (!welfareCovers(k.welfareLaw, g)) continue;
     const step = k.budget.welfare;
-    if (!(p.sol < welfareTarget(step))) continue;
+    if (!welfareCovers(k.welfareLaw, g) || !(p.sol < welfareTarget(step))) continue;
     const amt = Math.max(0, p.size * cost[step - 1] - income);
     if (amt <= 0) continue;
-    due[ki].push({ p, amt });
-    total[ki] += amt;
+    day.due.push({ p, amt });
+    day.total += amt;
   }
-  w.kingdoms.forEach((k, ki) => {
-    // 필요액 이동평균 (AI 판단과 예산 미리보기용)
-    const old = k.welfareNeed;
-    const n = need[ki];
-    const ema = (a: number[] | undefined, x: number[]) => x.map((v, i) => (a?.[i] == null ? v : a[i] * 0.9 + v * 0.1));
-    k.welfareNeed = { poor: ema(old?.poor, n.poor), wage: ema(old?.wage, n.wage), poorShort: ema(old?.poorShort, n.poorShort), wageShort: ema(old?.wageShort, n.wageShort) };
-    // 지역·무리별 (같은 이동평균. 처음 보는 열쇠는 0 에서 따라간다. 둘 다 거의 0 이면 지운다)
-    const ob = k.welfareNeedBy, zero = new Array(STEPS).fill(0), by: Record<string, { need: number[]; short: number[] }> = {};
-    for (const key of new Set([...Object.keys(ob ?? {}), ...needBy[ki].keys()])) {
-      const x = needBy[ki].get(key) ?? { need: zero, short: zero };
-      const prev = ob ? ob[key] ?? { need: zero, short: zero } : undefined;
-      const e = { need: ema(prev?.need, x.need), short: ema(prev?.short, x.short) };
-      if (e.need.some((v) => v >= 0.01) || e.short.some((v) => v >= 0.01)) by[key] = e;
-    }
-    k.welfareNeedBy = by;
-    if (total[ki] <= 0) return;
-    const gov = companyById(w, k.governmentId);
-    if (!gov) return;
-    // TUNE.welfareCap: 그날 상한(welfareCapDaily)을 넘으면 같은 비율로 줄인다. 값이 0 이면 상한이 무한이다
-    const f = Math.min(1, Math.max(0, gov.cash) / total[ki], welfareCapDaily(k) / total[ki]);
-    if (f <= 0) return;
-    for (const d of due[ki]) d.amt *= f;
-    let paid = 0;
-    for (const { p, amt: x } of due[ki]) {
-      if (x <= 0) continue;
-      p.savings += x;
-      p.lastIncome += x; recordPopIncome(p, 'welfare', x);
-      paid += x;
-    }
-    gov.cash -= paid;
-    gov.weekProfit -= paid;
-    gov.ledger.welfare += paid;
-    const sw = (k.spentWeek ??= { wages: 0, goods: 0 });
-    sw.welfare = (sw.welfare ?? 0) + paid;
-  });
+  for (const { k, day } of days.values()) { trackNeed(k, day); payDue(w, k, day); }
+}
+
+/** 필요액 이동평균 (AI 판단과 예산 미리보기용) */
+function trackNeed(k: Kingdom, day: Day) {
+  const old = k.welfareNeed, ob = k.welfareNeedBy;
+  const ema = (a: number[] | undefined, x: number[]) => x.map((v, i) => (a?.[i] == null ? v : a[i] * 0.9 + v * 0.1));
+  k.welfareNeed = { poor: ema(old?.poor, day.poor.need), wage: ema(old?.wage, day.wage.need), poorShort: ema(old?.poorShort, day.poor.short), wageShort: ema(old?.wageShort, day.wage.short) };
+  // 지역·무리별 (처음 보는 열쇠는 0 에서 따라간다. 둘 다 거의 0 이면 지운다)
+  const none: Need = { need: zeros(), short: zeros() }, by: Record<string, Need> = {};
+  for (const key of new Set([...Object.keys(ob ?? {}), ...day.by.keys()])) {
+    const x = day.by.get(key) ?? none, prev = ob ? ob[key] ?? none : undefined;
+    const e = { need: ema(prev?.need, x.need), short: ema(prev?.short, x.short) };
+    if (e.need.some((v) => v >= 0.01) || e.short.some((v) => v >= 0.01)) by[key] = e;
+  }
+  k.welfareNeedBy = by;
+}
+
+/** 국고에서 pop 저축으로: 왕실 현금이나 하루 상한(welfareCapDaily)이 모자라면 같은 비율로 줄인다 */
+function payDue(w: World, k: Kingdom, { due, total }: Day) {
+  const gov = companyById(w, k.governmentId);
+  if (total <= 0 || !gov) return;
+  const f = Math.min(1, Math.max(0, gov.cash) / total, welfareCapDaily(k) / total);
+  if (f <= 0) return;
+  let paid = 0;
+  for (const { p, amt } of due) {
+    const x = amt * f;
+    if (x <= 0) continue;
+    p.savings += x;
+    p.lastIncome += x; recordPopIncome(p, 'welfare', x);
+    paid += x;
+  }
+  gov.cash -= paid;
+  gov.weekProfit -= paid;
+  gov.ledger.welfare += paid;
+  const sw = (k.spentWeek ??= { wages: 0, goods: 0 });
+  sw.welfare = (sw.welfare ?? 0) + paid;
 }
 
 /**

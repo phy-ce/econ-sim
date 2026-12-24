@@ -5,7 +5,7 @@ import { regionById, wagesAt, efficiency, estimateMethod, companyById } from './
 
 /**
  * 건축사무소 방식의 이익률 (매출 대비): 방식 단계에 따라 30% + 단계 × 10% (목조 30%, 목재 비계 40%, 철골 50%).
- * 2026-12-24 사용자가 세트 여섯 비교(DECISIONS 7-78)에서 E안을 골랐다 (7-79, 그 전 20/30/40%). 방식 사다리(단계마다 이익 ×2)와는 다르다.
+ * 2026-12-24 사용자가 골랐다 (DECISIONS 7-78·7-79). 방식 사다리(단계마다 이익 ×2)와는 다르다.
  */
 const OFFICE_MARGIN = { base: 0.3, step: 0.1 };
 export function officeMargin(methodId: string): number {
@@ -33,7 +33,6 @@ interface ConstructionEstimate {
   costPerPoint: number;
 }
 
-/** 회사의 건축사무소로 이 건물 1레벨을 지을 때 걸리는 날과 비용 추정 */
 /** 이 회사의 공사가 들어가는 공사 명단의 주인: 그 왕국 왕실. 왕국의 건축사무소는 주인이 누구든 이 명단을 함께 짓는다 (officesOf) */
 export function builderOf(w: World, c: Company): Company {
   if (c.state) return c;
@@ -97,13 +96,13 @@ function officeTotals(w: World, builder: Company) {
   return t;
 }
 
+/** 회사의 건축사무소로 이 건물 1레벨을 지을 때 걸리는 날과 비용 추정 */
 export function constructionEstimate(w: World, c: Company, typeId: string): ConstructionEstimate {
   const required = buildPointsOf(typeId);
   const builder = builderOf(w, c);
   const { pointsPerDay, costPerDay, ownPoints, price } = officeTotals(w, builder);
   // 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다. 비용은 쓴 포인트 × 포인트당 값(officePrice)이다.
-  // costPerDay 는 사무소 운영비, cost 는 이 회사가 실제로 내는 돈 (민간은 수수료, 왕실은 다 돌 때의 사무소 운영비)
-  // 왕실은 자기 사무소가 지은 몫의 이익만 돌려받는다 (수수료는 포인트 비율로 나눈다)
+  // costPerDay 는 사무소 운영비, cost 는 이 회사가 실제로 내는 돈: 민간은 수수료, 왕실은 수수료에서 자기 사무소가 지은 몫의 이익을 돌려받은 것 (수수료는 포인트 비율로 나눈다)
   const fee = price.cost > 0 ? price.fee / price.cost : 1;
   const feeMult = builder === c ? (ownPoints < pointsPerDay ? fee - (fee - 1) * ownPoints / pointsPerDay : 1) : fee;
   const days = pointsPerDay > 0 ? required / Math.min(pointsPerDay, MAX_POINTS_PER_LEVEL_DAY) : Infinity;
@@ -111,6 +110,5 @@ export function constructionEstimate(w: World, c: Company, typeId: string): Cons
 }
 
 export function hasBuilder(w: World, c: Company): boolean {
-  const builder = builderOf(w, c);
-  return w.buildings.some((b) => getMethod(b.typeId, b.methodId).construction && regionById(w, b.regionId).kingdomId === builder.kingdomId);
+  return officesOf(w, builderOf(w, c)).length > 0;
 }

@@ -76,21 +76,16 @@ function fitReserves(w: World, c: Company): number {
 
 /**
  * 소유 건물 o 가 받은 배당·지대를 나눈다. 받을 사람이 없으면 금고로.
- * 금융가는 먼저 성과급(TUNE.financeBonus)을 일하는 전문가에게 주고, 나머지를 지분 주인에게. 저택은 지분 주인에게 (payHolders),
+ * 금융가는 payFinance. 저택은 지분 주인에게 (payHolders),
  * TUNE.manorShares 가 꺼져 있으면 KEEP_SHARE 를 금고에 남기고 앉은 귀족·하급 귀족에게 몫(shareWeight × 인원)대로
  */
 function payOwners(w: World, o: Building, amount: number, source: 'dividends' | 'rent' = 'dividends') {
   if (amount <= 0) return;
   o.last.revenue += amount;
   flow(`divIn.${o.typeId}`, amount);
+  if (o.typeId === 'finance') { payFinance(w, o, amount); return; }
   if (TUNE.manorShares && o.typeId === 'manor') { payHolders(w, o, amount, source); return; }
   const pops = w.pops.filter((p) => p.work === o.id && p.size > 0);
-  if (o.typeId === 'finance') {
-    const bonus = pops.length ? amount * TUNE.financeBonus : 0;
-    if (bonus > 0) payPops(pops, bonus, undefined, 'wages');
-    payHolders(w, o, amount - bonus, 'dividends');
-    return;
-  }
   let total = 0;
   for (const p of pops) total += p.size * shareWeight(p.prof);
   if (total <= 0) { toTreasury(o, amount, 'noSeat'); return; }
@@ -99,6 +94,14 @@ function payOwners(w: World, o: Building, amount: number, source: 'dividends' | 
   const rest = amount - keep;
   flow(`toPops.${o.typeId}`, rest);
   for (const p of pops) payPops([p], (rest * p.size * shareWeight(p.prof)) / total, undefined, source);
+}
+
+/** 금융가 배당: 먼저 성과급(TUNE.financeBonus)을 일하는 전문가에게, 나머지를 지분 주인에게 */
+function payFinance(w: World, o: Building, amount: number) {
+  const staff = w.pops.filter((p) => p.work === o.id && p.size > 0);
+  const bonus = staff.length ? amount * TUNE.financeBonus : 0;
+  if (bonus > 0) payPops(staff, bonus, undefined, 'wages');
+  payHolders(w, o, amount - bonus, 'dividends');
 }
 
 // ---------------------------------------------------------------- 저택 지분 (TUNE.manorShares)
