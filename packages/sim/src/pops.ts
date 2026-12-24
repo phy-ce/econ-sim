@@ -1,8 +1,7 @@
 import {recordPopIncome} from './popIncome';
-import { ABS_LIMITS, CLASS_DEFS, TUNE, WORKFORCE_RATIO, getMethod } from './data';
+import { ABS_LIMITS, TUNE, WORKFORCE_RATIO, getMethod } from './data';
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
-import { clamp } from './rng';
 import { ipow, ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
 import type { GoodBag, Household, PopIncomeSource, Pop, PopClass, Region, World } from './types';
@@ -54,7 +53,7 @@ export function getPop(w: World, regionId: number, prof: PopClass, work: number)
   if (found) return found;
   const p: Pop = {
     id: w.nextId++, regionId, prof, work, size: 0, savings: 0, wealth: 5, quals: {}, sol: 0, growth: 0,
-    incomeEma: 0, lastIncome: 0, lastSpend: 0, fulfillment: 1, food: 1, inKind: {},
+    incomeEma: 0, lastIncome: 0, lastSpend: 0, fulfillment: 1, food: 1, living: 0, inKind: {},
   };
   w.pops.push(p);
   const ix = indexed(w);
@@ -148,10 +147,12 @@ export function movePeople(w: World, from: Pop, to: Pop, workers: number, qualif
   if (total > 0) {
     to.wealth = (to.wealth * before + from.wealth * people) / total;
     to.food = (to.food * before + from.food * people) / total;
+    to.living = ((to.living ?? 0) * before + (from.living ?? 0) * people) / total;
     to.fulfillment = (to.fulfillment * before + from.fulfillment * people) / total;
   } else {
     to.wealth = from.wealth;
     to.food = from.food;
+    to.living = from.living ?? 0;
     to.fulfillment = from.fulfillment;
   }
   if (from.life && !to.life) to.life = from.life;
@@ -345,7 +346,7 @@ export function higherOf(p: Pop): number {
 /** 졸업자 비율 0..1 */
 export const basicShare = (p: Pop) => { const wf = workforce(p); return wf > 0 ? basicOf(p) / wf : 0; };
 
-/** 하층만 기초 과정에 다닌다. 고등 과정은 기초를 마친 하층과 기술자 */
+/** 소작농·노동자·농부만 기초 과정에 다닌다. 고등 과정은 기초를 마친 이 세 직업과 기술자 */
 const pupil = (p: Pop) => p.prof === 'peasant' || p.prof === 'unskilled' || p.prof === 'farmer';
 
 export interface Schooling {
@@ -398,50 +399,11 @@ export function updateSchooling(w: World) {
 
 // ---------------------------------------------------------------- 인구 증감
 
-// 빅토리아3 인구 증감 (00_defines.txt Pop growth). 출생률·사망률은 생활수준(SoL)으로 정하고, 값은 달마다라 30으로 나눈다.
-// SoL 5 에서 출생 = 사망, 10 부터 출생률이 내려가고, 15 에서 순증가가 가장 크고, 25 부터 바뀌지 않는다
-const MAX_BIRTH = 0.0045, MIN_BIRTH = 0.0006, MAX_MORTALITY = 0.0055, MIN_MORTALITY = 0.00045;
-const SOL_EQUILIBRIUM = 5, SOL_TRANSITION = 10, SOL_GROWTH_MAX = 15, SOL_STABLE = 25;
-const GROWTH_MAX_MORTALITY_MULT = 0.35;
-const DAYS_PER_MONTH = 30;
 const DAYS_PER_YEAR = 360;
-const lerp = (x: number, x0: number, x1: number, y0: number, y1: number) => y0 + ((clamp(x, x0, x1) - x0) * (y1 - y0)) / (x1 - x0);
-const BIRTH_AT_GROWTH_MAX = lerp(SOL_GROWTH_MAX, SOL_TRANSITION, SOL_STABLE, MAX_BIRTH, MIN_BIRTH);
-const MORTALITY_AT_GROWTH_MAX = BIRTH_AT_GROWTH_MAX * GROWTH_MAX_MORTALITY_MULT;
 
-/** 달마다 출생률: SoL 10 까지 최대, 25 까지 최소로 내려간다 */
-export function birthRateAt(sol: number): number {
-  return lerp(sol, SOL_TRANSITION, SOL_STABLE, MAX_BIRTH, MIN_BIRTH);
-}
-
-/** 달마다 사망률: SoL 0~5 굶주림 구간, 5~15 빠르게, 15~25 천천히 내려간다 */
-export function mortalityAt(sol: number): number {
-  if (sol < SOL_EQUILIBRIUM) return lerp(sol, 0, SOL_EQUILIBRIUM, MAX_MORTALITY, MAX_BIRTH);
-  if (sol < SOL_GROWTH_MAX) return lerp(sol, SOL_EQUILIBRIUM, SOL_GROWTH_MAX, MAX_BIRTH, MORTALITY_AT_GROWTH_MAX);
-  return lerp(sol, SOL_GROWTH_MAX, SOL_STABLE, MORTALITY_AT_GROWTH_MAX, MIN_MORTALITY);
-}
-
-/** 식량 부족 (빅토리아3): 식량 충족 40% 아래부터 출생 −35%·사망 +30% 까지, 20% 아래로 출생 −90%·사망 +100% 까지 */
-export const STARVATION_LINE = 0.4;
-export const SEVERE_STARVATION = 0.2;
-
-/** 생활수준이 sol0 (popSol) 인 pop 의 하루 순증가율 */
-function growthWith(p: Pop, sol0: number): number {
-  const sol = sol0 * (SOL_EQUILIBRIUM / TUNE.growthEq[CLASS_DEFS[p.prof].stratum]);
-  const mild = clamp((STARVATION_LINE - p.food) / (STARVATION_LINE - SEVERE_STARVATION), 0, 1);
-  const severe = clamp((SEVERE_STARVATION - p.food) / SEVERE_STARVATION, 0, 1);
-  const birth = 1 - 0.35 * mild - 0.55 * severe, mortality = 1 + 0.3 * mild + 0.7 * severe;
-  // ⑦ 남는 식량 (TUNE.surplusGrowth): 더 먹은 비율 × surplusGrowth 를 해마다 증가율에 더한다 (끔이면 foodSurplus 가 없어 0)
-  const extra = p.foodSurplus ? (TUNE.surplusGrowth * p.foodSurplus) / DAYS_PER_YEAR : 0;
-  return (birthRateAt(sol) * birth - mortalityAt(sol) * mortality) / DAYS_PER_MONTH + extra;
-}
-
-/**
- * pop 의 하루 순증가율. 출생 = 사망이 되는 생활수준은 신분마다 다르다 (TUNE.growthEq).
- * 생활수준을 그 신분의 평형점이 5가 되도록 늘이거나 줄여 빅토리아3 곡선에 넣는다
- */
+/** pop 의 하루 순증가율 = 연 증가율(household.ts yearlyGrowth) ÷ 360. 오늘 채운 식량과 생활 충족률을 쓴다 */
 export function growthAt(p: Pop): number {
-  return growthWith(p, popSol(p));
+  return yearlyGrowth(p.life?.food ?? p.food, p.life?.living ?? p.living ?? 0) / DAYS_PER_YEAR;
 }
 
 /** 오늘 생활수준을 pop 에 적는다 (매일) */
@@ -449,10 +411,10 @@ export function updateLiving(w: World) {
   for (const p of w.pops) p.sol = popSol(p);
 }
 
-/** 오늘 생활로 정한 하루 증가율을 days 일치 한 번에 적용한다 */
+/** 오늘 채운 식량과 생활로 정한 하루 증가율을 days 일치 한 번에 적용한다 */
 export function updateGrowth(w: World, days = 1) {
   for (const p of w.pops) {
-    const g = p.life ? yearlyGrowth(p.life.food, p.life.living) / DAYS_PER_YEAR : growthWith(p, p.sol);
+    const g = growthAt(p);
     p.growth = (ipowBin(1 + g, DAYS_PER_YEAR) - 1) * 100;
     p.size = Math.max(0, p.size * ipow(1 + g, days));
   }

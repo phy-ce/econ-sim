@@ -536,8 +536,8 @@ function shockTable(base: RunResult, others: RunResult[]) {
     ['의복 S/D', (wk) => wk.goods.cloth && wk.goods.cloth.D > 1e-6 ? wk.goods.cloth.S / wk.goods.cloth.D : NaN],
     ['민간 농부임금', (wk) => Object.entries(wk.jobs).find(([k]) => k.endsWith(':farmer') && !k.startsWith('100:'))?.[1].wage ?? NaN],
     ['민간 노동자임금', (wk) => Object.entries(wk.jobs).find(([k]) => k.endsWith(':unskilled') && !k.startsWith('100:'))?.[1].wage ?? NaN],
-    ['빈자리(하층)', (wk) => wk.lowVac],
-    ['실업(하층)', (wk) => wk.lowUnemp],
+    ['빈자리(노동자·농부)', (wk) => wk.lowVac],
+    ['실업(노동자·농부)', (wk) => wk.lowUnemp],
     ['소작 노동인구', (wk) => wk.tenants],
     ['노동자/소작 소득', (wk) => wk.tenant.inc > 0 && wk.worker.n > 0 ? wk.worker.inc / wk.tenant.inc : NaN],
     ['생산 레벨', (wk) => wk.levels],
@@ -626,7 +626,7 @@ function manorTable(r: RunResult) {
   const ys = yw.map((ws) => ws.map((wk) => wk.mn).filter((x): x is ManorWeek => !!x));
   const m = (xs: ManorWeek[], f: (x: ManorWeek) => number) => mean(xs.map(f).filter((v) => Number.isFinite(v)));
   const tag = `${r.def.name} manorTargetMult=${TUNE_SET.manorTargetMult ?? TUNE.manorTargetMult} manorGentrySeats=${TUNE_SET.manorGentrySeats ?? TUNE.manorGentrySeats}`;
-  console.log(`\n(m1) 하층 [${tag}]: 소작농(모든 소작 pop)·노동자(일하는 노동자·농부) 1인 저축·부·생활수준·하루 소득(현물 빼고), 곡물 S/D·값/기본가`);
+  console.log(`\n(m1) 소작농·노동자·농부 [${tag}]: 소작농(모든 소작 pop)·노동자(일하는 노동자·농부) 1인 저축·부·생활수준·하루 소득(현물 빼고), 곡물 S/D·값/기본가`);
   console.log('년'.padEnd(4) + ['소작저축', '소작부', '소작SoL', '소작소득', '노동저축', '노동부', '노동SoL', '노동소득', '곡물S/D', '곡물값'].map((c) => pad(c, 9)).join(''));
   ys.forEach((xs, y) => {
     const ws = yw[y];

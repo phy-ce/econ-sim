@@ -155,7 +155,7 @@ export function regionStarts(seed: number, owner: Record<number, number>): Map<n
     const gentry = Math.round(people * t.gentry);
     const peasant = people - aristocrat - gentry - skilled - expert;
     const farms = Math.round((total / 100_000) * t.farms * jit());
-    // 소작지를 채울 하층 (소작농 + 자격만 가진 기술자·전문가): startPopLand 1 이면 원래 인구의 하층
+    // 소작지를 채울 사람 (소작농 + 자격만 가진 기술자·전문가): startPopLand 1 이면 원래 인구로 센다
     const lower = TUNE.startPopLand && people !== total ? total - Math.round(total * t.aristocrat * TUNE.aristStart * ja) - Math.round(total * t.gentry) : peasant + skilled + expert;
     const arable = Math.ceil((lower * WORKFORCE_RATIO / SUBSISTENCE.workersPerCell) * t.arableSlack * jit()) + farms;
     rnd(); // 옛 시작 교육 값의 자리: 지역 인구가 전과 같은 난수로 나오게 한 번 넘긴다
@@ -262,7 +262,7 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}): World {
     }
   }
 
-  // 시작 pop: 하층은 전부 소작농. 숙련 인력은 소작지에 있으면서 자격만 갖고 있다. 상층은 아직 자리가 없다
+  // 시작 pop: 귀족 말고는 전부 소작농. 숙련 인력은 소작지에 있으면서 자격만 갖고 있다. 상급 귀족은 아직 자리가 없다
   for (const d of definitions) {
     const r = regions.find((x) => x.id === d.id)!;
     const def = starts.get(d.id)!;

@@ -1,4 +1,4 @@
-// 시드별 직종별 부 곡선 (연도별): 소작농 / 노동자 / 기술자 / 전문가 / 자본가 / 귀족, 노동자 실업률, 하층 중 소작농 비율
+// 시드별 직종별 부 곡선 (연도별): 소작농 / 노동자 / 기술자 / 전문가 / 자본가 / 귀족, 노동자 실업률, 소작농·노동자·농부 중 소작농 비율
 import { TICKS_PER_YEAR, colonyPopulation, colonySol, createWorld, step, unemploymentRate } from '../src/index';
 const years = [1, 3, 5, 8, 12, 15];
 const seedsArg = process.argv.indexOf('--seeds');

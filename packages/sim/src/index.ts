@@ -14,13 +14,13 @@ export function createWorld(seed = 1, opts: CreateWorldOptions = {}) {
   const w = stampRules(createBareWorld(seed, opts));
   return TUNE.warmupDays > 0 && opts.warm !== false ? warmUp(w, TUNE.warmupDays) : w;
 }
-export { postCap, postUsable, wealthDrivers } from './market';
+export { postCap, postUsable, wealthDrivers, SAVINGS_COUNT } from './market';
 export { subsistenceWage, marketWageTargets } from './labor';
 export { MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, migrationScore } from './labor';
 export type { ClassLife, WageTarget } from './labor';
 export { officeLoad } from './production';
 export type { CreateWorldOptions } from './world';
-export { step, recordHistory, needSplit, birthRateAt, mortalityAt, growthAt, STARVATION_LINE } from './tick';
+export { step, recordHistory, needSplit, growthAt } from './tick';
 export { isDistressed, SEIZURE_WEEKS, DISTRESS_DEBT_RATIO, landlordJobs, migrateWorld } from './compat';
 export { applyCommand, applyCommandMsg, MAX_CONCURRENT_CONSTRUCTIONS, MAX_LEVELS_PER_PROJECT } from './commands';
 export type { CommandError } from './commands';

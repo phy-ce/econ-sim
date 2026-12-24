@@ -1,4 +1,4 @@
-import { ABS_LIMITS, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, methodGoods, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
+import { ABS_LIMITS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, lockedGoodsFor, methodGoods, needsAt, rawMax, tenantYield, tradeReserveOf } from './data';
 import { builderOf, CARTAGE_RATE, GOODS_PER_FREIGHT, borrow, companyById, harvestFactor, priceFormula, regionById, sellThrough, shareWeight, shippingRate, isSubsistence, wagesAt } from './economy';
 import { choiceYield, isNoble, sellManorUnits, treasuryOver, treasuryTarget, payRent, paySalvage, taxDue, taxRates } from './finance';
 import { borderDuties, flow, kingdomById, kingdomOf, payBorderDuties, toTreasury } from './kingdoms';
@@ -7,10 +7,10 @@ import { addFund, findPop, payPops, payProf, workforce } from './pops';
 import { officeLoad } from './production';
 import { clamp } from './rng';
 import { ipow } from './rng/ipow';
-import { BASIC_VALUE, SPEND_DAYS, fillHousehold, oldWealthOf, cutQty, PRICE_RANGE, ownUse, planHousehold, type HouseholdPlan } from './household';
+import { BASIC_VALUE, SPEND_DAYS, fillHousehold, livingOf, oldWealthOf, cutQty, PRICE_RANGE, ownUse, planHousehold, type HouseholdPlan } from './household';
 import { bidFactor, clearAuction, type Bid } from './allocation';
 import { DEFAULT_PRICE_BAND, POP_CLASSES, SKILLS, WEALTH_MAX, WEALTH_MIN, crewOf, wealthOf } from './types';
-import type { Building, Company, GoodBag, GoodId, MarketGood, NeedDef, NeedId, Pop, Region, SalvageLot, Shipment, World } from './types';
+import type { Building, Company, GoodBag, GoodId, MarketGood, NeedDef, NeedId, Pop, PopClass, Region, SalvageLot, Shipment, World } from './types';
 
 // 시장 (지역마다 하나): 그날 나온 구매 주문과 판매 제안을 한 가격으로 체결한다.
 // 건물 산출은 그날 못 팔면 사라진다 (재고 없음). 무역소 화물만 남겨 두었다가 다음 날 다시 내놓는다 (하루 2% 상함).
@@ -1257,6 +1257,13 @@ export function clearMarkets(w: World, book: Book) {
   }
   settlePosts(w, companyOf);
 
+  /** 왕국마다 아직 못 만드는 상품 (생활 충족률을 재는 데만 쓴다. 켜진 세계의 잠긴 상품과 같은 목록) */
+  const unmade = new Map<number, GoodId[]>();
+  const unmadeIn = (k: number): GoodId[] => {
+    let l = unmade.get(k);
+    if (!l) { const gov = kingdomById(w, k).governmentId; unmade.set(k, (l = lockedGoodsFor(w.companies.find((c) => c.id === gov)?.research.known ?? [], true))); }
+    return l;
+  };
   // 가계: 결제, 충족률, 부 단계
   for (const plan of book.plans) {
     const p = plan.pop;
@@ -1265,6 +1272,8 @@ export function clearMarkets(w: World, book: Book) {
     const hh = r.households[p.prof];
     const base = r.id * NG;
     let got = plan.inKindValue, spent = 0;
+    /** 오늘 쓴 물건: 산 것 + 현물 (GOOD_IDS 순서) */
+    const used = GOOD_IDS.map((g) => p.inKind[g] ?? 0);
     for (let i = 0; i < NG; i++) {
       const want = plan.goods[i];
       if (want <= 0) continue;
@@ -1274,6 +1283,7 @@ export function clearMarkets(w: World, book: Book) {
       const cost = q * (plan.bids ? plan.ask[i] : d.price[i]);
       spent += cost;
       got += q * d.price[i];
+      used[i] += q;
       if (hh) { const g = GOOD_IDS[i]; hh.consumed[g] = (hh.consumed[g] ?? 0) + q; }
     }
     if (plan.bids) {
@@ -1312,6 +1322,7 @@ export function clearMarkets(w: World, book: Book) {
       fed += (f.qty * (b ? b.filled / b.qty : buyFill[base + f.gi] ?? 1)) / f.units;
     }
     p.food = plan.foodNeed > 0 ? Math.min(1, fed / plan.foodNeed) : 1;
+    p.living = livingOf(p.size, used, unmadeIn(r.kingdomId));
     // ⑦ 더 먹은 곡물 (체결된 만큼) ÷ 기준. 끔이면 칸을 만들지 않는다
     if (TUNE.grainSurplusCap > 0) p.foodSurplus = plan.grainBase > 0 ? (plan.surplusBid?.filled ?? plan.extraGrain * (extraFill[base + GRAIN_I] ?? 1)) / plan.grainBase : 0;
     updateWealth(p, d, plan);
@@ -1578,12 +1589,15 @@ function updateWealth(p: Pop, rd: RegionDay, plan: PopPlan) {
   p.wealth = clamp(p.wealth + wealthMove(p, L, plan.inKindValue, costCur, costNext).drift, WEALTH_MIN, WEALTH_MAX);
 }
 
-/** 부 이동 한 번의 셈 (updateWealth·wealthDrivers 가 같이 쓴다): 소득 = 현금 소득 이동평균 + 쓴 현물 (+ 하층 저축 몫), 하루 부 변화 drift */
+/** 저축 일부를 부를 정하는 소득에 더하는 직업 (TUNE.wealthSavWeeks) */
+export const SAVINGS_COUNT: readonly PopClass[] = ['peasant', 'unskilled', 'farmer'];
+
+/** 부 이동 한 번의 셈 (updateWealth·wealthDrivers 가 같이 쓴다): 소득 = 현금 소득 이동평균 + 쓴 현물 (+ 소작농·노동자·농부의 저축 몫), 하루 부 변화 drift */
 function wealthMove(p: Pop, L: number, inKind: number, costCur: number, costNext: number) {
   // 소득 = 판 돈(현금 소득에 들어 있다) + 먹고 쓴 현물
   const income = Math.max(0, p.incomeEma);
-  // 저축을 부에 넣기 (TUNE.wealthSavWeeks > 0, 기본 52, 하층만): 생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주
-  const fromSavings = TUNE.wealthSavWeeks > 0 && CLASS_DEFS[p.prof].stratum === 'lower'
+  // 저축을 부에 넣기 (TUNE.wealthSavWeeks > 0, 기본 52, SAVINGS_COUNT 직업만): 생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주
+  const fromSavings = TUNE.wealthSavWeeks > 0 && SAVINGS_COUNT.includes(p.prof)
     ? Math.max(0, p.savings - TUNE.wealthSavBuffer * TICKS_PER_WEEK * costCur) / (TUNE.wealthSavWeeks * TICKS_PER_WEEK) : 0;
   const total = income + inKind + fromSavings;
   let drift = 0;
@@ -1595,7 +1609,7 @@ function wealthMove(p: Pop, L: number, inKind: number, costCur: number, costNext
 /**
  * pop 하나의 부 이동 요인 (화면용 읽기 함수, 세계를 바꾸지 않는다): updateWealth 와 같은 식(wealthMove).
  * 돈 칸은 그 pop 합계 하루 값 (ƒ/일): income = 현금 소득 이동평균, inKind = 어제 쓴 현물(Pop.inKind)의 지금 지역 시장가,
- * fromSavings = 하층 저축 몫 (생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주, 하층이 아니면 0),
+ * fromSavings = 저축 몫 (생활비 wealthSavBuffer 주치를 넘는 저축 ÷ wealthSavWeeks 주, 소작농·노동자·농부가 아니면 0),
  * costNow·costNext = 지금·다음 단계 생활비 (최고 단계면 같다, 지금 지역 가격). drift = 하루 부 변화 (단계/일).
  * 가격은 하루 끝에 움직이므로 현물·생활비는 updateWealth 가 그날 쓴 값과 조금 다를 수 있다
  */

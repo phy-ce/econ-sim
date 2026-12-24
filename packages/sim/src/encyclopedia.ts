@@ -20,14 +20,15 @@ import {
   harvestCondition, harvestFactor, holdingsOf, quakeLabel, quakeLostCells, kingdomGdp, levelOwnersOf, knownVeins, landFree, landUsed, moneyIdentity, netMinted, popSol,
   FLOW_ZERO, isOwnerBuilding, officeMargin, priceFormula, regionById, sellThrough, shareWage, shippingRate, staffing, totalMoney, wagesAt,
 } from './economy';
+import { GROWTH_BASE, GROWTH_HUNGER, GROWTH_LIVING, yearlyGrowth } from './household';
 import { borderCost, kingdomById, DEFAULT_TARIFF } from './kingdoms';
 import {
   CARGO_DECAY, CARGO_MIN, FLOW_EMA, INVEST_RATE, PRICE_MAX, PRICE_MIN, PRICE_SPEED, SAVINGS_DRAW, SHIP_RATE, STALE_SIGNAL, SUBSTITUTION_EXP,
   basketCostAt, harvestShares, manorNeed, needSharesAt, splitHarvest, tenantIncomePerWorker, tenantSlackMult,
 } from './market';
 import {
-  BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, basicOf, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE, SEVERE_STARVATION, STARVATION_LINE,
-  birthRateAt, mortalityAt, workforce,
+  BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, basicOf, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE,
+  workforce,
 } from './pops';
 import { HIRE_RATE, MARKET_WAGE_RANGE, MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, UNPAID_QUIT, WAGE_AVG_DAYS, subsistenceWage, switchShare } from './labor';
 import { CREW_RATE, EXP_GAIN, MIN_UTILIZATION, RAISE_FILL, officeLoad } from './production';
@@ -826,7 +827,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'classes', category: 'people', title: t('직종 8개', 'Eight professions'),
-    rule: t('하층: 소작농·노동자·농부. 중층: 기술자·전문가·하급 귀족. 상층: 자본가·상급 귀족. 민간 건물의 귀족 자리는 임금이 없다. 상급·하급 귀족은 저택 지분 배당을 받는다 (저택 지분을 끄면 저택 자리 몫).', 'Lower: tenant farmers, labourers, farmers. Middle: skilled, experts, gentry. Upper: capitalists, high nobility. Noble seats in private buildings pay no wage; high nobles and gentry earn dividends on manor units (seat shares when manor shares are off).'),
+    rule: t('소작농·노동자·농부·기술자·전문가·하급 귀족·자본가·상급 귀족. 민간 건물의 귀족 자리는 임금이 없다. 상급·하급 귀족은 저택 지분 배당을 받는다 (저택 지분을 끄면 저택 자리 몫).', 'Tenant farmers, labourers, farmers, skilled workers, experts, gentry, capitalists and high nobility. Noble seats in private buildings pay no wage; high nobles and gentry earn dividends on manor units (seat shares when manor shares are off).'),
     params: SKILLS.map((s) => p(`${SKILL_DEFS[s].name} 기본 임금`, `${SKILL_DEFS[s].nameEn} base wage`, () => SKILL_DEFS[s].baseWage, 'florin')),
     related: ['pops', 'qualifications', 'owner-buildings', 'manor-shares'], seenIn: ['pops', 'workforce'], source: ['data.ts SKILL_DEFS', 'economy.ts paysDividend'], design: ['3.2'],
   },
@@ -910,17 +911,17 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     related: ['needs', 'cash-surplus', 'wealth'], seenIn: ['pops'], source: ['market.ts collectOrders'], design: ['5'],
   },
   {
-    id: 'surplus-food', category: 'people', title: t('싼 곡물과 인구', 'Cheap grain and population'),
-    rule: t('곡물이 기본가보다 싸면 가계는 묶음을 다 사고 남는 돈으로 곡물을 식량 필요를 곡물로 채울 양 × (기본가 ÷ 값 − 1) 만큼 더 사 먹는다 (최대 {0}). 필요량은 그대로이고, 더 사는 곡물은 필요 주문이 다 찬 뒤 남는 곡물만 받는다. 더 먹은 비율 × {1} 만큼 해마다 인구가 더 는다.', 'When grain is below its base price, households that have bought their whole basket spend leftover money on extra grain: the grain that would cover their food need × (base ÷ price − 1), at most {0}. Needs do not change, and the extra grain only gets what is left after all need orders are filled. Population grows faster each year by the extra share eaten × {1}.'),
-    formula: 'extra = food need (in grain) × min({0}, base ÷ price − 1);  growth += {1} × extra eaten ÷ food need (per year)',
-    params: [tune('grainSurplusCap', '더 사는 상한', 'Extra cap', 'pct'), tune('surplusGrowth', '더 먹은 비율당 연 증가', 'Yearly growth per extra share', 'pct')],
+    id: 'surplus-food', category: 'people', title: t('싼 곡물 더 사 먹기', 'Extra cheap grain'),
+    rule: t('곡물이 기본가보다 싸면 가계는 묶음을 다 사고 남는 돈으로 곡물을 식량 필요를 곡물로 채울 양 × (기본가 ÷ 값 − 1) 만큼 더 사 먹는다 (최대 {0}). 필요량은 그대로이고, 더 사는 곡물은 필요 주문이 다 찬 뒤 남는 곡물만 받는다. 더 먹어도 인구 증가율은 오르지 않는다.', 'When grain is below its base price, households that have bought their whole basket spend leftover money on extra grain: the grain that would cover their food need × (base ÷ price − 1), at most {0}. Needs do not change, and the extra grain only gets what is left after all need orders are filled. Eating more does not raise population growth.'),
+    formula: 'extra = food need (in grain) × min({0}, base ÷ price − 1)',
+    params: [tune('grainSurplusCap', '더 사는 상한', 'Extra cap', 'pct')],
     example: () => {
       const price = 0.8, s0 = Math.min(TUNE.grainSurplusCap, GOODS.grain.basePrice / price - 1);
       const units = 4 * CONSUMPTION_PER_CAPITA, needFood = needsAt(5).nourishment * units, grainBase = needFood * NEEDS[0].options[0].units;
       return {
         inputs: [row('곡물 값', 'Grain price', price, 'florin'), row('부', 'Wealth', 5), row('식구 4명 소비 단위', 'Units for 4 people', units)],
-        steps: [row('더 사는 비율', 'Extra share', r4(s0), 'pct'), row('식량 필요를 곡물로', 'Food need in grain', r2(grainBase)), row('더 사는 곡물', 'Extra grain', r2(grainBase * s0))],
-        result: [row('연 인구 증가 더하기', 'Added yearly growth', r4(s0 * TUNE.surplusGrowth), 'pct')],
+        steps: [row('더 사는 비율', 'Extra share', r4(s0), 'pct'), row('식량 필요를 곡물로', 'Food need in grain', r2(grainBase))],
+        result: [row('더 사는 곡물', 'Extra grain', r2(grainBase * s0))],
       };
     },
     live: {
@@ -931,11 +932,11 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         }),
       }),
     },
-    related: ['orders', 'growth', 'food', 'needs'], seenIn: ['pops'], source: ['market.ts collectOrders', 'market.ts clearMarkets', 'pops.ts growthWith'], design: ['5', '3.4'],
+    related: ['orders', 'food', 'needs'], seenIn: ['pops'], source: ['market.ts collectOrders', 'market.ts clearMarkets'], design: ['5'],
   },
   {
     id: 'wealth', category: 'people', title: t('부와 생활수준', 'Wealth and standard of living'),
-    rule: t('소득(현금 + 쓴 현물)이 다음 단계 묶음 비용의 102%를 넘으면 부가 하루 최대 +0.03, 지금 단계의 98%에 못 미치면 최대 −0.03 움직인다. 생활수준 = max(1, 부 × 충족률). {0}이 0보다 크면 생활비 {1}주치를 넘는 저축 ÷ {0}주도 하층의 이 소득에 더한다. {0}이 0이면 끈 것이다.', 'If income (cash + in-kind used) exceeds 102% of the next step\'s basket, wealth rises up to 0.03 a day; below 98% of the current basket it falls up to 0.03. SoL = max(1, wealth × fulfilment). If {0} is above 0, savings above {1} weeks of living costs ÷ {0} weeks also count as this income for the lower strata. At {0} = 0 it is off.'),
+    rule: t('소득(현금 + 쓴 현물)이 다음 단계 묶음 비용의 102%를 넘으면 부가 하루 최대 +0.03, 지금 단계의 98%에 못 미치면 최대 −0.03 움직인다. 생활수준 = max(1, 부 × 충족률). {0}이 0보다 크면 생활비 {1}주치를 넘는 저축 ÷ {0}주도 소작농·노동자·농부의 이 소득에 더한다. {0}이 0이면 끈 것이다.', 'If income (cash + in-kind used) exceeds 102% of the next step\'s basket, wealth rises up to 0.03 a day; below 98% of the current basket it falls up to 0.03. SoL = max(1, wealth × fulfilment). If {0} is above 0, savings above {1} weeks of living costs ÷ {0} weeks also count as this income for tenant farmers, labourers and farmers. At {0} = 0 it is off.'),
     formula: 'SoL = max(1, W × fulfilment); income += max(0, savings − cost × 7 × {1}) ÷ (7 × {0})',
     params: [tune('wealthSavWeeks', '저축을 나눌 주', 'Weeks to spread savings', 'week'), tune('wealthSavBuffer', '남겨 둘 생활비', 'Living costs kept', 'week')],
     live: {
@@ -948,16 +949,15 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'growth', category: 'people', title: t('인구 증감', 'Population growth'),
-    rule: t('출생·사망은 생활수준 곡선(빅토리아3)이다. 출생 = 사망이 되는 생활수준이 계층마다 다르다 ({0}). 생활수준 × 5 ÷ 평형점을 곡선에 넣는다. 한 주에 한 번 7일치를 적용한다. 싼 곡물을 더 먹은 가계는 그 비율 × surplusGrowth 만큼 해마다 더 는다 (싼 곡물과 인구).', 'Births and deaths follow the Victoria 3 SoL curves. The SoL where births equal deaths differs by stratum ({0}); SoL × 5 ÷ equilibrium goes into the curve. It is applied once a week, covering seven days at a time. Households eating extra cheap grain grow faster each year by that share × surplusGrowth (Cheap grain and population).'),
-    formula: 'daily growth = (birth(SoL′) − death(SoL′)) ÷ 30 + surplusGrowth × extra food share ÷ 360',
-    params: [tune('growthEq', '평형 생활수준', 'Equilibrium SoL')],
+    rule: t('연 증가율 = {0} + {1} × 생활 충족 − {2} × 식량 부족. 모든 직업이 같다. 식량 부족 = 1 − 식량 충족. 생활 충족은 그날 쓴 물건(산 것과 현물)이 생활 칸(식료품·의복·가구·종이·육상 운송)을 채운 비율이고, 같은 물건은 필수 칸이 먼저 받는다. 왕국이 아직 못 만드는 물건의 칸은 그 몫을 다른 생활 칸이 나눠 갖는다. 한 주에 한 번 7일치를 적용한다.', 'Yearly growth = {0} + {1} × living fulfilment − {2} × food shortage, the same for every profession. Food shortage = 1 − food fulfilment. Living fulfilment is how far the goods used that day (bought and in kind) fill the living cells (groceries, clothing, furniture, paper, land freight); basic cells take a good first. The share of a cell whose goods the kingdom cannot make yet is split among the other living cells. It is applied once a week, covering seven days at a time.'),
+    formula: 'yearly growth = {0} + {1} × living − {2} × (1 − food)',
+    params: [p('기본', 'Base', () => GROWTH_BASE, 'pct'), p('생활을 다 채우면', 'Full living adds', () => GROWTH_LIVING, 'pct'), p('식량이 없으면', 'No food takes away', () => GROWTH_HUNGER, 'pct')],
     example: () => {
-      const sol = 2, eq = TUNE.growthEq.lower, s = sol * 5 / eq;
-      const b = birthRateAt(s), d = mortalityAt(s);
+      const food = 0.9, living = 0.4;
       return {
-        inputs: [row('소작농 생활수준', 'Tenant SoL', sol), row('하층 평형점', 'Lower-stratum equilibrium', eq)],
-        steps: [row('곡선 입력', 'Curve input', r2(s)), row('달 출생', 'Monthly births', r4(b), 'pct'), row('달 사망', 'Monthly deaths', r4(d), 'pct')],
-        result: [row('연 증감', 'Yearly change', r4((1 + (b - d) / 30) ** 360 - 1), 'pct')],
+        inputs: [row('식량 충족', 'Food fulfilment', food, 'pct'), row('생활 충족', 'Living fulfilment', living, 'pct')],
+        steps: [row('생활 몫', 'Living part', r4(GROWTH_LIVING * living), 'pct'), row('식량 부족 몫', 'Food shortage part', r4(-GROWTH_HUNGER * (1 - food)), 'pct')],
+        result: [row('연 증가율', 'Yearly growth', r4(yearlyGrowth(food, living)), 'pct')],
       };
     },
     live: {
@@ -966,12 +966,12 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: w.pops.filter((x) => x.regionId === r.id && x.size > 1000).sort((a, b) => b.size - a.size).slice(0, 12).map((x) => bar(classLabel(x.prof), r2(x.growth / 100), 'pct')) };
       },
     },
-    related: ['wealth', 'food', 'surplus-food'], seenIn: ['pops', 'charts'], source: ['pops.ts growthAt', 'pops.ts growthWith'], design: ['3.4'],
+    related: ['needs', 'food'], seenIn: ['pops', 'charts'], source: ['pops.ts growthAt', 'household.ts yearlyGrowth', 'household.ts livingOf'], design: ['3.4'],
   },
   {
     id: 'food', category: 'people', title: t('굶주림', 'Starvation'),
-    rule: t('식량 충족 {0} 아래부터 출생 최대 −35%, 사망 최대 +30%. {1} 아래로는 출생 최대 −90%, 사망 최대 +100%.', 'Below {0} food fulfilment births fall up to 35% and deaths rise up to 30%; below {1}, births fall up to 90% and deaths double.'),
-    params: [p('기아선', 'Starvation line', () => STARVATION_LINE, 'pct'), p('심한 기아', 'Severe starvation', () => SEVERE_STARVATION, 'pct')],
+    rule: t('식량이 모자란 비율 × {0} 만큼 연 증가율이 줄어든다. 식량을 전혀 못 먹으면 한 해에 {1} 준다.', 'Yearly growth falls by the food shortage × {0}. With no food at all, population shrinks {1} a year.'),
+    params: [p('식량 부족의 크기', 'Weight of food shortage', () => GROWTH_HUNGER, 'pct'), p('식량이 없을 때 감소', 'Loss with no food', () => -yearlyGrowth(0, 0), 'pct')],
     live: {
       pick: [], run: (w) => ({
         bars: w.regions.map((r) => {
@@ -980,7 +980,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         }),
       }),
     },
-    related: ['growth', 'migration'], seenIn: ['pops', 'alerts'], source: ['pops.ts growthWith'], design: ['3.4'],
+    related: ['growth', 'migration'], seenIn: ['pops', 'alerts'], source: ['household.ts yearlyGrowth'], design: ['3.4'],
   },
   {
     id: 'cash-surplus', category: 'people', title: t('남는 현금', 'Surplus cash'),

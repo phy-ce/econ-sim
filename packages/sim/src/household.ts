@@ -32,7 +32,7 @@ export const LIVING_VALUE = total('living');
 /** 하루에 현금의 1/28 을 쓴다 */
 export const SPEND_DAYS = 28;
 export const INVEST_SHARE = 0.5;
-/** 연간 인구 증가율 = GROWTH_BASE + 생활 충족률 × GROWTH_LIVING − 식량 부족률 × GROWTH_HUNGER (2026-12-23 사용자: 최고 3%, 식량 0%면 −10%) */
+/** 연간 인구 증가율 = GROWTH_BASE + 생활 충족률 × GROWTH_LIVING − 식량 부족률 × GROWTH_HUNGER (2026-12-23 사용자: 최고 3%, 식량 0%면 −10%). 새 가계 규칙이 꺼진 세계도 쓴다 (2026-12-25 사용자, DECISIONS 7-82) */
 export const GROWTH_BASE = 0.01, GROWTH_LIVING = 0.02, GROWTH_HUNGER = 0.11;
 export const yearlyGrowth = (food: number, living: number) => GROWTH_BASE + GROWTH_LIVING * living - GROWTH_HUNGER * (1 - food);
 
@@ -154,6 +154,29 @@ export function fillHousehold(size: number, plan: HouseholdPlan, bought: number[
   for (let i = 0; i < cells.length; i++) { cells[i] = plan.need[i] > 0 ? Math.min(1, got[i] / plan.need[i]) : 0; sol += got[i]; }
   for (const i of LIVING) { met += got[i]; living += plan.need[i]; }
   return { cells, food: cells[0], living: living > 0 ? Math.min(1, met / living) : 0, sol: sol / (size * CONSUMPTION_PER_CAPITA * BASIC_VALUE) };
+}
+
+/**
+ * 생활 충족률 0..1 = 생활 칸이 받은 기본가 값 ÷ 생활 칸에 필요한 값. 새 가계 규칙이 꺼진 세계에서 그날 쓴 물건(used, GOOD_IDS 순서 = 산 것 + 현물)을 CELLS 에 대어 잰다.
+ * 한 상품은 필수 칸이 먼저 받고 남은 것이 생활 칸을 채운다. 한 칸 안에서는 CELLS 에 적힌 순서로 받고 대체는 끝이다.
+ * 잠긴 상품(locked)만 있는 칸의 몫은 같은 단계의 다른 칸이 나눠 갖는다 (amounts, 켜진 세계와 같다). 재기만 하고 아무것도 바꾸지 않는다
+ */
+export function livingOf(size: number, used: readonly number[], locked: readonly GoodId[]): number {
+  const units = size * CONSUMPTION_PER_CAPITA, menu = menuOf(locked), left = used.slice();
+  const fill = (cells: number[], amt: number[]) => {
+    let need = 0, got = 0;
+    for (let k = 0; k < cells.length; k++) {
+      let open = amt[k] * units;
+      need += open;
+      for (const g of menu.goods[cells[k]]) {
+        const use = Math.min(open, left[g] * FILL[g]);
+        if (use > 0) { left[g] = Math.max(0, left[g] - use / FILL[g]); open -= use; got += use; }
+      }
+    }
+    return need > 0 ? Math.min(1, got / need) : 0;
+  };
+  fill(BASIC, menu.basic);
+  return fill(LIVING, menu.living);
 }
 
 /** 생활 충족률 0..1: 필수와 생활 칸을 기본가 값으로 합쳐 채운 비율 (이주) */

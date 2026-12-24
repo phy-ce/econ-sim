@@ -4,7 +4,7 @@
 // 날마다 세는 값(체류일·바닥에 붙은 주·한계 켜진 날)은 after() 가 step 뒤에 센다. 지표 정의가 문서에 없는 것은 넣지 않는다 (DEFINED_NOT 목록).
 // 장기 시험(test/long/longRun.ts)도 이 수집기로 해마다 데이터를 남긴다 (2026-11-01): 그 시험에서 단언을 뺀 지표(노동자 식량 foodUnsk*, 계층 이동 mob,
 // 대륙 줄 era4Y)를 여기서 낸다.
-import { BUILDING_BY_ID, BUILDING_TYPES, CLASS_DEFS, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt } from '../data';
+import { BUILDING_BY_ID, BUILDING_TYPES, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt } from '../data';
 import {
   FLOW_ZERO, builderOf, companyById, constructionEstimate, creditLimit, estimateMethod, harvestCondition, harvestFactor, isGovernment, isOwnerBuilding, kingdomGdp, landFree, paysDividend,
   quakeAt, quakeLostCells, slots, totalMoney, wagesAt,
@@ -36,8 +36,10 @@ const SOURCES: PopIncomeSource[] = ['wages', 'dividends', 'rent', 'sales', 'welf
 const NC = POP_CLASSES.length, NS = SOURCES.length;
 const CI = Object.fromEntries(POP_CLASSES.map((c, i) => [c, i])) as Record<PopClass, number>;
 const SI = Object.fromEntries(SOURCES.map((s, i) => [s, i])) as Record<PopIncomeSource, number>;
-const LOWER = POP_CLASSES.map((c) => CLASS_DEFS[c].stratum === 'lower');
-const UPPER = POP_CLASSES.map((c) => CLASS_DEFS[c].stratum === 'upper');
+/** 소작농·노동자·농부 (solLower·lowInc·welShare 같은 지표가 합쳐 재는 직업) */
+const WORKERS = POP_CLASSES.map((c) => c === 'peasant' || isLowerJob(c));
+/** 자본가·상급 귀족 (luxUp) */
+const OWNERS = POP_CLASSES.map((c) => c === 'capitalist' || c === 'aristocrat');
 /** 시대 IV (가장 비싼 기술 값) */
 const ERA4_COST = TECH_COST[TECH_COST.length - 1];
 const MAX_TIER = 4;
@@ -163,7 +165,7 @@ class Acc {
   inc = new Float64Array(NC * NS);
   spend = new Float64Array(NC);
   sav0 = new Float64Array(NC);
-  // L6 하층 소득 ÷ 생활비: 한 해 합과 마지막 7일
+  // L6 소작농·노동자·농부 소득 ÷ 생활비: 한 해 합과 마지막 7일
   lowNum = 0; lowDen = 0;
   lowRing: [number, number][] = [];
   // 부담률 (05 8.1): 직종별 7일 합 고리 (세금, 세금·복지 전 소득), 100% 초과 일수
@@ -182,7 +184,7 @@ class Acc {
   // 허브 상품 공급·수요 (하루 합)
   hubS = new Float64Array(HUB_GOODS.length);
   hubD = new Float64Array(HUB_GOODS.length);
-  // 방식 단계별: 임금, 부가가치 (하루), 배당 (주), 하층 임금·바닥 (주, 고용 가중), 레벨 (연말)
+  // 방식 단계별: 임금, 부가가치 (하루), 배당 (주), 노동자·농부 임금·바닥 (주, 고용 가중), 레벨 (연말)
   tWage = new Float64Array(MAX_TIER + 1);
   tVa = new Float64Array(MAX_TIER + 1);
   tDiv = new Float64Array(MAX_TIER + 1);
@@ -503,7 +505,7 @@ export class Collector {
         a.spend[c] += p.lastSpend;
         if (p.prof === 'peasant') { a.solPeas += p.sol * p.size; a.nPeas += p.size; }
         if (p.prof === 'unskilled') { a.solUnsk += p.sol * p.size; a.nUnsk += p.size; uFed[si] += p.food * p.size; uPop[si] += p.size; }
-        if (LOWER[c] && r) { lowNum[si] += Math.max(0, p.incomeEma) + inKind; lowDen[si] += (basket1.get(r.id) ?? 0) * p.size; }
+        if (WORKERS[c] && r) { lowNum[si] += Math.max(0, p.incomeEma) + inKind; lowDen[si] += (basket1.get(r.id) ?? 0) * p.size; }
         dayTax[si][c] += tax; dayGross[si][c] += gross;
         natural[si] += nat; popNow[si] += p.size;
       }
@@ -640,7 +642,7 @@ export class Collector {
     const regionById = new Map(w.regions.map((r) => [r.id, r] as const));
     const floorOf = new Map<number, number>();
     for (const r of w.regions) floorOf.set(r.id, subsistenceWage(w, r) * TUNE.wageOutside);
-    // 단계별 배당 (지난주 payout) 과 하층 임금 ÷ 바닥
+    // 단계별 배당 (지난주 payout) 과 노동자·농부 임금 ÷ 바닥
     for (const b of w.buildings) {
       if (!isProduction(b)) continue;
       const s = this.scopeOf(b.regionId), t = Math.min(MAX_TIER, methodTier(b.typeId, b.methodId));
@@ -787,9 +789,7 @@ export class Collector {
       if (p.prof === 'peasant') { k4d += p.size; if (p.sol <= WEALTH_MIN + 1e-9) k4n += p.size; }
     }
     const pop = n.reduce((x, v) => x + v, 0);
-    const lower = (f: Float64Array) => { let s = 0, d = 0; POP_CLASSES.forEach((_, c) => { if (LOWER[c]) { s += f[c]; d += n[c]; } }); return div(s, d); };
-    let up = 0, upN = 0, lo = 0, loN = 0;
-    POP_CLASSES.forEach((_, c) => { if (UPPER[c]) { up += sol[c]; upN += n[c]; } else if (LOWER[c]) { lo += sol[c]; loN += n[c]; } });
+    const lower = (f: Float64Array) => { let s = 0, d = 0; POP_CLASSES.forEach((_, c) => { if (WORKERS[c]) { s += f[c]; d += n[c]; } }); return div(s, d); };
     const rsol = [...regionSol.values()].filter(([, m]) => m > 0).map(([s, m]) => s / m);
     // 돈·정부
     let cash = 0, debt = 0, gdp = 0, taxRatioW = 0, backlog = 0, backlogN = 0, debtLim = 0, limSum = 0;
@@ -826,7 +826,7 @@ export class Collector {
       SKILLS.forEach((s, j) => { emp[j] += b.employed[s]; paid[j] += b.employed[s] * (c ? wagesAt(c, b.typeId, w, b.regionId)[s] : 0); });
       if (b.typeId === TRADING_POST && b.level > 0 && postUsable(b) > 0) posts++;
       if (isProduction(b)) {
-        // 시작 인구 비교 (POP_SPECS): 생산 건물의 하층 일자리 (노동자·농부, 레벨 × 방식 정원, 가동률 무시)와 그 재직자
+        // 시작 인구 비교 (POP_SPECS): 생산 건물의 노동자·농부 일자리 (레벨 × 방식 정원, 가동률 무시)와 그 재직자
         const mw = getMethod(b.typeId, b.methodId).workers;
         jobsLow += ((mw.unskilled ?? 0) + (mw.farmer ?? 0)) * b.level; empLow += b.employed.unskilled + b.employed.farmer;
         const t = Math.min(MAX_TIER, methodTier(b.typeId, b.methodId));
@@ -905,7 +905,7 @@ export class Collector {
       const get = (s: PopIncomeSource) => a.inc[ci * NS + SI[s]];
       const gross = get('wages') + get('dividends') + get('rent') + get('sales') + get('other');
       const income = gross + get('welfare');
-      if (LOWER[ci]) { welLow += get('welfare'); grossLow += income; }
+      if (WORKERS[ci]) { welLow += get('welfare'); grossLow += income; }
       gdpPre += get('wages') + get('dividends') + get('rent') + get('sales');
       taxY += get('tax');
       cls[c] = {
@@ -976,7 +976,7 @@ export class Collector {
       grain: sig(grainEnd), grainAvg: sig(div(a.grain, a.grainN) ?? NaN), gdp: sig(gdp / M), gdpPre: sig(gdpPre / M),
       'stock.gov': sig(cash / M), 'stock.govDebt': sig(debt / M), treasury: sig((cash - debt) / M), debtLimit: sig(div(debtLim, limSum) ?? NaN),
       taxRatio: sig(div(taxRatioW, pop) ?? NaN), basic: sig(div(basic, pop * WORKFORCE_RATIO) ?? NaN), higher: sig(div(higher, pop * WORKFORCE_RATIO) ?? NaN),
-      classGap: sig(upN > 0 && loN > 0 && lo > 0 ? up / upN / (lo / loN) : NaN), regionGap: sig(rsol.length && Math.min(...rsol) > 0 ? Math.max(...rsol) / Math.min(...rsol) : NaN),
+      regionGap: sig(rsol.length && Math.min(...rsol) > 0 ? Math.max(...rsol) / Math.min(...rsol) : NaN),
       welShare: sig(div(welLow, grossLow) ?? NaN),
       // 04 L6·L7
       lowInc: sig(div(ring[0], ring[1]) ?? NaN), lowIncAvg: sig(div(a.lowNum, a.lowDen) ?? NaN),
@@ -1024,7 +1024,7 @@ export class Collector {
       harvDays: a.harvDays, k4Share: sig(div(k4n, k4d) ?? NaN), lim,
       // 소작지 재해 (관측 전용): 걸린 지역·날, 못 쓰는 소작지 칸 (날 평균, 지역 합), 실업 소작농 노동 인구 (날 평균, 천 명)
       quakeDays: a.quakeDays, quakeCells: sig(a.quakeCells / d), peasIdle: sig(a.peasIdle / d / K),
-      // 시작 인구 비교 (POP_SPECS, 관측 전용, 천 명, 연말): 노동자·농부 인원, 하층(소작농·노동자·농부) 노동 인구, 생산 건물 하층 일자리·재직자
+      // 시작 인구 비교 (POP_SPECS, 관측 전용, 천 명, 연말): 노동자·농부 인원, 소작농·노동자·농부 노동 인구, 생산 건물의 노동자·농부 일자리·재직자
       unskK: sig(n[CI.unskilled] / K), farmerK: sig(n[CI.farmer] / K), wfLowK: sig((wf[CI.peasant] + wf[CI.unskilled] + wf[CI.farmer]) / K), jobsLowK: sig(jobsLow / K), empLowK: sig(empLow / K),
       ...tech,
       ...(isAll ? { lvType: Object.fromEntries(Object.entries(lvByType).map(([t, v]) => [t, Object.fromEntries(v.map((x, j) => [j, x]).filter(([j, x]) => j > 0 && x > 0))])) } : {}),
@@ -1100,12 +1100,12 @@ export class Collector {
     // 계층 이동 (w.mobility 의 한 해 증가, 천 명, 0 이 아닌 것만): 출발>도착. 왕국을 가리지 않는 기록이라 대륙 줄에만 낸다
     const mob: Record<string, number | null> = {};
     for (const [key, v] of Object.entries(w.mobility ?? {})) { const d = v - (this.mob0[key] ?? 0); if (d !== 0) mob[key] = sig(d / K); }
-    // 사치품 방식이 있는 건물의 방식별 레벨 (연말), 상류층 1천 명이 하루에 산 사치품 양 (마지막 날, 고급 의복 + 고급 가구)
+    // 사치품 방식이 있는 건물의 방식별 레벨 (연말), 자본가·상급 귀족 1천 명이 하루에 산 사치품 양 (마지막 날, 고급 의복 + 고급 가구)
     const lvM: Record<string, number | null> = {};
     for (const b of w.buildings) if (MIXED_TYPES.has(b.typeId)) lvM[b.methodId] = (lvM[b.methodId] ?? 0) + b.level;
     let luxQ = 0, upN = 0;
-    for (const r of w.regions) POP_CLASSES.forEach((c, i) => { const h = r.households[c]; if (UPPER[i] && h) luxQ += (h.consumed.luxury_cloth ?? 0) + (h.consumed.luxury_furniture ?? 0); });
-    for (const p of w.pops) if (UPPER[CI[p.prof]]) upN += p.size;
+    for (const r of w.regions) POP_CLASSES.forEach((c, i) => { const h = r.households[c]; if (OWNERS[i] && h) luxQ += (h.consumed.luxury_cloth ?? 0) + (h.consumed.luxury_furniture ?? 0); });
+    for (const p of w.pops) if (OWNERS[CI[p.prof]]) upN += p.size;
     return { sd, sdMax, sdAvg, lo, hi, price, sup, dem, subSup, bldSup, tIn, tOut, hh, cap, capLv, capLvD, utilG, reg, sdSwing, sdSwingR, sdSwingRMax, sellG, margR, margR1: sig(r1 > 0 ? p1 / r1 / 0.2 : NaN), skim: sig(skim / M), mob, mflow, lvM, luxUp: sig(upN > 0 ? (luxQ / upN) * 1000 : NaN) };
   }
 }

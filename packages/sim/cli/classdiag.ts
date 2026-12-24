@@ -1,4 +1,4 @@
-// 직종별 고용·생활수준과 상층이 일하는 곳: npx tsx cli/classdiag.ts '<TUNE JSON>' [seed] [years]
+// 직종별 고용·생활수준과 소유 직업이 일하는 곳: npx tsx cli/classdiag.ts '<TUNE JSON>' [seed] [years]
 // 직종마다 노동 인구(천)·실업률·평균 생활수준, 하급 귀족·귀족·자본가가 일하는 건물 종류, 하급 귀족 자격자의 지금 직종
 import { TUNE, overrideTune } from '../src/data';
 import { createWorld, step } from '../src/index';

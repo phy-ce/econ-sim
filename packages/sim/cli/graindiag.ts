@@ -224,7 +224,7 @@ for (let i = 0; i < yearRows.length; i++) {
   const s = yearRows[i];
   const top = (o: Record<string, number>) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([t, v]) => `${t} ${k(v)}`).join(', ');
   console.log(`y${i + 1}  수요 pop: ${top(s.dPop)} | bld: ${top(s.dBld)} | 공급 bld: ${top(s.sBld)} | 방식 레벨: ${Object.entries(s.lvBy).map(([t, v]) => `${t} ${f(v, 1)}`).join(', ')} | 농부 임금 ${f(s.wageFarm)} 소작 1인 ${f(s.tenantInc)} | 소작 산출 ${k(s.tenantOut)}`);
-  console.log(`y${i + 1}  계층: 인구 ${k(s.pop)} 소작 비율 ${f(s.peas)} 식량 하층 ${f(s.foodLow)} 남는 식량 ${f(s.surplus)} SoL 소작 ${f(s.solPeas)} 노동자 ${f(s.solUnsk)} 노동자 임금 ${f(s.wageUnsk)} | 세전 총생산(년) ${k(s.gdpY)} 생산 레벨 ${f(s.lvProd, 1)} | S/D·값 ${OTHER.map((g) => `${g} ${f(s.oSD[g])}/${f(s.oP[g])}`).join(' ')}`);
+  console.log(`y${i + 1}  계층: 인구 ${k(s.pop)} 소작 비율 ${f(s.peas)} 식량 소작농·노동자·농부 ${f(s.foodLow)} 남는 식량 ${f(s.surplus)} SoL 소작 ${f(s.solPeas)} 노동자 ${f(s.solUnsk)} 노동자 임금 ${f(s.wageUnsk)} | 세전 총생산(년) ${k(s.gdpY)} 생산 레벨 ${f(s.lvProd, 1)} | S/D·값 ${OTHER.map((g) => `${g} ${f(s.oSD[g])}/${f(s.oP[g])}`).join(' ')}`);
 }
 aiTrace.on = undefined;
 if (!FULL) restoreMicroScale();

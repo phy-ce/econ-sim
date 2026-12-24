@@ -107,14 +107,14 @@ export function ruleBaseWage(s: Skill): number {
 }
 
 export const CLASS_DEFS: Record<PopClass, ClassDef> = {
-  peasant: { id: 'peasant', name: '소작농', nameEn: 'Tenant farmers', stratum: 'lower', description: '' },
-  unskilled: { id: 'unskilled', name: '노동자', nameEn: 'Labourers', stratum: 'lower', description: '' },
-  farmer: { id: 'farmer', name: '농부', nameEn: 'Farmers', stratum: 'lower', description: '' },
-  skilled: { id: 'skilled', name: '기술자', nameEn: 'Skilled workers', stratum: 'middle', description: '' },
-  expert: { id: 'expert', name: '전문가', nameEn: 'Experts', stratum: 'middle', description: '' },
-  gentry: { id: 'gentry', name: '하급 귀족', nameEn: 'Gentry', stratum: 'middle', description: '' },
-  capitalist: { id: 'capitalist', name: '자본가', nameEn: 'Capitalists', stratum: 'upper', description: '' },
-  aristocrat: { id: 'aristocrat', name: '상급 귀족', nameEn: 'High nobility', stratum: 'upper', description: '' },
+  peasant: { id: 'peasant', name: '소작농', nameEn: 'Tenant farmers', description: '' },
+  unskilled: { id: 'unskilled', name: '노동자', nameEn: 'Labourers', description: '' },
+  farmer: { id: 'farmer', name: '농부', nameEn: 'Farmers', description: '' },
+  skilled: { id: 'skilled', name: '기술자', nameEn: 'Skilled workers', description: '' },
+  expert: { id: 'expert', name: '전문가', nameEn: 'Experts', description: '' },
+  gentry: { id: 'gentry', name: '하급 귀족', nameEn: 'Gentry', description: '' },
+  capitalist: { id: 'capitalist', name: '자본가', nameEn: 'Capitalists', description: '' },
+  aristocrat: { id: 'aristocrat', name: '상급 귀족', nameEn: 'High nobility', description: '' },
 };
 
 
@@ -475,7 +475,6 @@ export function scaleBonus(level: number): number {
  * - rentShare: 지대 = 소작지 수확 중 먼저 떼어 바로 파는 비율. 대금은 그 지역 저택으로 (3단계, DECISIONS 7-18)
  * - nobleEconPer: 저택 상급 귀족 자리 1 (노동 인구)당 저택이 가진 주간 경제 규모 (기본가: 가진 레벨 산출 가치 + 소작지 수확, nobleSeats 'econ')
  * - patronWealth, patronShare: 소작농 부가 patronWealth 아래면 귀족이 지대의 patronShare 를 돌려준다
- * - growthEq: 신분별로 출생과 사망이 같아지는 생활수준 (이보다 높으면 인구가 는다)
  * - wageOutside: 기본 임금 규칙의 배율 (ruleBaseWage: 기본가일 때 소작 1인 소득 × 이 값). 옛 AI 임금 판단(adjustWages, 2026-11-02 wt-simplify 1-E 에서 지움)의 바닥 배율이었다.
  *   lab 지표의 "임금 ÷ 바닥"도 이 값으로 잰다
  * - adminScale: 행정청 1레벨이 감당하는 인구 배율 (기본 50만 명 × 이 값)
@@ -575,7 +574,6 @@ export const TUNE = {
   rentShare: 0.05,
   patronWealth: 2,
   patronShare: 0.5,
-  growthEq: { lower: 1, middle: 5, upper: 5 },
   wageOutside: 1.2,
   switchRate: 0.005,
   switchPremium: 1.1,
@@ -599,9 +597,9 @@ export const TUNE = {
   privatizePayback: 10,
   cashBufferDays: 10,
   peasantKeepWeeks: 8,
-  // 저축을 부에 넣기 (2026-11-01 마이크로 시제품 microA D2, 세계 규칙, 사용자 결정 대기 DECISIONS 7-37): wealthSavWeeks > 0 이면 하층(소작농·노동자·농부)의 부 단계를 정하는 소득(market.ts updateWealth)에
+  // 저축을 부에 넣기 (2026-11-01 마이크로 시제품 microA D2, 세계 규칙, 사용자 결정 대기 DECISIONS 7-37): wealthSavWeeks > 0 이면 소작농·노동자·농부의 부 단계를 정하는 소득(market.ts updateWealth)에
   // max(0, 저축 − 생활비 × wealthSavBuffer 주) ÷ wealthSavWeeks 주를 더한다 (모든 pop 에 넣던 비교 갈래 wealthSavLower 0 은 2026-11-02 wt-simplify 1-C 에서 지웠다).
-  // wealthSavWeeks 0 = 끔. 2026-11-02 사용자 "all 의 나머지를 넣어서" 로 기본 52 (버퍼 8, 하층만 = D2, DECISIONS 7-38, 근거: DESIGN 11)
+  // wealthSavWeeks 0 = 끔. 2026-11-02 사용자 "all 의 나머지를 넣어서" 로 기본 52 (버퍼 8, 소작농·노동자·농부만 = D2, DECISIONS 7-38, 근거: DESIGN 11)
   wealthSavWeeks: 52,
   wealthSavBuffer: 8,
   manorTargetMult: 0, // 비교 전 (0 = 끔, 후보 2·3)
@@ -713,12 +711,11 @@ export const TUNE = {
   grainEatElast: 0,
   // ④ tenantKindSigma 1: 소작 1인 소득(임금 바닥의 기준)에서 직접 먹은 현물도 팔린 비율(sellThrough)로 할인해 잰다 (market.ts tenantIncomePerWorker). 0 = 지금 (현물은 제값)
   tenantKindSigma: 0,
-  // ⑦ 싼 곡물과 인구 (2026-11-02 사용자 "싸면 더 사먹고 인구도 그만큼 더 늘게 하면안됨?", DECISIONS 7-51, 세계 규칙, 기본 켬): 곡물이 기본가보다 싸면 가계가 묶음을 다 사고
+  // ⑦ 싼 곡물 더 사 먹기 (2026-11-02 사용자 "싸면 더 사먹고 인구도 그만큼 더 늘게 하면안됨?", DECISIONS 7-51, 세계 규칙, 기본 켬): 곡물이 기본가보다 싸면 가계가 묶음을 다 사고
   //    남는 돈으로 곡물을 식량 필요(곡물로 채울 양) × min(grainSurplusCap, 기본가 ÷ 값 − 1) 만큼 더 사 먹는다 (필요량은 그대로, 필요 주문이 다 찬 뒤 남는 곡물만, market.ts collectOrders·clearMarkets).
-  //    더 먹은 비율(Pop.foodSurplus) × surplusGrowth 가 해마다 인구 증가율에 더해진다 (pops.ts growthWith). 0 = 끔.
+  //    0 = 끔. 더 먹은 만큼 인구를 더하던 효과(surplusGrowth)는 2026-12-25 사용자 결정으로 지웠다 (DECISIONS 7-82). 구매 규칙만 남는다.
   //    고른 값: cap 0.25 / 0.5 / 1 × surplusGrowth 0.05, surplusGrowth 0.025 / 0.05 × cap 0.5 를 20년 × 시드 1·2 × salt 0..3 (main 3222e73) 로 비교. 근거: DESIGN 11
   grainSurplusCap: 0.5,
-  surplusGrowth: 0.05,
   quakeChance: 0,
   quakeLoss: 0.25,
   quakeYears: 3,

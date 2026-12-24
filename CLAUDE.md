@@ -73,7 +73,7 @@
 - 컴퓨팅 자원 (2026-11-02 사용자: PC 를 너무 많이 쓴다): lab·sweep 의 동시 실행 수(`PAR`) 기본은 6 과 CPU 코어 수 − 2 중 작은 쪽이고 (최소 1), 실행은 우선순위 '보통 이하'로 돈다 (`cli/lowprio.ts`, `LOWPRIO=0` 이면 끔).
   비교 실행을 하는 에이전트는 한 번에 하나만 띄우고, 한 묶음이 끝나기 전에 다음 묶음을 시작하지 않는다. premerge 는 비교 실행이 없을 때 돌린다
 - `bash packages/sim/cli/fast.sh <cli 파일> 인자`: tsx 대신 esbuild 로 묶어 실행 (같은 결과, 시작 2초·계산 10% 빠름)
-- 진단 CLI (`packages/sim/cli/`): popdiag(인구·착공), soldiag(하층 생활수준), treasury(국고 장부),
+- 진단 CLI (`packages/sim/cli/`): popdiag(인구·착공), soldiag(소작농·노동자·농부 생활수준), treasury(국고 장부),
   skilldiag(직종별 일자리·자격자), schooldiag(학교·교육), jobdiag(지역별 실업), manordiag·settlediag(저택 지분·공사 정산), welfmon(복지),
   graindiag(곡물), churndiag(짓고 허는 반복), igdiag(이익집단), perf(단계별 시간, `fast.sh perf.ts 2`)
 - 개발 서버: `cd packages/client && npx vite --port 5199` (`npm run dev` 는 설정 기본 5173).

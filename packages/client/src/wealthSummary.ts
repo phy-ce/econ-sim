@@ -1,4 +1,4 @@
-import { CLASS_DEFS, TICKS_PER_WEEK, wealthDrivers } from '@econ/sim';
+import { SAVINGS_COUNT, TICKS_PER_WEEK, wealthDrivers } from '@econ/sim';
 import type { Pop, World } from '@econ/sim';
 export function wealthSummary(world: World, pops: Pop[]) {
   const size = pops.reduce((n, p) => n + p.size, 0);
@@ -22,6 +22,6 @@ export function wealthSummary(world: World, pops: Pop[]) {
     size,
     weeklyDrift: size ? (totals.drift / size) * TICKS_PER_WEEK : 0,
     savingsWeeks: totals.costNow > 0 ? totals.savings / (totals.costNow * TICKS_PER_WEEK) : null,
-    hasSavingsIncome: pops.some((p) => CLASS_DEFS[p.prof].stratum === 'lower'),
+    hasSavingsIncome: pops.some((p) => SAVINGS_COUNT.includes(p.prof)),
   };
 }

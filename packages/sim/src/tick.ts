@@ -17,7 +17,7 @@ import { POP_CLASSES, SKILLS, emptyLedger } from './types';
 import type { GoodId, HistoryPoint, PopClass, QueuedCommand, Skill, World } from './types';
 
 export { needSplit } from './market';
-export { birthRateAt, growthAt, mortalityAt, STARVATION_LINE } from './pops';
+export { growthAt } from './pops';
 
 const HISTORY_CAP = 1500;
 

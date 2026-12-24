@@ -1,9 +1,9 @@
-import { CLASS_DEFS, METRICS_EVERY, POP_CLASSES, TICKS_PER_YEAR } from '@econ/sim';
+import { METRICS_EVERY, TICKS_PER_YEAR } from '@econ/sim';
 import type { KingdomMetrics, MetricPoint } from '@econ/sim';
 import { compact, exactNumber, two } from '../format';
 import { useT } from '../i18n';
 
-const lower = POP_CLASSES.filter((c) => CLASS_DEFS[c].stratum === 'lower');
+const lower = ['unskilled', 'farmer', 'peasant'] as const;
 
 function lowerLiving(m: KingdomMetrics) {
   let total = 0,

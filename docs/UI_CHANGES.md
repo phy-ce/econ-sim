@@ -20,6 +20,8 @@ UI-15·UI-16 의 줄 번호는 커밋 1f014e9 (main 체크아웃의 커밋 안 �
 UI-18·UI-19 (2026-11-18 추가)는 줄 번호 없이 창·기능 단위로 적었다.
 
 ### 할 일 (위에서부터)
+UI-26 (2026-12-25, wt-growth): sim 에서 `Stratum`·`ClassDef.stratum`·`MetricPoint.classGap` 이 없어졌다 (DECISIONS 7-82). 컴파일을 맞추려고 Claude 가 `views/PeopleIndicators.tsx`(3·6번째 줄 근처, 세 직업을 직접 적음)와 `wealthSummary.ts`(첫 줄과 `hasSavingsIncome`, sim 의 `SAVINGS_COUNT` 를 읽음)만 고쳤다. 화면 값은 같다. 남은 일: `strings.ts` 의 `lowerStratum`·`middleStratum`·`upperStratum`(쓰는 곳 없음)을 지우고 `lowerLiving` 의 "하층 생활수준" 이름을 바꾼다.
+
 UI-25 (2026-12-23, wt-bids, sim 19판): sim 에서 `Pop.literacy`·`Region.education`·`literacyOf`·`educationOf`·`MetricPoint` 의 `literacy` 가 없어졌다. 컴파일을 맞추려고 Claude 가 `strings.ts`(문해력 라벨), `views/BuildingPops.tsx`·`PopTable.tsx`(기초 졸업 비율 `basicShare`), `EconomyCharts.tsx`(`higherPct`), `RegionExplorer.tsx`·`RegionPanel.tsx`(`schooling`), `ResearchPanel.tsx`(`kingdomSchooled`)의 문해력 칸만 졸업자 비율로 바꿨다. 화면은 보지 않았다.
 
 UI-24 그래픽 점검을 완료했다. UI_DONE·UI_STATUS 참조.

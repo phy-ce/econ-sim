@@ -136,22 +136,23 @@ Research costs no money. Each week the crown earns 100 + 50 × the share (%) of 
 
 ## Classes
 
-| Class | Stratum | Base wage (× labourer) | Income |
-|---|---|---|---|
-| Tenant farmers | lower | – | the region's free farmland (see below) |
-| Labourers | lower | 1 | wages |
-| Farmers | lower | 1 | wages on grain farms, fibre farms and ranches (open to anyone, like labourer jobs) |
-| Skilled workers | middle | 1.5 | wages |
-| Experts | middle | 4 | wages |
-| Gentry | middle | 3 | wages in hereditary administration and tutor schools, plus dividends of manor units (with manor shares off: a 0.25 seat share in the manor) |
-| Capitalists | upper | 4 | none: this class has no seats and starts empty; district units are sold by the investment law, not by class |
-| High nobility | upper | 4 | manor units: dividends of the manor's levels and tenant rent |
+| Class | Base wage (× labourer) | Income |
+|---|---|---|
+| Tenant farmers | – | the region's free farmland (see below) |
+| Labourers | 1 | wages |
+| Farmers | 1 | wages on grain farms, fibre farms and ranches (open to anyone, like labourer jobs) |
+| Skilled workers | 1.5 | wages |
+| Experts | 4 | wages |
+| Gentry | 3 | wages in hereditary administration and tutor schools, plus dividends of manor units (with manor shares off: a 0.25 seat share in the manor) |
+| Capitalists | 4 | none: this class has no seats and starts empty; district units are sold by the investment law, not by class |
+| High nobility | 4 | manor units: dividends of the manor's levels and tenant rent |
 
 - **Needs.** Each consumption basket grows with wealth. The total of each basket is fixed by wealth (`needsAt` in `data.ts`): food follows its own curve and the other needs, liquor among them, share what is left. Liquor comes from distilleries (grain into liquor, like a grocery plant) and from tenant farms. Travel (transport) starts at the same wealth as standard clothing, precision instruments at the same wealth as luxuries, and paper can replace part of household furniture. Residents buy transport, paper and precision instruments only once their kingdom has the tech to make them; until then the rest of the basket takes that share. Residents never buy tools.
 - **Tenant farms.** All free farmland is tenant land, 500 tenants per cell. Each tenant worker grows a little more grain than the household eats at wealth 5, plus small amounts of liquor, clothing and timber (`SUBSISTENCE.output` in `data.ts`). Tenants make no furniture, tools or fibre. **Rent: 5% of the harvest is taken first and sold straight away; the money goes to the regional manor** (half as much from very poor tenants, wealth below 2). Of the rest, tenants keep what they use and sell the remainder for themselves. Under the land-tax law they pay a fixed land tax per head.
 - **High nobles = manor seats.** Each manor's seats = its weekly economy (output value of owned levels + tenant harvest, at base prices) ÷ 16,000, approached 1% a day. Nobles beyond the seats become gentry; empty seats are filled by gentry. Starting nobles are a fifth of the tier value.
-- **Wealth** is a standard of living from 1 to 99. It rises when income covers the next consumption basket and falls when it does not cover the current one. For tenants, labourers and farmers, savings above 8 weeks of living costs also count as income, spread over 52 weeks. Living standard (wealth × fulfilment) sets births and deaths, as in Victoria 3. Hunger raises deaths sharply.
-- **Cheap grain.** When grain is below its base price, households that have bought their whole basket spend leftover money on extra grain: the grain that would cover their food need × (base ÷ price − 1), at most half of that. Needs do not change, and the extra grain only gets what is left after everyone's needed food is sold. The extra share eaten × 5% is added to that pop's yearly growth, so cheap grain slowly raises population and with it grain demand.
+- **Wealth** is a standard of living from 1 to 99. It rises when income covers the next consumption basket and falls when it does not cover the current one. For tenants, labourers and farmers, savings above 8 weeks of living costs also count as income, spread over 52 weeks. Living standard is wealth × fulfilment.
+- **Population** grows by 1% a year, plus up to 2% as the living goods (groceries, clothing, furniture, paper, land freight) are filled, minus 11% × the share of food that is missing. Every class follows the same rule: at most +3% a year, and −10% with no food at all.
+- **Cheap grain.** When grain is below its base price, households that have bought their whole basket spend leftover money on extra grain: the grain that would cover their food need × (base ÷ price − 1), at most half of that. Needs do not change, and the extra grain only gets what is left after everyone's needed food is sold. Eating more does not raise population growth.
 - **Qualifications.** School graduates qualify for skilled and expert seats; wealth qualifies people for gentry, capitalist and noble seats. Anyone except capitalists, high nobility and (with manor shares, the default) gentry can take labourer and tenant seats.
 - **Best-paying job.** People move to the best-paying seat they qualify for. The unemployed move at once. The employed move only for more than 1.1× their current income: 0.5% a day at 1.1×, up to 5% a day at 2×. Income per person is the wage, the tenant harvest value, or, for an ownership seat, the building's dividends × own shares ÷ all seated shares (a manor seat pays nothing while manor shares are on). A building hires at most max(3, 1% of its seats) a day.
 - **Migration.** People move when the same class next door is better off. The score averages two ratios, assets per person (cash plus shares) and living needs met, each counted up to 2×. Moving starts above 1.3 and is fastest (0.1% a day) at 2. The employed move at a quarter of that speed, newcomers arrive unemployed, and high nobles never move.

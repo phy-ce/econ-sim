@@ -21,7 +21,7 @@ export const OWNERS: Owner[] = ['capitalist', 'aristocrat'];
 /** 일자리 직종 (빅토리아3: 소유주도 건물의 일자리다) */
 export type Skill = 'unskilled' | 'farmer' | 'skilled' | 'expert' | 'gentry' | Owner;
 export const SKILLS: Skill[] = ['unskilled', 'farmer', 'skilled', 'expert', 'gentry', 'capitalist', 'aristocrat'];
-/** 하층 일자리 (노동자·농부): 자격 없이 상급 귀족·자본가 말고 누구나 들어갈 수 있다 (TUNE.manorShares 이면 하급 귀족도 못 들어간다, labor.ts isOwnerClass) */
+/** 노동자·농부 일자리: 자격 없이 상급 귀족·자본가 말고 누구나 들어갈 수 있다 (TUNE.manorShares 이면 하급 귀족도 못 들어간다, labor.ts isOwnerClass) */
 export const LOWER_JOBS: Skill[] = ['unskilled', 'farmer'];
 export const isLowerJob = (s: PopClass): boolean => s === 'unskilled' || s === 'farmer';
 
@@ -32,13 +32,10 @@ export const POP_CLASSES: PopClass[] = ['unskilled', 'farmer', 'skilled', 'exper
 export const WEALTH_MIN = 1;
 export const WEALTH_MAX = 99;
 
-export type Stratum = 'lower' | 'middle' | 'upper';
-
 export interface ClassDef {
   id: PopClass;
   name: string;
   nameEn?: string;
-  stratum: Stratum;
   description: string;
   descriptionEn?: string;
 }
@@ -239,6 +236,8 @@ export interface Pop {
   /** 직전 틱 소비 묶음 충족률, 식량 충족률 */
   fulfillment: number;
   food: number;
+  /** 직전 틱 생활 충족률 0..1 (household.ts livingOf, 인구 증감이 읽는다). 새 가계 규칙이면 life.living 을 쓴다. 옛 저장에는 없고 첫날 결제에서 생긴다 */
+  living?: number;
   /** ⑦ 남는 식량 (TUNE.grainSurplusCap > 0): 직전 틱 필요 밖으로 더 사 먹은 곡물 ÷ 식량 필요를 곡물로 채울 양 (0~grainSurplusCap). 끔이면 생기지 않는다 */
   foodSurplus?: number;
   /** 어제 주문 중 못 산 비율 (0..1). 다음 주문가를 그만큼 올려 부른다 */

@@ -1,6 +1,6 @@
 import { ownershipAssets } from './policy';
 import { BUILDING_BY_ID, GOOD_IDS, GOODS, TRADING_POST } from './data';
-import { CLASS_DEFS, WORKFORCE_RATIO } from './data';
+import { WORKFORCE_RATIO } from './data';
 import { builderOf, officesOf, companyById, constructionEstimate, harvestCondition, isGovernment, kingdomGdp, slots, wagesAt } from './economy';
 import { subsistenceWage } from './labor';
 import { basketCostAt } from './market';
@@ -117,8 +117,7 @@ export interface MetricPoint {
   tick: number;
   kingdoms: Record<number, KingdomMetrics>;
   goods: Record<GoodId, GoodMetrics>;
-  /** 빈부격차: 상층 / 하층 평균 생활수준, 가장 잘사는 지역 / 가장 못사는 지역 평균 생활수준 */
-  classGap: number;
+  /** 지역 격차: 가장 잘사는 지역 / 가장 못사는 지역 평균 생활수준 */
   regionGap: number;
   /** 상인 조합 현금 */
   traders: number;
@@ -223,24 +222,20 @@ export function recordMetrics(w: World) {
     for (const r of w.regions) { const m = r.market[g]; ratio += m.price / GOODS[g].basePrice; supply += m.supplyEma; demand += m.demandEma; sold += m.volumeEma; }
     goods[g] = { ratio: round2(ratio / Math.max(1, w.regions.length)), supply: r0(supply), demand: r0(demand), sold: r0(sold) };
   }
-  let up = 0, upN = 0, low = 0, lowN = 0;
   const regionSol: number[] = [];
   for (const r of w.regions) {
     let s = 0, n = 0;
     for (const p of w.pops) {
       if (p.regionId !== r.id) continue;
       s += p.sol * p.size; n += p.size;
-      const st = CLASS_DEFS[p.prof].stratum;
-      if (st === 'upper') { up += p.sol * p.size; upN += p.size; } else if (st === 'lower') { low += p.sol * p.size; lowN += p.size; }
     }
     if (n > 0) regionSol.push(s / n);
   }
-  const classGap = upN > 0 && lowN > 0 && low > 0 ? round2((up / upN) / (low / lowN)) : 0;
   const regionGap = regionSol.length && Math.min(...regionSol) > 0 ? round2(Math.max(...regionSol) / Math.min(...regionSol)) : 0;
   const harvestRegions = w.regions.filter((r) => harvestCondition(w, r.id)).length;
   let postCash = 0;
   for (const b of w.buildings) if (b.typeId === TRADING_POST) postCash += b.cash ?? 0;
-  const point: MetricPoint = { tick: w.tick, kingdoms, goods, classGap, regionGap, traders: r0(postCash), ...(harvestRegions ? { harvestRegions } : {}) };
+  const point: MetricPoint = { tick: w.tick, kingdoms, goods, regionGap, traders: r0(postCash), ...(harvestRegions ? { harvestRegions } : {}) };
   // 지표는 화면에 그대로 나가는 기록이라 모든 숫자를 소수 둘째 자리로 맞춘다 (round.ts)
   roundAll(point);
   (w.metrics ??= []).push(point);

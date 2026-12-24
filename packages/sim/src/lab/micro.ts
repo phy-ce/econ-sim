@@ -264,7 +264,7 @@ export function createMicroWorld(opts: MicroOptions = {}): World {
     }
   });
 
-  // 5) 시작 pop: 하층은 전부 소작농 (숙련 인력은 소작지에 있으면서 자격만 갖고 있다). 상층은 자리 없이
+  // 5) 시작 pop: 소유 직업 말고는 전부 소작농 (숙련 인력은 소작지에 있으면서 자격만 갖고 있다). 상급 귀족은 자리 없이
   regions.forEach((r, i) => {
     const st = starts[i];
     const subs = w.buildings.find((b) => b.regionId === r.id && b.typeId === 'subsistence')!;

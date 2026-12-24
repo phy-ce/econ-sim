@@ -480,13 +480,12 @@ for (const m of w.metrics) {
     ...(yearly[y] ?? {}),
     ore: m.goods.ore.ratio,
     fuel: m.goods.fuel.ratio,
-    classGap: m.classGap,
     regionGap: m.regionGap,
     taxRatio: +(sum(m, (k) => k.taxRatio * k.pop) / pop).toFixed(2),
     solPeas: +(sum(m, (k) => k.solBy.peasant * k.popBy.peasant) / Math.max(1, sum(m, (k) => k.popBy.peasant))).toFixed(2),
     foodPeas: +(sum(m, (k) => k.foodBy.peasant * k.popBy.peasant) / Math.max(1, sum(m, (k) => k.popBy.peasant))).toFixed(2),
     solUnsk: +(sum(m, (k) => k.solBy.unskilled * k.popBy.unskilled) / Math.max(1, sum(m, (k) => k.popBy.unskilled))).toFixed(2),
-    // 하층 일자리 직종별: 인구 비율, 생활수준, 고용 가중 임금, 실업률 (실업 노동 인구 / (고용 + 실업)). 농부가 없는 판에서는 0
+    // 노동자·농부·기술자 직종별: 인구 비율, 생활수준, 고용 가중 임금, 실업률 (실업 노동 인구 / (고용 + 실업)). 농부가 없는 판에서는 0
     ...Object.fromEntries((['unskilled', 'farmer', 'skilled'] as const).flatMap((c) => {
       const lab = (k: MetricPoint['kingdoms'][number]) => (k.labor as Record<string, { wage: number; employed: number; jobless: number } | undefined>)[c];
       const n = sum(m, (k) => k.popBy[c] ?? 0), emp = sum(m, (k) => lab(k)?.employed ?? 0), idle = sum(m, (k) => lab(k)?.jobless ?? 0);

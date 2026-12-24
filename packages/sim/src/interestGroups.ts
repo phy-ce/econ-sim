@@ -62,7 +62,7 @@ export const VOTING_NAMES: Record<VotingLaw, { ko: string; en: string }> = {
 /** 지금 상황에 가장 가까운 투표법 (모든 왕국): 왕실 하나가 법을 정하고 선거가 없다 (오버홀 05 SD6) */
 export const DEFAULT_VOTING_LAW: VotingLaw = 'autocracy';
 /**
- * 선거 보정치 (사용자 결정 7-45: "총 부에 선거 보정치를 곱한다"). 값 = 계층 지위 (하층 0.05, 중층 0.2, 상층 1) × 빅토리아3 정치 힘 배율 + 표.
+ * 선거 보정치 (사용자 결정 7-45: "총 부에 선거 보정치를 곱한다"). 값 = 직업 지위 (소작농·노동자·농부 0.05, 기술자·전문가·하급 귀족 0.2, 자본가·상급 귀족 1) × 빅토리아3 정치 힘 배율 + 표.
  * 근거는 INTEREST_GROUPS.md 5.2. 인구 조사 선거는 VOTE_SCHOOLED 의 직종에 기초 졸업자 비율을 더한다
  */
 export const VOTE_MOD: Record<VotingLaw, Record<PopClass, number>> = {
