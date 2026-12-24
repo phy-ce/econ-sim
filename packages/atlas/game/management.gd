@@ -123,7 +123,8 @@ func _ready():
 	scroll.follow_focus = true
 	scroll.mouse_force_pass_scroll_events = false
 	scroll.add_child(body)
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",7)
+	body.minimum_size_changed.connect(fit_body,CONNECT_DEFERRED)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grip.attach(self,"management")
 
@@ -158,13 +159,25 @@ func cell(group: Container, text: String) -> Label:
 	group.add_child(label)
 	return label
 
+func fit_body():
+	if visible and loaded_page == page and get_viewport_rect().size.x / scale.x >= 810:
+		place(scale.x)
+
 func place(density: float):
 	scale = Vector2.ONE * density
 	var area := get_viewport_rect().size / density
 	if fields.has("graph_count"): fields.graph_count.visible = area.x >= 740
 	var bottom := area.y - (116 if area.x <= 660 else 90)
-	size = Vector2(minf(968 if page=="research" and graph_open else 404,area.x-20),clampf(bottom-124,115,610 if page=="research" and graph_open else 550))
-	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-size.y) * density)
+	var graph := page == "research" and graph_open
+	var span := clampf(bottom-124,115,610 if graph else 550)
+	var height := span
+	if area.x >= 810:
+		span = clampf(bottom-124,115,Art.DESKTOP_WINDOW_HEIGHT)
+		height = span
+		if loaded_page == page:
+			height = minf(span,get_combined_minimum_size().y+body.get_combined_minimum_size().y+6)
+	size = Vector2(minf(968 if graph else 404,area.x-20),height)
+	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-span) * density)
 
 func reset(catalog: Array, locations: Array):
 	needs_research = false

@@ -5,6 +5,7 @@ const MINT := Color("83ddbb")
 const CORAL := Color("ff997d")
 const GOLD := Color("edca85")
 const SOFT := Color("a7c3c5")
+const DESKTOP_WINDOW_HEIGHT := 870
 static var slots: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://icons.json"))
 static var cache := {}
 
