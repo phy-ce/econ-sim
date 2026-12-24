@@ -29,9 +29,8 @@ const EXPECTED: Record<string, [number, number]> = {
   'labor.ts': [1, 0],
   // 0b 측정 도구의 고갈 처방 drain (국고 0·부채 한도, 소멸은 w.mint.retired 에 적는다). 게임 번들 밖, 개발용 충격
   'lab/run.ts': [0, 2],
-  // 마이크로 세계 시작 상태 (createMicroWorld: 시작 돈·저축·국고를 world.ts createWorld 와 같은 자리에 넣는다). 게임 번들 밖, 개발용.
-  // drain 충격 (applyMicroShock, 현금 0 함정 재현 DECISIONS 7-40): 상회 현금을 레벨 주인 금고로 옮긴다 (±= 1, 대입 1)
-  'lab/micro.ts': [1, 8],
+  // 마이크로 세계의 시작 돈과 drain 충격 (상회 현금 → 레벨 주인 금고, ±= 1, 대입 1). 게임 번들 밖, 개발용
+  'lab/micro.ts': [1, 4],
   // 저택 지분 사기 (nobleInvest): pop 저축 → 저택·금융가 금고 (toTreasury) (±= 1)
   // 해상 시장 (Atlas): 산 무역회사 금고에서 값+관세를 빼고(charge), 값은 판 무역회사 금고(없으면 w.fund), 관세는 국고(payTariff)로 간다.
   // 자기 시장 매입과 옆 시장 매입이 trade.ts payLot 하나를 같이 쓴다 (±= 1, 대입 1)
