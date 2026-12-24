@@ -13,18 +13,17 @@ export const DEPENDENT_CONSUMPTION = 0.5;
 /** pop 1명당 소비 단위 (노동 인구 1명 = 1) */
 export const CONSUMPTION_PER_CAPITA = WORKFORCE_RATIO + (1 - WORKFORCE_RATIO) * DEPENDENT_CONSUMPTION;
 
-/** 지역 칸 수의 단위: 지도 정의(산림·광맥)의 1칸 = 건물 2레벨 (기본 방식 1레벨이 일꾼 500명이라 1,000명 시절의 두 배) */
+/** 지도 정의(산림·광맥)의 1칸 = 건물 2레벨 */
 const LEVELS_PER_BLOCK = 2;
 
 // ---------------------------------------------------------------- 단위
-// 하루 단위. 상품 1개 = 한 사람이 하루에 쓰는 양(곡물 1 = 소비 단위 1의 하루 식량). 돈은 플로린.
-// 건물 1레벨 = 기본 방식 일꾼 300~500명 (단계가 오를수록 준다). 정해 두는 숫자(이 파일의 값)는 둥글게 둔다.
-/** 한 공사에 레벨당 하루 들어갈 수 있는 최대 포인트. 그 전 10 (빅토리아3 한 건물 상한)을 기준 임금 재계산(2026-11-01)의 공사 포인트 배율 약 0.35 로 줄였다 (공사 기간이 그 전과 비슷하게) */
+// 하루 단위. 상품 1개 = 한 사람이 하루에 쓰는 양. 돈은 플로린. 건물 1레벨 = 기본 방식 일꾼 300~500명 (단계가 오를수록 준다).
+// 정해 두는 숫자는 둥글게 둔다. 건물 숫자의 규칙은 DESIGN 7.1, 조정값과 상수의 근거는 DESIGN 11 이다.
+/** 한 공사에 레벨당 하루 들어갈 수 있는 최대 포인트 (비교 안 함) */
 export const MAX_POINTS_PER_LEVEL_DAY = 3.5;
 const cells = (n: number) => Math.round(n * LEVELS_PER_BLOCK);
 /**
- * 사람 수·상품 양·돈의 고정 문턱 (건물 규모나 경제 크기에 비례하지 않는 값). 본 게임에서는 바꾸지 않는다.
- * 마이크로 세계(src/lab/micro.ts)가 건물 숫자를 축소할 때 같이 줄인다 (사람·양은 축소 배율, 돈은 인구 비율).
+ * 사람 수·상품 양·돈의 고정 문턱. 본 게임에서는 바꾸지 않는다. 마이크로 세계(lab/micro.ts)가 건물 숫자와 같이 줄인다.
  * - popMin: 이보다 작은 pop 은 지우고 소비하지 않는다 (pops.ts prunePops, market.ts), hireRoom: 빈자리가 이 인원 이하면 그날 뽑지 않는다 (labor.ts laborMarket)
  * - hireMin: 건물 하나가 하루에 뽑는 최소 인원 (labor.ts laborMarket, 자리 × HIRE_RATE 가 이보다 작을 때)
  * - shareMin: 소유 건물 1인 몫 추정에서 그 직종을 적어도 이만큼으로 센다 (ownership.ts shareWage)
@@ -46,8 +45,7 @@ export const GOOD_IDS: GoodId[] = [
 ];
 
 export const GOODS: Record<GoodId, GoodDef> = {
-  // 곡물 기본가 1 (2026-10-25 사용자 결정 "1로 하고 농장 생산량을 거기 맞춰볼까", DECISIONS 7-27): 그 전 2. 곡물 시장가가 기본가의 0.35~0.6배에 머물렀다.
-  // 농장 산출과 곡물을 쓰는 방식의 곡물 투입은 2배로 맞춰 기본가 기준 이익률·원료 비중을 지켰다. 식량 필요에서 곡물 1개는 그대로 2를 채운다 (NEEDS fill)
+  // 곡물 1개는 식량 필요 2를 채운다 (NEEDS fill). 기본가 1 은 사용자 결정 (2026-10-25, DECISIONS 7-27)
   grain: { id: 'grain', name: '곡물', nameEn: 'Grain', basePrice: 1 },
   fiber: { id: 'fiber', name: '섬유', nameEn: 'Fibre', basePrice: 2 },
   timber: { id: 'timber', name: '목재', nameEn: 'Timber', basePrice: 2 },
@@ -65,16 +63,13 @@ export const GOODS: Record<GoodId, GoodDef> = {
   luxury_cloth: { id: 'luxury_cloth', name: '고급 의복', nameEn: 'Fine clothes', basePrice: 30 },
   meat: { id: 'meat', name: '고기', nameEn: 'Meat', basePrice: 16 },
   paper: { id: 'paper', name: '종이', nameEn: 'Paper', basePrice: 4 },
-  // 빅토리아3 술 기본가 30 = 곡물 20의 1.5배 (vic3.paradoxwikis.com/Goods). 곡물 2였을 때 그 1.5배로 정했다 (2026-10-25 곡물 1로 내린 뒤에도 그대로)
+  // 빅토리아3 술 30 : 곡물 20 비율로 정했다. 그 뒤 곡물을 2에서 1로 내려 지금 비율은 다르다 (DECISIONS 7-23)
   liquor: { id: 'liquor', name: '술', nameEn: 'Liquor', basePrice: 3 },
 };
 
 /**
  * 일자리 직종. 소유 직종의 임금은 국영 건물과 행정청에서만 쓴다 (민간 건물에서는 배당을 받는다).
- * 기본 임금 = 건물·방식 숫자 규칙의 기준 임금 (2026-11-01 사용자 결정 "실제 임금을 기반으로 결정했어야지", DECISIONS 7-31).
- * 노동자·농부: 모든 상품이 기본가일 때 소작농 1인 하루 소득(tenantIncomeAtBase) × 바깥 소득 배율(TUNE.wageOutside, 옛 AI 임금 바닥 배율)을 0.5 단위로 (2026-11-01 값 3.5).
- * 다른 직종은 노동자 × BASE_WAGE_RATIO (기술자 1.5, 하급 귀족 3, 전문가·자본가·상급 귀족 4, 그 전 10·15·30·40의 비율) 를 0.5 단위로. cli/methods_audit.ts 가 확인한다.
- * 그 전 값(노동자 10, 기술자 15, 전문가 40, 하급 귀족 30)은 실제 노동자 임금(1~4)의 약 3배였다.
+ * baseWage = 건물·방식 숫자 규칙의 기준 임금. ruleBaseWage 와 같아야 한다 (2026-11-01 사용자 결정, DECISIONS 7-31)
  */
 export const SKILL_DEFS: Record<Skill, SkillDef> = {
   unskilled: { id: 'unskilled', name: '노동자', nameEn: 'Labourers', baseWage: 3.5 },
@@ -86,22 +81,20 @@ export const SKILL_DEFS: Record<Skill, SkillDef> = {
   aristocrat: { id: 'aristocrat', name: '상급 귀족', nameEn: 'High nobility', baseWage: 14 },
 };
 
-/** 기본 임금의 노동자 대비 배율 (2026-11-01 전 기본 임금 10·15·40·30·40·40 의 비율 그대로) */
+/** 기본 임금의 노동자 대비 배율 (옛 임금표의 비율, 근거 없음) */
 const BASE_WAGE_RATIO: Record<Skill, number> = { unskilled: 1, farmer: 1, skilled: 1.5, expert: 4, gentry: 3, capitalist: 4, aristocrat: 4 };
-/** 기본 임금의 단위: 0.5 (노동자 3.5 근처에서 1 단위는 반올림 오차가 최대 14%, 0.5 단위는 7%) */
+/** 기본 임금의 단위 */
 const BASE_WAGE_STEP = 0.5;
 /**
- * 기준 임금의 출발점: 모든 상품이 기본가이고 다 팔릴 때 소작농 노동 인구 1명의 하루 소득 (harvest.ts tenantIncomePerWorker 와 같은 식).
- * 수확 가치 × (1 − 지대 TUNE.rentShare) − 토지세 3단계를 다 걷을 때의 1인당 몫 (식구 포함: landTax ÷ WORKFORCE_RATIO).
- * 지금 값: (곡물 2.34 × 1 + 의복 0.05 × 6 + 목재 0.2 × 2 + 술 0.05 × 3) × 0.95 − 0.02 ÷ 0.25 = 3.19 × 0.95 − 0.08 = 2.95.
- * 부가 patronWealth 아래라 지대를 절반만 떼면 3.03, 토지세를 안 걷으면 +0.08 (가장 높은 경우 3.11). × 1.2 = 3.54~3.73 으로 0.5 단위면 모두 3.5 다
+ * 모든 상품이 기본가이고 다 팔릴 때 소작농 노동 인구 1명의 하루 소득 (harvest.ts tenantIncomePerWorker 와 같은 식):
+ * 수확 가치 × (1 − 지대) − 토지세 3단계의 1인당 몫 (식구 포함: landTax ÷ WORKFORCE_RATIO)
  */
 export function tenantIncomeAtBase(): number {
   let v = 0;
   for (const [g, q] of Object.entries(SUBSISTENCE.output) as [GoodId, number][]) v += q * GOODS[g].basePrice;
   return v * (1 - TUNE.rentShare) - (TUNE.landTax * TUNE.taxLevels[2]) / WORKFORCE_RATIO;
 }
-/** 규칙이 정하는 기본 임금 (cli/methods_audit.ts 가 SKILL_DEFS.baseWage 와 맞는지 본다) */
+/** 규칙이 정하는 기본 임금: tenantIncomeAtBase × TUNE.wageOutside × 직종 배율, 0.5 단위 (cli/methods_audit.ts 가 SKILL_DEFS 와 맞는지 본다) */
 export function ruleBaseWage(s: Skill): number {
   return Math.round((tenantIncomeAtBase() * TUNE.wageOutside * BASE_WAGE_RATIO[s]) / BASE_WAGE_STEP) * BASE_WAGE_STEP;
 }
@@ -117,15 +110,11 @@ export const CLASS_DEFS: Record<PopClass, ClassDef> = {
   aristocrat: { id: 'aristocrat', name: '상급 귀족', nameEn: 'High nobility', description: '' },
 };
 
-
 // ---------------------------------------------------------------- 기술 트리
 
 const tech = (id: string, name: string, nameEn: string, tier: number, requires: string[], description: string, descriptionEn: string): TechDef =>
   ({ id, name, nameEn, cost: TECH_COST[tier], requires, description, descriptionEn });
-/**
- * 단계별 연구 포인트 (예전 연구비 12:24:40:70 비율 그대로). 연구 포인트는 왕국 고등 졸업자 비율로 정한다 (finance.ts researchPoints).
- * (옛 문해력 규칙에서 고른 값) 값 배율 ×1·×1.5 × 문해력 1%당 1·2·3 비교 (20년 × 시드 1·2, 2026-10-22-research): ×1.5와 3이 기술 전부를 23~30년(가운데 27년)에 열어 지금 속도(19~33년, 27년)와 같다
- */
+/** 단계별 연구비 (연구 포인트, finance.ts researchPoints). 다른 값은 비교하지 않았다 (DESIGN 11 researchBase) */
 export const TECH_COST = [0, 4_500, 9_000, 15_000, 26_250];
 
 export const TECHS: TechDef[] = [
@@ -183,24 +172,17 @@ const jobs = (unskilled: number, skilled = 0, expert = 0) => ({ unskilled, skill
 const farmJobs = (farmer: number, skilled = 0, expert = 0) => ({ farmer, skilled, expert });
 /** 소유 건물(저택·금융가) 1레벨의 소유주 자리 */
 export const OWNERSHIP_SEATS = 100;
-/** 소유한 건물 1레벨마다 소유 건물에 생기는 소유주 자리 (기본 방식 1레벨이 일꾼 500명이라 1,000명 시절 10의 절반) */
+/** 소유한 건물 1레벨마다 소유 건물에 생기는 소유주 자리 (비교 안 함) */
 export const OWNER_SEATS_PER_LEVEL = 5;
-/** 방식 사다리: 한 단계 오를 때마다 레벨당 이익 배율 (2026-10-22 사용자 결정, cli/methods_audit.ts 와 사전이 읽는다) */
+/** 방식 사다리: 한 단계 오를 때마다 레벨당 이익 배율 (2026-10-22 사용자 결정) */
 export const STEP_PROFIT_MULT = 2;
-/** 공사 포인트 = 기본 방식 하루 이익(기본가·기본 임금) × 이 계수, 50 단위 (cli/methods_audit.ts 가 확인, DESIGN 11 "공사 포인트 계수") */
+/** 공사 포인트 = 기본 방식 하루 이익(기본가·기본 임금) × 이 계수, 50 단위 (DESIGN 11, 재검증 필요) */
 export const BUILD_POINT_FACTOR = 0.15;
 
 /**
- * 산업 유형 (2026-10-22 사용자 요청 "20%에 맞춘다고 너무 획일화", cli/methods_audit.ts 와 사전이 읽는다).
- * 이익률 20%와 단계 ×2는 모든 유형이 같고, 기본 방식의 일꾼 수·숙련 비율·원료 비중이 유형마다 다르다.
- * 근거: 빅토리아3 기본 방식은 일꾼 수와 1인당 부가가치가 비슷하고 원료비/매출이 농장·벌목 0%, 광산 약 25%, 경공업 50~60%, 중공업 63~77%로 다르다
- * (vic3.paradoxwikis.com/List_of_production_methods, /Goods, docs/VIC3_REFERENCE.md "기본 방식의 원료 비중"). 값은 비교 실행 전이다 (DESIGN 11).
- * - 1차: 일꾼이 많고 원료는 공구뿐 (농부만 쓰는 농장은 숙련 0)
- * - 가공: 원료가 매출의 절반 (목장은 농부만 쓴다)
- * - 중공업: 원료가 매출의 60%, 기술자가 많다
- * - 숙련(사치품): 원료가 적고 기술자가 많다
- * - 운송 (2026-10-25 사용자 "철도는 그냥 숫자를 조절하면 되는거아님?"): 가공처럼 원료가 매출의 절반이고 1레벨이 100명이다.
- *   300명이던 짐마차 1레벨이 운송 3,550을 내서 5년 실행의 대륙 운송 수요(하루 600~1,600)보다 컸다 (운송은 지역 밖으로 못 나가 한 레벨이 시장을 넘친다)
+ * 산업 유형 (2026-10-22 사용자 요청): 기본 방식의 일꾼 수·숙련 비율·원료/매출 범위. 이익률 20%와 단계 ×2는 모든 유형이 같다.
+ * 빅토리아3 기본 방식의 원료 비중을 따랐다 (VIC3_REFERENCE "기본 방식의 원료 비중"). 값은 비교하지 않았다 (DESIGN 7.1·11, 재검증 필요).
+ * 운송이 100명인 까닭: 지역 밖으로 못 나가 300명 레벨 하나가 시장을 넘쳤다 (2026-10-25 사용자). 농부만 쓰는 농장·목장은 숙련 0
  */
 export const INDUSTRIES: Record<Industry, IndustryDef> = {
   primary: { id: 'primary', name: '1차 산업', nameEn: 'Primary', workers: 500, skillShare: 0.1, inputShare: [0, 0.05] },
@@ -220,26 +202,11 @@ export function industryOf(typeId: string, methodId?: string): Industry | null {
   return m?.industry ?? def.industry ?? null;
 }
 
-// 레벨당 하루 값 (2026-10-22 사용자 결정, cli/methods_audit.ts 로 확인). 1레벨은 땅 1칸이자 공사 단위다.
-// - 기본 방식(1단계)은 기본가·기본 임금에서 이익률 20% (±1.5%p). 일꾼·숙련 비율·원료 비중은 산업 유형(INDUSTRIES)을 따른다
-//   (일꾼 1차 500, 그 밖 300; 숙련 비율 ±5%p, 농부만 쓰는 농장·목장은 0; 원료/매출 범위 안).
-// - 한 단계 오를 때마다 레벨당 이익이 2배 (2단계 = 1단계 × 2, 3단계 × 4, ±10%). 윗단계 원료 비중은 유형 범위 ±10%p 안.
-// - 단계가 오를수록 일꾼 합계는 줄고 (1차 500 → 350 → 200, 가공 300 → 200 → 150, 중공업 300 → 200, 숙련 300 → 200),
-//   기술자·전문가 비율과 공구·철·석탄·정밀 기기 같은 상위 원료는 는다. 산출(레벨당)도 는다.
-// - 전문가는 증기 시대 방식(증기기관이 선행인 기술)과 사치품 방식에만, 레벨당 20명까지 (대륙 전문가 약 1천 명, 거의 다 금융가에 있다).
-// - 농사와 벌목의 기본 방식(곡물 재배, 섬유 재배, 수작업 벌목)은 맨손이고 2단계부터 공구를 쓴다 (2026-12-24 사용자, DECISIONS 7-77. 빅토리아3 1단계 밀 농장·벌목장도 투입이 없다).
-//   그 밖의 기본 방식은 공구를 10~30 쓴다 (빅토리아3 광산 기본 방식 Picks and Shovels가 공구를 쓴다, VIC3_REFERENCE "생산 방식의 공구"). 지금은 모두 10이다:
-//   기준 임금 재계산(2026-11-01)으로 레벨당 매출이 약 0.35배가 되어 광산 공구 30(300)이 1차 원료 상한 5%를 넘었다 (그 전 광산 30).
-//   목공구 공방만 0: 공구로 공구를 만들면 시작이 막힌다). 소작지는 공구를 내지 않는다 (2026-10-23 사용자 결정, SUBSISTENCE).
-// - 혼합 방식 (2026-11-05 사용자, 산출이 둘인 방식 = 사치품 방식): 일반품과 사치품을 양의 비율대로 함께 내고, 윗단계일수록 사치품 쪽으로 간다.
-//   기본가 이익은 같은 기술의 일반 방식과 같게 (±10%), 원료/매출은 일반(가공)과 사치품(숙련) 범위를 값 비중으로 섞은 범위 안.
+// 레벨당 하루 값. 숫자를 정하는 규칙은 DESIGN 7.1 이고, cli/methods_audit.ts 가 어긋난 곳을 보여 준다 (통과 조건이 아니다, DECISIONS 7-75).
+// - 기본 방식은 기본가·기본 임금에서 이익률 20%, 한 단계마다 레벨당 이익 2배. 일꾼·숙련·원료 비중은 INDUSTRIES.
+// - 농사와 벌목의 1단계는 맨손이고 (2026-12-24 사용자, DECISIONS 7-77) 그 밖의 기본 방식은 공구를 쓴다. 전문가는 증기 시대·사치품 방식에만.
+// - 혼합 방식(사치품 + 일반품)은 기본가 이익을 같은 기술의 일반 방식 ±10%에 둔다 (2026-11-05 사용자, DECISIONS 7-52).
 //   산출은 사치품을 먼저 적는다: 사다리(첫 산출 상품)가 일반 방식과 갈린다 (lab/metrics.ts methodTier, cli/methods_audit.ts)
-// - 숫자는 둥글게: 일자리 10 단위(합 50 단위), 1,000 이상인 양은 50 단위, 그 아래는 10 단위.
-// 공사 포인트 = 기본 방식 하루 이익 × 0.15 (50 단위). 목조 건설 포인트당 약 4,560이라 기본 방식은 약 1.9년에 회수한다.
-// 기준 임금 재계산(2026-11-01, 기본 임금 약 0.35배): cli/rebasewage.ts 로 일꾼은 그대로 두고 원료·산출을 약 0.35배로 다시 셌다 (방식 36개, 공사 포인트 15곳).
-// 공사 포인트가 약 0.35배가 되어 건축사무소 포인트(0.7·1.4·2.1)·원료, 레벨당 하루 최대 포인트(3.5), 학교·행정청·사무소 포인트도 0.35배로 맞췄다 (같은 사무소 레벨이 같은 건물 수를 짓게).
-// 계수 비교는 TUNE.buildCostMult 0.67·1·1.33(= 0.1·0.15·0.2)으로 했다: 시드 1·2에서 0.15가 가장 높고 1~4에서는 0.2가 높다 (DESIGN 11 "공사 포인트 계수", 값은 그대로).
-// 가공·중공업은 원료가 매출의 절반 이상이라 레벨당 매출과 이익이 커서 공사 포인트도 크다 (1차 50, 가공 100, 제철소·정밀 기기 공장 200).
 export const BUILDING_TYPES: BuildingTypeDef[] = [
   {
     // 빈 농지에 자동으로 생긴다. 소작농이 일하고, 산출은 소작농과 지주의 현물이 된다 (SUBSISTENCE 참고)
@@ -247,17 +214,14 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     methods: [m({ id: 'subsistence', name: '자급 농사', nameEn: 'Subsistence farming', workers: {}, inputs: {}, outputs: {} })],
   },
   {
-    // 소유 건물 (빅토리아3 Manor House / Financial District). 지역마다 자동으로 생긴다.
-    // 농지·산림·광산 건물은 저택이, 공장 부지 건물은 금융가가 소유하고, 배당은 거기서 일하는 귀족·자본가의 소득이 된다.
-    // 소작지 지대도 저택이 받는다. 크기는 지역의 그 직종 인원과 소유한 건물 레벨에 맞춰 저절로 바뀐다.
-    // 저택에는 하급 귀족 자리도 같은 수만큼 있다. 저택 수입은 몫으로 나눈다: 귀족 1명 1몫, 하급 귀족 1명 TUNE.gentryShare 몫
-    // (빅토리아3 저택의 귀족 10몫·성직자 1몫과 같은 방식)
+    // 소유 건물 (빅토리아3 Manor House / Financial District). 지역마다 자동으로 생기고 크기는 저절로 바뀐다 (DESIGN 9.3).
+    // 배당과 소작지 지대를 받아 지분 주인에게 나눈다
     id: 'manor', name: '저택', nameEn: 'Manor houses', land: 'plot', buildPoints: 0, auto: true, ownership: 'aristocrat',
     methods: [m({ id: 'manor', name: '영지 관리', nameEn: 'Estate management', workers: { aristocrat: OWNERSHIP_SEATS, gentry: OWNERSHIP_SEATS }, inputs: {}, outputs: {} })],
   },
   {
     id: 'finance', name: '금융가', nameEn: 'Financial district', land: 'plot', buildPoints: 0, auto: true, ownership: 'capitalist',
-    // 금융가 = 투자 펀드: 지분을 산 pop 이 배당을 받는다. 일하는 사람은 전문가 (보장 임금 + 성과급, owners.ts payFinance). 자본가 계층은 없다
+    // 투자 펀드: 지분을 산 pop 이 배당을 받는다. 일하는 사람은 전문가다 (보장 임금 + 성과급, owners.ts payFinance)
     methods: [m({ id: 'finance', name: '투자 관리', nameEn: 'Investment management', workers: { expert: OWNERSHIP_SEATS }, inputs: {}, outputs: {} })],
   },
   {
@@ -277,14 +241,14 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 곡물을 사료로 먹여 고기를 낸다. 곡물이 쌀수록 남는다. 가공 유형이지만 농부만 쓴다 (숙련 0)
+    // 곡물을 사료로 먹여 고기를 낸다. 농부만 쓴다 (숙련 0)
     id: 'ranch', name: '목장', nameEn: 'Livestock ranch', land: 'arable', buildPoints: 100, industry: 'processing',
     methods: [
       m({ id: 'ranch_basic', name: '가축 사육', nameEn: 'Livestock raising', workers: farmJobs(300), inputs: { tools: 10, grain: 1800 }, outputs: { meat: 230 } }),
     ],
   },
   {
-    // 1단계는 맨손이고 2단계부터 공구를 쓴다 (2026-12-24 사용자, DECISIONS 7-77. 농장도 같다)
+    // 1단계는 맨손이고 2단계부터 공구를 쓴다 (2026-12-24 사용자, DECISIONS 7-77)
     id: 'lumber', name: '벌목장', nameEn: 'Lumber camp', land: 'forest', buildPoints: 50, industry: 'primary',
     methods: [
       m({ id: 'lumber_manual', name: '수작업 벌목', nameEn: 'Hand felling', workers: jobs(450, 50), inputs: {}, outputs: { timber: 1150 } }),
@@ -316,8 +280,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 곡물을 빚어 술을 낸다 (빅토리아3 식품 공업의 증류 방식, 호밀 농장의 곡물 → 술. VIC3_REFERENCE "술과 기호품").
-    // 숫자는 식료품 공장과 같은 꼴(가공: 300명, 원료가 매출의 절반)이고 산출만 술 기본가 3에 맞췄다. 단식 증류는 기술 없이 짓는다
+    // 곡물을 빚어 술을 낸다 (VIC3_REFERENCE "술과 기호품"). 단식 증류는 기술 없이 짓는다 (근거 없음, DESIGN 7.1)
     id: 'distillery', name: '양조장', nameEn: 'Distillery', land: 'plot', buildPoints: 100, industry: 'processing',
     methods: [
       m({ id: 'liquor_pot', name: '단식 증류', nameEn: 'Pot stills', workers: jobs(270, 30), inputs: { tools: 10, grain: 1800 }, outputs: { liquor: 1250 } }),
@@ -341,7 +304,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 목탄 제련은 목재를, 코크스 제련은 석탄을 땐다 (철 1당 연료 값 2.3 → 2.1)
+    // 목탄 제련은 목재를, 코크스 제련은 석탄을 땐다
     id: 'smelter', name: '제철소', nameEn: 'Ironworks', land: 'plot', buildPoints: 200, industry: 'heavy',
     methods: [
       m({ id: 'smelt_charcoal', name: '목탄 제련', nameEn: 'Charcoal smelting', tech: 'bloomery', workers: jobs(210, 90), inputs: { tools: 10, ore: 470, timber: 890 }, outputs: { metal: 780 } }),
@@ -372,7 +335,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 목재를 눌러 종이를 낸다 (빅토리아3 Paper Mills, Pulp Pressing: 목재 30 → 종이 40). 전문 관료제 행정청과 가정용품 필요가 쓴다. 인쇄술이 있어야 짓는다 (사용자 2026-11-05)
+    // 목재를 눌러 종이를 낸다. 전문 관료제 행정청과 가정용품 필요가 쓴다. 인쇄술이 있어야 짓는다 (2026-11-05 사용자)
     id: 'paper_mill', name: '종이 공장', nameEn: 'Paper mill', land: 'plot', buildPoints: 100, industry: 'processing',
     methods: [
       m({ id: 'pulp_press', name: '펄프 압착', nameEn: 'Pulp pressing', tech: 'printing', workers: jobs(270, 30), inputs: { tools: 10, timber: 930 }, outputs: { paper: 960 } }),
@@ -385,8 +348,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 짐마차는 말 먹이(곡물)와 마차(목재)를, 증기 철도는 공구 대신 정밀 기기와 석탄을 쓴다.
-    // 산업 유형 운송(100명, 2026-10-25): 옛 가공 300명 숫자(짐마차 270/30, 곡물 2,600·목재 1,300 → 운송 3,550)의 약 1/3
+    // 짐마차는 말 먹이(곡물)와 마차(목재)를, 증기 철도는 공구 대신 정밀 기기와 석탄을 쓴다
     id: 'railway', name: '육상 운송소', nameEn: 'Land freight depot', land: 'plot', buildPoints: 50, industry: 'transport',
     methods: [
       m({ id: 'rail_wagon', name: '역참', nameEn: 'Relay station', tech: 'wagonway', workers: jobs(90, 10), inputs: { tools: 10, grain: 310, timber: 150 }, outputs: { transport: 450 } }),
@@ -401,12 +363,8 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 무역소 (2026-10-23 사용자 승인 설계): 이 지역에서 사서 이웃 지역에 판다 (trade.ts addTraderOrders). 투입·산출 상품이 없고, 일꾼은 장사를 굴리는 사람들이다
-    // (운송 노동은 운송 조합이 따로 만든다). 금고(Building.cash)가 그날 이 지역에서 살 수 있는 돈이고, 레벨 × 방식의 레벨당 유보액(tradeReserveOf)을 넘는 돈은
-    // 건물 매출로 회사에 넘어가 다른 건물처럼 임금·배당에 쓰인다. 이익률 규칙 밖 (산출이 없다, cli/methods_audit.ts 예외).
-    // 공사 포인트 50: 이익 규칙(기본 방식 하루 이익 × BUILD_POINT_FACTOR)을 쓸 수 없어, 기본 방식 인건비(하급 귀족 10 × 30 + 노동자 90 × 10 = 1,200)에
-    // 이익률 20% 건물의 이익/인건비 비(0.2 ÷ 0.8 = 0.25)를 곱한 300 × 0.15 = 45 를 50 단위로 올렸다. 비교 실행은 하지 않았다 (DESIGN 8 무역소 공사).
-    // 기준 임금 재계산(2026-11-01) 뒤 같은 식은 (10 × 10.5 + 90 × 3.5) × 0.25 × 0.15 = 16 이지만 50 단위의 가장 작은 값 50 을 그대로 쓴다 (근거 없음)
+    // 이 지역에서 사서 이웃 지역에 판다 (trade.ts addTraderOrders, 2026-10-23 사용자 승인). 금고(Building.cash)가 그날 살 수 있는 돈이고,
+    // 레벨 × 유보액(tradeReserveOf)을 넘는 돈은 건물 매출이 된다. 산출이 없어 이익률 규칙 밖이다. 공사 포인트 50은 근거 없음 (DESIGN 8)
     id: 'trading_post', name: '무역회사', nameEn: 'Trading post', land: 'plot', buildPoints: 50,
     methods: [
       m({ id: 'trade_house', name: '상단', nameEn: 'Merchant house', workers: { gentry: 10, unskilled: 90 }, inputs: {}, outputs: {} }),
@@ -415,8 +373,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 정부 건물: 왕실만 짓고 국고가 임금을 낸다. 땅을 쓰지 않는다 (행정청도 같다). 1인당 하루 인건비(기본 임금): 가정교사 1,050 ÷ 2천 = 0.53, 공립 4,500 ÷ 1만 = 0.45.
-    // 공사 포인트 300: 이익이 없어 규칙 밖. 그 전 800 을 기준 임금 재계산(2026-11-01)의 공사 포인트 배율 약 0.35 로 줄여 50 단위로 (행정청 400 → 150, 사무소 200 → 50 도 같다)
+    // 정부 건물: 왕실만 짓고 국고가 임금을 낸다. 땅을 쓰지 않는다 (행정청도 같다). 이익이 없어 공사 포인트 규칙 밖이다 (비교 안 함)
     id: 'school', name: '학교', nameEn: 'School', buildPoints: 300, stateOnly: true,
     methods: [
       m({ id: 'school_tutor', name: '귀족 가정교사', nameEn: 'Noble tutors', workers: { gentry: 100 }, inputs: {}, outputs: {}, seats: 2_000 }),
@@ -424,10 +381,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 이익 규칙 밖 (포인트당 비용 = (임금 + 원료) ÷ 포인트): 목조 3,190 → 0.7점 (포인트당 약 4,560), 비계 2,740 → 1.4점 (약 1,960), 철골 3,100 → 2.1점 (약 1,480).
-    // 기준 임금 재계산(2026-11-01): 다른 건물의 공사 포인트가 약 0.35배가 되어 포인트(2·4·6)와 원료를 0.35배로 줄였다. 일꾼은 그대로라 포인트당 비용(그 전 4,425·1,925·1,460)과
-    // 건물 1레벨을 짓는 데 드는 사무소 레벨·일꾼·목재(목재도 0.35배로 나온다)가 그 전과 거의 같다. 포인트는 둥근 수 규칙(0.5 단위)에서 벗어난다 (0.7·1.4·2.1)
-    // 일꾼 300 → 250 → 150명, 숙련 비율 10 → 24 → 47% (2026-12-24 사용자가 고른 E안에 세 단계를 맞춤, DECISIONS 7-79. 그 전 500 → 400 → 300명). 정부 건물 중 이것만 공장 부지를 쓴다 (빅토리아3 건설 부문만 주마다 레벨 상한이 있다)
+    // 공사 포인트를 낸다. 이익률 규칙 대신 단계별 이익률(construction.ts officeMargin)로 포인트당 값을 정한다 (2026-12-24 사용자, DECISIONS 7-76·7-79)
     id: 'builder', name: '건축사무소', nameEn: 'Construction office', land: 'plot', buildPoints: 50,
     methods: [
       m({ id: 'build_manual', name: '목조 건설', nameEn: 'Timber building', workers: jobs(270, 30), inputs: { tools: 10, timber: 530, fiber: 90 }, outputs: {}, construction: 0.7 }),
@@ -436,10 +390,7 @@ export const BUILDING_TYPES: BuildingTypeDef[] = [
     ],
   },
   {
-    // 세금은 행정청이 감당하는 인구만큼만 걷힌다 (1레벨 50만 명, 전문 관료제는 3배).
-    // 1레벨 임금(기본): 세습 하급 귀족 50 × 10.5 = 525, 전문 기술자 100 × 5.5 = 550 + 종이 70 × 4 = 280 (한도당 비용은 전문이 약 절반).
-    // 종이 70: 종이 공장 1레벨(960)을 몇 레벨이 나눠 쓰는 크기. 기준 임금 재계산(2026-11-01)으로 종이 공장 산출이 2,650 → 960 이 되어 그 전 200 도 같은 비율(약 7.5%)로 줄였다
-    // (종이 공장 산출에 비해 줄이면 종이 공급이 끊겨 방식이 오간다, 2026-10-21 비교)
+    // 세금은 행정청이 감당하는 인구만큼만 걷힌다. 종이 70은 종이 공장 1레벨을 여러 행정청이 나눠 쓰는 크기다 (비교 안 함)
     id: 'admin', name: '행정청', nameEn: 'Government administration', buildPoints: 150, stateOnly: true,
     methods: [
       m({ id: 'admin_hereditary', name: '세습 관료제', nameEn: 'Hereditary bureaucrats', workers: { gentry: 50 }, inputs: {}, outputs: {}, taxCapacity: TAX_PEOPLE_PER_LEVEL }),
@@ -469,301 +420,162 @@ export function scaleBonus(level: number): number {
   return 1 + Math.min(0.2, level * 0.01);
 }
 
-
 /**
- * 조정값 (테스트로 여러 값을 비교하는 손잡이). 시작 전에 바꾸면 그 판 전체에 적용된다.
- * - rentShare: 지대 = 소작지 수확 중 먼저 떼어 바로 파는 비율. 대금은 그 지역 저택으로 (3단계, DECISIONS 7-18)
- * - nobleEconPer: 저택 상급 귀족 자리 1 (노동 인구)당 저택이 가진 주간 경제 규모 (기본가: 가진 레벨 산출 가치 + 소작지 수확, production.ts nobleSeatsOf)
- * - patronWealth, patronShare: 소작농 부가 patronWealth 아래면 귀족이 지대의 patronShare 를 돌려준다
- * - wageOutside: 기본 임금 규칙의 배율 (ruleBaseWage: 기본가일 때 소작 1인 소득 × 이 값). 옛 AI 임금 판단(adjustWages, 2026-11-02 wt-simplify 1-E 에서 지움)의 바닥 배율이었다.
- *   lab 지표의 "임금 ÷ 바닥"도 이 값으로 잰다
- * - adminScale: 행정청 1레벨이 감당하는 인구 배율 (기본 50만 명 × 이 값)
- * - adminStart: 시작 행정청이 감당하는 인구 / 왕국 인구
- * - investWage: AI가 새로 지을지 판단할 때 쓰는 임금의 바닥 = 기본 임금 × 이 값 (0이면 지금 임금만 본다). 지역 시장 임금(Region.wages)이 아직 없을 때만 쓴다 (outlook.ts longRunWages)
- * - localBias: 저택·금융가가 자기 지역 공사에 돈을 낼 마음과, 민간 상회가 그 돈으로 그 지역에 지을 때 수익률에 곱하는 가산점 (1 + localBias)
- * - ownerTilt: 저택은 땅 건물(농지·산림·광맥), 금융가는 그 밖의 건물을 좋아한다 (AI 성향). 좋아하지 않는 종류에 낼 마음의 배율
- * - privatizeMargin, privatizePayback: 민영화 레벨을 사는 조건 (AI): 금고 ≥ 레벨 값 × privatizeMargin, 레벨 값 ÷ 그 레벨의 1년 이익 ≤ privatizePayback 년
- * - firmBufferWeeks: 민간 상회가 배당 전에 남기는 운영 자금 = 주간 (임금 + 원료) × 이 주 수 (임금·원료가 판매 대금보다 먼저 나간다)
- * - settleCap: 1 = 민간 공사 완공 정산에서 약정 몫보다 레벨을 더 받은 저택·금융가는 금고에 있는 돈까지만 낸다 (production.ts giveLevels, 이슈 #10).
- *   0 = 금고를 보지 않고 다 뺀다 (금고가 음수가 될 수 있다, 915ab53 까지의 동작). 2026-11-02 기본 1 (근거: DESIGN 11, 보고서 2026-11-02-fix10)
- * - wageTargetSpeed, wageTargetSpan: 지역·직종 시장 임금(labor.ts updateMarketWages)이 맞는 임금 쪽으로 날마다 거리 × wageTargetSpeed 만큼 움직인다 (가격과 같은 꼴).
- *   맞는 임금 = 오려는 사람이 자리 수가 되는 가장 낮은 임금 (시작 임금 규칙 ~ 바깥 소득 × wageTargetSpan 안, 더 올려도 올 사람이 없으면 거기서 멈춤, labor.ts clearingWage).
- *   오려는 사람 = 재직자 + 자격 있는 실업자 + 다른 자리에서 일하는 자격자 × switchShare(지금 소득, 시장 임금) ÷ switchMax.
- *   (회사 임금표와 AI 임금 판단 wageMarket 0·wageCeil·wageLossCut, 하루 고정 속도 wageTarget 0·wageMarketRate·wageMarketRateUp, 비교용 쏠림 wageTarget 1 은 2026-11-02 wt-simplify 1-E 에서 지웠다)
- * - switchRate, switchPremium, switchMax: 일하는 사람은 소득이 switchPremium 배 넘게 나은 자리로 옮긴다. 하루에 옮기는 비율은
- *   switchPremium 배일 때 switchRate 이고 소득 배율의 차이에 비례해 늘어 switchMax 에서 멈춘다 (labor.ts switchShare)
- * - cashBufferDays: 팝이 금고(저택·금융가)로 보내지 않고 들고 있는 돈 (생활비 + 세금의 며칠분)
- * - peasantKeepWeeks: 소작농이 들고 있는 저축 상한 (생활비 + 세금의 주 수). 넘는 돈은 그 지역 저택 금고로 간다
- * - manorTargetMult: 저택이 거두는 양을 앉은 귀족의 필요로 묶는다 (invest.ts manorNeed). 0 이면 끔 (peasantKeepWeeks 를 넘는 몫을 다 거둔다).
- *   0 보다 크면 저택은 앉은 귀족 1몫의 하루 몫(shareWage)이 목표(그 지역 민간 전문가 임금 × manorTargetMult)에 모자란 만큼 × 앉은 몫 합까지만 하루에 거둔다
- * - manorGentrySeats: 저택의 하급 귀족 자리 = 상급 귀족 자리 × manorGentrySeats ÷ 100. 0 이면 끔 (일자리 없는 하급 귀족이 다 앉는다, 저택 레벨이 그만큼 커진다). manorShares 1 이면 효과 없음 (하급 귀족은 저택에 앉지 않는다)
- * - manorShares: 1 = 저택 지분 (귀족만 가지는 지분 회사, 사고·팔고·되사고·사람을 따라간다). 0 = 앉은 귀족 몫 (owners.ts payHolders·updateManorShares·sellManorUnits, invest.ts nobleInvest)
- * - manorBuyScope: 귀족이 지분을 사는 저택의 범위 ('world' 어느 저택이든, 'kingdom' 같은 왕국, 'region' 자기 지역). 수익률이 가장 높은 곳을 산다 (AI 판단)
- * - manorInvestSplit: 1 = 귀족이 저택 지분과 금융가 지분을 수익률 비율로 나눠 산다, 0 = 수익률이 높은 쪽에 다 산다 (AI 판단)
- * - absenteeShare: 저택·금융가가 자기 지역 밖 건물에서 받는 배당 중 그 건물 지역 저택으로 가는 비율 (0 = 끔)
- * - nobleChoice: 1 = 귀족이 지분을 고를 때 새 돈의 기대 수익률로 본다 (owners.ts ownerViews: 새 레벨 수익률, 금고·짓는 공사, 저택 지대 × 52 를 자산에, 1레벨 미리 넣기)
- *   그리고 소유 건물 금고 목표는 적어도 좋아하는 종류 1레벨 공사비 (owners.ts treasuryTarget). 0 = 지난 배당 ÷ 지분 값 (AI 판단)
- * - manorNavRentWeeks: > 0 이면 저택 지분 값의 자산에 주간 지대 × 이 값을 더한다 (owners.ts ownerAssets, AI 판단 ownerViews 도 같은 주 수). 0 = 끔
- * - manorSellCap: > 0 이면 저택 하나가 하루에 파는 새 지분 = 받은 배당·지대 이동평균(하루) × 이 값까지 (invest.ts manorRanks, AI 판단). 0 = 끔
- * - lawSteer: 1 = AI 왕국의 금융가 자산 비율이 투자법 다음 단계 기준에 못 미치면 민간 공사 돈줄을 금융가 먼저로 (policy.ts lawSteer, AI 판단). 0 = 끔
- * - landTax, pollTax, incomeTax: 세금 수준 3단계(보통)의 토지세(소작농 1인당 하루), 인두세(소작농을 뺀 1인당 하루), 소득세율(소작농을 뺀 소득).
- *   세 세율을 같은 배율로 비교했다 (빅토리아3 보통 단계 기준 ×1·×1.5·×2·×2.5, 20년 × 시드 1~4). ×2는 ×1보다 건물 레벨이
- *   10년차 약 50%, 20년차 약 13% 많고 실업이 낮다 (×1은 세금 단계를 1~5 모두 쓰지만 건물이 가장 적다). ×2.5는 노동자 생활수준이 가장 낮다
- * - taxLevels: 세금 수준 1~5단계가 세법의 모든 세율에 곱하는 배율
- * - officeTargetDays: 건축사무소를 늘려 공사 대기를 이 일수 안으로 맞춘다
- * - officeUseFull: 사무소 포인트 중 이 비율 이상을 공사에 실제로 쓰고 있어야 사무소를 늘린다
- * - startsPerWeek: AI 회사 하나가 한 주에 새로 넣는 공사 수 상한
- * - luxuryLinear, luxuryQuad: 사치품 필요 = linear × (부 − 6) + quad × (부 − 6)², 고급 의복·고급 가구가 반씩
- * - meatLinear, meatQuad: 고기 필요 = linear × (부 − 6) + quad × (부 − 6)²
- * - travelLinear: 이동 필요 = travelLinear × (부 − NEED_STANDARD_FROM). 왕국이 운송을 만들 기술을 열어야 생긴다 (needsAt, lockedGoodsFor)
- * - instrumentShare: 정밀 기기 필요 = instrumentShare × 사치품 곡선 (고급 의복·고급 가구는 0.5 씩). 왕국이 정밀 기기를 만들 기술을 열어야 생긴다
- * - intoxLinear: 기호품(술) 필요 = intoxLinear × min(부, 10). 식량에서 떼지 않고 따로 더한다 (묶음 합은 needsAt 의 total)
- * - shrinkWeeks: AI 철거까지 적자 주 수. 정부 건물은 마지막 레벨의 장기 손익이 이 주 수 동안 계속 마이너스면 철거를 시작하고(reviewLevels, 무역소는 tradeShrinkWeeks),
- *   유보 기준 생산 건물은 유보 자산 0·주간 적자가 이 주 수 이어지면 1레벨 헌다(reserveLevels). 둘 다 26이던 reserveShrinkWeeks 를 2026-11-02 wt-simplify 1-F 에서 합쳤다
- * - reserveWeeks: 건물 유보 자산 상한 = 레벨 × 지금 방식의 레벨당 주간 산출 가치(기본가) × 이 주 수. 이익의 35%를 여기까지 쌓고, 적자는 여기서 먼저 뺀다 (owners.ts settleReserve).
- *   레벨당 고정 50,000(농지 0.5주, 공장 0.2~0.3주치)과 0.25·0.5·1·2·4주 비교 (10년 거름, 20년 × 시드 1·2·3): 0.5주가 산출 비례 중 20년차 연 총생산(2,580 / 1주 2,423 / 고정 2,745)·
- *   건물 레벨(2,636 / 2,370 / 2,491)·노동자 생활수준(3.75 / 3.63 / 3.92)이 가장 낫고 철거(15~20년차 210 / 231 / 201)가 가장 적다. 4주는 10년차 총생산이 크게 준다(888 / 1,140)
- * - officeShrinkWeeks: 건축사무소에 빈 레벨이나 남는 포인트가 이 주 수 동안 이어지면 AI가 그만큼 헌다 (빈 레벨은 그동안 한 번도 사람이 차지 않은 것만)
- * - adminFillRetry: (AI) 원료 없는 방식으로 도는 행정청이 원료 충족률 기억(fillEma)을 매주 1 쪽으로 되돌리는 비율
- * - officeIdleDays: 맡은 공사가 없는 날이 이 일수를 넘으면 사무소가 인부를 해산한다 (그동안은 임금을 주며 붙잡아 둔다)
- *   두 값은 20년 × 시드 1·2로 비교했다 (하나씩 바꿈, DECISIONS.md 7-4의 표). 철거 26주는 10~20년차 하루 사용 포인트가 69로 52주(98)보다 크게 적고,
- *   78주는 3~10년차 정부 건물 부지 몫이 26.5%(52주 24%)이고 한 지역 40% 이상 표본이 76(52주 51)이다.
- *   유예 3·7·10·14·21·28일 중 10일이 레벨을 지키면서(10~20년차 평균 858, 시드 1~4) 40% 이상 표본이 거의 없고(2) 헐린 사무소 레벨이 가장 적다
- * - salvageShare, salvageDays: 철거한 레벨 자재 중 회수하는 비율, 회수 자재를 나눠 파는 날 수
- * - swapMult: 땅이 꽉 찼을 때 새 후보 수익률이 자기 건물 마지막 레벨 수익률의 이 배수를 넘으면 그 레벨을 헌다
- * - employedMigrate: 일하는 pop 의 이주 속도 (실업 pop 대비 비율)
- * - qualRate: 자격이 쌓이는 속도 배율
- * - schoolValue: AI 왕실이 보는 학교 자리 1개의 기본 하루 가치 (공립 학교 인건비는 자리당 0.45).
- *   실제 가치는 × (1 + 왕국 숙련 일자리 부족)이고, 필요한 자리(schoolWanted)까지만 센다 (aiPolicy.ts seatValue)
- * - schoolTarget: AI 왕실이 기술자·전문가 일자리 1개마다 두려는 졸업자 수. 모자랄 만큼 학교를 짓는다
- * - schoolTaxMax: AI 왕실은 세금 수준이 이 단계 이하일 때만 새 학교를 짓는다 (운영비를 낼 세금 칸을 남긴다)
- * - govWageLevels: 국영 임금 수준 1~5단계의 배율. 국영 임금 = 그 지역 시장 임금 × 이 배율 (AI 왕실은 × (1 + 국영 웃돈))
- * - researchBase, researchPerHigher: 주간 연구 포인트 = researchBase + researchPerHigher × 왕국 노동 인구의 고등 졸업자 비율(%). 돈은 들지 않는다 (finance.ts researchPoints)
- * - welfareLevels: 복지 수준 1~5단계의 목표 생활수준. 복지법이 덮는 pop 중 생활수준이 이보다 낮은 pop 의 소득을 목표 소득까지 채운다 (welfare.ts)
- * - welfareWeeks: (AI) 복지를 올리거나 켜는 조건: 국고 ≥ (복지를 뺀 주간 국정 지출 + 그 복지의 주간 예상액, 복지 상한을 넘지 않는다) × 이 주 수. 이 주 수의 절반 아래로 줄면서 국고가 줄면 내린다
- * - doneWageMax: 기술을 다 연 AI 왕국이 풂 조건에서 국영 임금을 올리는 상한 단계 (임금 지수 1 이하일 때만)
- * - treasuryLowWeeks, treasuryHighWeeks: AI 왕실은 국고가 주간 국정 지출의 low 주치보다 적으면 조이고 high 주치를 넘으면 푼다.
- *   왕실 공사(사무소 증설 포함)도 high 주치를 넘는 돈으로만 한다. high 39·52·78·104 비교 (세율 ×2, 20년 × 시드 1~4): 52는 78보다
- *   건물 레벨이 약 20~30% 많고 소작농 비율이 낮다. 39는 10년차 실업 13%, 20년 인구가 가장 적다. 104는 건물이 가장 적다
- * - startTreasuryWeeks: 왕실 시작 국고 = 시작 정부 건물을 다 돌리는 주간 운영비(시작 임금, 기본가) × 이 주 수
- * - taxLaw: 시작 세법 ('land' 토지세 / 'poll' 인두세 / 'income' 소득세, 하나만)
- * - lawDays: 세법·투자법을 바꾸는 데 걸리는 날 수
- * - lawPoll, lawIncome: 인두세·소득세로 바꿀 수 있는 금융가 자산 비율 (금융가 ÷ (저택 + 금융가), economy.ts ownershipAssets)
- * - investUpper, investMiddle, investLower: 투자법을 전문가까지·기술자까지·노동자·농부까지 넓힐 수 있는 금융가 자산 비율
- * - financeWage, financeBonus, financeStaff: 금융가 전문가의 보장 임금(하루), 성과급(금융가가 받은 배당의 비율, 인원대로), 가진 레벨 1당 전문가 자리
- * - startLumber, startFiber: 시작 민간 벌목장·섬유 농장 레벨 (지역 인구 10만 명당). 소작지가 목재·섬유를 조금만 내서 건축사무소가 첫날부터 쓸 목재가 있어야 한다
- * - startPopScale, startPopLand: 비교용 시작 인구 배율 (world.ts regionStarts). 지역 시작 인구(계층마다)에 startPopScale 을 곱한다. 시작 생산 건물·회사 시작 돈은 원래 인구로 센다 (부지는 인구와 상관없다).
- *   startPopLand 0 = 소작지(경작지)도 줄어든 소작 노동 인구로 센다, 1 = 원래 인구로 센다 (같은 땅에 사람만 적다). 행정청은 줄어든 인구로 센다 (지금 규칙)
- * - startWorkshop: 왕국마다 시작 민간 목공구 공방 레벨 (건축사무소가 있는 지역). 소작지가 공구를 내지 않아(7-25) 첫날 공구 공급원이 이것뿐이다
- * - rawFullWealth, rawCapWealth: 원자재로 의복·생활용품을 다 채울 수 있는 부 상한, 원래 상한(max)이 되는 부 (rawMax)
- * - harvestChance: 기상 조건이 한 지역에서 한 계절(90일)에 새로 시작할 확률 (0이면 무작위 기상 조건이 없다. 실험이 넣은 land.ts SCRIPTED_HARVESTS 는 그래도 걸린다)
- * - harvestIntensity: 강도 범위 [최소, 최대]. 강도 1당 산출 −5% (HARVEST_STEP)
- *   확률 0.03·0.05·0.1 × 강도 [2,6]·[4,8] 비교 (20년 × 시드 1·2): 0.03이 장기 생활수준 손실이 가장 작았고, 둥근 값 0.05를 쓴다.
- *   강도 [4,8]은 지역 최저 식량이 기아선 0.4 근처까지 간다. 숫자는 DECISIONS 7-6
- * - quakeChance, quakeLoss, quakeYears: 소작지 재해 (시제품, 기본 끔). 해마다 지역마다 quakeChance 확률로 지진·홍수가 나서 그 지역 소작지 칸의 quakeLoss(반올림)가
- *   quakeYears 년 동안 소작농을 받지 못한다 (land.ts quakeAt, production.ts updateSubsistence). 넘친 소작농은 지금 규칙대로 실업이 되어 일자리·이주를 찾는다
- * - prospectStart: 시작할 때 알려진 광맥 = 잠재량(REGIONS veins) × 이 비율 (10 단위로 반올림)
- * - prospectChance: 탐광. 계절(90일)마다 지역·자원마다 남은 잠재량이 있으면 이 확률로 광맥을 찾는다
- * - prospectFind: 한 번 찾을 때 늘어나는 광맥 = 잠재량 × 이 비율 (10 단위로 반올림, 최소 10, 남은 잠재량까지)
- * - tradeReserve: 무역소 1레벨의 유보액 R (방식 단계마다 × TRADE_STEP_MULT). 금고 상한 = 레벨 × 유보액, 공사에 묶는 돈 = 레벨 × R × TRADE_ESCROW_SHARE
+ * 조정값 (여러 값을 비교하는 손잡이). 시작 전에 바꾸면 그 판 전체에 적용된다.
+ * 고른 까닭, 약점, 재검증 필요·근거 없음 표시는 DESIGN 11 표에 있다. (AI) = AI 판단에만 쓰는 값
  */
 export const TUNE = {
-  /** 저택의 하급 귀족 1명 몫 (귀족 1명 = 1). 0.1·0.25·0.5 비교 (10년, 20년 × 시드 1·2, 두 번): 0.1은 하급 귀족 생활수준이 가장 낮고, 0.25와 0.5는 총생산·레벨 순서가 실행마다 바뀐다. 상급 귀족 생활수준을 덜 깎는 0.25 */
+  /** 저택 지분을 처음 나눌 때 하급 귀족 1명의 몫 (상급 귀족 = 1) */
   gentryShare: 0.25,
-  rentShare: 0.05,
+  rentShare: 0.05, // 지대: 소작지 수확 중 먼저 떼어 파는 비율. 대금은 그 지역 저택으로 (3단계, DECISIONS 7-18)
+  // 소작농 부가 patronWealth 아래면 지대를 patronShare 만큼 덜 뗀다
   patronWealth: 2,
   patronShare: 0.5,
-  wageOutside: 1.2,
+  wageOutside: 1.2, // 기본 임금 규칙의 배율 (ruleBaseWage). lab 지표의 "임금 ÷ 바닥"도 이 값으로 잰다
+  // 이직 (labor.ts switchShare): 소득이 switchPremium 배 넘게 나은 자리로 하루 switchRate, 소득 배율에 비례해 switchMax 까지
   switchRate: 0.005,
   switchPremium: 1.1,
   switchMax: 0.05,
-  // 지역 시장 임금 (2026-11-01 사용자 승인 "지역 임금 규칙 검증", 2026-11-02 기본): 지역·직종마다 시장 임금 하나를 모든 임금 건물이 준다
-  // (AI 회사는 웃돈 aiPolicy.ts adjustPremium·crownPioneerPremium 을 얹을 수 있다). 시장 임금은 맞는 임금 쪽으로 움직인다 (2026-11-02 사용자 "수요-공급 차에 따라서 숫자가(하한/상한 수렴값은 존재함) 변하게",
-  // DECISIONS 7-43 확인 2026-11-02, labor.ts updateMarketWages). 스위치 wageMarket·wageTarget 과 옛 갈래의 키(wageMarketRate·wageMarketRateUp)는 2026-11-02 wt-simplify 1-E 에서 지웠다.
-  // 목표 임금까지 거리 중 하루에 움직이는 비율 (가격 PRICE_SPEED 0.03 과 같은 꼴). 후보 0.03 / 0.05 / 0.1 (보고서 2026-11-02-wagespeed), 0.2 (2026-11-02-wagespan). 근거: DESIGN 11
+  // 지역·직종 시장 임금 (labor.ts updateMarketWages, 사용자 DECISIONS 7-43): 맞는 임금까지 거리의 하루 wageTargetSpeed 만큼 움직인다.
+  // 맞는 임금 = 오려는 사람이 자리 수가 되는 가장 낮은 임금, 위 끝은 바깥 소득 × wageTargetSpan (labor.ts clearingWage)
   wageTargetSpeed: 0.1,
-  // 맞는 임금의 위 끝 = 바깥 소득(outsideWage, switchPremium 포함) × 이 값. 2 는 옮기는 비율이 최대(switchMax)가 되는 소득 배율
-  // (1 + switchMax ÷ switchRate × (switchPremium − 1) = 2, labor.ts switchShare)에서 왔다. 후보 1.5 / 2 / 3, 보고서 2026-11-02-wagespan. 근거: DESIGN 11
-  wageTargetSpan: 2,
-  adminScale: 0.3,
-  adminStart: 1,
-  investWage: 0.75,
-  localBias: 0.5,
-  ownerTilt: 0.5,
-  firmBufferWeeks: 2,
-  settleCap: 1,
+  wageTargetSpan: 2, // 이직이 최대(switchMax)가 되는 소득 배율
+  adminScale: 0.3, // 행정청 1레벨이 감당하는 인구 배율 (× TAX_PEOPLE_PER_LEVEL)
+  adminStart: 1, // 시작 행정청이 감당하는 인구 ÷ 왕국 인구
+  investWage: 0.75, // (AI) 지역 시장 임금이 없을 때 짓기 판단의 임금 바닥 = 기본 임금 × 이 값 (outlook.ts longRunWages)
+  localBias: 0.5, // (AI) 저택·금융가·상회가 자기 지역 공사에 두는 가산점 (1 + localBias)
+  ownerTilt: 0.5, // (AI) 저택은 땅 건물, 금융가는 그 밖을 좋아한다. 좋아하지 않는 종류에 낼 마음의 배율
+  firmBufferWeeks: 2, // 민간 상회가 배당 전에 남기는 운영 자금: 주간 (임금 + 원료) × 주 수
+  settleCap: 1, // 1 = 완공 정산에서 저택·금융가는 금고에 있는 돈까지만 낸다 (production.ts giveLevels). 0 = 다 뺀다 (금고가 음수가 될 수 있다)
+  // (AI) 민영화 레벨을 사는 조건: 금고 ≥ 레벨 값 × margin, 레벨 값 ÷ 1년 이익 ≤ payback 년
   privatizeMargin: 2,
   privatizePayback: 10,
-  cashBufferDays: 10,
-  peasantKeepWeeks: 8,
-  // 저축을 부에 넣기 (2026-11-01 마이크로 시제품 microA D2, 세계 규칙, 사용자 결정 대기 DECISIONS 7-37): wealthSavWeeks > 0 이면 소작농·노동자·농부의 부 단계를 정하는 소득(needs.ts updateWealth)에
-  // max(0, 저축 − 생활비 × wealthSavBuffer 주) ÷ wealthSavWeeks 주를 더한다 (모든 pop 에 넣던 비교 갈래 wealthSavLower 0 은 2026-11-02 wt-simplify 1-C 에서 지웠다).
-  // wealthSavWeeks 0 = 끔. 2026-11-02 사용자 "all 의 나머지를 넣어서" 로 기본 52 (버퍼 8, 소작농·노동자·농부만 = D2, DECISIONS 7-38, 근거: DESIGN 11)
+  cashBufferDays: 10, // pop 이 금고로 보내지 않고 쥐는 돈: 생활비 + 세금의 일수
+  peasantKeepWeeks: 8, // 소작농 저축 상한: 생활비 + 세금의 주 수. 넘는 돈은 그 지역 저택 금고로 간다
+  // 저축을 부에 넣기 (사용자 DECISIONS 7-38, needs.ts updateWealth): 소작농·노동자·농부의 부를 정하는 소득에
+  // max(0, 저축 − 생활비 × buffer 주) ÷ wealthSavWeeks 를 더한다. 0 = 끔
   wealthSavWeeks: 52,
   wealthSavBuffer: 8,
-  manorTargetMult: 0, // 비교 전 (0 = 끔, 후보 2·3)
-  manorGentrySeats: 0, // 비교 전 (0 = 끔, 후보 100·50·25)
-  // 저택 지분 (2026-11-02 사용자 결정, DECISIONS 7-44): 1 = 저택은 금융가처럼 지분 회사다. 지분(Pop.fund, 같은 건물 id 공간)은 상급·하급 귀족만 가지고,
-  // 저택 수입(배당·지대)은 지분 수대로 나눈다 (어디서 일하든). 귀족은 남는 현금으로 수익률(받은 배당 이동평균 ÷ 지분 값, 디버프 반영)이 가장 높은 저택(어느 지역·왕국이든)이나 자기 지역 금융가 지분을 사고,
-  // 현금이 생활비 cashBufferDays 일치 아래면 저택 지분을 지분 값에 저택에 판다. 귀족이 아니게 된 pop 의 저택 지분은 저택이 매주 되산다. 하급 귀족은 저택에 앉지 않고,
-  // 노동자·농부·소작 자리에 가지 못한다 (일자리가 없으면 실업으로 배당에 산다). 0 = 앉은 귀족 몫 (옛 동작).
-  // 2026-11-02 기본 1 (아래 고침 셋과 함께, 20년 × 시드 1·2 × salt 0..3, wt-manor 97c1bc5: 대륙 세전 총생산 10·15·20년차 603/816/1,095, 대조(끔) 615/868/1,200, 고침 없이 켬 520/571/671. 근거 DESIGN 11)
-  manorShares: 1,
-  // 귀족이 지분을 살 수 있는 저택 (AI 판단, 2026-11-02 사용자 "수익률 계산. 단 디버프가 적용된 최종 가격으로 AI 가 판단함"): 'world' 어느 지역·왕국이든, 'kingdom' 같은 왕국, 'region' 자기 지역만
-  manorBuyScope: 'world' as 'world' | 'kingdom' | 'region',
-  // 귀족이 저택과 금융가를 함께 살 수 있을 때 (AI 판단, manorShares 1 일 때만 돈다): 1 = 수익률 비율로 나눠 산다, 0 = 수익률이 높은 한 곳에 다 산다.
-  // 2026-11-02 기본 1 (20년 × 시드 1·2 × salt 0..3, wt-manor 743c8c6: 5·10·15·20년차 세전 총생산 평균 512/520/571/671 대 0 의 498/497/536/622, salt 띠는 겹침. 근거 DESIGN 11)
-  manorInvestSplit: 1,
-  // 부재 지주 몫 (2026-11-02 사용자 결정 "다른 지역 배당 디버프", DECISIONS 7-44): 저택·금융가가 자기 지역 밖 건물에서 받는 배당의 이 비율은 그 건물 지역의 저택으로 간다 (owners.ts payDividends). 0 = 끔
-  // 저택 지분 값에 지대를 넣는다 (2026-11-05 사용자 결정, DECISIONS 7-44): 자산 += 주간 지대 × manorNavRentWeeks. 0 = 끔.
-  // 26·52·104 와 짓는 공사 넣기를 비교해 52 (근거 DESIGN 11, 보고서 2026-11-05-manornav). 짓는 공사 넣기는 뚜렷이 나아지지 않아 넣지 않았다
-  manorNavRentWeeks: 52,
-  absenteeShare: 0, // 끔: manorShares 켬(97c1bc5) 뒤 10%·20% 다시 비교 안 함, DECISIONS 7-44 결정 대기 4
-  // 저택 지분 고침 (AI 판단, wt-manor 2026-11-02, 진단 .tmp/manor-diag/RESULT.md: 지분을 켜면 금융가가 차가운 시작에 갇혀 투자법이 넓어지지 않는다). 0 = 끔 (4509ec3 전 동작, samecheck 같음).
-  // manorSellCap 0 / 0.5 / 1 비교에서 0.5 (20년 8회 모두 왕국 2 투자법이 5년차 기술자·10년차 노동자, 20년차 대륙 세전 총생산 최솟값이 가장 높음. 근거 DESIGN 11)
-  nobleChoice: 1,
-  manorSellCap: 0.5,
-  lawSteer: 1,
-  pollTax: 0.1, // 인두세: 소작농을 뺀 1인당 하루 (세금 수준 3단계 기준). 후보 비교는 DESIGN 11 `pollTax` 행
-  incomeTax: 0.3,
-  officeTargetDays: 30,
-  officeUseFull: 0.9,
-  startsPerWeek: 3,
+  manorTargetMult: 0, // 0 = 끔. 저택은 귀족 1몫이 민간 전문가 임금 × 이 값에 모자란 만큼만 거둔다 (invest.ts manorNeed, 비교 전)
+  manorGentrySeats: 0, // 0 = 끔. 하급 귀족 자리 = 상급 귀족 자리 × 이 값 ÷ 100. manorShares 1 이면 효과 없음 (비교 전)
+  manorShares: 1, // 1 = 저택은 귀족만 갖는 지분 회사 (사용자 DECISIONS 7-44, DESIGN 9.3, owners.ts·invest.ts). 0 = 앉은 귀족이 몫을 나눈다
+  manorBuyScope: 'world' as 'world' | 'kingdom' | 'region', // (AI) 귀족이 지분을 살 수 있는 저택: 어디든 / 같은 왕국 / 자기 지역
+  manorInvestSplit: 1, // (AI) 1 = 저택과 금융가 지분을 수익률 비율로 나눠 산다, 0 = 높은 쪽만
+  manorNavRentWeeks: 52, // 저택 지분 값에 더하는 지대 주 수 (owners.ts ownerAssets, 사용자 DECISIONS 7-44). 0 = 끔
+  absenteeShare: 0, // 지역 밖 건물 배당 중 그 건물 지역 저택으로 가는 비율 (owners.ts payDividends). 0 = 끔 (DECISIONS 7-44 답 대기)
+  nobleChoice: 1, // (AI) 1 = 귀족이 새 돈의 기대 수익률로 지분을 고른다 (owners.ts ownerViews·treasuryTarget), 0 = 지난 배당 ÷ 지분 값
+  manorSellCap: 0.5, // (AI) 저택 하나가 하루에 파는 새 지분 상한: 배당·지대 이동평균(하루) × 이 값 (invest.ts manorRanks). 0 = 끔
+  lawSteer: 1, // (AI) 1 = 금융가 자산 비율이 투자법 다음 단계에 못 미치면 금융가가 먼저 짓는다 (policy.ts lawSteer)
+  // 세금 수준 3단계의 세율. 인두세·소득세는 소작농을 뺀 사람이 낸다
+  pollTax: 0.1, // 인두세: 1인당 하루
+  incomeTax: 0.3, // 소득세율
+  officeTargetDays: 30, // (AI) 공사 대기가 이 일수 안에 들도록 건축사무소를 늘린다
+  officeUseFull: 0.9, // (AI) 사무소 포인트를 이 비율 이상 쓰고 있어야 늘린다
+  startsPerWeek: 3, // (AI) 회사 하나의 주간 착공 상한
+  // 필요 곡선의 계수 (needsAt, DESIGN 5): linear × (부 − 6) + quad × (부 − 6)²
   luxuryLinear: 0.5,
   luxuryQuad: 0.03,
   meatLinear: 0.3,
   meatQuad: 0.01,
-  travelLinear: 0.2, // 이동 필요 = 이 값 × (부 − NEED_STANDARD_FROM). 합계 안에서 나눈다 (DESIGN 11)
-  instrumentShare: 0.5, // 정밀 기기 필요 = 이 값 × 사치품 곡선. 합계 안에서 나눈다 (DESIGN 11)
-  intoxLinear: 0.1, // 기호품(술) 필요 = 이 값 × min(부, 10). 식량에서 떼지 않고 따로 더한다 (DESIGN 11 "기호품", 재검증 필요 (조건 바뀜: 소작 산출 ×0.9, aiBuildNow 1, 2026-10-23), 재검증 필요 (조건 바뀜: 2026-11-05 이동·정밀 기기가 묶음 몫을 나눠 갖는다, 5장))
-  qualRate: 0.25,
-  // 저택 상급 귀족 자리 규칙 (DECISIONS 7-17. production.ts nobleSeatsOf, pops.ts matchNobles). aristStart 는 시작 귀족 배율
-  nobleEconPer: 16000,
-  nobleAdjust: 0.01,
-  aristStart: 0.2,
-  schoolValue: 3,
-  schoolTarget: 2, // DECISIONS 7-72
-  schoolTaxMax: 4,
-  taxLaw: 'land' as TaxLaw,
+  travelLinear: 0.2, // 이동 필요 = 이 값 × (부 − NEED_STANDARD_FROM)
+  instrumentShare: 0.5, // 정밀 기기 필요 = 이 값 × 사치품 곡선 (고급 의복·고급 가구는 0.5 씩)
+  intoxLinear: 0.1, // 기호품(술) 필요 = 이 값 × min(부, 10) (재검증 필요, DESIGN 11)
+  qualRate: 0.25, // 자격이 쌓이는 속도 배율
+  // 저택 상급 귀족 자리 (사용자 DECISIONS 7-17, production.ts nobleSeatsOf, pops.ts matchNobles)
+  nobleEconPer: 16000, // 자리 1 = 저택의 주간 경제 규모 이만큼 (기본가: 가진 레벨의 산출 + 소작지 수확)
+  nobleAdjust: 0.01, // 자리가 목표로 가는 하루 몫
+  aristStart: 0.2, // 시작 상급 귀족 배율
+  schoolValue: 3, // (AI) 학교 자리 1개의 기본 하루 가치 (aiPolicy.ts seatValue)
+  schoolTarget: 2, // (AI) 기술자·전문가 일자리 1개마다 두려는 졸업자 수 (DECISIONS 7-72)
+  schoolTaxMax: 4, // (AI) 세금 수준이 이 단계 이하일 때만 새 학교를 짓는다
+  taxLaw: 'land' as TaxLaw, // 시작 세법 (토지세·인두세·소득세 중 하나)
   landTax: 0.02, // 토지세: 소작농 1인당 하루 (세금 수준 3단계)
-  lawDays: 180,
+  lawDays: 180, // 세법·투자법을 바꾸는 날 수
+  // 법을 바꿀 수 있는 금융가 자산 비율: 금융가 ÷ (저택 + 금융가) (policy.ts ownershipAssets)
   lawPoll: 0.1,
   lawIncome: 0.3,
-  investUpper: 0.05,
-  investMiddle: 0.1,
-  investLower: 0.15,
-  financeWage: 14, // 전문가 기본 임금과 같게 (2026-11-07 사용자, DESIGN 11장)
-  financeBonus: 0.02, // 2·5·10% 비교 (2026-11-07 사용자, DESIGN 11장)
-  financeStaff: 1, // 가진 레벨 1당 전문가. 1레벨이 일꾼 1,000명에서 약 500명으로 줄어 2의 절반
+  investUpper: 0.05, // 투자법: 전문가까지
+  investMiddle: 0.1, // 기술자까지
+  investLower: 0.15, // 노동자·농부까지
+  financeWage: 14, // 금융가 전문가의 보장 임금 (하루). 전문가 기본 임금과 같게 (2026-11-07 사용자, DECISIONS 7-59)
+  financeBonus: 0.02, // 성과급: 금융가가 받은 배당의 비율
+  financeStaff: 1, // 금융가가 가진 레벨 1당 전문가 자리
+  // 원자재로 의복·생활용품을 다 채울 수 있는 부, 원래 상한(max)이 되는 부 (rawMax)
   rawFullWealth: 5,
   rawCapWealth: 10,
-  taxLevels: [0.6, 0.8, 1, 1.2, 1.4],
-  govWageLevels: [0.7, 0.85, 1, 1.15, 1.3],
+  taxLevels: [0.6, 0.8, 1, 1.2, 1.4], // 세금 수준 1~5단계의 세율 배율
+  govWageLevels: [0.7, 0.85, 1, 1.15, 1.3], // 국영 임금 수준 1~5단계: 지역 시장 임금의 배율
+  // 주간 연구 포인트 = researchBase + researchPerHigher × 노동 인구의 고등 졸업자 비율(%) (finance.ts researchPoints, DECISIONS 7-72)
   researchBase: 100,
-  researchPerHigher: 50, // DECISIONS 7-72
-  welfareLevels: [2, 2.5, 3, 3.5, 4],
-  welfareWeeks: 40, // 26·39·52·78 (시드 1·2), 30·40·50 (시드 1~3) 비교: 40이 11~20년차 총생산·노동자 생활수준이 가장 높다. 30은 10년차 총생산이 1/3 줄고, 50은 40과 비슷하다
-  // 복지 예산 상한 (이슈 #9, DECISIONS 7-47, 2026-11-05 사용자 결정 2). 하루 복지 지급 ≤ 지난주 세입 ÷ 7 × welfareCap × 복지 단계 ÷ 5
-  // (welfareCap 2 이면 단계마다 세입의 40%, 단계 5 = 세입의 200%). 모자라면 같은 비율로 줄인다 (welfare.ts welfareCapDaily). 0 = 끔. 후보 비교는 DESIGN 11 `welfareCap` 행
+  researchPerHigher: 50,
+  welfareLevels: [2, 2.5, 3, 3.5, 4], // 복지 수준 1~5단계의 목표 생활수준 (welfare.ts)
+  welfareWeeks: 40, // (AI) 국고가 (복지를 뺀 주간 지출 + 복지 예상액) × 이 주 수 이상이면 복지를 켜거나 올리고, 절반 아래로 줄면 내린다
+  // 복지 상한 (사용자 DECISIONS 7-47): 하루 지급 ≤ 지난주 세입 ÷ 7 × welfareCap × 복지 단계 ÷ 5 (welfare.ts welfareCapDaily). 0 = 끔
   welfareCap: 2,
+  // (AI) 국고가 주간 지출의 low 주치보다 적으면 조이고 high 주치를 넘으면 푼다. 왕실 공사도 high 주치를 넘는 돈으로만 한다
   treasuryLowWeeks: 26,
-  treasuryHighWeeks: 52, // 1년치
-  // 기술을 다 연 AI 왕국의 국영 임금 상한 단계. 3(끔)·4·5 비교 (20년 × 시드 1·2): 4가 20년차 총생산 2190→2761, 지역 격차 1.87→1.34, 기술자 생활수준 5.45→5.88. 5는 격차가 다시 커진다.
-  // 연구가 돈이 들지 않게 된 뒤 다시 3·4 비교 (40년 × 시드 1·2): 25~40년 총생산이 4에서 약 13% 높다 (DESIGN 11)
-  doneWageMax: 4,
-  startTreasuryWeeks: 26,
-  tradeShrinkWeeks: 52, // 무역소만: 26·52·104 비교에서 고른 값 (10년 × 시드 1·2·5, 이슈 #7, DESIGN 11장)
-  shrinkWeeks: 26, // 유보 기준 철거도 이 값 (2026-10-25 사용자 "26주로 늘려서", 그 전 4주. 그때 reserveShrinkWeeks)
-  reserveWeeks: 0.5,
-  officeShrinkWeeks: 52, // 26주는 공사가 크게 줄고(10~20년차 하루 사용 포인트 69), 78주는 부지 몫과 40% 이상 지역이 늘어난다
-  adminFillRetry: 0.02,
-  officeIdleDays: 10, // 사무소 새 규칙에서 3·7·10·14·21·28일 비교 (DECISIONS.md 7-4). 10일이 레벨을 지키며 한 지역 40% 이상이 거의 없고 철거가 가장 적다
+  treasuryHighWeeks: 52,
+  doneWageMax: 4, // (AI) 기술을 다 연 왕국의 국영 임금 상한 단계 (임금 지수 1 이하일 때만)
+  startTreasuryWeeks: 26, // 시작 국고 = 시작 정부 건물의 주간 운영비 × 이 주 수
+  tradeShrinkWeeks: 52, // (AI) 무역회사 철거까지 적자 주 수
+  shrinkWeeks: 26, // (AI) 생산 건물(reserveLevels, 2026-10-25 사용자)과 정부 건물(reviewLevels) 철거까지 적자 주 수
+  reserveWeeks: 0.5, // 건물 유보 자산 상한: 레벨당 주간 산출 가치(기본가)의 주 수 (owners.ts settleReserve)
+  officeShrinkWeeks: 52, // (AI) 건축사무소의 빈 레벨이나 남는 포인트가 이 주 수 이어지면 헌다
+  adminFillRetry: 0.02, // (AI) 원료 없는 방식으로 도는 행정청의 원료 충족률 기억(fillEma)이 매주 1 쪽으로 돌아가는 비율
+  officeIdleDays: 10, // 맡은 공사가 없는 날이 이 일수를 넘으면 사무소가 인부를 해산한다
+  // 철거 자재 중 회수하는 비율, 나눠 파는 날 수
   salvageShare: 0.5,
   salvageDays: 28,
-  swapMult: 3,
-  employedMigrate: 0.25,
-  harvestChance: 0.05, // 계절마다 지역마다 5% (측정에서 가장 나았던 0.03에 가장 가까운 둥근 값, DECISIONS 7-6)
-  harvestIntensity: [2, 6] as [number, number], // 빅토리아3 가뭄과 같은 범위 (−10~−30%)
-  // 소작지 재해 (2026-11-01 사용자 "소작지가 지진 같은 것에 의해 변동이 있게 해서 노동자로 보내볼까", 시제품, DESIGN 4): 0 = 끔.
-  // 후보 확률 0.02 / 0.05, 손실 10% / 25%, 기간 1 / 3년. 비교 전, 근거 없음
-  // 소작지 여유 (2026-11-01 마이크로 시제품 microB S3, 세계 규칙, 사용자 결정 대기 DECISIONS 7-37): > 0 이면 소작지 1인 수확 × (1 + tenantSlack × clamp(1 − 채움 ÷ 기준 채움, 0, 1)).
-  // 기준 채움 = 켜진 뒤 첫 수확 날 그 지역 채움 (Region.tenantFill0). 시작 상태에서 1배라 중립이고, 모두 떠나면 1 + tenantSlack 배 (harvest.ts tenantSlackMult).
-  // 0 = 끔. 후보 0.5 (마이크로 시제품의 α). 2026-11-02 사용자 "소작지 수확 체감은 일단 메모만" 으로 끈 채 둔다 (DECISIONS 7-38, DESIGN 11)
-  tenantSlack: 0,
-  // 싼 곡물 더 사 먹기 (2026-11-02 사용자 "싸면 더 사먹고 인구도 그만큼 더 늘게 하면안됨?", DECISIONS 7-51, 세계 규칙, 기본 켬): 곡물이 기본가보다 싸면 가계가 묶음을 다 사고
-  //    남는 돈으로 곡물을 식량 필요(곡물로 채울 양) × min(grainSurplusCap, 기본가 ÷ 값 − 1) 만큼 더 사 먹는다 (필요량은 그대로, 필요 주문이 다 찬 뒤 남는 곡물만, market.ts collectOrders·clearMarkets).
-  //    0 = 끔. 더 먹은 만큼 인구를 더하던 효과(surplusGrowth)는 2026-12-25 사용자 결정으로 지웠다 (DECISIONS 7-82). 구매 규칙만 남는다.
-  //    고른 값: cap 0.25 / 0.5 / 1 × surplusGrowth 0.05, surplusGrowth 0.025 / 0.05 × cap 0.5 를 20년 × 시드 1·2 × salt 0..3 (main 3222e73) 로 비교. 근거: DESIGN 11
+  swapMult: 3, // (AI) 땅이 꽉 찼을 때 새 후보의 수익률이 자기 건물 마지막 레벨의 이 배수를 넘으면 그 레벨을 헌다
+  employedMigrate: 0.25, // 일하는 pop 의 이주 속도 (실업 pop 대비)
+  harvestChance: 0.05, // 기상 조건이 한 지역에서 한 계절에 시작할 확률 (DECISIONS 7-6). 0 이어도 land.ts SCRIPTED_HARVESTS 는 걸린다
+  harvestIntensity: [2, 6] as [number, number], // 강도 범위. 강도 1당 산출 −5% (HARVEST_STEP)
+  tenantSlack: 0, // 0 = 끔. 소작농이 준 비율 × 이 값만큼 1인 수확이 는다 (harvest.ts tenantSlackMult, 사용자 "일단 메모만" DECISIONS 7-37)
+  // 곡물이 기본가보다 싸면 남는 돈으로 식량 필요 × min(이 값, 기본가 ÷ 값 − 1) 만큼 더 산다 (market.ts, 사용자 DECISIONS 7-51). 0 = 끔
   grainSurplusCap: 0.5,
+  // 소작지 재해 (land.ts quakeAt, DESIGN 4): 해마다 지역마다 확률, 못 쓰는 칸 비율, 기간(년). 0 = 끔 (시제품, 근거 없음)
   quakeChance: 0,
   quakeLoss: 0.25,
   quakeYears: 3,
+  // 탐광 (land.ts prospect, DECISIONS 7-9): 처음 아는 광맥 비율, 계절마다 찾을 확률, 한 번에 느는 비율 (잠재량 대비, 10 단위)
   prospectStart: 0.3,
-  prospectChance: 0.1, // 0.05·0.1·0.2 비교 (20년 × 시드 1~4, DECISIONS 7-8): 0.1과 0.2는 결과가 거의 같고 0.2는 10년차에 광맥이 거의 다 찾아진다
+  prospectChance: 0.1,
   prospectFind: 0.1,
-  ratioGate: 0.9, // 지금 규칙 (30년 × 시드 1~4 비교, DESIGN 11): 노동자·농부 충원 상한 = 기술자·전문가 충원율 ÷ 이 값 (labor.ts ratioGate). 0 이면 끈다
-  minRoi: 0.2,
-  minStaffing: 0.5,
-  // 유보 기준 AI (2026-10-25 사용자 요청 "유보액을 기준으로 건물을 늘리고 줄였으면 좋겠는데. + 신규투자", DECISIONS 7-27, DESIGN 10·11): 생산 건물은 유보 자산으로 늘리고(증설 확률, 아래) 줄이며
-  // (바닥난 채 적자가 shrinkWeeks 주면 1레벨 철거), 새 투자는 값이 기본가 1.25배 이상 4주(가)이거나 굶는 건물의 투입재(나)인 상품을 내는 건물이 없는 곳에 1레벨 (aiBuild.ts reserveLevels·planTrials).
-  // 옛 전망 AI 의 생산 건물 짓기·철거(aiReserveRule 0, 발전 투자 devShare·devLoss, 증설 가동률 문턱 expandUtilMin)는 2026-11-02 wt-simplify 1-D 에서 지웠다.
-  // 유보 기준 AI 증설 확률 (2026-10-25 사용자 "확률분포로"): 주마다 확률 = reserveGrowMax × (유보 ÷ 상한 − reserveGrowFrom) ÷ (1 − reserveGrowFrom), 0~reserveGrowMax (0 이면 늘리지 않는다).
-  // 처음 값 0.25 (가득 차면 주에 25%, 근거 없음). 2026-11-02 사용자 "all 의 나머지를 넣어서" 로 1 (가득 차면 매주, 근거: DESIGN 11). 찬 주가 4주 이어질 때 늘리던 그 전 규칙(reserveGrowMax 0)은 wt-simplify 1-D 에서 지웠다
+  ratioGate: 0.9, // 노동자·농부 충원 상한 = 기술자·전문가 충원율 ÷ 이 값 (labor.ts). 0 = 끔
+  minRoi: 0.2, // (AI) 최소 수익률: 연 손익 ÷ 공사비
+  minStaffing: 0.5, // (AI) 일손을 이만큼 모을 수 있어야 짓는다
+  // (AI) 유보 기준 증설 (사용자 DECISIONS 7-27, aiBuild.ts reserveLevels): 주간 확률 = growMax × (유보 ÷ 상한 − growFrom) ÷ (1 − growFrom). 1 은 근거 없음
   reserveGrowMax: 1,
   reserveGrowFrom: 0.5,
-  // 유보 기준 증설의 과잉 검사 (오버홀 03 5-1, 0b′, AI 판단): > 0 이면 증설 전에 그 지역 그 방식 산출의 예상 공급 ÷ 수요(economy.ts methodSD, 산출이 여럿이면 기본가 값 가중 평균. 상품마다 projectedSD:
-  // 공급 이동평균 + 모든 회사의 공사 중 레벨 산출, ÷ 수요 이동평균)가 이 값을 넘는 주는 증설하지 않는다. 0 = 검사 없음 (그 전과 같음).
-  // 후보 1.25 / 1.5 / 1.75 와 0 을 비교 중, 근거 없음
-  aiGlutSD: 1.5,
-  // 행정청 철거 판단 (이슈 #4, 2026-11-02 wt-admin4, AI 판단): 1 = AI 왕실은 행정청 1레벨을 마지막 한 칸(징수율 곡선 끝 기울기 × 걷을 세금)이 아니라
-  // 평균(행정청 전체가 걷는 세금 ÷ 징세 한도 × 1레벨 한도 − 1레벨 비용)으로 보고 헐며, 왕국의 마지막 행정청 레벨은 남긴다 (aiPolicy.ts adminAverage·reviewLevels).
-  // 2 = 1 + 걷을 세금을 보통 세금 수준(3단계)으로 환산. 짓기 판단은 그대로 (마지막 한 칸). 0 = 끔 (그 전과 같음).
-  // 2026-11-02 기본 1 (0·1·2 비교, 20년 × 시드 1·2 × salt 0..3, 근거: DESIGN 11, 보고서 2026-11-02-admin4)
-  aiAdminValue: 1,
-  // 다시 짓기 기다림 (이슈 #7, AI 판단, aiBuild.ts rebuildBlocked): > 0 이면 AI 는 어느 AI 회사가 한 지역에서 한 생산 건물 종류(정부 건물·무역소 제외)의 철거를 명령한 뒤
-  // 이 주 수 동안 그 지역에 그 종류를 짓지도 늘리지도 않는다 (Region.demoAt). 0 = 끔. 2026-11-02 기본 52 (wt-churn7, 후보 26·52·104, 근거: DESIGN 11)
-  aiRebuildWait: 52,
-  // 왕실 국영 건물의 지역 웃돈 (2026-11-02 wt-admin, AI 판단): > 0 이면 AI 왕실이 매주 지역마다 그 지역 정부 건물(행정청·건축사무소·학교)의 직종 충원율이
-  // ADMIN_STAFFED 아래면 웃돈을 바로 바깥 소득 × STATE_HIRE_PULL 에 맞추고, 차 있으면 바깥 소득과 같은 국영 임금까지 PREMIUM_STEP 씩 내린다 (웃돈 0 ~ 이 값, 이 값 = 웃돈 상한).
-  // 바깥 소득 = 그 지역 시장 임금과 다음 중 큰 쪽: 노동자·농부는 소작 1인 소득, 하급 귀족은 그 지역 저택의 하급 귀족 1인 몫 (manorShares 1 이면 0) (aiPolicy.ts adjustStatePremium, Company.statePremium,
-  // 그 지역 국영 임금 = 시장 임금 × 단계 배율 × (1 + 웃돈), finance.ts applyStateWages). 0 = 끔. 2026-11-02 기본 1 (후보 1·2·3 비교, 총생산이 가장 높은 1, 근거: DESIGN 11, 보고서 2026-11-02-admin)
-  aiStatePremium: 1,
-  // 잠재 수요 새 투자 (2026-11-05 사용자 방향, AI 판단, aiBuild.ts latentWants): 기술로 열린 방식이 원료가 없어서만 막혔고 더 나으면, 왕국에 없는 그 원료를 새 투자 대상으로 본다.
-  // 0 = 끔, 1 = 민간·왕실이 보통 새 투자처럼, 2 = 왕실만 (국고로 짓고 웃돈으로 사람을 데려온다, crownPioneerPremium), 3 = 민간도 짓고 왕실은 2 처럼.
-  // 2026-11-05 기본 3 (0·2·3 비교 20년 × 시드 1·2 × salt 0..3, 1 은 salt 0 만, 근거: DESIGN 11, 보고서 2026-11-05-ironchain). 이 조건에서 1~10년 누계는 +6.3% (8개 중 7개), 16~20년 누계는 −1.7% (4개), 20년차 총생산은 1,901 대 2,003 이었다
-  aiLatentInput: 3,
-  aiMixedMethods: 0, // 1 = 건물 전체를 바꿀 수 없을 때 같은 지역에 더 나은 방식 1~2레벨을 따로 짓는다 (세계 규칙이 바뀌어 사용자 결정 필요, DECISIONS 7-21)
-  needMul: {} as Partial<Record<NeedId, number>>,
-  startLumber: 1.2, // 1레벨이 일꾼 500명이 되어 1,000명 시절 0.6·0.2의 두 배
+  aiGlutSD: 1.5, // (AI) 산출의 예상 공급 ÷ 수요(methodSD)가 이 값을 넘는 주는 증설하지 않는다. 0 = 검사 없음
+  aiAdminValue: 1, // (AI) 행정청 철거 판단 (aiPolicy.ts adminAverage): 0 = 마지막 1레벨, 1 = 평균 손익, 2 = 1 + 보통 세금 수준으로 환산
+  aiRebuildWait: 52, // (AI) 한 지역에서 헌 생산 건물 종류를 다시 짓지 않는 주 수 (aiBuild.ts rebuildBlocked). 0 = 끔
+  aiStatePremium: 1, // (AI) 왕실이 정부 건물을 채우려고 얹는 지역 웃돈의 상한 (aiPolicy.ts adjustStatePremium, DECISIONS 7-42). 0 = 끔
+  aiLatentInput: 3, // (AI) 원료가 없어 막힌 더 나은 방식의 원료를 짓는다 (aiBuild.ts latentWants, DECISIONS 7-53): 0 끔, 1 보통 새 투자처럼, 2 왕실만, 3 민간도
+  aiMixedMethods: 0, // 1 = 더 나은 방식을 옆에 1~2레벨 따로 짓는다 (DECISIONS 7-21 답 대기)
+  needMul: {} as Partial<Record<NeedId, number>>, // 비교용 필요별 배율
+  // 시작 민간 벌목장·섬유 농장 레벨 (지역 인구 10만 명당)
+  startLumber: 1.2,
   startFiber: 0.4,
-  startWorkshop: 3, // 1·2·3 비교 (DESIGN 11)
-  warmupDays: 60, // 시작 전 시장 돌리기 일수 (tick.ts warmUp, DESIGN 11장). 0 = 끔
-  outputWeeks: 8, // 생산량 탐색 주기 (주, production.ts adjustOutput, DESIGN 11장)
+  startWorkshop: 3, // 왕국마다 시작 목공구 공방 레벨. 첫날 공구 공급원이 이것뿐이다 (DECISIONS 7-25)
+  warmupDays: 60, // 시작 전 시장 돌리기 일수 (tick.ts warmUp). 0 = 끔
+  // 가동률 탐색 (production.ts adjustOutput, DECISIONS 7-60)
+  outputWeeks: 8, // 주기 (주)
   outputStep: 0.1, // 한 번에 움직이는 가동률
   outputBand: 0.25, // 공급 ÷ 수요가 1 + 이 값을 넘으면 줄인다
-  // 시작 인구 배율 (2026-11-01 사용자 "노동자 공급을 받아 주면서 임금을 유지할 만큼의 산업 성장이 일어나지 않는 것 같은데. 초기 인구를 좀 줄여볼까?", 비교용).
-  // 1 = 지금 세계 (비트 동일). 후보 0.75 / 0.5 × startPopLand 0 / 1. 비교 중, 근거 없음
-  startPopScale: 1,
-  startPopLand: 0,
-  // AI 수정 비교 (2026-10-22, 기본값 = 지금 동작). crownGdpReserve: 왕실이 남길 국고 = 연간 총생산 × 이 비율 (0 = 지출 treasuryHighWeeks 주치)
-  crownGdpReserve: 0,
-  // 넘는 금고 돌려주기 (2026-10-25, owners.ts releaseTreasuries): 저택·금융가 금고 목표 = 공사 약정액 + 주간 배당 수입 × 이 주 수. 넘으면 매주 넘는 돈의 25%를 주인에게. 0 = 끔
-  treasuryKeepWeeks: 26,
-  // AI 세법 (2026-10-25, aiPolicy.ts chooseTaxLaw): 인두세(1인당 하루)가 소작농을 뺀 1인당 하루 소득의 이 비율을 넘는 세법은 고르지 않는다 (지금 그 세법이면 세입을 0으로 본다). 0 = 끔
-  pollTaxIncomeCap: 0.3,
-  // 공사 포인트 배율 (회수 기간 손잡이, 2026-10-22). 모든 건물의 공사 포인트 = buildPoints × 이 값 (10 단위로 둥글게). 비용과 공사 일수가 같이 준다. 1·0.75·0.5 비교 (40년 × 시드 1~4): 0.75·0.5는 네 시드 중 둘이 무너져 1
-  buildCostMult: 1,
-  // 0 보다 크면 투입 충족 < 0.5 인 주를 Building.starvedWeeks 로 센다 (aiBuild.ts planTrials 가 RESERVE_STREAK 로 읽는다, 0 = 끔). 값의 크기는 더 쓰지 않는다 (DESIGN 11장)
-  starveWeeks: 8,
-  // 무역소 1레벨의 유보액 R (기본 방식, 장부 상회 2R, 무역 회사 4R). 금고가 이것을 넘으면 넘는 돈을 주인에게 보낸다.
-  // 5,000: b1550a5 에서 상인(자본 1억)의 하루 교역 매입액을 20년 × 시드 1로 재어 1·5·10·20년차 평균 49,901 / 97,885 / 170,275 / 211,009 (네 해 평균 약 132,000)이었고,
-  // 시작 무역소 3곳(왕국마다 1레벨)의 금고 합(3R)이 그 약 1/10 이 되게 둥글게 골랐다 (사용자 지시 규칙). 5,000·2만·5만 비교(20년 × 시드 1·2)는 DESIGN 11 `tradeReserve` 행
-  tradeReserve: 5_000,
+  startPopScale: 1, // 비교용 시작 인구 배율 (world.ts regionStarts, DECISIONS 7-35, 근거 없음)
+  startPopLand: 0, // startPopScale ≠ 1 일 때 농지를 세는 인구: 0 = 줄어든 인구, 1 = 원래 인구
+  crownGdpReserve: 0, // (AI) 왕실이 남길 국고 = 연간 총생산 × 이 비율. 0 = 지출 treasuryHighWeeks 주치
+  treasuryKeepWeeks: 26, // 저택·금융가 금고 목표 = 공사 약정액 + 주간 배당 수입 × 이 주 수 (owners.ts releaseTreasuries). 0 = 끔
+  pollTaxIncomeCap: 0.3, // (AI) 인두세가 1인당 소득의 이 비율을 넘는 세법은 고르지 않는다 (aiPolicy.ts chooseTaxLaw). 0 = 끔
+  buildCostMult: 1, // 모든 건물의 공사 포인트 배율 (buildPointsOf)
+  starveWeeks: 8, // > 0 이면 투입 충족 < 0.5 인 주를 센다 (Building.starvedWeeks, aiBuild.ts planTrials). 크기는 쓰지 않는다
+  tradeReserve: 5_000, // 무역회사 1레벨의 유보액 (방식 단계마다 × TRADE_STEP_MULT)
 };
 
 /**
- * TUNE 덮어쓰기에 TUNE 에 없는 키가 있으면 멈춘다 (2026-11-02 wt-simplify).
- * 지운 키를 쓰는 옛 비교 명세가 오류 없이 기본값으로 도는 것을 막는다. where 는 오류에 붙일 출처 (명세 이름, CLI 이름 등)
+ * TUNE 덮어쓰기에 TUNE 에 없는 키가 있으면 멈춘다 (지운 키를 쓰는 옛 비교 명세가 조용히 기본값으로 도는 것을 막는다).
+ * where 는 오류에 붙일 출처 (명세 이름, CLI 이름 등)
  */
 export function checkTuneKeys(over: Record<string, unknown>, where = 'TUNE 덮어쓰기'): void {
   const bad = Object.keys(over).filter((k) => !Object.prototype.hasOwnProperty.call(TUNE, k));
@@ -782,9 +594,9 @@ export const TRADING_POST = 'trading_post';
 export function buildingTier(type: string, method: string): number {
   return Math.max(1,BUILDING_BY_ID[type].methods.findIndex(m=>m.id===method)+1);
 }
-/** 무역소 방식이 한 단계 오를 때마다 레벨당 유보액 배율 (기본 R, 장부 상회 2R, 무역 회사 4R. 2026-10-23 사용자 설계) */
+/** 무역소 방식이 한 단계 오를 때마다 레벨당 유보액 배율 (2026-10-23 사용자 설계) */
 export const TRADE_STEP_MULT = 2;
-/** 무역소를 지을 때 공사비와 따로 내는 돈: 레벨당 유보액(TUNE.tradeReserve)의 이 비율. 공사에 묶였다가 완공되면 금고 시작 돈이 된다 (2026-10-23 사용자 설계) */
+/** 무역소를 지을 때 공사비와 따로 묶는 돈: 레벨당 유보액의 이 비율. 완공되면 금고 시작 돈이 된다 (2026-10-23 사용자 설계) */
 export const TRADE_ESCROW_SHARE = 0.5;
 /** 무역소 방식 1레벨의 유보액: TUNE.tradeReserve × TRADE_STEP_MULT^(방식 단계) */
 export function tradeReserveOf(methodId: string): number {
@@ -796,9 +608,9 @@ export function tradeEscrowPerLevel(): number {
   return TUNE.tradeReserve * TRADE_ESCROW_SHARE;
 }
 
-/** 마이크로 세계(lab/micro.ts)의 건물 종류별 배율 typeScale 을 공사 포인트에도 곱한다 (lab 이 채우고 비운다. 본 게임에서는 비어 있다) */
+/** 마이크로 세계(lab/micro.ts)의 건물 종류별 배율. 본 게임에서는 비어 있다 */
 export const MICRO_BUILD_SCALE: Record<string, number> = {};
-/** 이 건물 1레벨의 공사 포인트: 표의 buildPoints × TUNE.buildCostMult, 10 단위 (공사·견적·자재·화면이 모두 이것을 쓴다). 마이크로 typeScale 이 있으면 그 배율 (반올림 없이) */
+/** 건물 1레벨의 공사 포인트: buildPoints × TUNE.buildCostMult, 10 단위 (마이크로 배율은 반올림 없이 곱한다) */
 export function buildPointsOf(typeId: string): number {
   const base = BUILDING_BY_ID[typeId].buildPoints;
   if (!base) return 0;
@@ -809,13 +621,13 @@ export function buildPointsOf(typeId: string): number {
 
 // ---------------------------------------------------------------- 기상 조건
 
-/** 기상 조건을 정하는 단위 기간 (빅토리아3는 3개월마다 검사한다) */
+/** 기상 조건을 정하는 단위 기간 (빅토리아3와 같이 3개월) */
 export const HARVEST_SEASON_DAYS = 90;
 /** 강도 1당 산출 감소 (빅토리아3와 같은 −5%) */
 export const HARVEST_STEP = 0.05;
-/** 조건 길이는 1~이 값 계절 중 고르게. 2·4 비교: 걸린 지역-시간이 같으면 결과가 같아 조정값으로 두지 않는다 (확률이 같은 일을 한다) */
+/** 조건 길이는 1~이 값 계절 중 고르게 (DESIGN 11) */
 export const HARVEST_MAX_SEASONS = 2;
-/** 진원지의 이웃 지역마다 같은 조건이 번질 확률. 0·0.5 비교: 걸린 지역-시간이 같으면 결과가 같아 조정값으로 두지 않는다 */
+/** 진원지의 이웃 지역마다 같은 조건이 번질 확률 (DESIGN 11) */
 export const HARVEST_SPREAD = 0.5;
 /** 기상 조건 종류와 산출이 깎이는 땅. 셋 다 농지(소작지·농장·목장)를 친다 */
 export const HARVEST_KINDS: HarvestDef[] = [
@@ -825,34 +637,19 @@ export const HARVEST_KINDS: HarvestDef[] = [
 ];
 
 /**
- * 소작: 소작지 1칸(레벨)에서 일할 수 있는 소작농(노동 인구)과 노동 인구 1명당 하루 산출.
- * 한 줄 규칙: 소작농은 산출에서 식구가 그날 쓸 만큼 남기고 나머지를 판다 (harvest.ts splitHarvest). 지대는 수확의 5%(TUNE.rentShare)를 먼저 떼어 팔고 대금은 그 지역 저택으로, 판 돈은 소작농 것이고 토지세는 토지세법일 때 1인당 정액으로 따로 낸다 (DESIGN 4).
- * 산출은 아래 output 값이다. 가구·공구·섬유는 내지 않는다. 배율 없이 이 값이 그대로 실제 산출이다 (기상 조건 배율만 곱한다).
- *   사용자 결정 (2026-10-23 "가구랑 공구는 산출없애고 목재는 0.2 의복은 0.2로 조정", DECISIONS 7-25): 그 전 실제 산출(기본 산출 × TUNE.tenantOutput 0.9)
- *   곡물 2.34·술 0.225·의복 0.09·목재 0.27·가구 0.072·공구 0.002에서 가구·공구를 없애고 의복·목재를 0.2로 바꿨다. 곡물·술은 그대로라 배율(tenantOutput)은 없앴다.
- *   비교 (main 41a40e6 대 이 값, 보고서 2026-10-23-tenantgoods, DESIGN 11 "소작 산출")는 결정 뒤에 본 결과다.
- * 곡물·술의 출발점 (식구 = 소비 단위 2.5, 부 5 기준, DESIGN 4장): 식량·기호품 필요 × 2.5 × 1.2 = 곡물 2.6·술 0.25에 옛 배율 0.9를 곱한 값.
- *   술 0.1·0.25·0.5 비교 (DESIGN 11 "기호품", 보고서 2026-10-23-liquor, 재검증 필요 (조건 바뀜: 소작 산출 ×0.9, aiBuildNow 1, 2026-10-23)). 빅토리아3 자급 농장도 술을 낸다 (VIC3_REFERENCE "술과 기호품").
- * 옛 근거는 이 결정으로 대체됐다: 의복·목재·가구를 필요의 절반으로 둔 근거와 1/4이 생활수준을 떨어뜨린다는 관찰 (DECISIONS 7-15),
- *   공구 0.002로 첫날 공구를 대던 근거 (0.001·0.002·0.005 비교). 시작 공방 없이 공구를 0으로 두면 첫날 대륙에 공구가 없어 공구를 쓰는 기본 방식과 목조 건설이 멈췄다 (wt-tenantgoods 5749499, 20년 × 시드 1·2: 공방 0레벨, 20년차 총생산 main 706 / 10, DESIGN 4 "공구 0에서 본 것"). 그래서 왕국마다 시작 목공구 공방(TUNE.startWorkshop)을 둔다 (DECISIONS 7-25 (나)).
- * 기본 방식 건물 일꾼 1명 산출은 소작농의 곡물 약 2배, 의복 약 43배, 목재 12배다 (기준 임금 재계산 2026-11-01 뒤. 그 전 곡물 약 5.5배)
+ * 소작 (DESIGN 4): 소작지 1칸에서 일할 수 있는 소작농 노동 인구와 1명당 하루 산출. 기상 조건 배율만 곱한다.
+ * 값은 사용자 결정이다: 곡물 DECISIONS 7-24, 목재 0.2와 가구·공구 없음 7-25, 의복·술 0.05 (2026-10-25 "1은 진행").
+ * 재검증 필요, 약점: 고를 때 본 20년 × 시드 1·2 에서 인구가 줄고 소작농 생활수준이 하한 근처였다
  */
 export const SUBSISTENCE = {
-  /**
-   * 소작지 1칸 = 소작농 500명. 곡물·섬유 농장 기본 방식 1레벨(농부 500명)과 같다. 위 방식은 사람이 적어(쇠 농기구 350명, 농업 기계 200명, 목장 300명)
-   * 그 방식의 농장이 들어서면 그 칸의 일자리가 준다. 가동률·충원율이 1보다 낮으면 실제 일자리는 더 적다 (가동률 24~61%인 기본 방식 섬유 농장은 칸마다 120~300명)
-   */
+  /** 곡물·섬유 농장 기본 방식 1레벨의 농부 수와 같다. 윗단계 농장이 들어서면 그 칸의 일자리가 준다 */
   workersPerCell: 500,
-  // 의복·술 0.05 (2026-10-25 사용자 "1은 진행", 그 전 0.2·0.225). 비교: wt-reserveai d7e1735, 20년 × 시드 1·2 (보고서 2026-10-25-tenant20).
-  // 20년 평균 연 총생산(시드 1/2) 지금 130/131, 0.15 125/133, 0.1 127/141, 0.05 162/187. 평균 레벨 552/500, 513/521, 552/482, 587/613.
-  // 0.05에서 의복·술 값이 1~3년차 기본가 0.8~1.3배(지금 0.25배 하한). 약점: 모든 후보에서 인구가 20년에 4.97 → 4.2M, 소작농 생활수준 1.0(하한)
   output: { grain: 2.34, cloth: 0.05, timber: 0.2, liquor: 0.05 } as Partial<Record<GoodId, number>>,
 };
 /** 소작농 노동 인구 1명의 하루 산출 (기상 조건 전) = SUBSISTENCE.output, 없는 상품은 0 */
 export function tenantYield(g: GoodId): number {
   return SUBSISTENCE.output[g] ?? 0;
 }
-
 
 export const LAND_NAMES: Record<LandType, string> = { arable: '농지', forest: '산림', ore: '광맥', plot: '공장 부지' };
 export const LAND_NAMES_EN: Record<LandType, string> = { arable: 'Farmland', forest: 'Forest', ore: 'Ore veins', plot: 'Building plots' };
@@ -871,11 +668,10 @@ export function regionPerk(regionId: number, typeId: string, w?: Pick<import('./
 // ---------------------------------------------------------------- 지역
 
 /**
- * 지역 티어 (발전 단계). 시작 인구·계층 구성·경작지·시작 농장은 티어와 시드로 정한다 (world.ts regionStart).
- * 산림과 광맥 잠재량(veins)은 지역마다 고정(지형)이다. 공장 부지(plot)도 지역 정의 값이고 시드는 ±PLOT_JITTER 만 흔든다 (인구와 묶지 않는다). 광맥은 처음에 잠재량 × TUNE.prospectStart 만 알려져 있고 나머지는 탐광으로 찾는다 (land.ts prospect). 비율은 총인구 대비, farms 는 인구 10만 명당 레벨이다.
- * - pop: 인구 범위 / aristocrat·gentry·skilled·expert: 계층 비율 (나머지는 소작농)
- * - arableSlack: 소작농 노동 인구를 다 앉힐 칸 × 이 배율이 경작지 / farms: 시작 민간 곡물 농장 레벨
- * farms 는 1레벨이 일꾼 1,000명에서 약 500명이 될 때(2026-10-22) 두 배로 했다
+ * 지역 티어 (발전 단계). 시작 인구·계층·경작지·시작 농장은 티어와 시드로 정한다 (world.ts regionStart).
+ * 산림·광맥 잠재량(veins)·공장 부지(plot)는 지역 정의 값이다. 광맥은 처음에 잠재량 × TUNE.prospectStart 만 알려져 있다 (land.ts prospect).
+ * - pop: 인구 범위 / aristocrat·gentry·skilled·expert: 총인구 대비 계층 비율 (나머지는 소작농. 기술자는 DECISIONS 7-71)
+ * - arableSlack: 소작농 노동 인구를 다 앉힐 칸 × 이 배율이 경작지 / farms: 시작 민간 곡물 농장 레벨 (인구 10만 명당)
  */
 interface TierDef { pop: [number, number]; aristocrat: number; gentry: number; skilled: number; expert: number; arableSlack: number; farms: number }
 export const TIERS: TierDef[] = [
@@ -888,7 +684,7 @@ export const TIERS: TierDef[] = [
 export const TIER_COUNTS = [1, 2, 3, 1];
 /** 티어 수치에 시드로 주는 흔들림 (±) */
 export const TIER_JITTER = 0.15;
-/** 지역 공장 부지(RegionDef.plot)에 시드로 주는 흔들림 (±). 흔든 값은 10칸 단위로 맞춘다. 근거는 DESIGN 11 */
+/** 지역 공장 부지(RegionDef.plot)에 시드로 주는 흔들림 (±). 10칸 단위로 맞춘다 (DECISIONS 7-55, DESIGN 11) */
 export const PLOT_JITTER = 0.05;
 
 export const REGIONS: RegionDef[] = [
@@ -966,7 +762,7 @@ export const ATLAS_REGIONS: RegionDef[] = [...EXPANDED_REGIONS,
  * 필요. 필요량은 소비 단위 1의 하루 금액(기본가)이고, 상품 1개는 기본가만큼 채운다 (fill 을 주면 그만큼).
  * max: 그 상품이 채울 수 있는 최대 비중. appeal > 1 은 가공품(값이 내려가면 원자재 대신 돌아오는 수요)
  * gated: 왕국이 그 상품을 만들 기술을 열어야 주민이 산다 (lockedGoodsFor)
- * 예외 하나: 곡물 1개는 식량 2를 채운다 (기본가 1). 곡물 기본가를 2에서 1로 내리면서 먹는 양은 그대로 두었다 (2026-10-25, DECISIONS 7-27)
+ * 예외 하나: 곡물 1개는 식량 2를 채운다 (기본가 1, DECISIONS 7-27)
  */
 const opt = (good: GoodId, extra: { max?: number; appeal?: number; fill?: number; gated?: boolean } = {}) => {
   const { fill, ...rest } = extra;
@@ -979,14 +775,13 @@ export const NEEDS: NeedDef[] = [
   { id: 'standard_clothing', name: '표준 의복', nameEn: 'Standard clothing', options: [opt('cloth')] },
   { id: 'crude_items', name: '생활용품', nameEn: 'Crude items', options: [opt('timber', { max: 0.5 }), opt('furniture', { appeal: 2 })] },
   { id: 'household', name: '가정용품', nameEn: 'Household items', options: [opt('furniture'), opt('paper', { max: 0.5, gated: true })] },
-  // 사치품은 고급 의복·고급 가구 두 필요로 나눈다 (2026-10-25 사용자 "이걸 합치면안되지"). 한 필요에 두면 대체 지수 10 때문에 싼 쪽이 거의 다 가져가,
-  // 공급이 없는 쪽은 값이 상한에 붙고 수요가 0이 되어 AI가 짓지 않았다. 빅토리아3는 한 필요(Luxury Items)지만 상품마다 최대 몫 0.5·최소 0.1이 있다 (VIC3_REFERENCE)
+  // 사치품은 두 필요로 나눈다 (2026-10-25 사용자). 한 필요에 두면 싼 쪽이 거의 다 가져가 다른 쪽을 AI 가 짓지 않았다
   { id: 'fine_clothing', name: '고급 의복', nameEn: 'Fine clothing', options: [opt('luxury_cloth')] },
   { id: 'fine_furniture', name: '고급 가구', nameEn: 'Fine furniture', options: [opt('luxury_furniture')] },
   { id: 'fine_instruments', name: '정밀 기기', nameEn: 'Precision instruments', options: [opt('electronics', { gated: true })] },
   { id: 'meat', name: '고기', nameEn: 'Meat', options: [opt('meat')] },
   { id: 'intoxicants', name: '기호품', nameEn: 'Intoxicants', options: [opt('liquor')] },
-  // 이동 필요: 빅토리아3 Free Movement (Transportation, 부 10부터, 표준 의복·가정용품과 같은 부. vic3.paradoxwikis.com/Needs)
+  // 빅토리아3 Free Movement 를 따랐다 (DESIGN 5)
   { id: 'travel', name: '이동', nameEn: 'Free movement', options: [opt('transport', { gated: true })] },
 ];
 
@@ -1007,8 +802,8 @@ function closedNeeds(locked: readonly GoodId[]): NeedId[] {
   return ids;
 }
 /**
- * 주민 수요 조건 (사용자 2026-11-05 "그 국가에서 그걸 생산할 수 있는 기술이 뚫려야 비로소 수요가 발생"): 왕국이 아는 기술(known)로 만들 수 없는 gated 상품.
- * 잠긴 상품은 주민이 사지 않는다. 대체재면 다른 선택지가 몫을 맡고 (needs.ts capsOf 상한 0), 혼자 채우는 필요는 없는 필요로 본다 (needsAt)
+ * 왕국이 아는 기술(known)로 만들 수 없는 gated 상품 (2026-11-05 사용자, DECISIONS 7-54). 주민이 사지 않는다:
+ * 대체재면 다른 선택지가 몫을 맡고 (needs.ts capsOf 상한 0), 혼자 채우는 필요는 없는 필요로 본다 (needsAt)
  */
 export function lockedGoodsFor(known: readonly string[], all = false): GoodId[] {
   // all (WorldConfig.households): 만드는 기술이 열리기 전의 상품은 모두 없는 것으로 본다
@@ -1016,8 +811,8 @@ export function lockedGoodsFor(known: readonly string[], all = false): GoodId[] 
 }
 
 /**
- * 상한이 있는 선택지(섬유·목재·종이)로 채울 수 있는 필요의 최대 비율 (옵션의 max): 부 TUNE.rawFullWealth 이하면 100%, TUNE.rawCapWealth 이상이면 max,
- * 그 사이는 고르게 줄어든다. 가난할 때는 섬유·목재·종이로 다 채우고, 잘살수록 의복·가구를 사야 한다. 0.1 단위로 끊는다
+ * 상한이 있는 선택지(섬유·목재·종이)로 채울 수 있는 필요의 최대 비율: 부 TUNE.rawFullWealth 이하면 100%, TUNE.rawCapWealth 이상이면 max,
+ * 그 사이는 고르게 줄어든다 (0.1 단위). 잘살수록 의복·가구를 사야 한다
  */
 export function rawMax(max: number | undefined, wealth: number): number {
   if (max == null) return 1;
@@ -1031,19 +826,14 @@ export const NEED_LUXURY_FROM = 6;
 const NO_LOCK: readonly GoodId[] = [];
 
 /**
- * 부 단계별 필요 묶음 (소비 단위 1의 하루 금액). 묶음 값은 대략 부 × 0.75.
- * 식량은 1.5 + 0.05 × 부(30까지), 기호품(술)은 TUNE.intoxLinear × 부(10까지)로 식량에서 떼지 않고 따로 더한다. 합계는 아래 total 이고, 식량 밖 필요가 비율대로 늘거나 줄어 합계를 맞춘다.
- * 난방·의복·생활용품은 부 10까지 늘고 멈춘다.
- * 표준 의복과 가정용품은 부 NEED_STANDARD_FROM 부터 생기고, 가정용품은 부가 오를수록 더 빨리 는다. 고기와 사치품(고급 의복·고급 가구, 반씩)은 부 NEED_LUXURY_FROM 부터 생긴다.
- * 이동은 부 NEED_STANDARD_FROM 부터 부에 비례해 (TUNE.travelLinear), 정밀 기기는 부 NEED_LUXURY_FROM 부터 사치품 곡선의 TUNE.instrumentShare 로 는다.
- * locked (왕국이 아직 못 만드는 상품, lockedGoodsFor) 로 다 잠긴 필요는 0 이고, 합계는 그대로라 나머지 필요가 그 몫을 나눠 갖는다
+ * 부 단계별 필요 묶음 (소비 단위 1의 하루 금액, DESIGN 5). 합계(total)는 부마다 정해져 있고, 식량을 뺀 필요가 비율대로 늘거나 줄어 합계를 맞춘다.
+ * locked (왕국이 아직 못 만드는 상품, lockedGoodsFor) 로 다 잠긴 필요는 0 이고, 나머지 필요가 그 몫을 나눠 갖는다
  */
 export function needsAt(wealth: number, locked: readonly GoodId[] = NO_LOCK): Record<NeedId, number> {
   const L = wealth, up = Math.max(0, L - NEED_STANDARD_FROM), rich = Math.max(0, L - NEED_LUXURY_FROM), fed = Math.max(0, L - NEED_LUXURY_FROM), over10 = Math.min(Math.max(L - 10, 0), 20);
   const out: Record<NeedId, number> = {
-    // 2026-10-25 사용자 요청 (부가 오를 때 식량 외 수요가 너무 천천히 는다): 식량은 부 10 뒤 0.1 → 0.05씩, 술은 식량에서 떼지 않고 따로 더한다
     nourishment: 1.5 + 0.05 * Math.min(L, 10) + 0.05 * over10,
-    // 술은 부 10에서 멈춘다. 부자의 술 수요는 나중에 고급 주류(와인 등)로 맡긴다 (사용자 2026-10-25)
+    // 술은 부 10에서 멈춘다. 부자의 술 수요는 나중에 고급 주류로 맡긴다 (2026-10-25 사용자)
     intoxicants: TUNE.intoxLinear * Math.min(L, 10),
     // 난방은 위 단계 상품이 없어 부 10 뒤에도 천천히 는다 (부 30에서 1.5)
     heating: 0.1 * Math.min(L, 10) + 0.025 * over10,
@@ -1059,20 +849,16 @@ export function needsAt(wealth: number, locked: readonly GoodId[] = NO_LOCK): Re
     meat: TUNE.meatLinear * fed + TUNE.meatQuad * fed * fed,
   };
   if (locked.length) for (const id of closedNeeds(locked)) out[id] = 0;
-  // 묶음 합계는 부마다 정해져 있다 (2026-10-25 사용자 "그렇게 해봐": 합계는 그대로, 구성만 바꾼다). 합계 = 그 전(main) 곡선의 합.
-  // 식량은 위 값 그대로 두고, 나머지 필요를 위 비율대로 늘리거나 줄여 합계를 맞춘다. 잘살수록 식량 몫이 줄고 나머지 몫이 는다
+  // 식량은 그대로 두고 나머지 필요를 비율대로 맞춘다 (2026-10-25 사용자: 합계는 그대로, 구성만 바꾼다)
   const u5 = Math.max(0, L - 5), r10 = Math.max(0, L - 10), f8 = Math.max(0, L - 8);
   const total = 1.5 + 0.1 * Math.min(L, 10) + 0.1 * over10 + 0.3 * Math.min(L, 10) + 0.4 * u5 + 0.01 * u5 * u5 + 0.3 * r10 + 0.02 * r10 * r10 + 0.3 * f8 + 0.01 * f8 * f8;
   let rest = 0;
   for (const k in out) if (k !== 'nourishment') rest += out[k as NeedId];
   const room = Math.max(0, total - out.nourishment);
   if (rest > 0) for (const k in out) if (k !== 'nourishment') out[k as NeedId] *= room / rest;
-  // 비교 실행용 필요량 배율 (기본은 비어 있다)
   for (const k in TUNE.needMul) out[k as NeedId] *= TUNE.needMul[k as NeedId]!;
   return out;
 }
-
-/** 신분별 기대 생활수준 (정치 시스템용) */
 
 export const TICKS_PER_YEAR = 360;
 export const TICKS_PER_WEEK = 7;
