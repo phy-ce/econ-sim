@@ -1,5 +1,5 @@
 import {BUILDING_BY_ID, CLASS_DEFS, GOODS, GOOD_IDS, POP_CLASSES, crewOf, basicShare, getMethod, harvestFactor} from '../../sim/src/index.ts'
-import {officeLoadFor} from '../../client/src/officeLoad.ts'
+import {officeLoadFor} from '../worker/src/officeLoad.ts'
 
 // Same display estimate as buildingRow.ts. Only the expense and outputs are logged.
 export function production(world, b) {

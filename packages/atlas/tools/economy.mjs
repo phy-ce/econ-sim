@@ -6,7 +6,7 @@ import {landFree,veinsLeft} from '../../sim/src/index.ts'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
-import {unreadNewsCount} from '../../client/src/news.ts'
+import {unreadNewsCount} from '../worker/src/news.ts'
 
 import {policyStatus} from '../../sim/src/policy.ts'
 import {inTransit,nationalTrade} from './transit.mjs'

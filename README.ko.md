@@ -21,9 +21,8 @@ UI는 양피지와 픽셀 아트 스타일의 대시보드이며, 한국어와 �
 
 ```bash
 npm install
-npm run dev          # 로컬에서 플레이 (http://localhost:5173)
-npm run build        # 클라이언트 프로덕션 빌드
-npm run typecheck    # 시뮬레이션, 클라이언트, 규칙 백과 타입 검사
+npm run dev          # 빌드한 게임 열기 (http://127.0.0.1:5207). 빌드는 packages/atlas/build.ps1 (Godot 필요)
+npm run typecheck    # 시뮬레이션, 게임 워커, 규칙 백과 타입 검사
 npm run test:core    # 화폐 보존, 결정성, 값 범위 테스트
 npm run test:long    # 시드 1, 2의 20년 실행
 npm test             # 전체 시뮬레이션 테스트
@@ -35,7 +34,7 @@ npm test             # 전체 시뮬레이션 테스트
 
 ```text
 packages/sim           순수 TypeScript 시뮬레이션 (IO 없음, 시드 기반 난수, 직렬화 가능한 상태)
-packages/client        React + Vite. 시뮬레이션은 Web Worker에서 실행
+packages/atlas         게임 화면. Godot 프로젝트, 시뮬레이션을 돌리는 Web Worker, 지도·자료 도구
 packages/encyclopedia  규칙 백과
 tools/reports          실험 리포트 뷰어
 ```
@@ -46,7 +45,7 @@ tools/reports          실험 리포트 뷰어
 
 ## 아트
 
-모든 픽셀 아트는 이 프로젝트의 오리지널입니다. [ASSETS.md](packages/client/public/ASSETS.md)를 참고하세요.
+게임이 쓰는 그림의 출처는 [ASSETS.md](packages/atlas/ASSETS.md)에 있습니다.
 
 ## 라이선스
 

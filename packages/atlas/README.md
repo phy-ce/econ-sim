@@ -59,7 +59,7 @@ npm.cmd ci --prefix packages/atlas/tools
 
 - edges.mjs가 경제 모델의 지역 연결 관계를 읽습니다. 새 게임에서도 같은 교역 관계를 유지합니다.
 - geography.gd와 tools/districts.mjs가 지형과 지역 마스크를 만들고 tools/regions.mjs가 지명과 초기 특성을 결정합니다. 새 지도는 14개 지역으로 구성하며 7개·10개 지역 저장을 읽는 경로도 유지합니다. tools/trade_routes.mjs가 실제 접경과 항구 적합지를 검사합니다.
-- Godot이 시간·건설·투자법 명령을 전달하고 기존 client의 sim.worker.ts가 경제를 진행합니다. 지도 위 공사 막대는 해당 지역 내 왕실 공사 목록의 첫 항목을 표시합니다.
+- Godot이 시간·건설·투자법 명령을 전달하고 worker/src/sim.worker.ts가 경제를 진행합니다. 지도 위 공사 막대는 해당 지역 내 왕실 공사 목록의 첫 항목을 표시합니다.
 - 교역 지도 화살표는 운송 중인 화물의 방향과 상대적인 물량을 나타냅니다. 화살표의 위치는 반복 애니메이션입니다. 길 굵기는 양방향 운송량의 합계에 따라 증가하며 확대하면 더 굵어집니다. 교역선에 마우스를 올리면 방향별 총량과 수량 상위 세 상품이 표시됩니다. 길을 클릭하면 전체 화물 내역이 열립니다. 같은 길을 다시 누르거나 Esc로 닫습니다. 화살표는 게임 시간에 맞춰 움직이고 일시정지 중에는 멈춥니다. 이동 속도는 배송 예정 시간을 나타내지 않습니다. 지역 패널에서 상품을 고른 뒤 운송량에 마우스를 올리면 출발지와 목적지별 수량을 확인할 수 있습니다. 이미 도착한 재판매 화물과 출발 무역회사를 찾을 수 없는 화물은 집계에서 제외합니다.
 
 Godot 한글 UI에는 [Google Fonts의 나눔고딕 Bold](https://github.com/google/fonts/tree/main/ofl/nanumgothic)를 사용합니다. 원본 글꼴과 [SIL Open Font License 1.1](game/fonts/OFL.txt)은 game/fonts에 있습니다. build.ps1은 웹 배포 폴더에 NanumGothic-OFL.txt도 복사합니다. 배포할 때 이 파일을 함께 포함하세요.
@@ -102,7 +102,7 @@ Godot 한글 UI에는 [Google Fonts의 나눔고딕 Bold](https://github.com/goo
 
 **저장**은 현재 브라우저의 수동 슬롯 하나를 덮어씁니다. **불러오기**는 시간을 멈추고 저장 목록을 엽니다. **매달 별도 슬롯에 자동 저장**을 켜면 게임에서 새 달이 시작될 때 자동 슬롯 하나가 갱신됩니다. 기본은 꺼짐이며 수동 슬롯과 분리됩니다. 같은 브라우저와 주소에 남아 있는 **이전 웹 게임** 저장본도 선택할 수 있습니다. 이전 저장본은 읽기 전용이며 불러온 뒤 **저장**을 누르면 Godot 수동 슬롯에 기록합니다.
 
-클라이언트 삽화가 바뀌면 루트에서 `node packages/atlas/tools/icons.mjs`를 실행한 뒤 다시 빌드합니다. 이 도구는 기존 아이콘 시트와 manifest.json을 읽어서 Godot에 필요한 icons.webp와 icons.json을 만듭니다.
+아이콘 원본(`art/icons`, `tools/art`)이 바뀌면 루트에서 `node packages/atlas/tools/icons.mjs`를 실행한 뒤 다시 빌드합니다. 이 도구는 기존 아이콘 시트와 manifest.json을 읽어서 Godot에 필요한 icons.webp와 icons.json을 만듭니다.
 
 왕실 연구가 끝나면 시간이 멈춥니다. **왕실 → 소식**에서 위험 소식에 대한 자동 정지를 켜거나 끌 수 있습니다. 이 설정은 해당 브라우저에 보관되며 연구 완료 정지에는 영향을 주지 않습니다.
 
@@ -115,7 +115,7 @@ godot --headless --path packages/atlas/game --script ../tools/ui_test.gd
 node --import tsx --test packages/atlas/tools/management.test.mjs packages/atlas/tools/transit.test.mjs packages/atlas/tools/markets.test.mjs
 # 지도 마스크 대조는 위 지도 생성용 의존성을 설치한 뒤 실행
 node --import tsx --test packages/atlas/tools/map.test.mjs
-node_modules\.bin\vitest.cmd run --dir packages packages/client/test/workerLoad.test.ts packages/sim/test/core/laws.test.ts
+node_modules\.bin\vitest.cmd run --root packages/atlas/worker
 ```
 
 배포 빌드는 Godot UI 테스트가 완료돼야 내보내기를 진행합니다. 검사 로그는 `packages/atlas/.cache/ui-test.log`에서 확인합니다.

@@ -5,7 +5,7 @@ import { createWorld, migrateWorld } from '../../src/index';
 import type { World } from '../../src/index';
 import { firstDiff, runTo } from '../helpers';
 
-/** 화면이 하는 저장/불러오기: 워커가 JSON.stringify 로 저장하고, 불러올 때 JSON.parse 뒤 migrateWorld 를 거친다 (client sim.worker.ts) */
+/** 화면이 하는 저장/불러오기: 워커가 JSON.stringify 로 저장하고, 불러올 때 JSON.parse 뒤 migrateWorld 를 거친다 (packages/atlas/worker/src/sim.worker.ts) */
 const saveLoad = (w: World): World => {
   const loaded = migrateWorld(JSON.parse(JSON.stringify(w)));
   if (!loaded) throw new Error('migrateWorld 가 지금 판 저장을 거부함');

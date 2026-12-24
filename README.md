@@ -21,9 +21,9 @@ The UI is a dashboard in a parchment and pixel-art style, in Korean and English.
 
 ```bash
 npm install
-npm run dev          # play locally (Vite, http://localhost:5173)
-npm run build        # production build of the client
-npm run typecheck    # simulation, client and encyclopedia
+npm run dev          # serve the built game (http://127.0.0.1:5207); build it first with packages/atlas/build.ps1 (needs Godot, see packages/atlas/README.md)
+npm run typecheck    # simulation, game worker and encyclopedia
+npm run test:worker  # game worker
 npm run test:core    # money conservation, determinism (incl. save/load), value ranges (~1 min)
 npm run test:long    # 20-year runs, seeds 1 and 2
 npm test             # all simulation tests except the 20-year runs
@@ -53,7 +53,7 @@ python cli/sweepsum.py out.jsonl          # summarise a sweep
 
 ## Encyclopedia
 
-A standalone rules encyclopedia (every game rule, with live values from the code, worked examples computed by the real simulation functions, and a small live world you can advance) lives in `packages/encyclopedia`. It will later move into the game client.
+A standalone rules encyclopedia (every game rule, with live values from the code, worked examples computed by the real simulation functions, and a small live world you can advance) lives in `packages/encyclopedia`. It will later move into the game.
 
 ```bash
 npm run encyclopedia                                   # http://localhost:5200
@@ -97,7 +97,7 @@ packages/sim      Pure TypeScript simulation: no IO, seeded RNG, fully serializa
   src/ai.ts         weekly AI decisions (aiPolicy.ts budget and laws, aiBuild.ts construction, outlook.ts values investments)
   src/commands.ts   the single validated path for every action, player and AI alike
   cli/              headless runs, sweeps and diagnostics
-packages/client   React + Vite. The simulation runs in a Web Worker; the UI only sends commands.
+packages/atlas    The game screen: Godot project (game/), Web Worker that runs the simulation (worker/), map and data tools (tools/). The UI only sends commands.
 ```
 
 ## World
@@ -183,7 +183,7 @@ The other two crowns and all three private companies are run by AI, through the 
 
 ## Art
 
-All pixel art (16×16 and 64×64) is original to this project. See `packages/client/public/ASSETS.md`.
+Sources of the art used by the game are recorded in `packages/atlas/ASSETS.md`.
 
 ## License
 

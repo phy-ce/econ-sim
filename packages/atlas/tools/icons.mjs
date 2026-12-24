@@ -1,7 +1,7 @@
-// Pack the shared client art and the Godot-specific sheets at HUD resolution.
+// Pack the icon sheets and the Godot-specific sheets at HUD resolution.
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {readFile,writeFile} from 'node:fs/promises'
-const root=new URL('../../client/public/assets/icons/',import.meta.url)
+const root=new URL('../art/icons/',import.meta.url)
 const {cell,columns,icons}=JSON.parse(await readFile(new URL('manifest.json',root)))
 const size=96
 const extra=[

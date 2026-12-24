@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 test('the worker rejects a stale instant cancellation after work starts', { timeout: 30000 }, async t => {
   const resolve = path => fileURLToPath(new URL(path,import.meta.url))
   const bundle = await build({
-    entryPoints:[resolve('../../client/src/sim.worker.ts')],
+    entryPoints:[resolve('../worker/src/sim.worker.ts')],
     alias:{'@econ/sim':resolve('../../sim/src/index.ts')},
     bundle:true, platform:'browser', write:false,
   })

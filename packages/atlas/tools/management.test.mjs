@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {createWorld,playerCompany,applyCommand,step,igChangeShock,IG_NAMES,TUNE} from '../../sim/src/index.ts'
 import {industry,management,technologies,catalogue,buildForecast} from './management.mjs'
 import {populationReader} from './population.mjs'
-import {householdWindow} from '../../client/src/householdAverages.ts'
+import {householdWindow} from '../worker/src/householdAverages.ts'
 import {workplace,production} from './workplace.mjs'
 import {alertReader} from './alerts.mjs'
 import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
-import {captureConstruction,constructionActivity} from '../../client/src/constructionActivity.ts'
+import {captureConstruction,constructionActivity} from '../worker/src/constructionActivity.ts'
 
 test('rail projects distinguish relay stations from steam railway upgrades',()=>{
   const w=createWorld(42)

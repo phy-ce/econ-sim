@@ -1,5 +1,5 @@
-import {eventKey,isPlayerResearchDone} from '../../client/src/news.ts'
-import {dangerPause} from '../../client/src/dangerPause.ts'
+import {eventKey,isPlayerResearchDone} from '../worker/src/news.ts'
+import {dangerPause} from '../worker/src/dangerPause.ts'
 
 // Start a fresh event baseline after every new game or load.
 export function alertReader(){

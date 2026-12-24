@@ -13,7 +13,7 @@ import {
 import type { BudgetLineKey, EncCtx, World } from '../../src/index';
 import { runTo } from '../helpers';
 
-/** 이름 → 세계를 읽기만 해야 하는 호출 묶음. 화면(packages/client)이 부르는 것과 사전 live 가 기준이다.
+/** 이름 → 세계를 읽기만 해야 하는 호출 묶음. 화면(packages/atlas)이 부르는 것과 사전 live 가 기준이다.
  *  쓰기 함수(step, applyCommand*, recordHistory·recordMetrics, weeklyAlerts, prospect, borrow·repay, migrateWorld)는 넣지 않는다 */
 const READERS: Record<string, (w: World) => void> = {
   budget: (w) => {

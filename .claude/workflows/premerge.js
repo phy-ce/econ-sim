@@ -22,7 +22,7 @@ const branch = A.branch
 const wt = A.worktree ?? `.tmp/wt/${branch.replace(/^wt-/, '')}`
 
 const SAFETY = `Repo root: C:/Users/phyju/Desktop/Coding_Desk/2026/estera economy sim. Work only in the worktree ${wt} (branch ${branch}); if it does not exist, create it with \`git worktree add ${wt} ${branch}\` and run \`npm ci --prefer-offline --no-audit --no-fund\` there.
-SAFETY: never use delete commands (rm/del/Remove-Item); never git clean/reset --hard/restore/stash/branch -D/worktree remove/force push; stage explicit paths only (no -A/./-a). Never touch the main checkout or merge into main. Don't edit packages/client except a minimal compile fix noted in docs/GODOT_PROGRESS.md.
+SAFETY: never use delete commands (rm/del/Remove-Item); never git clean/reset --hard/restore/stash/branch -D/worktree remove/force push; stage explicit paths only (no -A/./-a). Never touch the main checkout or merge into main. Don't edit packages/atlas/game or packages/atlas/worker except a minimal compile fix noted in docs/GODOT_PROGRESS.md.
 The change under review is \`git diff main...${branch}\` (and \`git log main..${branch}\`).`
 
 const GATE_SCHEMA = {
@@ -96,7 +96,7 @@ const LENSES = [
   },
   {
     key: 'handoff',
-    prompt: `Lens: hand-over docs. Check: HANDOFF.md has a section for this branch (what changed, numbers, open questions); if any sim API/type the client uses changed, docs/GODOT_PROGRESS.md lists it under "화면 작업자에게 넘길 일" (client compile fixes listed by file:line); DECISIONS.md has entries for anything awaiting a user decision; comparison results are in a report (tools/reports/public/data/<id>.json) when the branch tuned values.`,
+    prompt: `Lens: hand-over docs. Check: HANDOFF.md has a section for this branch (what changed, numbers, open questions); if any sim API/type the game screen uses changed, docs/GODOT_PROGRESS.md lists it under "화면 작업자에게 넘길 일" (compile fixes in packages/atlas listed by file:line); DECISIONS.md has entries for anything awaiting a user decision; comparison results are in a report (tools/reports/public/data/<id>.json) when the branch tuned values.`,
   },
 ]
 

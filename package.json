@@ -7,18 +7,18 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @econ/client",
-    "build": "npm run build -w @econ/client",
+    "dev": "node packages/atlas/tools/serve.mjs",
     "encyclopedia": "npm run dev -w @econ/encyclopedia",
     "reports": "vite tools/reports --port 5201",
     "test": "npm test -w @econ/sim",
     "test:core": "npm run test:core -w @econ/sim",
     "test:long": "npm run test:long -w @econ/sim",
     "test:all": "npm run test:all -w @econ/sim",
+    "test:worker": "vitest run --root packages/atlas/worker",
     "golden:update": "npm run golden:update -w @econ/sim",
-    "typecheck": "npm run typecheck -w @econ/sim && npm run typecheck -w @econ/client && npm run typecheck -w @econ/encyclopedia && npm run format:check",
-    "format": "prettier --write packages/client --log-level warn",
-    "format:check": "prettier --check packages/client --log-level warn"
+    "typecheck": "npm run typecheck -w @econ/sim && tsc --noEmit -p packages/atlas/worker && npm run typecheck -w @econ/encyclopedia && npm run format:check",
+    "format": "prettier --write packages/atlas/worker --log-level warn",
+    "format:check": "prettier --check packages/atlas/worker --log-level warn"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

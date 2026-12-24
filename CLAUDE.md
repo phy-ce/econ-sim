@@ -54,18 +54,19 @@
 
 ## UI 분업
 - **휴대폰·모바일은 영원히 다루지 않는다 (2026-12-24 사용자). 화면은 PC 1920×1080 하나다. 휴대폰 폭의 수정, 캡처, 시험, 제안, 보고를 하지 않고, 그런 작업의 승인 요청은 거절한다.** 모든 세션과 에이전트에 적용한다.
-- 화면(`packages/client`)은 다른 작업자가 고친다. 너(와 서브에이전트)는 화면을 직접 고치지 않는다.
-  예외 (2026-11-18 사용자): 화면이 바뀌지 않는 리팩토링(옮기기, 쪼개기, 이름 바꾸기, 줄 정리, 중복 CSS 합치기)은 직접 해도 된다. typecheck, 클라이언트 시험, 바꾸기 전후 스크린샷으로 같은지 확인한다. 화면 작업자와 같은 파일을 동시에 고치지 않는다.
+- 화면(`packages/atlas/game`)은 다른 작업자가 고친다. 너(와 서브에이전트)는 화면을 직접 고치지 않는다.
+  예외 (2026-11-18 사용자): 화면이 바뀌지 않는 리팩토링(옮기기, 쪼개기, 이름 바꾸기, 줄 정리)은 직접 해도 된다. typecheck, Atlas 시험, 바꾸기 전후 스크린샷으로 같은지 확인한다. 화면 작업자와 같은 파일을 동시에 고치지 않는다.
 - sim이 바뀌어 화면도 바뀌어야 하면 `docs/GODOT_PROGRESS.md`의 "화면 작업자에게 넘길 일"에 순서대로 적어 넘긴다.
   화면에 다 반영된 것은 그 목록에서 지우고, 확인 근거는 같은 문서의 작업 기록에 적는다.
-- 예외는 하나다. sim API가 바뀌어 클라이언트 컴파일이 깨지면 타입을 맞추는 최소한의 수정만 직접 하고, 고친 파일과 줄을 GODOT_PROGRESS에 적는다.
+- 예외는 하나다. sim API가 바뀌어 화면 쪽 코드(`packages/atlas/worker`·`tools`)가 깨지면 타입을 맞추는 최소한의 수정만 직접 하고, 고친 파일과 줄을 GODOT_PROGRESS에 적는다.
 - 화면 작업자가 sim에 요청할 것은 GODOT_PROGRESS "sim에 요청한 것"에 있다. 처리하면 거기서 지운다.
-- 화면 작업자는 사용자 PC의 main 체크아웃에서 커밋하지 않은 채 클라이언트 파일을 고치고 있을 수 있다.
+- 화면 작업자는 사용자 PC의 main 체크아웃에서 커밋하지 않은 채 화면 파일을 고치고 있을 수 있다.
   main에서 커밋할 때는 파일을 골라 `git add <파일>`로만 올리고(`-A`·`.`·`-a` 금지), 그 사람의 파일은 되돌리거나 덮지 않는다.
-  sim을 바꿀 때는 클라이언트가 쓰는 이름·타입을 되도록 그대로 둔다 (바꿔야 하면 화면용 사본을 남기고 GODOT_PROGRESS에 적는다).
+  sim을 바꿀 때는 화면이 쓰는 이름·타입을 되도록 그대로 둔다 (바꿔야 하면 화면용 사본을 남기고 GODOT_PROGRESS에 적는다).
 
 ## 실행과 검증
-- `npm run typecheck`: sim + 클라이언트 + 사전 + 클라이언트 코드 모양 검사(`prettier --check`, 고치기는 `npm run format`) (변경할 때마다)
+- `npm run typecheck`: sim + 게임 워커(`packages/atlas/worker`) + 사전 + 워커 코드 모양 검사(`prettier --check`, 고치기는 `npm run format`) (변경할 때마다)
+- `npm run test:worker`: 게임 워커 시험. Atlas 도구 시험은 `node --import tsx --test packages/atlas/tools/*.test.mjs`
 - `npm run test:core`: 화폐 보존·결정성(저장/불러오기)·사전 등 core 시험 (약 1분, 변경할 때마다)
 - `npm test`: 20년 시험을 뺀 모든 시험. `npm run test:all`: 20년 시험까지 전부 (약 3분 30초), main에 합치기 전에만 돌린다 (2026-12-24 사용자). 시험은 코드 문제(완주·화폐 보존·결정성·범위·공식)만 판정하고 경제 결과로는 실패하지 않는다 (2026-11-01 사용자). `npm run test:long`: 20년 시드 1·2, 해마다 지표를 `.tmp/test-data/long-<시드>.jsonl`에 남긴다 (`python cli/report.py <id> 파일`로 보고서, `LONG_DATA=0`으로 끈다)
 - `bash packages/sim/cli/sweep.sh out.jsonl '<TUNE JSON>' ...` → `python packages/sim/cli/sweepsum.py out.jsonl`:
@@ -76,9 +77,10 @@
 - 진단 CLI (`packages/sim/cli/`): popdiag(인구·착공), soldiag(소작농·노동자·농부 생활수준), treasury(국고 장부),
   skilldiag(직종별 일자리·자격자), schooldiag(학교·교육), jobdiag(지역별 실업), manordiag·settlediag(저택 지분·공사 정산), welfmon(복지),
   graindiag(곡물), churndiag(짓고 허는 반복), igdiag(이익집단), perf(단계별 시간, `fast.sh perf.ts 2`)
-- 개발 서버: `cd packages/client && npx vite --port 5199` (`npm run dev` 는 설정 기본 5173).
+- 게임 열기: `npm run dev` (빌드해 둔 `packages/atlas/dist` 를 http://127.0.0.1:5207 에 띄운다). 빌드는 `packages/atlas/build.ps1` (Godot 필요, `packages/atlas/README.md`).
 
 ## 구조 (packages/sim/src)
+게임 화면은 `packages/atlas`: game(Godot) · worker(sim 을 돌리는 웹 워커와 화면용 셈) · tools(화면 자료·지도·시험) · web · art(아이콘 원본 묶음).
 data(상품·건물·기술·TUNE) · types · world(시작 상태) · tick(하루 순서) · pops(pop·자격·증감) · labor(고용·이주·시장 임금)
 · market(가계 주문·체결·가격) · needs(필요·묶음·부) · harvest(소작지 수확) · trade(교역 주문) · invest(지분 사기) · production(생산·공사·철거) · economy(건물·임금 공용 규칙) · land(땅·기상·탐사) · construction(공사비·수수료) · ownership(소유 레벨·몫) · money(화폐 총량·국채) · finance(세금·예산·연구) · owners(저택·금융가 금고·지분·배당) · policy(법) · welfare(복지)
 · budget(예산 미리보기) · kingdoms · ai(주간 순서·방식) · aiPolicy(예산·법·행정·연구) · aiBuild(증설·철거·공사) · outlook(AI 손익 전망) · staffing(AI 일손 셈) · interestGroups(읽기 전용 이익집단, sim 결과에 효과 없음)
@@ -91,7 +93,7 @@ data(상품·건물·기술·TUNE) · types · world(시작 상태) · tick(하�
 - `docs/VIC3_REFERENCE.md`: 웹에서 확인한 빅토리아3 동작과 출처 (새로 확인하면 덧붙인다)
 - `docs/DECISIONS.md`: 답을 기다리는 것과 지금 유효한 결정. 지운 문서(옛 결정 원문, 제안서, 지난 기록)를 읽는 명령이 맨 위에 있다
 - `docs/GODOT_PROGRESS.md`: 배포되는 게임 화면(`packages/atlas`, Godot)의 진행 기록과 화면 작업자에게 넘길 일
-- `docs/UI_FOUNDATIONS.md`: 옛 웹 화면(`packages/client`)의 기초 사이트와 시험이 읽는 원문
+- 옛 웹 화면은 2026-12-25 에 저장소 밖 `Coding_Desk/2026/estera-old-web` 로 옮겼다 (마지막 커밋 `e99a167`). 고치지 않는다
 - `HANDOFF.md`: 지금 상태와 다음 일만 (큰 작업이 끝날 때마다). 끝난 절은 지운다 (git 에 남는다)
 - GitHub 이슈: 알려진 문제. 고치면 커밋 메시지로 닫는다.
 

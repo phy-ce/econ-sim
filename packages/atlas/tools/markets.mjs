@@ -1,5 +1,5 @@
 import {BUILDING_BY_ID,CLASS_DEFS,GOODS,getMethod,goodTechs,TECH_BY_ID} from '../../sim/src/index.ts'
-import {marketOf,marketPriceHistory,scopeRegions} from '../../client/src/marketScope.ts'
+import {marketOf,marketPriceHistory,scopeRegions} from '../worker/src/marketScope.ts'
 import {production} from './workplace.mjs'
 import { levelOwnersOf } from '../../sim/src/ownership.ts'
 

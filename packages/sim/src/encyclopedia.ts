@@ -1,4 +1,4 @@
-// 백과사전: 게임 규칙 전부를 짧은 항목으로 정리한다. 화면(packages/encyclopedia, 나중에 client)이 이 데이터만 그린다.
+// 백과사전: 게임 규칙 전부를 짧은 항목으로 정리한다. 화면(packages/encyclopedia, 나중에 게임 안의 사전 창)이 이 데이터만 그린다.
 //
 // 지키는 것:
 // - 숫자는 옮겨 적지 않는다. params 는 코드의 상수(TUNE, data.ts 상수, 각 파일의 export const)를 읽는 함수다.

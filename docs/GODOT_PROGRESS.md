@@ -44,7 +44,7 @@
 ### 새 세션에서 시작하기
 
 1. 이 문서와 [실행 안내](../packages/atlas/README.md)를 읽고 아래 명령으로 실제 파일을 확인한다. 체크리스트와 코드가 다르면 먼저 차이를 기록한다.
-2. 기존 웹 게임의 마지막 배포 기준은 `ca1f715`이다. Pages는 `packages/atlas/dist`만 게시한다. 기존 클라이언트에는 미커밋 작업이 남아 있으므로 보존한다.
+2. 기존 웹 게임의 마지막 배포 기준은 `ca1f715`이다. Pages는 `packages/atlas/dist`만 게시한다.
 3. 서버와 브라우저는 세션이 끝나면 종료될 수 있다. 아래 실행 절차로 확인한다. 진행 중인 작업이 있으면 마지막 검증 지점부터 재개한다.
 
 ```powershell
@@ -63,7 +63,7 @@ Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로
 |---|---|
 | 지도와 명령 | [atlas.gd](../packages/atlas/game/atlas.gd)가 지도를 그리고 `JavaScriptBridge`로 명령을 전달한다. [map.gdshader](../packages/atlas/game/map.gdshader)가 영토와 선택 영역을 표시한다. |
 | 새 게임 | [geography.gd](../packages/atlas/game/geography.gd)가 지형과 도로를 생성한다. [world.worker.mjs](../packages/atlas/tools/world.worker.mjs)와 [paint.mjs](../packages/atlas/tools/paint.mjs)가 같은 시드로 초기 왕국과 인구를 읽고 지도 이미지를 만든다. |
-| 경제 진행 | [economy.mjs](../packages/atlas/tools/economy.mjs)가 [sim.worker.ts](../packages/client/src/sim.worker.ts)에 명령을 보낸다. 워커가 [기존 시뮬레이션](../packages/sim/src/index.ts)을 실행하고, 화면용 요약이 Godot으로 돌아온다. 명령 규격은 [protocol.ts](../packages/client/src/protocol.ts)에 있다. |
+| 경제 진행 | [economy.mjs](../packages/atlas/tools/economy.mjs)가 [sim.worker.ts](../packages/atlas/worker/src/sim.worker.ts)에 명령을 보낸다. 워커가 [기존 시뮬레이션](../packages/sim/src/index.ts)을 실행하고, 화면용 요약이 Godot으로 돌아온다. 명령 규격은 [protocol.ts](../packages/client/src/protocol.ts)에 있다. |
 | 화면 | [game/](../packages/atlas/game/)의 Godot 스크립트가 지도와 범례, 시간 조작, 지역·왕실 창을 처리한다. [web/](../packages/atlas/web/)은 웹 실행과 키보드 접근성을 맡는다. [bundle.mjs](../packages/atlas/tools/bundle.mjs)가 경제 코드와 워커를 묶는다. `dist/`는 빌드 결과라서 직접 편집하지 않는다. |
 | 저장 | 동일 브라우저와 주소의 IndexedDB `estera-atlas` → `games` → `manual` 및 `monthly`를 사용한다. 자동 저장은 선택 사항이다. 이전 React의 `estera-save-v7`은 읽기만 한다. 새로고침하면 기본 지도가 열린다. 불러오기에서 원하는 저장본을 선택한다. |
 
@@ -76,12 +76,6 @@ Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로
 - 소작지 재해(`quakeChance`)를 켜게 되면 표시가 필요하다 (지금은 꺼져 있고 화면에 없다).
 - 이익집단의 영향력, 승인, 법 통과 확률은 sim `interestGroups.ts` 에 있다. 게임 결과에는 효과가 없다.
 - `packages/encyclopedia/src/strings.ts` 의 표 제목 `입력` 을 `투입` 으로 바꾼다.
-
-**옛 웹 화면 (`packages/client`)**
-
-- `strings.ts` 의 `lowerStratum`·`middleStratum`·`upperStratum` (쓰는 곳 없음)을 지우고 `lowerLiving` 의 "하층 생활수준" 이름을 바꾼다. 계층이 없어졌다 (DECISIONS 7-82). `views/PeopleIndicators.tsx` 와 `wealthSummary.ts` 는 컴파일만 맞춰 두었다.
-- 문해력 칸을 졸업자 비율로 바꾼 화면(`BuildingPops`, `PopTable`, `EconomyCharts`, `RegionExplorer`, `RegionPanel`, `ResearchPanel`)은 눈으로 보지 않았다 (DECISIONS 7-72).
-- 시험 `uiRefresh` 가 tailor 그림이 없어 실패한다.
 
 ### sim에 요청한 것
 
@@ -110,7 +104,7 @@ Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로
 - 그리기 확인: `godot --headless --path packages/atlas/game --quit-after 200 --script ../tools/render_test.gd` 에서 SCRIPT ERROR 가 없고 "Atlas render failures" 가 0.
 - 그림을 고를 때는 실제 게임 화면 위에 놓아 게임 크기로 본다. 밖에서 가져오면 상업 이용, 고치기, 출처 표시, 웹 배포 조건을 먼저 확인하고 적는다.
 - 새 아이콘 28종의 원본과 출처 기록(`packages/atlas/tools/art`)은 git 에 없다. `icons.mjs` 가 읽으므로 새로 받은 저장소에서는 아이콘을 다시 만들 수 없다.
-- 출처 기록을 찾지 못한 그림: `game/landscape.webp`, `game/regions.png`, 옛 화면 `public/assets` 의 buildings-generated, buildings-grid, goods, symbols, portraits, sprite-grid-guide.
+- 출처 기록을 찾지 못한 그림: `game/landscape.webp`, `game/regions.png`.
 - 아직 안 본 것: 6번 지역 무역회사의 3년차 적자 원인, 여러 시드의 확장 지도와 지명 겹침, 해상 교역 비용과 지역 보너스의 장기 균형.
 ## 관리 화면 대조와 남은 검증
 
@@ -118,7 +112,7 @@ Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로
 
 ### 관리 화면 대조
 
-[창 목록](../packages/client/src/windowLayout.ts), [앱](../packages/client/src/App.tsx), [화면 연결](../packages/client/src/views/GameWindow.tsx) 기준이다. 위 순서는 제안이며 세부 화면 전체를 완료한 것으로 간주하지 않는다.
+옛 웹 화면의 창 목록 기준이다 (저장소 밖 `Coding_Desk/2026/estera-old-web` 의 `packages/client/src/windowLayout.ts`). 위 순서는 제안이며 세부 화면 전체를 완료한 것으로 간주하지 않는다.
 
 | React 창 | Godot에서 확인한 범위 | 남은 주요 기능 |
 |---|---|---|
@@ -156,8 +150,8 @@ node packages/atlas/tools/serve.mjs
 & $godot --headless --path packages/atlas/game --script ../tools/ui_test.gd
 node --import tsx --test packages/atlas/tools/management.test.mjs packages/atlas/tools/transit.test.mjs packages/atlas/tools/markets.test.mjs packages/atlas/tools/map.test.mjs packages/atlas/tools/campaign.test.mjs
 node packages/atlas/tools/browser_test.mjs
-node_modules\.bin\vitest.cmd run --dir packages packages/client/test/workerLoad.test.ts packages/sim/test/core/laws.test.ts
-npm.cmd run typecheck -w @econ/client
+node_modules\.bin\vitest.cmd run --root packages/atlas/worker
+npm.cmd run typecheck
 ```
 
 브라우저 검사는 서버를 켠 상태에서 실행한다. 임시 프로필에서 지도·날짜·국고 복원과 모바일 너비의 시간 조작을 검사한다. 개별 관리 화면은 웹 빌드에서 추가로 확인한다.

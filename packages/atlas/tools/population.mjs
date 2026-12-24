@@ -1,6 +1,6 @@
 import {CLASS_DEFS, GOODS, SKILLS, marketWageTargets, regionUnemployment, schooling, slots, subsistenceWage} from '../../sim/src/index.ts'
-import {wageDirection} from '../../client/src/wageDirection.ts'
-import {usesOwnerUnits} from '../../client/src/ownershipPortfolio.ts'
+import {wageDirection} from '../worker/src/wageDirection.ts'
+import {usesOwnerUnits} from '../worker/src/ownershipPortfolio.ts'
 
 // The denominator includes all investors, even those living in other regions.
 function portfolios(world,regionId){
