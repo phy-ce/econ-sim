@@ -11,7 +11,7 @@ import {unreadNewsCount} from '../../client/src/news.ts'
 import {policyStatus} from '../../sim/src/policy.ts'
 import {inTransit,nationalTrade} from './transit.mjs'
 import {recentMarkets,marketView,marketSummary} from './markets.mjs'
-import {management,technologies,industry,catalogue,buildForecast} from './management.mjs'
+import {management,technologies,industry,catalogue,buildForecast,facilityLabel} from './management.mjs'
 const local=(ko,en)=>document.documentElement.lang==='en'?en:ko
 let forecast=null
 function updateForecast(){
@@ -287,7 +287,7 @@ function snapshot(w){
     pop:w.pops.reduce((n,p)=>p.regionId===r.id?n+p.size:n,0),
     levels:w.buildings.reduce((n,b)=>b.regionId===r.id?n+b.level:n,0),
     jobs:w.constructions.filter(j=>j.regionId===r.id&&j.companyId===me.id).map(j=>({
-      id:j.id,upgrade:j.upgrade,demolition:j.demolition,name:BUILDING_BY_ID[j.typeId].name,paused:!!j.paused,
+      id:j.id,upgrade:j.upgrade,demolition:j.demolition,...facilityLabel(j),paused:!!j.paused,
       progress:Math.min(1,j.points/j.required)
     }))
   }))

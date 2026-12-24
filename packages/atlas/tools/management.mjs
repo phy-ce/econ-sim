@@ -106,6 +106,12 @@ function facilityActions(w,me,b,buildings){
     sale:b.stateOwned && sellsShares(b.typeId) ? {...privatizePrice(w,me,b),on:!!b.privatize} : null}
 }
 
+export function facilityLabel({typeId,methodId}){
+  const def=BUILDING_BY_ID[typeId]
+  const rail=typeId==='railway'&&def.methods.find(method=>method.id===methodId)
+  return rail?{name:rail.name,tier:buildingTier(typeId,methodId)}:{name:def.name}
+}
+
 export function industry(w,regionId,buildingId,buildings){
   const me=playerCompany(w)
   const local=w.buildings.filter(b=>b.regionId===regionId)
@@ -121,7 +127,7 @@ export function industry(w,regionId,buildingId,buildings){
   const b=local.find(b=>b.id===buildingId)??local[0]
   if(!b)return {regionId,list}
   const holdings=isOwnerBuilding(b.typeId)||b.typeId===TRADING_POST?holdingsOf(w,b).map(({building:h,kind,share})=>({
-    id:h.id,regionId:h.regionId,name:BUILDING_BY_ID[h.typeId].name,kind,share
+    id:h.id,regionId:h.regionId,type:h.typeId,...facilityLabel(h),kind,share
   })):null
   const methods=BUILDING_BY_ID[b.typeId].methods.map(m=>({
     id:m.id,tier:buildingTier(b.typeId,m.id),workers:m.workers,products:Object.entries(m.outputs).map(([id,quantity])=>({name:GOODS[id].name,quantity})),name:m.name,tech:m.tech,requires:knowsTech(me,m.tech)?null:TECH_BY_ID[m.tech].name
@@ -164,7 +170,7 @@ export function management(w,page,news={filter:'mine',read:-1,limit:40},activity
       const local=id=>privateIds.has(id)
       const total=match=>entries?.filter(e=>match(e.companyId)).reduce((n,e)=>n+e.points,0)??null
       const jobs=match=>w.constructions.filter(j=>match(j.companyId)).map(j=>({
-        demolition:!!j.demolition,upgrade:!!j.upgrade,id:j.id,type:j.typeId,name:BUILDING_BY_ID[j.typeId].name,region:j.regionId,levels:j.levels??1,
+        demolition:!!j.demolition,upgrade:!!j.upgrade,id:j.id,type:j.typeId,...facilityLabel(j),region:j.regionId,levels:j.levels??1,
         progress:j.points/j.required,spent:j.spent,escrow:j.escrow??0,paused:!!j.paused,
         days:j.ticksElapsed,points:j.points,required:j.required,target:j.targetBuildingId,
         dailyLimit:MAX_POINTS_PER_LEVEL_DAY*(j.levels??1),

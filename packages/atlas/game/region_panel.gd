@@ -679,7 +679,7 @@ func update_market(index: int):
 	if arrivals.size(): lines.append(tr("도착 예정")+"\n"+"\n".join(arrivals))
 	if departures.size(): lines.append(tr("발송")+"\n"+"\n".join(departures))
 	if lines.is_empty(): lines.append("이 지역을 오가는 화물이 없습니다.")
-	Art.hint(freight,market.get_item_text(index)+"  ·  운송 중","\n\n".join(lines))
+	Art.hint(freight,market.get_item_text(index)+"  ·  "+tr("운송 중"),"\n\n".join(lines))
 
 func adjust_count(delta: int):
 	quantity += delta
@@ -802,7 +802,7 @@ func update_jobs():
 	for i in ids.size():
 		var line := jobs.get_child(i)
 		var job: Dictionary = region.jobs[i]
-		line.get_child(0).text = ("철거 " if job.get("demolition") else ("승급 " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
+		line.get_child(0).text = (tr("철거")+" " if job.get("demolition") else (tr("승급")+" " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
 		line.get_child(1).text = "재개" if job.paused else "중지"
 		line.get_child(1).disabled = locked
 

@@ -674,7 +674,7 @@ func projects():
 			body.add_child(HSeparator.new())
 			var head := row()
 			fields["head%d" % i] = head
-			head.add_child(Art.picture("b-"+j.type,42))
+			head.add_child(Art.picture(Art.tier_key("b-"+j.type,int(j.get("tier",1))),42))
 			var name_label := cell(head,tr("%s  %d레벨\n%s · %s") % [tr(j.name),j.levels,tr(cities[int(j.region)-1].name),tr("철거") if j.get("demolition") else tr("승급") if j.get("upgrade") else tr("건설")])
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields["pct%d" % i] = Label.new()

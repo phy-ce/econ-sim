@@ -406,6 +406,8 @@ func run():
 	check(consumer.text.contains("동부") and not chart.facilities.get_child(1).visible,"ownership search")
 	var selected_good: String = chart.good
 	preload("res://language.gd").select("en")
+	check(panel.tr(panel.balance.get_meta("hint")[1]).contains("relative shares"),"English supply and demand bar uses the actual hint")
+	check(panel.tr(chart.quotes.buttons.ratio.get_meta("hint")[1]).contains("reverse the order"),"English price comparison includes repeat sorting")
 	chart.refresh_facilities()
 	check(chart.query.text == "국가" and consumer.text.contains("Lv.3") and not chart.facilities.get_child(1).visible,"retain Korean filter in English")
 	chart.query.text = "Manor"
@@ -545,6 +547,10 @@ func run():
 	owner_link.pressed.emit()
 	check(sent.pop_back() == ["building",2,71] and owner_link.text.contains("지대"),"holding link refresh")
 	check(not ownership.visible and not panel.industry.share_detail.visible,"clear previous ownership")
+	for tier in [1,2]:
+		facility.holdings = [{"type":"railway","tier":tier,"name":"역참" if tier==1 else "증기 철도","regionId":2,"id":72,"kind":"share","share":1}]
+		panel.industry.update_view(facility,cities)
+		check(owner_link.icon == Art.icon("b-railway" if tier==1 else "b-steam-rail") and owner_link.text.contains(facility.holdings[0].name),"rail holding tier "+str(tier))
 	facility.holdings = null
 	panel.industry.upgrades.get_child(0).pressed.emit()
 	check(links.pop_back() == "printing","method technology link")

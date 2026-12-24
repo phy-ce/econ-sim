@@ -327,7 +327,8 @@ func update_ownership(data: Dictionary, cities: Array):
 		if not holdings.is_empty(): owners.text += tr("\n보유 지분·지대 %d건") % holdings.size()
 		for item in holdings:
 			var share := tr("지대") if item.kind == "rent" else "%.2f%%" % (item.share*100)
-			links.append([item.regionId,item.id,"%s · %s #%d\n%s" % [tr(cities[int(item.regionId)-1].name),tr(item.name),item.id,share]])
+			var symbol := Art.tier_key("b-"+item.type,int(item.get("tier",1))) if item.has("type") else ""
+			links.append([item.regionId,item.id,"%s · %s #%d\n%s" % [tr(cities[int(item.regionId)-1].name),tr(item.name),item.id,share],symbol])
 	ownership_links.visible = not links.is_empty()
 	while ownership_links.get_child_count() < links.size():
 		var b := Button.new()
@@ -341,6 +342,8 @@ func update_ownership(data: Dictionary, cities: Array):
 			b.set_meta("region",int(links[i][0]))
 			b.set_meta("facility",int(links[i][1]))
 			b.text = links[i][2]
+			if links[i].size() > 3 and links[i][3]: Art.badge(b,links[i][3],28)
+			else: b.icon = null
 			Art.hint(b,b.text.get_slice("\n",0),tr("소유·보유 관계를 따라 해당 건물로 이동합니다.\n")+b.text.get_slice("\n",1))
 
 func show_page(index: int):
