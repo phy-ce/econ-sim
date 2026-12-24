@@ -410,7 +410,7 @@ func show_quote(value: Dictionary):
 	demand.text = tr("수요 ") + UI.number(value.demand)
 	if value.has("gate"): demand.text += " *"
 	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"최근 7일간 일평균 판매 제안량입니다. 미판매분도 포함합니다.")
-	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"최근 7일간 일평균 주문량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다."+preload("res://quotes.gd").demand_help(value))
+	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),tr("최근 7일간 일평균 주문량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다.")+preload("res://quotes.gd").demand_help(value))
 	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
 	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
 
@@ -448,7 +448,7 @@ func show_markets(good: String):
 		b.visible = scope == "world" or r.realm == state.realm
 		if not b.visible: continue
 		b.text = tr(locations[int(r.id)-1].name)
-		Art.hint(b,locations[int(r.id)-1].name+"  ·  ƒ%.2f" % value.price,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
+		Art.hint(b,locations[int(r.id)-1].name+"  ·  ƒ%.2f" % value.price,tr("공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다.") % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
 		Art.row_value(b,"ƒ"+UI.quantity(value.price,2))
 
@@ -634,7 +634,7 @@ func render():
 		var en := TranslationServer.get_locale()=="en"
 		var summary := "Farmland %d · Forest %d · Plots %d\nKnown iron %d · Coal %d" if en else "농지 %d · 산림 %d · 부지 %d\n발견한 철 %d · 석탄 %d"
 		Art.hint(title,tr(title.text),summary % [region.land.arable,region.land.forest,region.land.plot,region.deposits.iron,region.deposits.coal])
-	Art.hint(population,"인구  ·  "+UI.full_number(region.pop)+"명","부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
+	Art.hint(population,tr("인구  ·  %s명") % UI.full_number(region.pop),"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
 	levels.text = UI.number(region.levels)
 	populate(market,state.goods,"grain")
 	update_market(market.selected)
@@ -670,14 +670,14 @@ func update_market(index: int):
 		if qty <= 0: continue
 		if route.to == selected:
 			incoming += qty
-			arrivals.append("%s에서  %s" % [locations[int(route.from)-1].name if route.from else tr("에스테라양 시장"),Trade.amount(qty)])
+			arrivals.append(tr("%s에서  %s") % [tr(locations[int(route.from)-1].name) if route.from else tr("에스테라양 시장"),Trade.amount(qty)])
 		if route.from == selected:
 			outgoing += qty
-			departures.append("%s행  %s" % [locations[int(route.to)-1].name if route.to else tr("에스테라양 시장"),Trade.amount(qty)])
+			departures.append(tr("%s행  %s") % [tr(locations[int(route.to)-1].name) if route.to else tr("에스테라양 시장"),Trade.amount(qty)])
 	freight.text = tr("운송 중  ·  도착 예정 %s  /  발송 %s") % [Trade.amount(incoming),Trade.amount(outgoing)]
 	var lines := PackedStringArray()
-	if arrivals.size(): lines.append("도착 예정\n"+"\n".join(arrivals))
-	if departures.size(): lines.append("발송\n"+"\n".join(departures))
+	if arrivals.size(): lines.append(tr("도착 예정")+"\n"+"\n".join(arrivals))
+	if departures.size(): lines.append(tr("발송")+"\n"+"\n".join(departures))
 	if lines.is_empty(): lines.append("이 지역을 오가는 화물이 없습니다.")
 	Art.hint(freight,market.get_item_text(index)+"  ·  운송 중","\n\n".join(lines))
 

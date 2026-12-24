@@ -174,6 +174,12 @@ func run():
 	check(not route_panel.visible and route_panel.index == -1,"dismiss route")
 	route_panel.queue_free()
 	check(hud.tr("저장") == "Save" and hud.slots.language.text == "한","English HUD")
+	var english_flow := preload("res://operating_flow.gd").new()
+	root.add_child(english_flow)
+	english_flow.update(70,12,5)
+	check(english_flow.sales.text == "Daily sales ƒ70" and english_flow.chart.get_meta("hint")[1].contains("Net ƒ53"),"format flow hints after translation")
+	check(hud.tr("공사 중 철거 불가") == "Construction in progress" and hud.tr("%s행  %s") % ["West","25"] == "To West  25","English construction and cargo labels")
+	english_flow.free()
 	for key in ["검색 결과 0건","저택·금융가 0곳","건물 0개","소식 0건","공사 0건","30일 간격  ·  기록 0건"]:
 		check(hud.tr(key) != key,"English empty label "+key)
 	var placeholder := Label.new()
