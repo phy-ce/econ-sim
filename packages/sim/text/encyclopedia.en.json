@@ -1,0 +1,1175 @@
+{
+  "categories": {
+    "basics": "Basics",
+    "market": "Markets and trade",
+    "production": "Production and buildings",
+    "construction": "Construction",
+    "labour": "Labour and wages",
+    "people": "Population and living",
+    "tenants": "Tenant farms",
+    "ownership": "Ownership and money",
+    "state": "State finance",
+    "ai": "AI decisions"
+  },
+  "seenIn": {
+    "map": "Map",
+    "region": "Region",
+    "market": "Market",
+    "resource": "Resource inspector",
+    "pops": "Population",
+    "workforce": "Workforce",
+    "company": "Company",
+    "finance": "Finance",
+    "alerts": "Notifications",
+    "charts": "Charts"
+  },
+  "entries": {
+    "time-money": {
+      "title": "Time and money",
+      "rule": "One tick is a day, a week is {0} days, a year is {1} days. The only currency is the florin (ƒ).",
+      "labels": {
+        "week": "Week",
+        "year": "Year",
+        "day": "Day",
+        "year2": "Year",
+        "moneyOnTheContinent": "Money on the continent"
+      }
+    },
+    "regions-kingdoms": {
+      "title": "Regions and kingdoms",
+      "rule": "{1} kingdoms share {0} regions on the classic map or {2} on the expanded map. Each region has one market. The split depends on the seed.",
+      "labels": {
+        "classicRegions": "Classic regions",
+        "kingdoms": "Kingdoms",
+        "expandedRegions": "Expanded regions"
+      }
+    },
+    "start-state": {
+      "title": "Starting state",
+      "rule": "Region tiers set population, classes, education and farmland, jittered by ±{0}. Building plots are fixed per region, jittered by only ±{3}. Private houses start with {1}. Each kingdom's most populous region is its capital, with the construction office, administration, school and a private trading post of {2} with a full vault. There is no bank. Before the game starts, markets, wages, taxes, dividends and the crown budget (minting, interest and welfare included) run for {4} days. Population, buildings and technology stay as they are, with no AI and no harvest conditions. Starting money is the value before this run; day-one balances are what remains after it.",
+      "labels": {
+        "tierJitter": "Tier jitter",
+        "privateStartCash": "Private start cash",
+        "startingTradingPostPerKingdom": "Starting trading post (per kingdom)",
+        "plotJitter": "Plot jitter",
+        "warmupDays": "Days before the start (warmupDays)",
+        "startTreasuryWeeks": "Start treasury (weeks of government upkeep) (startTreasuryWeeks)",
+        "startingConstructionOffice": "Starting construction office",
+        "startingSchoolPerCrownCapital": "Starting school (per crown, capital)",
+        "startingTechs": "Starting techs",
+        "startLumber": "Start lumber camps (per 100k) (startLumber)",
+        "startFiber": "Start fibre farms (per 100k) (startFiber)",
+        "startWorkshop": "Start wooden-tool workshop (per kingdom, capital) (startWorkshop)",
+        "startPopScale": "Starting population multiple (comparison; buildings, plots, money unchanged) (startPopScale)",
+        "startPopLand": "Farmland from original (1) / scaled (0) population (startPopLand)",
+        "plots": "{0} plots",
+        "lowest": "Lowest",
+        "highest": "Highest",
+        "rangeAcrossSeeds": "Range across seeds"
+      }
+    },
+    "day-order": {
+      "title": "Order of a day",
+      "rule": "Wages and taxes move before the market, so people spend today what they earned today. Today's output sells tomorrow. Every {0} days the weekly steps (dividends, AI, budget) run.",
+      "formula": "명령 → 고용 → 임금 → 세금 → 수확 → 주문 → 체결 → 생산 → 완공 → 가격 → 자격 → 인구·이주 → 복지 → 교육 → (주간)",
+      "labels": {
+        "weeklyStepInterval": "Weekly step interval"
+      }
+    },
+    "rounding": {
+      "title": "Shown decimals",
+      "rule": "The world computes and saves numbers without rounding. The screen and records (charts, monthly metrics, the state budget of last week) show two decimals. Wages are set in whole cents.",
+      "labels": {
+        "smallestShownUnit": "Smallest shown unit"
+      }
+    },
+    "money-conservation": {
+      "title": "Money conservation",
+      "rule": "Total money − (minted + bonds issued − repaid − bond interest) never changes. Money is only created or destroyed in named places.",
+      "formula": "M_total − (mint + issued − retired − interest) = const",
+      "labels": {
+        "moneyOnTheContinent": "Money on the continent",
+        "netCreatedByStates": "Net created by states",
+        "conservedQuantity": "Conserved quantity",
+        "ownerlessFund": "Ownerless fund"
+      }
+    },
+    "goods": {
+      "title": "Goods and base prices",
+      "rule": "There are {0} goods. One unit fills need worth its base price. Transport is a service: it cannot be stored or shipped.",
+      "labels": {
+        "goods": "Goods"
+      }
+    },
+    "clearing": {
+      "title": "Market clearing",
+      "rule": "Each regional market clears at one daily price. Volume = min(demand, supply). Sellers sell, and buyers receive, the same fraction. Unsold building output is lost. Extra grain bought beyond need only gets what is left after need orders are filled.",
+      "formula": "sold = min(D, S);  seller share = sold / S;  buyer share = sold / D",
+      "labels": {
+        "demand": "Demand",
+        "supply": "Supply",
+        "volume": "Volume",
+        "sellerFill": "Seller fill",
+        "buyerFill": "Buyer fill",
+        "unmetDemand": "Unmet demand",
+        "demandToday": "Demand today",
+        "supplyToday": "Supply today",
+        "sold": "Sold",
+        "price": "Price"
+      }
+    },
+    "bidding": {
+      "title": "Bidding and the price band",
+      "rule": "Kingdoms with a distribution law hold two rounds a day. Households bid among themselves for up to {0} of the goods, then everyone bids for the rest, highest price first. Winners pay their bid; the average is the market price and what sellers receive. Buyers bid higher by the share they missed yesterday, or lower by the share left unsold if they got everything, within the price band law (±{1}).",
+      "formula": "bid = price × (1 + band × missed)  or  price × (1 − band × unsold)",
+      "labels": {
+        "defaultHouseholdShare": "Default household share",
+        "defaultPriceBand": "Default price band",
+        "supply": "Supply",
+        "yesterdayPrice": "Yesterday price",
+        "householdMissYesterday": "Household miss yesterday",
+        "householdBid": "Household bid",
+        "householdsBuy": "Households buy",
+        "factoryBuys": "Factory buys",
+        "priceToday": "Price today"
+      }
+    },
+    "price-formula": {
+      "title": "Price formula",
+      "rule": "Target = base × (1 + {0} × tilt), tilt = (demand − supply) ÷ the smaller one, clamped to ±1. Price moves {1} of the gap a day and stays within {2}–{3}× base.",
+      "formula": "target = base × (1 + {0} × clamp((D − S) / min(D, S), −1, 1))",
+      "labels": {
+        "tiltFactor": "Tilt factor",
+        "dailyApproach": "Daily approach",
+        "floor": "Floor",
+        "ceiling": "Ceiling",
+        "demandSupplyEmaDaily": "Demand/supply EMA (daily)",
+        "good": "Good",
+        "basePrice": "Base price",
+        "demandEma": "Demand EMA",
+        "supplyEma": "Supply EMA",
+        "tilt120100100": "Tilt (120 − 100) ÷ 100",
+        "target": "Target",
+        "oneDaysMoveFromBase": "One day's move from base",
+        "priceformulaGrain120100": "priceFormula(grain, 120, 100)",
+        "price": "Price",
+        "base": "Base"
+      }
+    },
+    "idle-market": {
+      "title": "Markets with no trade",
+      "rule": "When nobody trades, the demand and supply EMAs both shrink {0} a day at the same rate, so price stays at the last supply-demand ratio. Once the smaller one falls below {1}, price drifts to the end it leaned to: ceiling if demand was larger, floor if supply was larger. A market that never traded stays at base.",
+      "labels": {
+        "emaDailyWeight": "EMA daily weight",
+        "nearZero": "Near zero"
+      }
+    },
+    "trade": {
+      "title": "Trading posts",
+      "rule": "If neighbour price × (1 − freight rate) beats the local price, the region's trading posts buy and sell next door the next day. A region buys at most the sum of its posts' vault × utilisation × crew; orders shrink pro rata beyond that. Regions without a post cannot export but can import. Sale proceeds go to the vault of the post that bought the cargo. Unsold cargo spoils {1} a day and is gone below {3}; it counts only {2} as supply for prices.",
+      "formula": "q = min({0} × gap × flow, unmet × 1.2 + flow × 5%, local supply × 90%)",
+      "labels": {
+        "flowMultiplePer1Gap": "Flow multiple per 1% gap",
+        "cargoSpoilageDaily": "Cargo spoilage (daily)",
+        "staleCargoSignal": "Stale cargo signal",
+        "smallestKeptCargo": "Smallest kept cargo"
+      }
+    },
+    "trading-post": {
+      "title": "Trading post vault",
+      "rule": "A trading post level holds a reserve of {0}, ×{1} per method step. Vault money above level × reserve goes to the company that day as building revenue, for wages and dividends. Building one also locks {2} of the base reserve per level, which becomes the starting vault; it is refunded if the project is cancelled, and each demolished level returns its share of the vault to that level's owner. Trading posts are not privatised.",
+      "labels": {
+        "tradeReserve": "Reserve per level (base method) (tradeReserve)",
+        "perStepMultiple": "Per-step multiple",
+        "lockedAtConstructionOfReserve": "Locked at construction (of reserve)",
+        "constructionPointsPerLevel": "Construction points (per level)",
+        "levels": "Levels",
+        "methodStepLedgerFirm": "Method step (ledger firm)",
+        "reservePerLevel": "Reserve per level",
+        "vaultCap": "Vault cap"
+      }
+    },
+    "freight": {
+      "title": "Freight cost",
+      "rule": "The share carried by transport service costs {0} × (transport price ÷ base) of cargo value; the rest goes by porters at {1}, paid to local labourers.",
+      "formula": "rate = rail × {0} × P_tr / base + (1 − rail) × {1}",
+      "labels": {
+        "cartersRate": "Carters' rate",
+        "porterRate": "Porter rate",
+        "transportSupplyDemand": "Transport supply ÷ demand",
+        "transportPriceBase": "Transport price ÷ base",
+        "railShare": "Rail share",
+        "porterShare": "Porter share",
+        "freightRate": "Freight rate"
+      }
+    },
+    "tariff": {
+      "title": "Tariffs",
+      "rule": "Cargo crossing a border pays the destination kingdom's import duty (default {0}) and the origin kingdom's export duty (none by default) on the same cargo value, each to its own treasury. The Crown can set the rate or ban trade per good and partner. A ban by either side stops the trade.",
+      "labels": {
+        "defaultTariff": "Default tariff"
+      }
+    },
+    "production": {
+      "title": "Production",
+      "rule": "Output = method output × level × utilisation × crew × input fill × efficiency × weather. Crew follows staffing by {0} a day. Inputs are bought toward two days' stock (construction offices: two days at today's load).",
+      "formula": "out = m.out × lvl × util × crew × fill × eff × harvest",
+      "labels": {
+        "crewCatchUpDaily": "Crew catch-up (daily)"
+      }
+    },
+    "input-fill": {
+      "title": "Input fill",
+      "rule": "Every building's output and capacity follows its least-filled input: goods, construction points, tax capacity, school seats.",
+      "formula": "fill = min_g (bought_g ÷ needed_g)",
+      "labels": {
+        "timberNeeded": "Timber needed",
+        "timberBought": "Timber bought",
+        "fibreNeeded": "Fibre needed",
+        "fibreBought": "Fibre bought",
+        "timberRatio": "Timber ratio",
+        "fibreRatio": "Fibre ratio",
+        "inputFill": "Input fill"
+      }
+    },
+    "efficiency": {
+      "title": "Efficiency",
+      "rule": "Efficiency = (0.4 + 0.6 × experience) × scale × (1 + regional perk). Experience rises {0} a day and halves on a method change. Scale is +1% per level, up to {1}.",
+      "formula": "eff = (0.4 + 0.6 × exp) × min(1.2, 1 + 0.01 × lvl) × (1 + perk)",
+      "labels": {
+        "experienceGainDaily": "Experience gain (daily)",
+        "scaleCap": "Scale cap",
+        "experience": "Experience",
+        "level": "Level",
+        "riverPlainFarmPerk": "River Plain farm perk",
+        "experiencePart": "Experience part",
+        "scaleScalebonus5": "Scale scaleBonus(5)",
+        "efficiency": "Efficiency"
+      }
+    },
+    "profit": {
+      "title": "Building profit",
+      "rule": "Profit = revenue − inputs − wages. Its 5%-a-day moving average (profitEma) drives dividends and AI decisions.",
+      "formula": "profitEma = 0.95 × profitEma + 0.05 × profit"
+    },
+    "methods-rule": {
+      "title": "Building numbers rule",
+      "rule": "The labourer base wage ({0}) is the daily income of one tenant farmer at base prices for every good ({23}) × the outside income multiple {22}, rounded to 0.5 (skilled and experts get 1.5× and 4×). At base prices and wages the basic method has a {3} margin, and each step up multiplies profit per level by {4}. Headcount and input share depend on the industry type: primary {5} workers with inputs at most {9} of revenue, processing {6} workers with inputs {10}, heavy industry {7} workers ({13} skilled) with inputs {11}, skilled crafts (luxuries) {8} workers ({14} skilled) with inputs {12}, transport {20} workers with inputs {21}. Higher steps employ fewer people, a larger share of skilled workers and experts, and more tools, coal, iron and precision instruments. First-step farming and logging use bare hands; tools start at the second step. Construction points = basic daily profit × {15}. Luxury methods are mixed: they make normal and luxury goods together ({24}× as many normal goods as luxuries at the first step, {25}× at the upper step). Instead of the {3} margin and {4} step, their profit at base prices sits near the normal method of the same technology, and their input share is {12} and {10} blended by the luxury share of value.",
+      "formula": "margin = (Σ out × base − Σ in × base − Σ jobs × baseWage) ÷ revenue; input share = Σ in × base ÷ revenue",
+      "labels": {
+        "labourerBaseWage": "Labourer base wage",
+        "skilledBaseWage": "Skilled base wage",
+        "expertBaseWage": "Expert base wage",
+        "basicMethodMargin": "Basic method margin",
+        "profitMultiplierPerStep": "Profit multiplier per step",
+        "primaryBasicWorkers": "Primary basic workers",
+        "processingBasicWorkers": "Processing basic workers",
+        "heavyBasicWorkers": "Heavy basic workers",
+        "skilledCraftsBasicWorkers": "Skilled crafts basic workers",
+        "primaryInputShareMax": "Primary input share max",
+        "processingInputShare": "Processing input share",
+        "heavyInputShare": "Heavy input share",
+        "skilledCraftsInputShare": "Skilled crafts input share",
+        "heavySkilledShare": "Heavy skilled share",
+        "skilledCraftsSkilledShare": "Skilled crafts skilled share",
+        "constructionPointsFactor": "Construction points factor",
+        "primarySkilledShare": "Primary skilled share",
+        "processingSkilledShare": "Processing skilled share",
+        "skilledShareTolerance": "Skilled share tolerance",
+        "upperStepInputShareTolerance": "Upper-step input share tolerance",
+        "transportBasicWorkers": "Transport basic workers",
+        "transportInputShare": "Transport input share",
+        "wageOutside": "Outside income multiple (wageOutside)",
+        "tenantIncomeAtBasePrices": "Tenant income at base prices",
+        "mixedFirstStepNormalPer": "Mixed first step normal per luxury",
+        "mixedUpperStepNormalPer": "Mixed upper step normal per luxury",
+        "grainFarmGrainFarmingPrimary": "Grain farm · grain farming (primary)",
+        "groceryPlantManualProcessingProcessing": "Grocery plant · manual processing (processing)",
+        "farmRevenue": "Farm revenue",
+        "farmWages": "Farm wages",
+        "farmInputs": "Farm inputs",
+        "groceryRevenue": "Grocery revenue",
+        "groceryWages": "Grocery wages",
+        "groceryInputs": "Grocery inputs",
+        "farmMargin": "Farm margin",
+        "farmInputShare": "Farm input share",
+        "groceryMargin": "Grocery margin",
+        "groceryInputShare": "Grocery input share"
+      }
+    },
+    "buildings": {
+      "title": "Buildings and methods",
+      "rule": "There are {0} building types. Each method sets jobs, inputs and outputs per level. Technologies unlock methods.",
+      "labels": {
+        "buildingTypes": "Building types",
+        "land": "Land",
+        "points": "Points"
+      }
+    },
+    "tech": {
+      "title": "Technology",
+      "rule": "{0} technologies in 4 tiers costing {1} / {2} / {3} / {4} research points. Technology is per kingdom; private houses use the crown's. Technologies also unlock tax and investment law options and resident demand for transport, paper and precision instruments.",
+      "labels": {
+        "techs": "Techs",
+        "tier1": "Tier 1",
+        "tier2": "Tier 2",
+        "tier3": "Tier 3",
+        "tier4": "Tier 4",
+        "known": "Known",
+        "researching": "Researching",
+        "progress": "Progress"
+      }
+    },
+    "harvest-conditions": {
+      "title": "Harvest conditions",
+      "rule": "Each season ({0} days) each region has a {1} chance of drought, flood or wildfire. Each intensity point cuts that land's output by {2}; it lasts 1–{3} seasons and spreads to each neighbour with {4} chance.",
+      "formula": "factor = 1 − intensity × {2}",
+      "labels": {
+        "season": "Season",
+        "harvestChance": "Start chance (harvestChance)",
+        "perIntensity": "Per intensity",
+        "maxSeasons": "Max seasons",
+        "spread": "Spread",
+        "harvestIntensity": "Intensity range (harvestIntensity)",
+        "kinds": "Kinds",
+        "intensity": "Intensity",
+        "range": "Range",
+        "outputFactor": "Output factor"
+      }
+    },
+    "forests-veins": {
+      "title": "Forests, veins and prospecting",
+      "rule": "Forests and vein potential are fixed by terrain. At start {0} of the potential is known. Each season, each region and resource has a {1} chance to find {2} more. Mines are built only on found veins.",
+      "labels": {
+        "prospectStart": "Known at start (prospectStart)",
+        "prospectChance": "Prospect chance (prospectChance)",
+        "prospectFind": "Find size (prospectFind)",
+        "northernMiningIronPotential": "Northern Mining iron potential",
+        "startShare": "Start share",
+        "knownAtStart10s": "Known at start (10s)",
+        "ironFound": "Iron found",
+        "coalFound": "Coal found",
+        "forest": "Forest"
+      }
+    },
+    "build-points": {
+      "title": "Construction points",
+      "rule": "All construction uses the crown's construction-office points: half to crown projects, half to private ones, in queue order. A project takes at most {0} points per level per day. Offices make only the points their projects can take that day, and use and buy only those materials (jobs and wages stay). An office idle for more than {1} days disbands its crew.",
+      "formula": "points = method pts × level × util × crew × eff × fill × load; load = min(1, Σ projects min(level × max, left) ÷ capacity)",
+      "labels": {
+        "maxPerLevelPerDay": "Max per level per day",
+        "officeIdleDays": "Idle grace (officeIdleDays)",
+        "buildCostMult": "Build points multiplier (buildCostMult)",
+        "capacityPerDay": "Capacity per day",
+        "todaysLoad": "Today's load",
+        "costPerDayAtFull": "Cost per day at full load",
+        "queuedProjects": "Queued projects"
+      }
+    },
+    "build-cost": {
+      "title": "Construction cost",
+      "rule": "A construction office earns points built × price per point. Each kingdom has one price: the offices' daily cost (wages + materials) with every worker and all materials ÷ (1 − margin) ÷ the points made then. Idle time or missing materials never raise the price; the office bears that loss. Crown and private offices work on the kingdom's projects together, crown projects pay the same price, and the revenue is shared by points built. The margin depends on the method stage: {0} / {1} / {2} (timber / scaffolding / iron frames). Like other crown buildings, the office puts part of its profit into a reserve and leaves the rest in the treasury. Private builders only get as many points as they can pay for. Crown projects pay the crown's own office, so the treasury's real cost is the office's upkeep.",
+      "formula": "price per point = Σ office (full wages + full materials) ÷ (1 − margin) ÷ Σ full points; office revenue = points built × price",
+      "labels": {
+        "margin": "{0} margin",
+        "grainFarmPoints": "Grain farm points",
+        "officeCapacityDay": "Office capacity/day",
+        "officeCostDayAtFull": "Office cost/day at full load",
+        "todaysLoad": "Today's load",
+        "costPerPointAtFull": "Cost per point (at full load)",
+        "pricePerPoint1Margin": "Price per point (÷ (1 − margin))",
+        "days": "Days",
+        "feeForOneLevelPrivate": "Fee for one level (private, seed 1, day 0)",
+        "officeUpkeepForOneLevel": "Office upkeep for one level (crown's real cost)"
+      }
+    },
+    "land": {
+      "title": "Land",
+      "rule": "One level = one cell of farmland, forest, veins or building plots. Cells under construction count as used. Administration and schools use no land. Up to {0} concurrent projects. One order covers 1–{1} levels; a player order is split into one-level projects, and if blocked only those already placed remain.",
+      "labels": {
+        "concurrentProjects": "Concurrent projects",
+        "maxLevelsPerOrder": "Max levels per order"
+      }
+    },
+    "privatize": {
+      "title": "Level owners and privatisation",
+      "rule": "Every level has one owner: the state, or the manor or financial district that paid for it. Crown-built levels belong to the state. With privatisation on (not for administrations, schools or trading companies), manors and districts buy up to one level per building a week, but none while work or demolition is pending on it, at max(cost × 0.5, cost + one year of that level's profit), when their treasury is at least {0}× the price and the price is at most {1} years of profit. Bought levels move to the private building in the same region. With every construction office sold, private offices build the crown's projects and the treasury pays them.",
+      "formula": "price = max(cost × 0.5, cost + profitEma × 360 ÷ level)",
+      "labels": {
+        "privatizeMargin": "Treasury margin (privatizeMargin)",
+        "privatizePayback": "Payback years (privatizePayback)",
+        "ownerTilt": "Unfavoured kind weight (ownerTilt)",
+        "state": "State",
+        "ownedBy": "{0} ← {1}"
+      }
+    },
+    "tier-buildings": {
+      "title": "Tiers and upgrades",
+      "rule": "On the 3D map, each tier is always a separate building. Upgraded levels leave the lower-tier building and join the higher-tier one, which hires its own workers. Upgrades and expansions can be ordered while work is under way, and an expansion always finishes at the tier ordered. Upgrades and demolitions on a building cannot add up to more than its current levels. An upgrade takes half the construction points of a new level."
+    },
+    "demolition": {
+      "title": "Demolition",
+      "rule": "Buildings marked for demolition lose one level a week (in private buildings, from the owner holding the most levels). {0} of their materials is sold over {1} days; proceeds go to the owner of that level (a manor or district treasury, or the crown).",
+      "labels": {
+        "salvageShare": "Salvage share (salvageShare)",
+        "salvageDays": "Sale days (salvageDays)"
+      }
+    },
+    "best-seat": {
+      "title": "Best-paying seat",
+      "rule": "People move to the best-paying seat they qualify for. Each seat hires up to max(3, {0} of seats) a day (on the 3D map, one week of hiring at a time), best seats first, unemployed first, then the lowest-paid employed.",
+      "labels": {
+        "dailyHiring": "Daily hiring",
+        "tenantFarm": "Tenant farm"
+      }
+    },
+    "switching": {
+      "title": "Switching friction",
+      "rule": "The unemployed move at once. Employed people move only if the new income exceeds {0}× the current one, at {1} × (ratio − 1) ÷ 0.1 a day, up to {2}.",
+      "formula": "share = min({2}, {1} × (v/cur − 1) ÷ ({0} − 1))",
+      "labels": {
+        "switchPremium": "Threshold (switchPremium)",
+        "switchRate": "Base rate (switchRate)",
+        "switchMax": "Max rate (switchMax)",
+        "currentIncome": "Current income",
+        "newSeat": "New seat",
+        "ratio": "Ratio",
+        "switchshare1015PerDay": "switchShare(10, 15) per day"
+      }
+    },
+    "layoffs": {
+      "title": "Layoffs and quitting",
+      "rule": "When a building or its seats disappear, the excess becomes unemployed. Unpaid buildings lose {0} of workers a day. Labourer and farmer seats fill only up to skilled/expert staffing ÷ {1} ({1} = 0 turns it off).",
+      "labels": {
+        "unpaidQuit": "Unpaid quit",
+        "ratioGate": "Ratio gate (ratioGate)"
+      }
+    },
+    "market-wage": {
+      "title": "Regional market wage",
+      "rule": "Each region has one market wage per job, paid by every wage building there (crown producers included). AI private firms, and AI crown producers opening a latent-demand chain, may add a regional premium on top (firm wage premium, growing and shrinking by reserves). The wage moves {3} of the gap to the clearing wage each day: the lowest wage at which willing equals seats (floor = the starting-wage rule, cap = outside income × {4}; with surplus people it is the floor, and if raising it brings no one more it is the lowest wage at which all who would come do). Willing = incumbents + qualified unemployed + qualified people working elsewhere × switch share(current income, market wage) ÷ max share. Vacancies of loss-making producers do not count as seats. With no seats it is the job below × the switch threshold (labourers and farmers: tenant income × threshold), as is the starting wage. With no qualified people it does not move. Kept within {0}–{1}× base wage. Government buildings pay the regional market wage × state-wage step. AI investment uses the larger of the current wage and its {2}-day moving average. Outside income = the larger of the starting-wage rule and one share of a regional dividend seat × switch threshold.",
+      "formula": "w ← w + f × (w* − w),  S(w*) = D,  w* ∈ [startWage, outside × span]",
+      "labels": {
+        "safetyFloor": "Safety floor",
+        "safetyCap": "Safety cap",
+        "investmentMovingAverage": "Investment moving average",
+        "wageTargetSpeed": "Daily share of the gap (wageTargetSpeed)",
+        "wageTargetSpan": "Target cap multiple (wageTargetSpan)",
+        "region": "Region",
+        "labourerMarketWage": "Labourer market wage",
+        "skilledMarketWage": "Skilled market wage",
+        "expertMarketWage": "Expert market wage",
+        "tenantIncome": "Tenant income"
+      }
+    },
+    "ai-wage-premium": {
+      "title": "Firm wage premium",
+      "rule": "Each AI private firm sets a premium per region and job every week. Target = outside income × switch threshold ÷ market wage − 1 (0–{0}). Outside income is the regional tenant income for labourers and farmers, and for higher jobs the wage the firm pays the job below. If its buildings there make no profit the premium falls by {1}; above target it falls by {1} toward the target; with vacancies and falling employment or rising vacancies it rises by {1} toward the target. Its wage there = market wage × (1 + premium).",
+      "formula": "target = clamp(outside × premium_switch / w_market − 1, 0, max)",
+      "labels": {
+        "premiumCap": "Premium cap",
+        "weeklyStep": "Weekly step"
+      }
+    },
+    "ai-state-premium": {
+      "title": "State wage premium",
+      "rule": "With {0} above 0 the AI crown sets a premium every week for each job of its government buildings (administration, construction office, school) in each region. Outside income = the larger of the regional market wage and: the regional tenant income for labourers and farmers, one gentry share of the regional manor for gentry (0 with manor shares on, the default, so the market wage). If staffing is below {1} the premium jumps to outside income × {2} ÷ pre-premium state wage − 1; when staffed it falls by {3} toward outside income ÷ pre-premium state wage − 1. The premium stays within 0–{0}. State wage there = market wage × step multiplier × (1 + premium). The player crown has no such premium.",
+      "formula": "hire = clamp(outside × pull / (w_market × step) − 1, 0, max)",
+      "labels": {
+        "aiStatePremium": "State premium cap (aiStatePremium)",
+        "staffedAt": "Staffed at",
+        "hiringPull": "Hiring pull",
+        "weeklyCut": "Weekly cut"
+      }
+    },
+    "state-wages": {
+      "title": "State wages and the wage index",
+      "rule": "Crown government buildings (administration, construction office, school) pay the state wage: the market wage of the job × state-wage step ({0}). The market wage is that region’s market wage. Crown producers pay market wages too (an AI crown may add a premium in regions where it opens a latent-demand chain, see Growing and shrinking by reserves). An AI crown also multiplies by (1 + its regional state premium) (see State wage premium). The wage index (private labourer and farmer wages ÷ (regional tenant income × switch threshold)) is only used by the AI crown to pick the state-wage step.",
+      "formula": "wage_s = marketWage_s × level × (1 + premium_s, AI crown only)",
+      "labels": {
+        "govWageLevels": "State wage steps (govWageLevels)",
+        "wageIndex": "Wage index",
+        "stateWageStep": "State wage step",
+        "stateLabourerWage": "State labourer wage",
+        "stateSkilledWage": "State skilled wage",
+        "crownProducerLabourerWage": "Crown producer labourer wage"
+      }
+    },
+    "migration": {
+      "title": "Migration",
+      "rule": "If the same class next door is better off by {0} in assets per person and living needs met (averaged), people start moving, fastest at {1} with {2} a day. Employed pops move at {3} that speed. People move once a week, covering seven days at a time. Everyone arrives unemployed. High nobles never move.",
+      "formula": "score = (assets there ÷ here + needs met there ÷ here) ÷ 2",
+      "labels": {
+        "startRatio": "Start ratio",
+        "fullRatio": "Full ratio",
+        "maxDaily": "Max daily",
+        "employedMigrate": "Employed speed (employedMigrate)"
+      }
+    },
+    "pops": {
+      "title": "Pops and workforce",
+      "rule": "A pop is a (region, profession, workplace) group. The workforce is {0} of people; dependants consume {1}, so one person is {2} consumption units.",
+      "labels": {
+        "workforceShare": "Workforce share",
+        "dependantConsumption": "Dependant consumption",
+        "unitsPerPerson": "Units per person"
+      }
+    },
+    "classes": {
+      "title": "Eight professions",
+      "rule": "Tenant farmers, labourers, farmers, skilled workers, experts, gentry, capitalists and high nobility. Noble seats in private buildings pay no wage; high nobles and gentry earn dividends on manor units (seat shares when manor shares are off).",
+      "labels": {
+        "baseWage": "{0} base wage"
+      }
+    },
+    "qualifications": {
+      "title": "Qualifications",
+      "rule": "Above labourer and tenant seats, a qualification is needed. Finishing the basic course makes people skilled workers and the higher course makes them experts (Education). Noble and capitalist qualifications look only at wealth: they grow by workforce × {0} × {1} × factor × origin multiple a day, and decay {2} a day when the factor is 0.",
+      "formula": "gentry: W > 10 ? W/20 : 0;  capitalist: W > 10 ? (W − 10)/5 : 0",
+      "labels": {
+        "baseRate": "Base rate",
+        "qualRate": "Rate multiple (qualRate)",
+        "decay": "Decay",
+        "expertWorkforce": "Expert workforce",
+        "wealth": "Wealth",
+        "capitalistFactor": "Capitalist factor",
+        "originMultipleExpert": "Origin multiple (expert)",
+        "newCapitalistQualificationsPerDay": "New capitalist qualifications per day"
+      }
+    },
+    "education": {
+      "title": "Education",
+      "rule": "Pupils are dependants, so schooling takes nobody from work. {0} of school seats go to the basic course ({1} years) and the rest to the higher course ({2} years), which needs the basic one first. Graduates of working age hold a skilled or expert qualification, keep their old job, and move when a seat opens. Qualifications shrink {3} a year as generations change; people working as skilled or expert keep theirs.",
+      "labels": {
+        "basicCourseShare": "Basic course share",
+        "basicYears": "Basic years",
+        "higherYears": "Higher years",
+        "generationLoss": "Generation loss",
+        "basic": "{0} basic",
+        "higher": "{0} higher"
+      }
+    },
+    "needs": {
+      "title": "Needs basket",
+      "rule": "Needs are the daily value (at base prices) per consumption unit. The basket total is fixed for each wealth step. Food is {5} + {6} × W (to 30), and the other needs share the rest in proportion: intoxicants (liquor) {4} × W (to 10), heating, clothing and crude items grow to W 10 (heating keeps growing slowly after that), standard clothing and household items start at W {7}, meat and luxuries at W {8}. Travel is {9} × (W − {7}), precision instruments {10} × the luxury curve. Transport, paper and precision instruments are bought only once the kingdom has the tech to make them. Residents never buy tools.",
+      "labels": {
+        "luxuryLinear": "Luxury linear (luxuryLinear)",
+        "luxuryQuad": "Luxury quadratic (luxuryQuad)",
+        "meatLinear": "Meat linear (meatLinear)",
+        "meatQuad": "Meat quadratic (meatQuad)",
+        "intoxLinear": "Intoxicants linear (intoxLinear)",
+        "foodBase": "Food base",
+        "foodPerWealth": "Food per wealth",
+        "standardGoodsFromWealth": "Standard goods from wealth",
+        "meatAndLuxuriesFromWealth": "Meat and luxuries from wealth",
+        "travelLinear": "Travel linear (travelLinear)",
+        "instrumentShare": "Instrument share (instrumentShare)",
+        "techGatedDemand": "Tech-gated demand",
+        "wealth": "Wealth",
+        "unitsFor4People": "Units for 4 people",
+        "needsat5Units": "Σ needsAt(5) × units",
+        "wealthLevel": "Wealth {0}"
+      }
+    },
+    "substitution": {
+      "title": "Substitution and raw caps",
+      "rule": "When several goods fill a need, shares ∝ (cheapest unit cost ÷ this unit cost)^{0}. Fibre, timber and paper can fill all of it up to wealth {1}, and only half from wealth {2}.",
+      "formula": "share_i ∝ (min c ÷ c_i)^{0}",
+      "labels": {
+        "substitutionExponent": "Substitution exponent",
+        "rawFullWealth": "Raw fills all up to (rawFullWealth)",
+        "rawCapWealth": "Raw cap reached at (rawCapWealth)",
+        "grainPrice": "Grain price",
+        "groceriesPrice": "Groceries price",
+        "grainUnitCost": "Grain unit cost",
+        "groceriesUnitCost": "Groceries unit cost",
+        "grainShare": "Grain share",
+        "groceriesShare": "Groceries share",
+        "rawmax0575": "rawMax(0.5, 7.5)"
+      }
+    },
+    "orders": {
+      "title": "Household buying",
+      "rule": "Households use in-kind goods first, then buy. Budget = min(savings, income EMA + savings × {0}). When short, food is bought first.",
+      "labels": {
+        "savingsDraw": "Savings draw"
+      }
+    },
+    "surplus-food": {
+      "title": "Extra cheap grain",
+      "rule": "When grain is below its base price, households that have bought their whole basket spend leftover money on extra grain: the grain that would cover their food need × (base ÷ price − 1), at most {0}. Needs do not change, and the extra grain only gets what is left after all need orders are filled. Eating more does not raise population growth.",
+      "formula": "extra = food need (in grain) × min({0}, base ÷ price − 1)",
+      "labels": {
+        "grainSurplusCap": "Extra cap (grainSurplusCap)",
+        "grainPrice": "Grain price",
+        "wealth": "Wealth",
+        "unitsFor4People": "Units for 4 people",
+        "extraShare": "Extra share",
+        "foodNeedInGrain": "Food need in grain",
+        "extraGrain": "Extra grain"
+      }
+    },
+    "wealth": {
+      "title": "Wealth and standard of living",
+      "rule": "If income (cash + in-kind used) exceeds 102% of the next step's basket, wealth rises up to 0.03 a day; below 98% of the current basket it falls up to 0.03. SoL = max(1, wealth × fulfilment). If {0} is above 0, savings above {1} weeks of living costs ÷ {0} weeks also count as this income for tenant farmers, labourers and farmers. At {0} = 0 it is off.",
+      "formula": "SoL = max(1, W × fulfilment); income += max(0, savings − cost × 7 × {1}) ÷ (7 × {0})",
+      "labels": {
+        "wealthSavWeeks": "Weeks to spread savings (wealthSavWeeks)",
+        "wealthSavBuffer": "Living costs kept (wealthSavBuffer)",
+        "unemployed": "{0} (unemployed)"
+      }
+    },
+    "growth": {
+      "title": "Population growth",
+      "rule": "Yearly growth = {0} + {1} × living fulfilment − {2} × food shortage, the same for every profession. Food shortage = 1 − food fulfilment. Living fulfilment is how far the goods used (bought and in kind) fill the living cells (groceries, clothing, furniture, paper, land freight); basic cells take a good first. The share of a cell whose goods the kingdom cannot make yet is split among the other living cells. Each group is scored once a week on its own weekday, on the average of its last 7 days.",
+      "formula": "yearly growth = {0} + {1} × living − {2} × (1 − food)",
+      "labels": {
+        "base": "Base",
+        "fullLivingAdds": "Full living adds",
+        "noFoodTakesAway": "No food takes away",
+        "foodFulfilment": "Food fulfilment",
+        "livingFulfilment": "Living fulfilment",
+        "livingPart": "Living part",
+        "foodShortagePart": "Food shortage part",
+        "yearlyGrowth": "Yearly growth"
+      }
+    },
+    "food": {
+      "title": "Starvation",
+      "rule": "Yearly growth falls by the food shortage × {0}. With no food at all, population shrinks {1} a year.",
+      "labels": {
+        "weightOfFoodShortage": "Weight of food shortage",
+        "lossWithNoFood": "Loss with no food"
+      }
+    },
+    "cash-surplus": {
+      "title": "Surplus cash",
+      "rule": "Classes allowed by the investment law spend {1} of cash above {0} days of (living costs + taxes) each day on units of the regional financial district. Peasant savings above {2} weeks of (living costs + taxes) go to the regional manor treasury (no units, nothing in return). With {3} = 1 (default) high nobles and gentry buy manor units with the same share whatever the investment law (split with the district when the law allows) and sell manor units when cash falls below {0} days (see Manor shares). Other classes keep their savings.",
+      "labels": {
+        "cashBufferDays": "Buffer days (cashBufferDays)",
+        "dailyInvestmentRate": "Daily investment rate",
+        "peasantKeepWeeks": "Peasant savings cap (peasantKeepWeeks)",
+        "manorShares": "Manor shares (manorShares)"
+      }
+    },
+    "tenant-farms": {
+      "title": "Tenant farms",
+      "rule": "All free farmland in a region is tenant farmland. One cell = {0} tenant workers. Starting a farm project removes the cell at once; excess tenants become unemployed.",
+      "labels": {
+        "tenantsPerCell": "Tenants per cell",
+        "tenantCells": "Tenant cells",
+        "tenantWorkers": "Tenant workers"
+      }
+    },
+    "tenant-disaster": {
+      "title": "Tenant land disasters (prototype)",
+      "rule": "Each year each region has a {0} chance of an earthquake or flood; then {1} of its tenant cells (rounded) take no tenants for {2} years. Excess tenants become unemployed and look for jobs or migrate. At chance 0 there are no disasters.",
+      "formula": "cells = free − round(free × {1})",
+      "labels": {
+        "quakeChance": "Yearly chance (quakeChance)",
+        "quakeLoss": "Cells lost (quakeLoss)",
+        "quakeYears": "Duration (years) (quakeYears)",
+        "freeFarmlandCells": "Free farmland cells",
+        "shareLost": "Share lost",
+        "cellsLost": "Cells lost",
+        "tenantCells": "Tenant cells",
+        "tenantSeats": "Tenant seats"
+      }
+    },
+    "tenant-slack": {
+      "title": "Tenant land slack (prototype)",
+      "rule": "If {0} is above 0, each tenant’s harvest rises by {0} × the share by which tenant land has emptied since its starting fill (1 + {0} times when everyone has left, unchanged when fuller than at the start). At 0 it is off.",
+      "formula": "harvest per worker × (1 + {0} × clamp(1 − fill ÷ startFill, 0, 1))",
+      "labels": {
+        "tenantSlack": "Slack multiple (tenantSlack)",
+        "startingFill": "Starting fill",
+        "currentFill": "Current fill",
+        "shareEmptied": "Share emptied",
+        "harvestMultiple": "Harvest multiple"
+      }
+    },
+    "manor-take": {
+      "title": "Manor skim",
+      "rule": "Peasant savings above {0} weeks of (living costs + taxes) are taken by the regional manor. If {1} is above 0, the manor takes only what its seated nobles lack for one share to reach the regional expert wage × {1}; the rest stays with the peasants. If {2} is above 0, manor gentry seats = high-noble seats × {2} ÷ 100 (with {3} = 1, the default, gentry do not sit in manors and {2} has no effect). At 0 both are off.",
+      "formula": "take = min(savings − keep, max(0, expertWage × {1} × shares − manorIncome) × peasants ÷ manorPeasants)",
+      "labels": {
+        "peasantKeepWeeks": "Peasant savings cap (peasantKeepWeeks)",
+        "manorTargetMult": "Manor target multiple (manorTargetMult)",
+        "manorGentrySeats": "Gentry seats per 100 high-noble seats (manorGentrySeats)",
+        "manorShares": "Manor shares (manorShares)"
+      }
+    },
+    "tenant-output": {
+      "title": "Tenant output",
+      "rule": "Each tenant worker produces {0} grain, {1} clothing, {2} timber and {3} liquor a day. No furniture, tools or fibre. Harvest conditions multiply it.",
+      "labels": {
+        "grain": "Grain",
+        "clothing": "Clothing",
+        "timber": "Timber",
+        "liquor": "Liquor",
+        "grainPerTenant": "Grain per tenant",
+        "grainPerFarmWorker": "Grain per farm worker",
+        "farmTenant": "Farm ÷ tenant"
+      }
+    },
+    "keep-what-they-use": {
+      "title": "Keep what they use",
+      "rule": "Tenants keep what their household uses that day and sell the rest. The amount sold ignores price and demand; unsold produce is lost.",
+      "labels": {
+        "oneWorkerHousehold": "One worker = household",
+        "wealth": "Wealth",
+        "grainOutput": "Grain output",
+        "grainEaten": "Grain eaten",
+        "grainSold": "Grain sold"
+      }
+    },
+    "rent-landtax": {
+      "title": "Rent and land tax",
+      "rule": "Rent: {0} of the harvest is taken first and sold straight away; proceeds go to the regional manor. Below wealth {1}, {2} less is taken. What tenants sell from the rest is theirs. Under the land-tax law each tenant separately pays {3} a day × tax-level multiplier × collection.",
+      "formula": "rent = harvest × {0}; tenant = sales of (harvest − rent − own use); landTax = {3} × tax level × collection per tenant",
+      "labels": {
+        "rentShare": "Rent share (rentShare)",
+        "patronWealth": "Patronage wealth (patronWealth)",
+        "patronShare": "Returned rent (patronShare)",
+        "landTax": "Land tax (landTax)",
+        "rent": "Rent",
+        "tenantShare": "Tenant share",
+        "landTaxPerWorkerPer": "Land tax (per worker, per day)"
+      }
+    },
+    "tenant-income": {
+      "title": "Tenant income value",
+      "rule": "A tenant worker's daily income = produce sold from the harvest after rent × local price × sell-through + market value of goods used − land tax per head. It is the tenant income for hiring, the lower end of market wages and AI premiums, and migration.",
+      "labels": {
+        "region": "Region",
+        "grainPrice": "Grain price",
+        "sellThrough": "Sell-through",
+        "wealth3": "Wealth 3",
+        "wealth5": "Wealth 5",
+        "subsistencewageSeed1Day0": "subsistenceWage (seed 1, day 0)"
+      }
+    },
+    "start-wealth": {
+      "title": "Tenants' starting wealth",
+      "rule": "Tenants start at the highest wealth step whose basket their tenant income can buy."
+    },
+    "owner-buildings": {
+      "title": "Manors and financial districts",
+      "rule": "Each region has a manor (nobles) and a financial district (a fund that sells units). Both keep a treasury and can build or buy levels of any private building. Tenant rent goes to the regional manor. High-noble seats = the manor's weekly economy (owned levels' output + tenant harvest, base prices) ÷ {1}, approached {2} a day; nobles beyond the seats become gentry. Manor level = high-noble seats ÷ {0}. Financial districts employ {3} experts per owned level. Starting high nobles = regional tier value × {4}.",
+      "labels": {
+        "seatsPerLevel": "Seats per level",
+        "nobleEconPer": "Economy per noble seat (nobleEconPer)",
+        "nobleAdjust": "Daily adjustment (nobleAdjust)",
+        "financeStaff": "Experts per finance level (financeStaff)",
+        "aristStart": "Starting noble multiple (aristStart)"
+      }
+    },
+    "shares": {
+      "title": "Shares",
+      "rule": "With manor shares off ({1} = 0), money an owner building receives is split by seat shares: one per noble, {0} per gentry, and the labour market compares one person's share like a wage. With them on (default) a manor splits by units (see Manor shares).",
+      "formula": "share wage = profitEma × weight ÷ Σ seated weights",
+      "labels": {
+        "gentryShare": "Gentry share (gentryShare)",
+        "manorShares": "Manor shares (manorShares)"
+      }
+    },
+    "manor-shares": {
+      "title": "Manor shares",
+      "rule": "With {0} = 1 a manor is a share company like a financial district. Only high nobles and gentry hold manor units. Dividends and rent the manor receives, minus the kept share, are split by units, wherever the holder works. Manor unit value = (treasury + owned levels + weekly rent × {7}) ÷ units. The rent part is value, not cash, so sales are paid only up to the treasury. Nobles buy units at unit value with surplus cash (new units are issued) and sell them back to the manor at unit value when cash falls below a few days of living costs. Which manor to buy is picked by yield, within {1}. When a manor and the home district can both be bought, {2} = 1 splits the purchase by yield. With {4} = 1 the yield is the expected return on new money: treasury, construction in progress and one level's worth earn the dividend return of new levels of the favoured kinds in that kingdom (manors: land buildings, districts: the rest), and a manor's rent counts as an asset worth {6} (a district with nothing yet is valued at the new-level return). With 0 it is dividends received ÷ unit value. A manor sells at most {5} × one day of its dividend and rent income in new units a day (0: up to its treasury target). Manor units of someone who stops being noble are bought back by the manor. Gentry do not sit in manors and do not take labourer, farmer or tenant jobs. {3} of the dividends a manor or district receives from buildings outside its region go to the manor of the building's region.",
+      "formula": "unitValue = (treasury + owned levels × level cost + weekly rent × {7}) ÷ units; {4} = 0: yield = profitEma × 7 × (1 − keep) [district: × (1 − financeBonus)] ÷ (units × unitValue); {4} = 1: yield = (profitEma × 7 + r × (treasury + spent + L)) × (1 − keep) [district: × (1 − financeBonus)] ÷ (owned levels × level cost + treasury + spent + rent × 7 × {6} + L), r = Σ weekly dividend ÷ Σ (levels × level cost) of favoured kinds in the kingdom, L = their average level cost",
+      "labels": {
+        "manorShares": "Manor shares (manorShares)",
+        "manorBuyScope": "Manors open to buy (manorBuyScope)",
+        "manorInvestSplit": "Split between manor and district (manorInvestSplit)",
+        "absenteeShare": "Absentee share (absenteeShare)",
+        "nobleChoice": "Pick by expected return (nobleChoice)",
+        "manorSellCap": "Manor daily new units (× daily income) (manorSellCap)",
+        "rentAsAssetWeeks": "Rent as asset (weeks)",
+        "manorNavRentWeeks": "Rent in unit value (weeks) (manorNavRentWeeks)",
+        "units": "{0} units / unit value"
+      }
+    },
+    "reserves": {
+      "title": "Building reserves",
+      "rule": "Selling buildings and construction offices put up to {0} of weekly profit into a reserve, less as it fills ({0} when empty, 0 when full), capped at level × weekly output value (base prices) × {1} weeks. An office's output value is its daily upkeep at base wages and prices ÷ (1 − office margin). Losses come out of the reserve first.",
+      "formula": "keep = profit × {0} × (1 − reserve / cap); cap = level × value × 7 × {1}; value = Σ out × base (office: (Σ workers × base wage + Σ inputs × base) ÷ (1 − margin))",
+      "labels": {
+        "reserveShare": "Reserve share",
+        "reserveWeeks": "Cap in weeks (reserveWeeks)",
+        "grainFarmWeeklyOutputValue": "Grain farm weekly output value",
+        "levels": "Levels",
+        "weeks": "Weeks",
+        "reservecap": "reserveCap"
+      }
+    },
+    "dividends": {
+      "title": "Dividends",
+      "rule": "Private buildings send profit beyond their reserve to their level owners (manors and districts) by level count weekly; crown building profit (construction offices included) stays in the treasury as its share. Capitalists keep {0} and nobles {1} of what they receive in their treasury. The private house first keeps {2} weeks of wages and inputs as working cash; when cash minus reserves falls short it pays no dividend that week and its level owners top up the gap from their treasuries (minus pledges) by level count. A building that would profit with full inputs (current prices and wages) counts the larger of what it actually spent and its wages plus full inputs at current staffing (so a house stalled at zero cash, unable to buy inputs, is still topped up).",
+      "labels": {
+        "districtKeeps": "District keeps",
+        "manorKeeps": "Manor keeps",
+        "firmBufferWeeks": "House working cash (weeks) (firmBufferWeeks)"
+      }
+    },
+    "owner-treasury": {
+      "title": "Manor and district treasuries",
+      "rule": "Manor and district treasuries receive the kept part of dividends and rent and salvage proceeds. Districts also receive money paid for units and ownerless money; manors receive peasant savings above the cap and (with manor shares) money paid for units, and pay for units sold back. Treasuries pay for private construction: same region first (weight × (1 + {0})) and favoured kinds (manors: land buildings, districts: the rest, otherwise × {1}), whole levels each, pooling if short. Finished levels are split by money paid; leftover levels go to the larger payer, who refunds the difference (with {5} = 1, only up to what its treasury holds). When a treasury holds more than its unpaid construction pledges plus {3} weeks of dividend income (with {6} = 1 at least one level of a favoured kind), {4} of the excess goes out each week to unit holders (to seated nobles in manors when manor shares are off), split like dividends. A treasury above its target sells no new units.",
+      "labels": {
+        "localBias": "Same-region bonus (localBias)",
+        "ownerTilt": "Unfavoured kind (ownerTilt)",
+        "privateHouseStartCash": "Private house start cash",
+        "treasuryKeepWeeks": "Treasury target (weeks) (treasuryKeepWeeks)",
+        "excessPaidOutWeekly": "Excess paid out weekly",
+        "settleCap": "Settle within the treasury (settleCap)",
+        "nobleChoice": "Pick by expected return (nobleChoice)"
+      }
+    },
+    "banking": {
+      "title": "Crown bonds and interest",
+      "rule": "Only the crown borrows. When the treasury runs short it prints bonds (new money) up to {1} + yearly GDP × {2}, and each week repays with 20% of cash above two weeks of wages and reserves. Interest is {0} a day. Private houses never borrow: short of cash, they buy fewer inputs and pay wages in proportion.",
+      "labels": {
+        "dailyInterest": "Daily interest",
+        "baseCredit": "Base credit",
+        "bondLimitShareOfGdp": "Bond limit share of GDP"
+      }
+    },
+    "mint": {
+      "title": "Minting",
+      "rule": "Each week {0} + weekly GDP × {1} is minted into the treasury as revenue. GDP = sum of the kingdom's pop income EMAs.",
+      "formula": "mint = {0} + GDP_week × {1}",
+      "labels": {
+        "baseMint": "Base mint",
+        "gdpShare": "GDP share",
+        "yearlyGdp": "Yearly GDP",
+        "thisWeeksMint": "This week's mint"
+      }
+    },
+    "tax-laws": {
+      "title": "Tax laws",
+      "rule": "One tax law at a time. Land tax: {0} a day per tenant. Poll tax: {1} a day per non-tenant. Income tax: {2} of non-tenant income (wages and dividends; subsistence is exempt). The starting law is {3}. Poll tax is unlocked by {7}, income tax by {8}. An unlocked law can start changing when the financial share is at least {5} (poll) or {6} (income); after {4} days (the old law applies meanwhile) it takes effect only if the condition still holds, otherwise the change fails and the current law stays.",
+      "labels": {
+        "landTax": "Land tax (landTax)",
+        "pollTax": "Poll tax (pollTax)",
+        "incomeTax": "Income tax (incomeTax)",
+        "taxLaw": "Starting law (taxLaw)",
+        "lawDays": "Change days (lawDays)",
+        "lawPoll": "Poll tax threshold (lawPoll)",
+        "lawIncome": "Income tax threshold (lawIncome)",
+        "pollTaxTech": "Poll tax tech",
+        "incomeTaxTech": "Income tax tech",
+        "law": "Law",
+        "landTax2": "Land tax",
+        "pollTax2": "Poll tax",
+        "incomeTax2": "Income tax"
+      }
+    },
+    "invest-law": {
+      "title": "Investment law and fund units",
+      "rule": "The financial district is a fund. Pops of the classes the investment law allows buy units of their regional district with spare cash at the unit value (treasury + build cost of owned levels, ÷ units) and receive dividends by units; units are never sold. At first only nobles may buy. Widening to experts / skilled / labourers and farmers is unlocked by {6} / {7} / {8} and can start at a financial share of {0} / {1} / {2}; after the same time as a tax law change it takes effect only if the condition still holds. Districts employ {3} experts per owned level at a base wage of {4} plus {5} of dividends received as a bonus.",
+      "labels": {
+        "investUpper": "Up to experts (investUpper)",
+        "investMiddle": "Up to skilled (investMiddle)",
+        "investLower": "Up to labourers (investLower)",
+        "financeStaff": "Experts per level (financeStaff)",
+        "financeWage": "Base wage (financeWage)",
+        "financeBonus": "Bonus (financeBonus)",
+        "expertsTech": "Experts tech",
+        "skilledTech": "Skilled tech",
+        "labourersTech": "Labourers tech"
+      }
+    },
+    "tax-levels": {
+      "title": "Tax level",
+      "rule": "All rates follow the tax-level step: the law's step-3 rate × {0}. No per-class rates. Per-capita taxes are taken before the market and never exceed savings.",
+      "labels": {
+        "taxLevels": "Step multiples (taxLevels)"
+      }
+    },
+    "collection": {
+      "title": "Collection rate",
+      "rule": "Collection = x ÷ (1 + x), x = administrative capacity ÷ population. Capacity equal to population collects 50%. Everyone is under-taxed by the same ratio.",
+      "formula": "ratio = x / (1 + x)",
+      "labels": {
+        "population": "Population",
+        "capacity": "Capacity",
+        "x": "x",
+        "collectionratio3m2m": "collectionRatio(3M, 2M)"
+      }
+    },
+    "admin-capacity": {
+      "title": "Administrative capacity and paper",
+      "rule": "Capacity = Σ {0} × {1} × level × util × crew × efficiency × input fill. Hereditary bureaucrats employ only gentry, professional bureaucrats only skilled workers; professional bureaucrats give 3× and consume paper. The starting administration covers population × {2}. Taxes count as administration revenue by capacity share.",
+      "labels": {
+        "peoplePerLevel": "People per level",
+        "adminScale": "Scale (adminScale)",
+        "adminStart": "Start capacity ÷ population (adminStart)",
+        "gentryPerHereditaryLevel": "Gentry per hereditary level",
+        "skilledPerProfessionalLevel": "Skilled per professional level",
+        "paperPerProfessionalLevelDay": "Paper per professional level/day",
+        "capacity": "Capacity",
+        "population": "Population"
+      }
+    },
+    "budget-steps": {
+      "title": "Policy steps",
+      "rule": "There is no line-item budget. The knobs are three steps (1–5, 3 is normal): tax level, state wages, welfare. Research costs no money. Government buildings always run at full. The treasury pays administration and schools; construction offices pay their way from construction fees. When the treasury is empty it issues bonds. The budget table groups lines by knob: tax level → taxes; state wages → government wages, construction-office wages inside state enterprises, and crown construction (crown producers pay market wages, outside the knob); welfare → welfare; the rest (tariffs, minting, government inputs, bond interest) has no knob.",
+      "labels": {
+        "tax": "Taxes",
+        "tariffs": "Tariffs",
+        "mint": "Minting",
+        "build": "Crown construction",
+        "wages": "Government wages",
+        "stateFirms": "State enterprises",
+        "goods": "Government inputs",
+        "interest": "Bond interest",
+        "welfare": "Welfare",
+        "taxLevels": "Tax level (taxLevels)",
+        "govWageLevels": "State wages (govWageLevels)",
+        "welfareLevels": "Welfare target SoL (welfareLevels)",
+        "taxWagesWelfare": "Tax · wages · welfare",
+        "weeklyNet": "Weekly net"
+      }
+    },
+    "research": {
+      "title": "Research",
+      "rule": "Research costs no money. Weekly research points = {0} + {1} × the share of the kingdom workforce with higher schooling (%). Points build up on the chosen tech and stay there if you switch. With no tech chosen, that week's points are lost. Schools produce those graduates.",
+      "formula": "points/week = {0} + {1} × higher%",
+      "labels": {
+        "researchBase": "Base points (researchBase)",
+        "researchPerHigher": "Per 1% higher schooled (researchPerHigher)",
+        "startingHigherSchooled": "Starting higher schooled",
+        "tier1Tech": "Tier-1 tech",
+        "pointsPerWeek": "Points per week",
+        "weeksToATier1": "Weeks to a tier-1 tech",
+        "higherSchooled": "Higher schooled",
+        "weeksLeft": "Weeks left"
+      }
+    },
+    "treasury": {
+      "title": "Treasury and balance",
+      "rule": "Weekly revenue = taxes + land tax + tariffs + mint. Spending = administration and school wages and inputs + interest + welfare + crown construction (fees paid to its own construction office). State enterprises = sales − inputs − wages of crown production buildings and construction offices; it goes straight into or out of the treasury. Office sales include the crown's own construction fees, which cancel against the crown construction line. AI judges the treasury in weeks of spending (spending net of the office's profit; production buildings left out). The start treasury is {0} weeks of upkeep.",
+      "labels": {
+        "startTreasuryWeeks": "Start treasury (startTreasuryWeeks)",
+        "treasury": "Treasury",
+        "debt": "Debt",
+        "weeklySpendingEma": "Weekly spending EMA",
+        "weeksCovered": "Weeks covered",
+        "lastWeeksStateEnterprises": "Last week's state enterprises",
+        "ofWhichConstructionOffice": "Of which construction office",
+        "lastWeeksCrownConstruction": "Last week's crown construction",
+        "lastWeeksPrivateConstructionFees": "Last week's private construction fees"
+      }
+    },
+    "welfare": {
+      "title": "Welfare (minimum living standard)",
+      "rule": "Each day the crown pays every covered pop whose living standard is below the target the amount its day's income falls short of the target income. Target = the welfare step's living standard. Target income = daily cost of the (target + 1) wealth basket (wealth only rises when income beats the next step's basket). Laws: none / poor laws (tenants and jobless) / wage subsidies (wage jobs) / universal (everyone but nobles and capitalists). One at a time, {1} days to change. If cash is short it pays what it has pro rata (no borrowing for welfare). A day's welfare never exceeds step × {4} of last week's revenue ÷ 7; above that it is cut pro rata.",
+      "formula": "지급 = max(0, 인구 × 목표 소득(1인) − (그날 현금 소득 + 현물 시장가))   (생활수준 < 목표인 대상 pop)\n하루 합 ≤ min(국고 현금, 지난주 세입 ÷ 7 × {2} × 단계 ÷ {3})\n모자라면 같은 비율로 줄인다.",
+      "labels": {
+        "welfareLevels": "Target SoL (steps 1–5) (welfareLevels)",
+        "lawDays": "Change days (lawDays)",
+        "welfareCap": "Welfare cap (revenue share × step ÷ steps, 0 = off) (welfareCap)",
+        "welfareSteps": "Welfare steps",
+        "revenueSharePerStep": "Revenue share per step",
+        "welfareLaw": "Welfare law",
+        "targetSol": "Target SoL",
+        "targetIncomePerHeadThis": "Target income (per head, this region)",
+        "lastWeeksWelfare": "Last week's welfare",
+        "welfareCapThisWeek": "Welfare cap this week"
+      }
+    },
+    "interest-groups": {
+      "title": "Interest groups (read-only)",
+      "rule": "A read-only layer with no effect yet. Pops split their support over six interest groups (landowners, industrialists, petite bourgeoisie, rural folk, trade unions, intelligentsia) by attraction weights. Attraction = per-profession weight + basic-schooled share × {0} for the intelligentsia (0 below {1}) + industrialists {16} × finance-house holdings ÷ a year of living costs (up to {17}; living costs = a year of the wealth-level basket at local prices). Political strength = size × wealth level × voting modifier (per voting law and profession); clout = a group's strength ÷ the sum over all groups. Every kingdom now has {2}. Approval = sum of stances on current laws (cap ±{3}) + proposed or recent law changes (1 / 2 / 3+ steps {4}, fading over {5} days after enactment, cap ±{6}) + one-year living-standard change × {7} (cap ±{8}), total cap ±{9}. Clout {10} or more is powerful, below {11} marginalised. Approval {12} or less angry, {13} or less unhappy, {14} or more happy, {15} or more loyal. Chance a law passes (not used yet) = support ÷ (support + opposition): support = clout of groups preferring the new law + the crown {18} per step, opposition = clout of groups preferring the old one × (loyal, happy or neutral {19}, unhappy {20}, angry {21}); marginalised groups do not count.",
+      "formula": "영향력(집단) = Σ pop 인구 × 부 단계 × 선거 보정치 × 그 집단 몫 ÷ 모든 집단의 합",
+      "labels": {
+        "intelligentsiaPerSchooledShare": "Intelligentsia per schooled share",
+        "intelligentsiaSchooledFloor": "Intelligentsia schooled floor",
+        "votingLaw": "Voting law",
+        "stanceCap": "Stance cap",
+        "lawChangeShock": "Law change shock",
+        "shockFadesOver": "Shock fades over",
+        "shockCap": "Shock cap",
+        "livingStandardFactor": "Living standard factor",
+        "livingStandardCap": "Living standard cap",
+        "approvalCap": "Approval cap",
+        "powerful": "Powerful",
+        "marginalised": "Marginalised",
+        "angry": "Angry",
+        "unhappy": "Unhappy",
+        "happy": "Happy",
+        "loyal": "Loyal",
+        "industrialistsPerYearOfLiving": "Industrialists per year of living costs in shares",
+        "industrialistsShareAttractionCap": "Industrialists share attraction cap",
+        "crownSupportPerStep": "Crown support per step",
+        "oppositionLoyalHappyNeutral": "Opposition (loyal, happy, neutral)",
+        "oppositionUnhappy": "Opposition (unhappy)",
+        "oppositionAngry": "Opposition (angry)",
+        "votingModifierTenantLabourerSkilled": "Voting modifier (tenant / labourer / skilled / gentry / high noble)",
+        "highNobleLabourerUnderThe": "High noble ÷ labourer under the current law",
+        "chanceOfAOneStep": "Chance of a one-step welfare change"
+      }
+    },
+    "schools": {
+      "title": "Schools",
+      "rule": "Only crowns build schools, which use no land. Noble tutors teach {0} per level, public schools (printing press) {1}. Graduates become skilled workers and experts, and higher graduates speed up research. There are no fees; the crown pays the wages. Each crown starts with {2} level(s) of noble tutors in its most populous region.",
+      "labels": {
+        "tutorSeats": "Tutor seats",
+        "publicSeats": "Public seats",
+        "startingSchool": "Starting school"
+      }
+    },
+    "ai-overview": {
+      "title": "An AI week",
+      "rule": "AI runs weekly for every company except the player's. State and private use the same logic; they differ in funding (treasury / manor and district treasuries), and only crowns choose tax law, policy steps, research and office growth.",
+      "formula": "tax law → policy → wages → methods → research → construction → demolition"
+    },
+    "ai-tax-law": {
+      "title": "Choosing a tax law",
+      "rule": "Every 4 weeks, start switching to an unlocked law whose condition holds and whose expected revenue exceeds {0}× the current one. No switch again for {1} days. A law whose poll tax per person exceeds {2} of the daily income per non-peasant person is never picked, and counts as zero revenue if it is the current one. The investment law widens one step when unlocked and its condition holds. With {3} = 1, while the district asset share is below the next investment law's threshold, districts pay for private construction first (manors fill the rest). After a failed change the AI waits {1} days before trying that law again.",
+      "labels": {
+        "switchRatio": "Switch ratio",
+        "cooldown": "Cooldown",
+        "pollTaxIncomeCap": "Poll tax cap (share of income) (pollTaxIncomeCap)",
+        "lawSteer": "Districts fund first below the next investment law (lawSteer)"
+      }
+    },
+    "ai-budget": {
+      "title": "Policy ladder",
+      "rule": "Every 4 weeks one step: toward austerity if in debt or below {0} weeks of spending and falling; tax cuts above {1} weeks and not falling. Ladder: state wages 4 → tax 1–5 → state wages 2·1. With every tech researched, loosening raises state wages up to step {2} while the wage index is at most 1, and steps back when it exceeds 1. While the lower of administration and construction office staffing is below {3}, state wages are never cut and go up one step before any other dial.",
+      "labels": {
+        "treasuryLowWeeks": "Tighten below (treasuryLowWeeks)",
+        "treasuryHighWeeks": "Loosen above (treasuryHighWeeks)",
+        "doneWageMax": "Wage cap after research (doneWageMax)",
+        "administrationStaffedAt": "Administration staffed at"
+      }
+    },
+    "ai-welfare": {
+      "title": "Choosing welfare",
+      "rule": "When tight, welfare is cut first (step down to 1, then, if in debt, the law is switched off). Affordable = treasury ≥ (weekly spending without welfare + that welfare's weekly estimate, never above the welfare cap) × {0} weeks. On a check where no other knob moved, the crown enables the law that helps the most people short of the target income at the highest step it can afford (starting at step 1) and raises one step at a time. It switches law when another helps more than {1}× as many (not again for {2} days). When not tight but falling below half of {0} weeks, it steps down.",
+      "labels": {
+        "welfareWeeks": "Welfare cover weeks (welfareWeeks)",
+        "switchFactor": "Switch factor",
+        "cooldown": "Cooldown"
+      }
+    },
+    "ai-methods": {
+      "title": "Switching methods",
+      "rule": "Producers switch when daily profit per level beats the current method by {4} + {5} ({0}-day cooldown; none when starved of inputs, except that with latent demand on a producer that just switched does not use this for {7}). Methods that cannot be staffed to {2} (counting current workers), or that use an input whose spare amount (continental supply − continental demand + what this building uses now) is under {3} of need, are skipped; a building under {2} staffed with no labour for its method moves to a staffable one even at lower profit. Offices take the highest-point method with available materials. Administrations take the method with {6} more capacity × fill; on a no-input method the fill memory drifts back to 1 by {1} a week.",
+      "labels": {
+        "cooldown": "Cooldown",
+        "adminFillRetry": "Administration retry (adminFillRetry)",
+        "minStaffing": "Staffing threshold (minStaffing)",
+        "supplyThreshold": "Supply threshold",
+        "switchGain": "Switch gain",
+        "switchFloor": "Switch floor",
+        "administrationSwitchGain": "Administration switch gain",
+        "rampUp": "Ramp-up"
+      }
+    },
+    "ai-utilization": {
+      "title": "Utilisation",
+      "rule": "Buildings that sell goods move their own utilisation by {1} every {0} weeks. Utilisation moves jobs, inputs and output together. It falls when supply ÷ demand is above 1 + {2}, when there is a loss with no reserve, or when profit fell after the last rise. Otherwise it tries a rise if input fill is at least {3}. Utilisation stays between {4} and 100%. Crown government buildings, construction offices and trading posts stay at 100%. A stopped AI building restarts at {6} when its margin is above {5} and inputs can be bought; after that this rule applies.",
+      "labels": {
+        "outputWeeks": "Search period (outputWeeks)",
+        "outputStep": "Step (outputStep)",
+        "outputBand": "Oversupply allowed (outputBand)",
+        "fillNeededToRaise": "Fill needed to raise",
+        "utilisationFloor": "Utilisation floor",
+        "restartMargin": "Restart margin",
+        "restartUtilisation": "Restart utilisation"
+      }
+    },
+    "ai-research": {
+      "title": "Choosing research",
+      "rule": "Whenever no tech is chosen, pick the tech with the highest (value + 1) ÷ cost × random (1 ± {0}). Value = profit gain from unlocked methods (school techs: missing seat value; techs that open resident demand: base-price profit of the levels that would fill it), plus half of successors' value.",
+      "labels": {
+        "randomSpread": "Random spread"
+      }
+    },
+    "ai-office": {
+      "title": "Growing and shrinking offices",
+      "rule": "Grow when used points reach {0} of capacity and the queue exceeds {1} days, with no debt and a full treasury (spare capacity still costs wages) (at least max({2}, {3} of current)). Shrink after {4} weeks of empty levels or spare points.",
+      "labels": {
+        "officeUseFull": "Use threshold (officeUseFull)",
+        "officeTargetDays": "Queue target (officeTargetDays)",
+        "minBlock": "Min block",
+        "growthShare": "Growth share",
+        "officeShrinkWeeks": "Shrink weeks (officeShrinkWeeks)"
+      }
+    },
+    "ai-construction": {
+      "title": "Starting construction",
+      "rule": "Administrations, schools and trading posts are built this way (producers grow by reserves and new investment is separate). Up to {0} starts a week. Candidates need yearly profit ÷ cost > {1} and {2} of jobs fillable within {3} days; chunks of {4} levels; score = return × random × (1 + {5} × local fund share). Land under a harvest condition is skipped. An existing building only grows in its own method ({7} = 1: a better method the building could not switch to is built next to it as a new building, up to {8} levels per project). A crown whose debt exceeds its cash neither starts nor expands trading posts or producers (administrations, schools and offices as before).",
+      "labels": {
+        "startsPerWeek": "Starts per week (startsPerWeek)",
+        "minRoi": "Minimum return (minRoi)",
+        "minStaffing": "Staffing threshold (minStaffing)",
+        "staffingHorizon": "Staffing horizon",
+        "chunks": "Chunks",
+        "localBias": "Local bias (localBias)",
+        "schoolTaxMax": "Max tax step for schools (schoolTaxMax)",
+        "aiMixedMethods": "Build a better method alongside (aiMixedMethods)",
+        "alongsideLevelCap": "Alongside level cap"
+      }
+    },
+    "ai-outlook": {
+      "title": "Long-run valuation",
+      "rule": "Use the best of utilisation 1/0.75/0.5/0.25. Revenue = output × share bought by current demand × price, price = (long-run price after adding this output + local price) ÷ 2. Current demand = continental demand (moving average) + inputs of buildings under construction + substitution + the harvest of tenants the new and pending buildings take on (their unskilled/farmer jobs × the tenant share of the regional labour pool × tenant output per head); share bought = min(1, current demand ÷ (supply + pending output + this output)); the long-run price feeds the same demand and supply into the price formula. Output sold outside the region pays shipping. Input price = (long-run price after buying + local) ÷ 2. Producer wages = max(regional company wage, 52-week regional market wage average) for private houses and crowns alike (crown administrations use the regional state wage; only before a region has market wages, max(current, base × {0})). Revenue and input cost of new levels are multiplied by input fill (wages are not): the smallest of min(1, spare ÷ need at that utilisation) over inputs. Spare = continental supply (moving average, incl. output of projects more than half built) − continental demand (moving average) − inputs of buildings under construction; each start decided in the same week subtracts its inputs. An input nobody makes (incl. projects) or uses counts as fully filled (first project). Goods that cannot leave their region (transport) count only the demand and supply of that region; their price is the long-run price of that region with this output added, and chunks above one level are built only if their output fits within the shortfall of that region.",
+      "labels": {
+        "investWage": "Wage floor (investWage)"
+      }
+    },
+    "ai-demolition": {
+      "title": "Demolition review",
+      "rule": "Buildings covering losses from reserves are skipped. If the last level's long-run profit is negative for {0} weeks, a quarter of the levels (min 1) are queued for demolition; cancelled if profitable again. Trading posts wait {2} weeks. With {1} >= 1, crown administration is valued by its average instead of its last level (tax the whole administration collects / tax capacity x one level of capacity - one level of cost) and the last administration level of the kingdom is kept. With {1} = 2 the tax owed is scaled to the normal tax step (3). Projects under 50% after 720 days are cancelled.",
+      "labels": {
+        "shrinkWeeks": "Weeks (shrinkWeeks)",
+        "aiAdminValue": "Administration valued by average (aiAdminValue)",
+        "tradeShrinkWeeks": "Trading post weeks (tradeShrinkWeeks)"
+      }
+    },
+    "ai-reserve": {
+      "title": "Growing and shrinking by reserves",
+      "rule": "Producers ignore forecasts. Each week the chance to grow one level rises with the reserve above {3} of its cap, reaching {2} when full (if land and funds allow; drawn from the AI random numbers). With {2} = 0 nothing grows. With {6} > 0 a drawn expansion is skipped in any week when the projected supply ÷ demand of its method's output in that region (supply average plus the output of all levels under construction there, over the demand average; two outputs are averaged by base-price value) is above {6} ({6} = 0 never checks). After {1} weeks with an empty reserve and a weekly loss it loses one level (the last level removes the building). This demolition never removes the last level of the kingdom's last producer (excluding automatic buildings) of a good that another building there uses as an input, even at a loss. The new level goes to the kingdom region with the lowest projected supply ÷ demand of that output that has land, plots and qualified workers (ties keep the building’s region). A private house whose owner treasuries cannot fund the level pays the shortfall from that building’s reserve (moved from house cash to the treasury). With {7} > 0, once any AI orders a demolition of a producer type in a region, no AI builds or expands that type there for {7} weeks (new investment, growth, growth location and government input securing alike, crown and private). New investment: a good whose regional price stayed at {4}× base or more for {0} weeks with no producer in that region, or the scarcest input of a building whose input fill stayed under {5} for {0} weeks with no producer in the kingdom, gets a one-level producer. Latent demand (mode {8}, 0 = off): when a method unlocked by technology is blocked only by a missing input and would do better, the kingdom builds that input if it has no producer, even at the base price, the furthest upstream input first, sized for the smallest blocked building. The sole producer of such a good, of a good an unlocked method uses but nobody in the kingdom consumes yet, or of its upstream input keeps its last level, and a producer that just switched does not switch straight back for being starved during the ramp-up weeks. In modes 2 and 3 the crown pays for this past its keep line while the treasury is not tight and adds a wage premium where the building lacks staff. Administrations, schools, offices and trading posts use the construction and demolition reviews (long-run valuation). With {9} = 0 starved weeks are not counted and input-side trials stop.",
+      "labels": {
+        "weeksInARow": "Weeks in a row",
+        "shrinkWeeks": "Loss weeks before shrinking (shrinkWeeks)",
+        "reserveGrowMax": "Grow chance when full (reserveGrowMax)",
+        "reserveGrowFrom": "Grow from reserve share (reserveGrowFrom)",
+        "trialPriceMultiple": "Trial price multiple",
+        "starvingFill": "Starving fill",
+        "aiGlutSD": "Projected supply ÷ demand blocking growth (aiGlutSD)",
+        "aiRebuildWait": "Rebuild wait (aiRebuildWait)",
+        "aiLatentInput": "Latent demand mode (aiLatentInput)",
+        "starveWeeks": "Count starved weeks (starveWeeks)"
+      }
+    },
+    "ai-swap": {
+      "title": "Swapping land",
+      "rule": "If the best blocked candidate's return exceeds {0}× the worst return on that land type, that building is demolished by the candidate's chunk. Government buildings are never swapped.",
+      "labels": {
+        "swapMult": "Multiple (swapMult)"
+      }
+    },
+    "ai-schools": {
+      "title": "School decisions",
+      "rule": "AI crowns want {0} graduates per skilled or expert job, counting jobs under construction, and count only the seats needed to close the gap within 5 years. Seat value = {1} × (1 + skilled-job gap). Built on public value − wages; none when tax is above step {2}.",
+      "labels": {
+        "schoolTarget": "Graduates per job (schoolTarget)",
+        "schoolValue": "Seat value (schoolValue)",
+        "schoolTaxMax": "Tax step cap (schoolTaxMax)"
+      }
+    },
+    "ai-gov-inputs": {
+      "title": "Securing government inputs",
+      "rule": "Crowns build enough producers inside the kingdom for administration inputs (paper for professional bureaucrats) and put them first in the queue, even beyond the cash reserve line unless the treasury is tight."
+    },
+    "tuning": {
+      "title": "Tuning values",
+      "rule": "Tuning values (TUNE) are chosen by comparing several values over 20 years × seeds 1·2. Each value is listed under its rule.",
+      "labels": {
+        "tuningValues": "Tuning values"
+      }
+    }
+  }
+}

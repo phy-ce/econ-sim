@@ -75,6 +75,9 @@ Godot PC 화면은 기존 TypeScript 경제 시뮬레이션을 사용한다. 로
 
 - 소작지 재해(`quakeChance`)를 켜게 되면 표시가 필요하다 (지금은 꺼져 있고 화면에 없다).
 - 이익집단의 영향력, 승인, 법 통과 확률은 sim `interestGroups.ts` 에 있다. 게임 결과에는 효과가 없다.
+- 규칙 사전 창 (아직 없음. 만들 때 쓸 것만 준비했다):
+  - 글은 언어마다 한 파일이다 (`encyclopedia.ko.json`, `encyclopedia.en.json`, 각 약 85KB). `tools/bundle.mjs` 가 dist 에 두고, 게임이 시작할 때 읽는 묶음에는 없다.
+  - 창을 열 때 `packages/atlas/worker/src/encyclopedia.ts` 의 `loadEncyclopedia(lang)` 를 부르면 그 언어 파일만 받아 합친 사전(`categories`, `seenIn`, `entries`, `byId`)을 준다. 숫자는 `fillText(entry.rule, entry, format)`, 지금 게임의 값은 `entry.live.run(world, ctx)`, 고르기 기본값은 `defaultCtx(world)` 다. 세계가 있는 `sim.worker.ts` 안에서 부르면 된다.
 - `packages/encyclopedia/src/strings.ts` 의 표 제목 `입력` 을 `투입` 으로 바꾼다.
 
 ### sim에 요청한 것

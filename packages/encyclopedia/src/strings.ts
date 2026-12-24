@@ -1,4 +1,4 @@
-// 화면 문구 (라벨만). 규칙 설명은 sim 의 encyclopedia.ts 에 있다
+// 화면 문구 (라벨만). 규칙 설명은 sim 의 text/encyclopedia.<언어>.json 에 있다
 export type Lang = 'ko' | 'en';
 
 const S = {

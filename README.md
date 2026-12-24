@@ -60,7 +60,7 @@ npm run encyclopedia                                   # http://localhost:5200
 npm run build -w @econ/encyclopedia                    # production build (packages/encyclopedia/dist)
 ```
 
-Entries are data in `packages/sim/src/encyclopedia.ts`. Values are read from the code (`TUNE`, `data.ts` and other constants), never copied. Deep links use the hash: `/#price-formula`. The test `packages/sim/test/core/encyclopedia.test.ts` fails when a numbered section of `docs/DESIGN.md` or a `TUNE` key has no entry, or when an entry's function throws.
+The text is in `packages/sim/text/encyclopedia.ko.json` and `encyclopedia.en.json`; the values, examples and live figures are in `packages/sim/src/encyclopedia.ts`, joined by entry id. Values are read from the code (`TUNE`, `data.ts` and other constants), never copied. Deep links use the hash: `/#price-formula`. The test `packages/sim/test/core/encyclopedia.test.ts` fails when a numbered section of `docs/DESIGN.md` or a `TUNE` key has no entry, when the two languages or the code do not match, or when an entry's function throws.
 
 ## Experiment reports
 

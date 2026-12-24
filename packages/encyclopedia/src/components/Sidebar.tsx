@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { ENCYCLOPEDIA, ENC_CATEGORIES } from '@econ/sim';
-import type { EncEntry } from '@econ/sim';
+import { BOOKS } from '../books';
 import { tr } from '../strings';
 import type { Lang } from '../strings';
 
 /** 검색어가 제목·규칙·id 에 들어 있는가 (두 언어 모두) */
-function matches(e: EncEntry, q: string): boolean {
+function matches(id: string, q: string): boolean {
   if (!q) return true;
-  const hay = `${e.id} ${e.title.ko} ${e.title.en} ${e.rule.ko} ${e.rule.en} ${e.formula ?? ''}`.toLowerCase();
+  const ko = BOOKS.ko.byId[id], en = BOOKS.en.byId[id];
+  const hay = `${id} ${ko.title} ${en.title} ${ko.rule} ${en.rule} ${ko.formula ?? ''} ${en.formula ?? ''}`.toLowerCase();
   return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
 }
 
@@ -16,8 +16,8 @@ function matches(e: EncEntry, q: string): boolean {
 export function Sidebar({ lang, current, onPick }: { lang: Lang; current: string; onPick: (id: string) => void }) {
   const [q, setQ] = useState('');
   const groups = useMemo(
-    () => ENC_CATEGORIES.map((c) => ({ c, items: ENCYCLOPEDIA.filter((e) => e.category === c.id && matches(e, q.trim())) })).filter((g) => g.items.length > 0),
-    [q],
+    () => BOOKS[lang].categories.map((c) => ({ c, items: BOOKS[lang].entries.filter((e) => e.category === c.id && matches(e.id, q.trim())) })).filter((g) => g.items.length > 0),
+    [q, lang],
   );
   return (
     <nav className="sidebar">
@@ -29,12 +29,12 @@ export function Sidebar({ lang, current, onPick }: { lang: Lang; current: string
         {groups.length === 0 && <div className="muted pad">{tr('noResults', lang)}</div>}
         {groups.map(({ c, items }) => (
           <section key={c.id}>
-            <h3>{c.title[lang]}<span className="count">{items.length}</span></h3>
+            <h3>{c.title}<span className="count">{items.length}</span></h3>
             <ul>
               {items.map((e) => (
                 <li key={e.id}>
                   <a href={`#${e.id}`} className={e.id === current ? 'on' : ''} onClick={(ev) => { ev.preventDefault(); onPick(e.id); }}>
-                    {e.title[lang]}
+                    {e.title}
                   </a>
                 </li>
               ))}

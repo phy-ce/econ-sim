@@ -10,7 +10,7 @@ export function Rows({ rows, lang, strong = false }: { rows: EncRow[]; lang: Lan
       <tbody>
         {rows.map((r, i) => (
           <tr key={i}>
-            <th scope="row">{r.label[lang]}</th>
+            <th scope="row">{r.label}</th>
             <td className="num">{fmtValue(r.value, r.unit, lang)}</td>
           </tr>
         ))}

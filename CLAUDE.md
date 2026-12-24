@@ -84,11 +84,12 @@
 data(상품·건물·기술·TUNE) · types · world(시작 상태) · tick(하루 순서) · pops(pop·자격·증감) · labor(고용·이주·시장 임금)
 · market(가계 주문·체결·가격) · needs(필요·묶음·부) · harvest(소작지 수확) · trade(교역 주문) · invest(지분 사기) · production(생산·공사·철거) · economy(건물·임금 공용 규칙) · land(땅·기상·탐사) · construction(공사비·수수료) · ownership(소유 레벨·몫) · money(화폐 총량·국채) · finance(세금·예산·연구) · owners(저택·금융가 금고·지분·배당) · policy(법) · welfare(복지)
 · budget(예산 미리보기) · kingdoms · ai(주간 순서·방식) · aiPolicy(예산·법·행정·연구) · aiBuild(증설·철거·공사) · outlook(AI 손익 전망) · staffing(AI 일손 셈) · interestGroups(읽기 전용 이익집단, sim 결과에 효과 없음)
-· commands(플레이어와 AI의 단일 명령 경로) · metrics · alerts · encyclopedia(규칙 사전 데이터) · i18n · lab(비교 실행) · save · rng
+· commands(플레이어와 AI의 단일 명령 경로) · metrics · alerts · encyclopedia(규칙 사전의 셈, 글은 `text/`) · i18n · lab(비교 실행) · save · rng
 
 ## 문서
 - `docs/DESIGN.md`: 지금 경제 규칙의 요약 (규칙을 바꾸면 같이 고친다)
-- `packages/sim/src/encyclopedia.ts`: 플레이어용 규칙 사전 (`npm run encyclopedia`). 규칙을 바꾸면 `encyclopedia.ts` 항목도 같이 고친다 (테스트가 확인한다:
+- 플레이어용 규칙 사전 (`npm run encyclopedia`): 글은 `packages/sim/text/encyclopedia.ko.json`·`encyclopedia.en.json`, 값·예시·지금 게임의 값은 `packages/sim/src/encyclopedia.ts`. 둘은 항목 id 와 이름표 키로 이어진다.
+  규칙을 바꾸면 두 언어의 글과 셈을 같이 고친다. 글의 {0}, {1} 은 `params` 순서다 (테스트가 확인한다: 두 언어의 항목·칸·{n},
   DESIGN.md 절 목록, TUNE 키, 모든 값·예시·live 함수). 숫자는 옮겨 적지 않고 코드 상수를 읽는다
 - `docs/VIC3_REFERENCE.md`: 웹에서 확인한 빅토리아3 동작과 출처 (새로 확인하면 덧붙인다)
 - `docs/DECISIONS.md`: 답을 기다리는 것과 지금 유효한 결정. 지운 문서(옛 결정 원문, 제안서, 지난 기록)를 읽는 명령이 맨 위에 있다

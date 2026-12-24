@@ -13,7 +13,7 @@ export function Bars({ bars, lang }: { bars: EncBar[]; lang: Lang }) {
         const w = Math.min(100, (Math.abs(b.value) / scale) * 100);
         return (
           <div className="bar" key={i}>
-            <span className="bar-label">{b.label[lang]}</span>
+            <span className="bar-label">{b.label}</span>
             <span className="bar-track"><span className={`bar-fill${b.value < 0 ? ' neg' : ''}`} style={{ width: `${w}%` }} /></span>
             <span className="bar-value num">{fmtValue(b.value, b.unit, lang)}</span>
           </div>

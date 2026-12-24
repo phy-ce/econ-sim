@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, Languages, Menu, Moon, Sun } from 'lucide-react';
-import { ENCYCLOPEDIA, ENCYCLOPEDIA_BY_ID, defaultCtx } from '@econ/sim';
+import { defaultCtx } from '@econ/sim';
 import type { EncCtx } from '@econ/sim';
+import { BOOKS } from './books';
 import { Sidebar } from './components/Sidebar';
 import { EntryView } from './components/EntryView';
 import { useLang, useTheme } from './prefs';
@@ -12,14 +13,14 @@ import { useLiveWorld } from './useLiveWorld';
 export function App() {
   const [lang, setLang] = useLang();
   const [theme, setTheme] = useTheme();
-  const [id, go] = useHashId(ENCYCLOPEDIA[0].id);
+  const [id, go] = useHashId(BOOKS.ko.entries[0].id);
   const [navOpen, setNavOpen] = useState(false);
   const live = useLiveWorld(1);
   const [ctx, setCtx] = useState<EncCtx | null>(null);
-  const entry = ENCYCLOPEDIA_BY_ID[id] ?? ENCYCLOPEDIA[0];
+  const book = BOOKS[lang], entry = book.byId[id] ?? book.entries[0];
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { document.documentElement.lang = lang; document.title = `${entry.title[lang]} · ${tr('title', lang)}`; }, [lang, entry]);
+  useEffect(() => { document.documentElement.lang = lang; document.title = `${entry.title} · ${tr('title', lang)}`; }, [lang, entry]);
   // 고르기 값(지역·상품·왕국·건물)은 세계가 처음 생길 때 정한다
   useEffect(() => { if (live.world && !ctx) setCtx(defaultCtx(live.world)); }, [live.world, ctx]);
 
@@ -31,7 +32,7 @@ export function App() {
         <button type="button" className="icon only-narrow" onClick={() => setNavOpen(!navOpen)} aria-label={tr('menu', lang)}><Menu size={18} /></button>
         <BookOpen size={18} aria-hidden className="brand-icon" />
         <span className="brand">{tr('title', lang)}</span>
-        <span className="muted num">{ENCYCLOPEDIA.length}</span>
+        <span className="muted num">{book.entries.length}</span>
         <span className="spacer" />
         <button type="button" className="icon" onClick={() => setLang(lang === 'ko' ? 'en' : 'ko')} aria-label={tr('language', lang)}>
           <Languages size={16} /><span>{lang === 'ko' ? 'EN' : '한'}</span>

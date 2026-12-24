@@ -84,7 +84,7 @@ const FINDINGS = {
 const LENSES = [
   {
     key: 'design',
-    prompt: `Lens: rules described = rules in code. For every behaviour changed in packages/sim/src by this diff, check docs/DESIGN.md (the matching section), packages/sim/src/encyclopedia.ts entries (rule text, params, live functions), and README.md if player-facing, describe the CURRENT behaviour. Numbers in docs must match the code constants (read them, don't trust the docs). Encyclopedia text must use params ({0}) for numbers, never hard-coded copies.`,
+    prompt: `Lens: rules described = rules in code. For every behaviour changed in packages/sim/src by this diff, check docs/DESIGN.md (the matching section), the rules dictionary (text in packages/sim/text/encyclopedia.ko.json and .en.json; params and live functions in packages/sim/src/encyclopedia.ts), and README.md if player-facing, describe the CURRENT behaviour. Numbers in docs must match the code constants (read them, don't trust the docs). Encyclopedia text must use params ({0}) for numbers, never hard-coded copies.`,
   },
   {
     key: 'rationale',
@@ -92,7 +92,7 @@ const LENSES = [
   },
   {
     key: 'stale',
-    prompt: `Lens: leftovers of removed or renamed things. From the diff, list everything removed or renamed (functions, fields, TUNE keys, types, buildings, classes, concepts like "investment pool" or "capitalist seats", old numbers). Grep the whole repo outside the diff — docs/*.md, README.md, HANDOFF.md, packages/sim/src comments, encyclopedia.ts, TUNE_EXPERIMENTAL lists, packages/sim/cli, tools/reports labels — for text that still describes the old thing as current. Historical notes clearly marked as past (DECISIONS history, "예전") are fine.`,
+    prompt: `Lens: leftovers of removed or renamed things. From the diff, list everything removed or renamed (functions, fields, TUNE keys, types, buildings, classes, concepts like "investment pool" or "capitalist seats", old numbers). Grep the whole repo outside the diff — docs/*.md, README.md, HANDOFF.md, packages/sim/src comments, encyclopedia.ts, packages/sim/text, TUNE_EXPERIMENTAL lists, packages/sim/cli, tools/reports labels — for text that still describes the old thing as current. Historical notes clearly marked as past (DECISIONS history, "예전") are fine.`,
   },
   {
     key: 'handoff',
