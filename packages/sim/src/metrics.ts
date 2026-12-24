@@ -1,9 +1,12 @@
 import { ownershipAssets } from './policy';
 import { BUILDING_BY_ID, GOOD_IDS, GOODS, TRADING_POST } from './data';
 import { WORKFORCE_RATIO } from './data';
-import { builderOf, officesOf, companyById, constructionEstimate, harvestCondition, isGovernment, kingdomGdp, slots, wagesAt } from './economy';
+import { companyById, isGovernment, slots, wagesAt } from './economy';
+import { kingdomGdp } from './money';
+import { builderOf, officesOf, constructionEstimate } from './construction';
+import { harvestCondition } from './land';
 import { subsistenceWage } from './labor';
-import { basketCostAt } from './market';
+import { basketCostAt } from './needs';
 import { workforce } from './pops';
 import { kingdomOf } from './kingdoms';
 import { kingdomSchooled } from './finance';
@@ -90,14 +93,14 @@ export interface KingdomMetrics {
   wageShare: number;
 }
 
-export interface TypeMetrics {
+interface TypeMetrics {
   employed: number;
   slots: number;
   profit: number;
   lossLevels: number;
 }
 
-export interface LaborMetrics {
+interface LaborMetrics {
   /** 고용 가중 평균 임금, 고용 인원, 일자리 수, 그 직종 실업 노동 인구 */
   wage: number;
   employed: number;

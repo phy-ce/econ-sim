@@ -1,5 +1,7 @@
 import { BUILDING_BY_ID, CLASS_DEFS, GOOD_IDS, GOODS, TICKS_PER_WEEK, getMethod } from './data';
-import { alertOnce, builderOf, officesOf, harvestCondition, harvestLabel, logEvent, regionById } from './economy';
+import { alertOnce, logEvent, regionById } from './economy';
+import { builderOf, officesOf } from './construction';
+import { harvestCondition, harvestLabel } from './land';
 import { funderShares } from './production';
 import { buildingNameEn, goodNameEn, regionNameEn } from './i18n';
 import type { Building, Region, World } from './types';

@@ -1,7 +1,7 @@
 import {recordPopIncome} from './popIncome';
 import { TICKS_PER_WEEK, TUNE } from './data';
 import { companyById } from './economy';
-import { basketCostAt } from './market';
+import { basketCostAt } from './needs';
 import type { Kingdom, Pop, Region, WelfareLaw, World } from './types';
 import { BUDGET_STEPS } from './types';
 
@@ -9,7 +9,7 @@ import { BUDGET_STEPS } from './types';
 //
 // 규칙 (한 줄): 매일 왕실은 복지법이 덮는 pop 중 생활수준이 목표(복지 수준 단계)보다 낮은 pop 에게, 그날 소득이 목표 소득에 모자란 만큼을 준다.
 // - 목표 소득 = 그 지역 가격으로 (목표 + 1) 부 단계 묶음을 사는 하루 비용 × 인구. 부 단계는 소득이 다음 단계 묶음 비용을 넘어야 오르므로
-//   (market.ts updateWealth) 목표 부 단계에 닿으려면 한 단계 위 묶음 비용만큼 벌어야 한다
+//   (needs.ts updateWealth) 목표 부 단계에 닿으려면 한 단계 위 묶음 비용만큼 벌어야 한다
 // - 그날 소득 = 그날 들어온 현금(임금·판매·배당, 세금을 뺀 것) + 먹고 쓴 현물의 시장가
 // - 왕실 현금이 모자라면 가진 현금만큼 같은 비율로 나눠 준다 (복지로 빚을 지지 않는다). 돈은 국고에서 pop 저축으로 옮겨 간다 (화폐 보존)
 // - 하루 지급 합은 지난주 세입 ÷ 7 × TUNE.welfareCap × 단계 ÷ 5 를 넘지 않는다 (같은 비율로 줄인다, 이슈 #9, DECISIONS 7-47. welfareCap 0 이면 끔)

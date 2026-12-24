@@ -1,8 +1,10 @@
 import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, BUILDING_BY_ID, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
-import { borrow, disbanded, emptyJobs, emptyStats, isGovernment, isSubsistence, manorGentrySeats, offsetWages, paysDividend, paysShare, peasantSlots, shareWage, wagesAt } from './economy';
+import { disbanded, emptyJobs, emptyStats, isGovernment, isSubsistence, manorGentrySeats, offsetWages, peasantSlots, wagesAt } from './economy';
+import { borrow } from './money';
+import { paysDividend, paysShare, shareWage } from './ownership';
 import { comfortOf } from './household';
-import { tenantIncomePerWorker } from './market';
+import { tenantIncomePerWorker } from './harvest';
 import { findPop, getPop, movePeople, popsIn, workforce } from './pops';
 import { clamp } from './rng';
 import { POP_CLASSES, SKILLS, WEALTH_MIN, isLowerJob, wealthOf } from './types';
@@ -75,7 +77,7 @@ export function subsistenceWage(w: World, r: Region): number {
 
 /**
  * 소유 건물(저택·금융가)에서 직종 s 한 사람이 받는 하루 배당·지대 추정: 받은 배당의 이동평균 × 1명 몫 ÷ 앉은 사람의 몫 합
- * (붐비는 자리일수록 낮다. 저택은 귀족 1몫·하급 귀족 TUNE.gentryShare 몫, economy.ts shareWage. TUNE.manorShares 이면 저택은 0 (지분 주인에게 간다))
+ * (붐비는 자리일수록 낮다. 저택은 귀족 1몫·하급 귀족 TUNE.gentryShare 몫, ownership.ts shareWage. TUNE.manorShares 이면 저택은 0 (지분 주인에게 간다))
  */
 export function dividendWage(b: Building, s: Skill): number {
   return shareWage(b, s);
@@ -361,7 +363,7 @@ export function ensureWages(w: World, r: Region, tenant = subsistenceWage(w, r))
 }
 
 /** 지역 노동시장의 한 직종: 자리(D), 오려는 사람(S), 자격자, 재직자 (노동 인구) */
-export interface LabourCell { jobs: number; willing: number; qualified: number; employed: number }
+interface LabourCell { jobs: number; willing: number; qualified: number; employed: number }
 
 /**
  * 지역 노동시장 표 (직종마다, 세계를 바꾸지 않는다). wageOf(s) 는 그 직종 자리가 주는 임금 (시장 임금).
@@ -424,9 +426,9 @@ export function labourTable(w: World, r: Region, local: Building[], pops: readon
  * 오려는 사람을 임금의 함수로 (맞는 임금 clearingWage 의 바탕): 임금과 무관한 몫(재직자·자격 있는 실업자)과,
  * 다른 자리에서 일하는 자격자마다 몫(base)과 지금 소득(cur). 임금 v 에서 오려는 사람 = fixed + Σ base × switchShare(cur, v) ÷ switchMax (labourTable 과 같은 셈)
  */
-export interface WillingCurve { fixed: number; base: number[]; cur: number[] }
+interface WillingCurve { fixed: number; base: number[]; cur: number[] }
 
-export function emptyCurves(): Record<Skill, WillingCurve> {
+function emptyCurves(): Record<Skill, WillingCurve> {
   const out = {} as Record<Skill, WillingCurve>;
   for (const s of SKILLS) out[s] = { fixed: 0, base: [], cur: [] };
   return out;
@@ -536,7 +538,7 @@ export function marketWageTargets(w: World, regionId: number): Record<Skill, Wag
  * 바깥 소득 (맞는 임금의 위 끝 = 이 값 × TUNE.wageTargetSpan): 시작 임금 규칙(한 칸 아래 직종 × switchPremium, 노동자·농부는 소작 1인 소득 × switchPremium)과
  * 그 지역 배당 자리(저택·금융가, 그 직종 자리가 있는 곳)의 그 직종 1인 몫 × switchPremium 중 큰 값 (TUNE.manorShares 0 이면 하급 귀족은 저택 몫이 바깥 소득이다. 켜면 저택 자리 소득이 0 이다)
  */
-export function outsideWage(wages: Record<Skill, number>, s: Skill, tenant: number, local: Building[]): number {
+function outsideWage(wages: Record<Skill, number>, s: Skill, tenant: number, local: Building[]): number {
   let v = startWage(wages, s, tenant);
   for (const b of local) {
     if (!BUILDING_BY_ID[b.typeId].ownership) continue;
@@ -557,7 +559,7 @@ export function initMarketWages(w: World) {
  * 회사 임금표(Company.wages)를 대표값으로 맞춘다: 그 회사 생산 건물이 있는 지역 시장 임금(웃돈 포함)의 고용 가중 평균.
  * 고용이 없는 직종은 그 왕국 지역들의 평균. 실제 지급은 지역 임금(wagesAt)이고, 이 표는 화면과 지역을 정하지 않은 추정에 쓴다
  */
-export function syncCompanyWages(w: World) {
+function syncCompanyWages(w: World) {
   const mineOf = groupBuildings(w, (b) => b.companyId);
   for (const c of w.companies) {
     const paid = emptyJobs(), n = emptyJobs();

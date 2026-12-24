@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SRC = fileURLToPath(new URL('../../src', import.meta.url));
-/** 돈 계정 칸: totalMoney(economy.ts) 의 계정(traders·company cash, pop savings, building cash, construction escrow)과 w.fund, 국채(Company.debt).
+/** 돈 계정 칸: totalMoney(money.ts) 의 계정(traders·company cash, pop savings, building cash, construction escrow)과 w.fund, 국채(Company.debt).
  *  이름으로만 잡으므로 Pop.fund(금융가 지분 목록, compat.ts 10판 변환)처럼 돈이 아닌 같은 이름도 센다 */
 const FIELDS = 'savings|cash|escrow|fund|debt';
 /** (a) `.칸 +=` / `.칸 -=` */
@@ -16,14 +16,15 @@ const ASSIGN = new RegExp(String.raw`\.(${FIELDS})\s*=(?![=>])`);
 
 /** 파일 → [±= 줄 수, 대입 줄 수]. 2026-10-30 wt-a0 (main 9b46c2d) 에서 센 값: ±= 48줄, 대입 30줄 */
 const EXPECTED: Record<string, [number, number]> = {
-  // 유보로 증설비 (2026-11-02 기본, 스위치 aiReserveFund 는 wt-simplify 1-C 에서 지움): ai.ts fundFromReserve 가 민간 회사 현금을 빼서 toTreasury(kingdoms.ts, 흐름 'reserveFund')로 금고에 넣는다
-  'ai.ts': [1, 0],
+  // 유보로 증설비 (2026-11-02 기본, 스위치 aiReserveFund 는 wt-simplify 1-C 에서 지움): aiBuild.ts fundFromReserve 가 민간 회사 현금을 빼서 toTreasury(kingdoms.ts, 흐름 'reserveFund')로 금고에 넣는다
+  'aiBuild.ts': [1, 0],
   'commands.ts': [3, 2],
   'compat.ts': [1, 2],
-  'economy.ts': [4, 0],
   // 저택 지분 (TUNE.manorShares, wt-manor): 팔기(sellManorUnits)·되사기(updateManorShares)가 저택 금고 → pop 저축 (±= 2, 대입 2)
   // 쉬는 금융가 배당(financeIdle)의 금고 대입 1줄은 2026-11-02 wt-simplify 1-A 에서 스위치와 함께 지웠다
-  'finance.ts': [12, 5],
+  'finance.ts': [5, 0],
+  'owners.ts': [7, 5],
+  'money.ts': [4, 0],
   'kingdoms.ts': [3, 1],
   'labor.ts': [2, 0],
   // 0b 측정 도구의 고갈 처방 drain (국고 0·부채 한도, 소멸은 w.mint.retired 에 적는다). 게임 번들 밖, 개발용 충격
@@ -34,7 +35,10 @@ const EXPECTED: Record<string, [number, number]> = {
   // 저택 지분 사기 (nobleInvest): pop 저축 → 저택·금융가 금고 (toTreasury) (±= 1)
   // 해상 시장 (Atlas): 산 무역회사 금고에서 값+관세를 빼고(charge), 값은 판 무역회사 금고(없으면 w.fund), 관세는 국고(payTariff)로 간다.
   // 자기 시장 clearBasin 과 옆 시장 매입 oceanOrders 에 한 벌씩 (±= 2, 대입 2)
-  'market.ts': [12, 5],
+  'market.ts': [4, 1],
+  'trade.ts': [4, 4],
+  'invest.ts': [3, 0],
+  'harvest.ts': [1, 0],
   'pops.ts': [8, 0],
   // 승급 (moveTierLevels, 2026-12-24): 0레벨이 된 무역회사의 금고를 윗 티어 건물이 이어받는다. 같은 금액이고 옛 건물은 없어진다 (대입 1)
   'production.ts': [7, 9],

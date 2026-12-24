@@ -80,8 +80,8 @@
 
 ## 구조 (packages/sim/src)
 data(상품·건물·기술·TUNE) · types · world(시작 상태) · tick(하루 순서) · pops(pop·자격·증감) · labor(고용·이주·시장 임금)
-· market(주문·체결·가격) · production(생산·공사·철거) · economy(건물·소유·임금 공용 규칙) · finance(세금·예산·배당·국채) · policy(법) · welfare(복지)
-· budget(예산 미리보기) · kingdoms · ai · outlook(AI 손익 전망) · staffing(AI 일손 셈) · interestGroups(읽기 전용 이익집단, sim 결과에 효과 없음)
+· market(가계 주문·체결·가격) · needs(필요·묶음·부) · harvest(소작지 수확) · trade(교역 주문) · invest(지분 사기) · production(생산·공사·철거) · economy(건물·임금 공용 규칙) · land(땅·기상·탐사) · construction(공사비·수수료) · ownership(소유 레벨·몫) · money(화폐 총량·국채) · finance(세금·예산·연구) · owners(저택·금융가 금고·지분·배당) · policy(법) · welfare(복지)
+· budget(예산 미리보기) · kingdoms · ai(주간 순서·방식) · aiPolicy(예산·법·행정·연구) · aiBuild(증설·철거·공사) · outlook(AI 손익 전망) · staffing(AI 일손 셈) · interestGroups(읽기 전용 이익집단, sim 결과에 효과 없음)
 · commands(플레이어와 AI의 단일 명령 경로) · metrics · alerts · encyclopedia(규칙 사전 데이터) · i18n · lab(비교 실행) · save · rng
 
 ## 문서

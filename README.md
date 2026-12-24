@@ -86,15 +86,15 @@ packages/sim      Pure TypeScript simulation: no IO, seeded RNG, fully serializa
   src/tick.ts       one day and one week, in order
   src/pops.ts       people: qualifications, schooling, growth
   src/labor.ts      hiring, job switching, migration
-  src/market.ts     orders, tenant harvest, market clearing, prices
+  src/market.ts     household orders, market clearing, prices (needs.ts baskets and wealth, harvest.ts tenant harvest, trade.ts trade orders, invest.ts household investment)
   src/production.ts production, construction, demolition, ownership buildings
-  src/economy.ts    shared rules: capacity, ownership, wages paid, money identity
-  src/finance.ts    taxes, policy levels, reserves, dividends, crown bonds, minting
+  src/economy.ts    shared rules: capacity, wages, estimates (land.ts, construction.ts, ownership.ts, money.ts)
+  src/finance.ts    taxes, policy levels, research, minting (owners.ts: reserves, manor and financier shares, dividends)
   src/policy.ts     laws: conditions and the 180-day change
   src/welfare.ts    welfare law payments and the daily cap
   src/budget.ts     budget preview for the UI
   src/interestGroups.ts  read-only interest groups (no effect on the simulation yet)
-  src/ai.ts         weekly AI decisions (src/outlook.ts values investments)
+  src/ai.ts         weekly AI decisions (aiPolicy.ts budget and laws, aiBuild.ts construction, outlook.ts values investments)
   src/commands.ts   the single validated path for every action, player and AI alike
   cli/              headless runs, sweeps and diagnostics
 packages/client   React + Vite. The simulation runs in a Web Worker; the UI only sends commands.

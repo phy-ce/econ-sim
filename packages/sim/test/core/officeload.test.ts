@@ -4,7 +4,7 @@ import { BUILDING_BY_ID, companyById, createWorld, getMethod, harvestFactor, mon
 import type { Building, Company, World } from '../../src/index';
 import { collectOrders, newBook } from '../../src/market';
 import { officeLoad, officeNeed, produce, updateIdleOffices } from '../../src/production';
-import { builderOf } from '../../src/economy';
+import { builderOf } from '../../src/construction';
 
 const officesOf = (w: World, c: Company): Building[] =>
   w.buildings.filter((b) => b.companyId === c.id && b.active && !!getMethod(b.typeId, b.methodId).construction);

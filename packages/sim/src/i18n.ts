@@ -4,7 +4,7 @@ import { BUILDING_BY_ID, GOODS, LAND_NAMES_EN, ATLAS_REGIONS, TECH_BY_ID } from 
 import type { Company, GoodId, LandType } from './types';
 
 /** English names of the built-in houses, keyed by their Korean name (saves only store the Korean one) */
-export const COMPANY_NAMES_EN: Record<string, string> = {
+const COMPANY_NAMES_EN: Record<string, string> = {
   '에스테라 왕실': 'Crown of Estera',
   '벨로니아 왕실': 'Crown of Belonia',
   '카르텐 왕실': 'Crown of Karten',

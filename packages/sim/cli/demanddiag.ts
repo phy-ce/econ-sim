@@ -3,7 +3,8 @@
 // 주민 수요 (pop: 몫), 건물 레벨, 그 상품을 만들 기술을 연 왕국 수. 값은 지역 평균 ÷ 기본가, 판매율은 팔린 양 ÷ 공급 (한 해 평균).
 import './lowprio';
 import { BUILDING_BY_ID, GOODS, GOOD_IDS, TICKS_PER_YEAR, TUNE, overrideTune } from '../src/data';
-import { companyById, kingdomGdp, knowsTech } from '../src/economy';
+import { companyById, knowsTech } from '../src/economy';
+import { kingdomGdp } from '../src/money';
 import { createWorld, step } from '../src/index';
 import type { GoodId } from '../src/types';
 

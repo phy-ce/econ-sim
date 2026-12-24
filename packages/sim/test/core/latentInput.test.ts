@@ -1,4 +1,4 @@
-// 잠재 수요 새 투자 (AI 판단, DESIGN 10, ai.ts latentWants): 수요가 0 이라 값이 기본가에 머무는 상품도, 기술로 열린 더 나은 방식이 그 원료만 없어 막혀 있으면 AI 가 공급을 짓는다.
+// 잠재 수요 새 투자 (AI 판단, DESIGN 10, aiBuild.ts latentWants): 수요가 0 이라 값이 기본가에 머무는 상품도, 기술로 열린 더 나은 방식이 그 원료만 없어 막혀 있으면 AI 가 공급을 짓는다.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { TUNE, overrideTune } from '../../src/data';
 import { step } from '../../src/index';

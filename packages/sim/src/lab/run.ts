@@ -3,7 +3,10 @@
 // 세계에 손대는 길은 셋뿐이다: applyCommandMsg (화면과 같은 명령 길), forceLaw (개발용 법 강제, 10 3.8), shock (고갈 처방, 05 8.3).
 // 관측(Collector)은 읽기만 한다 (test/gate/lab.test.ts).
 import { BUILDING_BY_ID, TECH_BY_ID, TICKS_PER_YEAR, TUNE, overrideTune } from '../data';
-import { builderOf, companyById, creditLimit, landFree, researchableTechs } from '../economy';
+import { companyById, researchableTechs } from '../economy';
+import { creditLimit } from '../money';
+import { builderOf } from '../construction';
+import { landFree } from '../land';
 import { applyCommandMsg, createWorld, step } from '../index';
 import { aiTrace } from '../ai';
 import type { Command, InvestLaw, TaxLaw, WelfareLaw, World } from '../types';
@@ -12,7 +15,7 @@ import type { LabRow } from './metrics';
 import { PLAYER_ID } from '../world';
 
 /** 1년차 처방 매크로 (규칙으로 정한 대상: 0b 사전 등록에 없는 선택은 cli/lab 보고에 적는다) */
-export type LabMacro =
+type LabMacro =
   /** 학교 n 레벨: 플레이어 왕국 지역을 인구 많은 순으로 돌아가며 1레벨씩 (같은 지역의 학교가 있으면 증설) */
   | { macro: 'schools'; n: number }
   /** 행정청 n 레벨: 같은 규칙 */
@@ -24,7 +27,7 @@ export type LabMacro =
   /** 짓고 민영화: 시작 생산 건물 종류 중 민간 건물의 레벨당 손익(이동평균)이 가장 큰 종류를 1레벨 짓고, 완공 wait 일 뒤 민영화를 켠다 */
   | { macro: 'buildPrivatize'; wait?: number };
 
-export interface LabScriptLine { t: number; cmd: Command | LabMacro; actor?: number }
+interface LabScriptLine { t: number; cmd: Command | LabMacro; actor?: number }
 
 /** 실행 명세 (JSON) */
 export interface LabSpec {
@@ -58,10 +61,10 @@ export interface LabSpec {
 }
 
 /** 명령·매크로 기록 (실행 끝 줄 "log") */
-export interface LabLog { t: number; what: string; err: string | null }
+interface LabLog { t: number; what: string; err: string | null }
 
 /** 사전 등록 1장: 고를 수 있는 기술 중 (비용, id) 가 가장 작은 것 */
-export function fixedResearchPick(w: World, companyId: number): string | null {
+function fixedResearchPick(w: World, companyId: number): string | null {
   const c = companyById(w, companyId);
   if (!c) return null;
   const ids = researchableTechs(c);
@@ -202,9 +205,9 @@ function makeTask(line: LabScriptLine, log: LabLog[]): Task {
   }
 }
 
-export interface LabResult { rows: LabRow[]; log: LabLog[]; world: World; ms: number }
+interface LabResult { rows: LabRow[]; log: LabLog[]; world: World; ms: number }
 
-export interface RunOptions {
+interface RunOptions {
   /** false 면 지표를 모으지 않는다 (samecheck 대조용) */
   observe?: boolean;
   /** 연말마다 그해 줄을 넘긴다 (CLI 가 바로 쓴다) */

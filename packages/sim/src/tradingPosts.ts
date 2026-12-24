@@ -1,5 +1,7 @@
 import { BUILDING_BY_ID, GOODS, GOOD_IDS, TICKS_PER_YEAR, TUNE, TRADING_POST, tradeReserveOf } from './data';
-import { CARTAGE_RATE, GOODS_PER_FREIGHT, RAIL_RATE, companyById, constructionEstimate, landFree, newBuilding, knowsTech, wageCostOf, wagesAt } from './economy';
+import { CARTAGE_RATE, GOODS_PER_FREIGHT, RAIL_RATE, companyById, newBuilding, knowsTech, wageCostOf, wagesAt } from './economy';
+import { constructionEstimate } from './construction';
+import { landFree } from './land';
 import { borderCost } from './kingdoms';
 import { applyCommand, orderFreightFacility } from './commands';
 import { moveTierLevels } from './production';

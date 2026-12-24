@@ -1,12 +1,16 @@
 import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, getMethod, tradeReserveOf } from './data';
-import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, landFree, logEvent, newBuilding, officePrice, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
+import { ownBuildingAt, companyById, efficiency, isBudgetFunded, logEvent, newBuilding, regionById } from './economy';
+import { addOwnerLevels } from './ownership';
+import { builderOf, officesOf, officePrice } from './construction';
+import { harvestFactor, landFree, quakeAt, quakeLabel, quakeLostCells } from './land';
 import { SKILLS } from './types';
 import { workforce } from './pops';
 import { flow, kingdomById, toTreasury } from './kingdoms';
 import { buildingNameEn, regionNameEn } from './i18n';
 import { clamp } from './rng';
 import type { Building, Company, Construction, GoodBag, GoodId, World } from './types';
-import { budgetEmaWeight, weeklyOutputValue } from './finance';
+import { budgetEmaWeight } from './finance';
+import { weeklyOutputValue } from './owners';
 
 /** 숙련도가 하루에 오르는 양 (0..1 에서 3.5%p, 약 한 달이면 최대) */
 export const EXP_GAIN = 0.035;
@@ -16,7 +20,7 @@ export const CREW_RATE = 0.08;
 /**
  * 소작지는 지역의 빈 농지 전부다. 농장이 들어서면 줄고, 헐리면 다시 늘어난다.
  * 지역마다 하나이고 그 지역 왕국 민간의 소유로 둔다. 짓거나 헐 수 없다.
- * 소작지 재해(economy.ts quakeAt, 기본 끔)가 걸린 동안은 그 칸의 손실 비율만큼 빠진다. 넘친 소작농은 노동시장(labor.ts laborMarket)이 실업으로 돌린다.
+ * 소작지 재해(land.ts quakeAt, 기본 끔)가 걸린 동안은 그 칸의 손실 비율만큼 빠진다. 넘친 소작농은 노동시장(labor.ts laborMarket)이 실업으로 돌린다.
  * 재해가 시작하는 날과 끝나는 날에 그 지역 왕실에게 사건을 남긴다.
  */
 export function updateSubsistence(w: World) {
@@ -307,7 +311,7 @@ export function produce(w: World) {
 /**
  * 왕국 건축사무소(왕실 것과 민간 것)의 하루 포인트를 그 왕국 공사에 나눈다. 왕실 몫 50%, 민간 몫 50%이고, 각 몫 안에서는 공사 순서대로 쓴다.
  * 한 공사는 레벨당 하루 MAX_POINTS_PER_LEVEL_DAY 까지만 받는다 (빅토리아3). 한쪽이 다 못 쓴 몫은 다른 쪽이 쓴다.
- * 모든 공사(왕실 것도)는 쓴 포인트 × 포인트당 값(economy.ts officePrice: 일꾼과 자재를 다 받고 다 돌 때의 값)을 사무소에 낸다. 자재가 모자라거나 놀아도 값은 오르지 않는다. 수수료는 그날 포인트를 낸 사무소들의 매출이다.
+ * 모든 공사(왕실 것도)는 쓴 포인트 × 포인트당 값(construction.ts officePrice: 일꾼과 자재를 다 받고 다 돌 때의 값)을 사무소에 낸다. 자재가 모자라거나 놀아도 값은 오르지 않는다. 수수료는 그날 포인트를 낸 사무소들의 매출이다.
  * 민간 사무소 몫은 그 회사 현금으로 간다. 왕실 공사 중 자기 사무소가 지은 몫은 국고가 자기에게 내므로 현금은 움직이지 않는다 (국정 수지에 왕실 공사 줄과 사무소 매출로 함께 적힌다)
  */
 function allocateConstruction(w: World) {

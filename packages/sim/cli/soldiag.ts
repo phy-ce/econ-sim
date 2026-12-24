@@ -2,7 +2,7 @@
 // 직종 × 고용/실업별 1인당 하루: 현금 소득, 현물 가치, 인두세·소득세, 지금 부 단계 생활비, 부 5 생활비, 그리고 부·충족률·생활수준
 import { GOODS, overrideTune } from '../src/data';
 import { createWorld, step, wealthOf } from '../src/index';
-import { basketCostAt } from '../src/market';
+import { basketCostAt } from '../src/needs';
 import { kingdomOf, kingdomById } from '../src/kingdoms';
 import { companyById } from '../src/economy';
 import { taxDue } from '../src/finance';

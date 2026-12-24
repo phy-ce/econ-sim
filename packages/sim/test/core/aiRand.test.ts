@@ -3,8 +3,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDING_TYPES, GOODS, TECHS, TUNE, RULES_REV, applyCommandMsg, createWorld, migrateWorld, moneyIdentity, rulesHash, totalMoney } from '../../src/index';
 import type { Building, World } from '../../src/index';
-import { reserveRuled, runAi } from '../../src/ai';
-import { ownerBuildings } from '../../src/finance';
+import { runAi } from '../../src/ai';
+import { reserveRuled } from '../../src/aiBuild';
+import { ownerBuildings } from '../../src/owners';
 import { privatizeLevel } from '../../src/production';
 import { aiHash, aiRandTrace, keyCompany, keyIdx, keyRegion, keyStr, strKey } from '../../src/rng/aiRand';
 import type { AiTag } from '../../src/rng/aiRand';

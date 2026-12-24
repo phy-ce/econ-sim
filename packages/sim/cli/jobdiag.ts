@@ -2,7 +2,8 @@
 // 지역별: 직종별 실업 노동 인구, 빈 일자리, 남은 땅(경작지·산림·부지), 공사 대기, 그 왕국 민간 현금
 import { BUILDING_BY_ID, overrideTune } from '../src/data';
 import { createWorld, step } from '../src/index';
-import { landFree, slots, companyById } from '../src/economy';
+import { slots, companyById } from '../src/economy';
+import { landFree } from '../src/land';
 import { workforce } from '../src/pops';
 
 const over = JSON.parse(process.argv[2] ?? '{}');

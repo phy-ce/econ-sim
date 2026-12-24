@@ -1,5 +1,5 @@
 import { BUILDING_BY_ID, TUNE } from './data';
-import { paysDividend } from './economy';
+import { paysDividend } from './ownership';
 import { popsIn, workforce } from './pops';
 import { SKILLS, isLowerJob } from './types';
 import type { Building, MethodDef, Region, Skill, World } from './types';

@@ -28,11 +28,11 @@
 //   rent    --at 일에 지대(TUNE.rentShare) +0.2, 26주 뒤 되돌림 (바깥 선택지 충격, M4)
 //   skill   --at 일에 장인 가구(furniture_luxury) 2레벨: 기술자 자리 약 +5, 자격자보다 많다 (숙련 부족, M5)
 //   two     지역 2개 (인구 --people 씩), 시작 건물은 지역 0 에만 (지역 0 일손 부족·지역 1 과잉, M6)
-//   quake   --at 일에 소작지 재해: 지역 0 소작지 칸의 --quakeloss(기본 25%)를 --quakeyears(기본 3)년 동안 못 쓴다 (economy.ts SCRIPTED_QUAKES, 2026-11-01 사용자 "소작지가 지진 같은 것에 의해 변동")
+//   quake   --at 일에 소작지 재해: 지역 0 소작지 칸의 --quakeloss(기본 25%)를 --quakeyears(기본 3)년 동안 못 쓴다 (land.ts SCRIPTED_QUAKES, 2026-11-01 사용자 "소작지가 지진 같은 것에 의해 변동")
 //   drain   --at 일부터 --draindays(기본 14)일 동안 매일 민간 상회 현금을 0 으로 (그 돈을 레벨 주인 저택·금융가 금고로 옮긴다, 현금 0 함정 재현, DECISIONS 7-40).
 //           하루만 비우면 원료 재고 2일분으로 판 돈이 들어와 스스로 풀린다 (main d964485, labor 시드 1). 여러 날 비우면 원료 재고가 바닥난 채 현금 0 이 된다
 //   quaketwo 지역 2개(two 와 같은 시작)에서 지역 0 에 같은 재해 (이주를 보려고)
-//   drought --at 일부터 --droughtdays(기본 180)일 동안 지역 0 소작지·농지 산출 × (1 − --droughtcut, 기본 0.2) (economy.ts SCRIPTED_HARVESTS 가뭄,
+//   drought --at 일부터 --droughtdays(기본 180)일 동안 지역 0 소작지·농지 산출 × (1 − --droughtcut, 기본 0.2) (land.ts SCRIPTED_HARVESTS 가뭄,
 //           wt-wagelag: 곡물값이 뛰어 소작 소득이 시장 임금보다 빨리 오를 때 .tmp/y1/RESULT.md)
 //
 // 점검 (주 단위 표본):
@@ -49,7 +49,7 @@ import { BUILDING_BY_ID, GOODS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, getMethod,
 import { subsistenceWage } from '../src/labor';
 import { companyById, isGovernment, wagesAt } from '../src/economy';
 import { FLOW } from '../src/kingdoms';
-import { manorNeed } from '../src/market';
+import { manorNeed } from '../src/invest';
 import { workforce } from '../src/pops';
 import { step } from '../src/index';
 import { createHash } from 'node:crypto';
@@ -138,7 +138,7 @@ export interface Week {
 }
 interface Per { inc: number; sav: number; wealth: number; sol: number; n: number }
 /**
- * 저택 거둠 표(m): 1인 값(식구 포함, 소득은 incomeEma ÷ 인원), 저택 금고 합·하루 필요 합(market.ts manorNeed)·지난주 거둔 돈·금고 돌려줌,
+ * 저택 거둠 표(m): 1인 값(식구 포함, 소득은 incomeEma ÷ 인원), 저택 금고 합·하루 필요 합(invest.ts manorNeed)·지난주 거둔 돈·금고 돌려줌,
  * 공산품 하루 지출(수요 이동평균 × 값)·상품별 수요, 소비재 공장 레벨, 민간 공사 수·남은 약정, 지역 0 민간 전문가 임금
  */
 interface ManorWeek {

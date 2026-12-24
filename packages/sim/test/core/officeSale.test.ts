@@ -5,8 +5,8 @@ import {
   BUILDING_BY_ID, TRADING_POST, applyCommand, constructionEstimate, createWorld, freeLevels, moneyIdentity, newBuilding, playerCompany, sellsShares, step, totalMoney,
 } from '../../src/index';
 import type { Building, World } from '../../src/index';
-import { officesOf } from '../../src/economy';
-import { ownerBuildings } from '../../src/finance';
+import { officesOf } from '../../src/construction';
+import { ownerBuildings } from '../../src/owners';
 import { advanceConstruction, privatizeLevel } from '../../src/production';
 
 function setup() {

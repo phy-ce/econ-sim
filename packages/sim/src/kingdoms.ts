@@ -56,7 +56,7 @@ export function toFinance(w: World, regionId: number, amount: number, tag = 'oth
 }
 
 /** 부과한 왕국의 국고에 입금하고 거래 상대국과 품목을 기록한다. */
-export function payTariff(w: World, to: number, amount: number, good?: string, from?: number) {
+function payTariff(w: World, to: number, amount: number, good?: string, from?: number) {
   if (amount <= 0) return;
   const k = w.kingdoms.find((x) => x.id === kingdomOf(w, to));
   const gov = k && w.companies.find((c) => c.id === k.governmentId);

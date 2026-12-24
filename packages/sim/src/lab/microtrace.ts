@@ -1,13 +1,15 @@
 // 마이크로 세계 관측 (읽기만 한다): 하루치 상태를 한 줄(객체)로. pop 하나하나, 건물 하나하나, 지역 시장의 상품마다, 지역·직종별 노동시장, 회사, 화폐.
 // pop 은 (지역, 직종, 일터) 의 사람 묶음이다 (sim 의 단위). 인구 400명 세계에서 묶음은 수십 개라 전부 남긴다.
 import { BUILDING_BY_ID, GOOD_IDS, GOODS } from '../data';
-import { moneyIdentity, paysShare, slots, totalMoney, wagesAt } from '../economy';
+import { slots, wagesAt } from '../economy';
+import { moneyIdentity, totalMoney } from '../money';
+import { paysShare } from '../ownership';
 import { dividendWage, labourTable, subsistenceWage } from '../labor';
 import { workforce } from '../pops';
 import type { Building, GoodId, PopClass, Skill, World } from '../types';
 import { SKILLS, isLowerJob } from '../types';
 
-export interface PopRow {
+interface PopRow {
   id: number; r: number; prof: PopClass; work: number; workType: string | null;
   size: number; wf: number;
   /** 지금 자리의 1인(노동 인구) 하루 소득: 임금 자리는 회사 임금, 소작지는 소작 소득, 저택·금융가는 1인 몫 추정. 실업 0 */
@@ -19,7 +21,7 @@ export interface PopRow {
   savings: number; wealth: number; sol: number; fulfil: number; food: number;
   quals: Record<string, number>;
 }
-export interface BldRow {
+interface BldRow {
   id: number; r: number; type: string; method: string; co: number; state: boolean; lvl: number; util: number; active: boolean;
   slots: Partial<Record<Skill, number>>; emp: Partial<Record<Skill, number>>; wage: Partial<Record<Skill, number>>;
   vac: number; staffing: number; fill: number;
@@ -28,8 +30,8 @@ export interface BldRow {
   soldQ: Partial<Record<GoodId, number>>;
   rev: number; inCost: number; wageCost: number; profit: number; profitEma: number; cash?: number; reserve?: number;
 }
-export interface MktRow { r: number; g: GoodId; p: number; base: number; S: number; D: number; Sema: number; Dema: number; sold: number; inv: number }
-export interface LaborRow {
+interface MktRow { r: number; g: GoodId; p: number; base: number; S: number; D: number; Sema: number; Dema: number; sold: number; inv: number }
+interface LaborRow {
   r: number; s: Skill;
   /** 일자리(가동 중 자리), 고용, 빈자리 (노동 인구) */
   jobs: number; emp: number; vac: number;
@@ -48,7 +50,7 @@ export interface LaborRow {
   market: number; D: number; S: number;
 }
 /** weekProfit 는 이번 주 누계(주 끝 표본에서는 막 0 이 됐다), lastWeekProfit 는 지난주 손익 (화면 지난주 손익 칩과 같은 값) */
-export interface CoRow { id: number; state: boolean; cash: number; debt: number; weekProfit: number; lastWeekProfit: number; wages: Record<Skill, number> }
+interface CoRow { id: number; state: boolean; cash: number; debt: number; weekProfit: number; lastWeekProfit: number; wages: Record<Skill, number> }
 export interface MicroRow {
   t: number;
   money: { total: number; identity: number };

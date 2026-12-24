@@ -5,15 +5,18 @@
 // 장기 시험(test/long/longRun.ts)도 이 수집기로 해마다 데이터를 남긴다 (2026-11-01): 그 시험에서 단언을 뺀 지표(노동자 식량 foodUnsk*, 계층 이동 mob,
 // 대륙 줄 era4Y)를 여기서 낸다.
 import { BUILDING_BY_ID, BUILDING_TYPES, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt } from '../data';
-import {
-  FLOW_ZERO, builderOf, companyById, constructionEstimate, creditLimit, estimateMethod, harvestCondition, harvestFactor, isGovernment, isOwnerBuilding, kingdomGdp, landFree, paysDividend,
-  quakeAt, quakeLostCells, slots, totalMoney, wagesAt,
-} from '../economy';
-import { perCapitaIncome } from '../ai';
+import { FLOW_ZERO, companyById, estimateMethod, isGovernment, slots, wagesAt } from '../economy';
+import { creditLimit, kingdomGdp, totalMoney } from '../money';
+import { isOwnerBuilding, paysDividend } from '../ownership';
+import { builderOf, constructionEstimate } from '../construction';
+import { harvestCondition, harvestFactor, landFree, quakeAt, quakeLostCells } from '../land';
+import { perCapitaIncome } from '../aiPolicy';
 import { lawRevenue, taxRates } from '../finance';
 import { FLOW } from '../kingdoms';
 import { labourTable, subsistenceWage } from '../labor';
-import { PRICE_MAX, PRICE_MIN, basketCostAt, needSharesAt, postUsable } from '../market';
+import { PRICE_MAX, PRICE_MIN } from '../market';
+import { basketCostAt, needSharesAt } from '../needs';
+import { postUsable } from '../trade';
 import { financeRatio, lawUnlocked } from '../policy';
 import { basicOf, higherOf, workforce } from '../pops';
 import { ipowBin } from '../rng/ipow';
@@ -27,11 +30,11 @@ const WAGE_CEIL_DIAG = 0.85;
 export type LabRow = Record<string, unknown>;
 
 /** 허브 상품 6개 (06 문서 6.6: 공구·석탄·목재·철·정밀 기기·종이) */
-export const HUB_GOODS: GoodId[] = ['tools', 'fuel', 'timber', 'metal', 'electronics', 'paper'];
+const HUB_GOODS: GoodId[] = ['tools', 'fuel', 'timber', 'metal', 'electronics', 'paper'];
 /** 필요 묶음 상품 (한계 K3, 08 3.5): NEEDS 선택지에 나오는 상품 */
-export const NEED_GOODS: GoodId[] = GOOD_IDS.filter((g) => NEEDS.some((n) => n.options.some((o) => o.good === g)));
+const NEED_GOODS: GoodId[] = GOOD_IDS.filter((g) => NEEDS.some((n) => n.options.some((o) => o.good === g)));
 /** 임금 위치(X03-W)를 보는 직종: 회사 임금표가 정하는 일자리 직종 (소유 직종·하급 귀족 제외) */
-export const WAGE_JOBS: Skill[] = ['unskilled', 'farmer', 'skilled', 'expert'];
+const WAGE_JOBS: Skill[] = ['unskilled', 'farmer', 'skilled', 'expert'];
 const SOURCES: PopIncomeSource[] = ['wages', 'dividends', 'rent', 'sales', 'welfare', 'other', 'tax'];
 const NC = POP_CLASSES.length, NS = SOURCES.length;
 const CI = Object.fromEntries(POP_CLASSES.map((c, i) => [c, i])) as Record<PopClass, number>;
@@ -255,7 +258,7 @@ const M = 1e6, K = 1e3;
 /** 저택 지분 흐름 이름 (finance.ts·market.ts 의 flow 태그) */
 const MANOR_FLOWS = ['mbuy.home', 'mbuy.away', 'mbuy.foreign', 'msell.manor', 'mbuyback.manor', 'absentee.manor'];
 
-export interface CollectorOptions { run: string; seed: number; salt: number }
+interface CollectorOptions { run: string; seed: number; salt: number }
 
 /** 0b 지표 수집기: new → (step 할 때마다) after(w) → 연말이면 줄을 돌려준다 */
 export class Collector {
@@ -819,7 +822,7 @@ export class Collector {
     // 노동시장 개편 (관측만): 지역·직종 노동시장 표(labor.ts labourTable)의 합 — 빈자리율 = Σ max(0, 자리 − 재직) ÷ Σ 자리,
     // 오려는 사람 ÷ 자리. 자리 임금은 지역 시장 임금 (없으면 그 지역 고용 가중 임금, 고용이 없으면 직종 전체 임금)
     const lab = this.labourRows(w, inScope, wageOf);
-    // 0b′ 5-1: 저택·금융가 금고 합, 남은 금고 공사 약정액 (약정 − 낸 공사비, finance.ts pledgeLeft 의 합), 행정청 인원·레벨
+    // 0b′ 5-1: 저택·금융가 금고 합, 남은 금고 공사 약정액 (약정 − 낸 공사비, owners.ts pledgeLeft 의 합), 행정청 인원·레벨
     let vault = 0, pledge = 0, adminStaff = 0, adminLv = 0, adminSt = 0, manorCash = 0, manorNav = 0, manorNavMin = Infinity, manorN = 0;
     // 저택 지분 고침 (wt-manor): 범위 안 소유 건물이 가진 레벨 (어느 지역 건물이든, 금융가·저택), 범위 안 건물의 주인 있는 레벨 (민간 레벨)
     let lvFin = 0, lvMan = 0, lvOwn = 0;

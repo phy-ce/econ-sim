@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TICKS_PER_WEEK, TUNE, createWorld, moneyIdentity, step, totalMoney } from '../../src/index';
 import type { World } from '../../src/index';
-import { RENT_ASSET_WEEKS, beginStep, ownerViews, sellManorUnits, treasuryFree, treasuryTarget, updateFunds } from '../../src/finance';
+import { RENT_ASSET_WEEKS, beginStep, ownerViews, sellManorUnits, treasuryFree, treasuryTarget, updateFunds } from '../../src/owners';
 import { lawSteer } from '../../src/policy';
 import { FLOW } from '../../src/kingdoms';
 import { addFund, fundOf } from '../../src/pops';

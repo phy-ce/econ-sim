@@ -15,11 +15,15 @@
 //   (마이크로 인구 ÷ 본 게임 같은 왕국 시작 인구). 소작지 1칸 인원(SUBSISTENCE.workersPerCell)·무역소 유보액(TUNE.tradeReserve)도 × s.
 // - 저택·금융가 크기 규칙(OWNERSHIP_SEATS·OWNER_SEATS_PER_LEVEL·financeStaff)은 레벨 단위의 비율이라 표 축소만으로 맞는다.
 import { ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOOD_IDS, MICRO_BUILD_SCALE, SUBSISTENCE, TAX_PEOPLE_PER_LEVEL, TICKS_PER_YEAR, TIERS, TRADING_POST, TUNE, WORKFORCE_RATIO, tradeReserveOf } from '../data';
-import { SCRIPTED_HARVESTS, SCRIPTED_QUAKES, collectionRatio, newBuilding, paysDividend, slots } from '../economy';
-import { applyStateWages, initManorShares, taxCapacity, updateWageIndex } from '../finance';
+import { collectionRatio, newBuilding, slots } from '../economy';
+import { paysDividend } from '../ownership';
+import { SCRIPTED_HARVESTS, SCRIPTED_QUAKES } from '../land';
+import { applyStateWages, taxCapacity, updateWageIndex } from '../finance';
+import { initManorShares } from '../owners';
 import { createWorld } from '../index';
 import { initMarketWages, syncEmployment } from '../labor';
-import { affordableTenantWealth, affordableWealth } from '../market';
+import { affordableWealth } from '../needs';
+import { affordableTenantWealth } from '../harvest';
 import { addFund, aggregateHouseholds, findPop, getPop, movePeople, workforce } from '../pops';
 import { updateOwnership, updateSubsistence } from '../production';
 import { writePool } from '../round';
@@ -69,7 +73,7 @@ export interface MicroOptions {
 }
 
 /** 기본 시작 건물 (배율 1/50에서 일자리 약 59: 농장 2 = 농부 20, 섬유 농장 10, 벌목 10, 방직 6, 공방 6, 건축사무소 6, 행정청 하급 귀족 1) */
-export const MICRO_DEFAULT_BUILDINGS: MicroBuilding[] = [
+const MICRO_DEFAULT_BUILDINGS: MicroBuilding[] = [
   { type: 'farm', levels: 2 },
   { type: 'fiber_farm', levels: 1 },
   { type: 'lumber', levels: 1 },
@@ -80,7 +84,7 @@ export const MICRO_DEFAULT_BUILDINGS: MicroBuilding[] = [
 ];
 
 /** 마이크로 세계의 축소 정보 (세계마다) */
-export interface MicroInfo {
+interface MicroInfo {
   scale: number;
   /** 마이크로 인구 ÷ 본 게임 같은 왕국의 시작 인구 (돈 문턱 배율) */
   popRatio: number;
@@ -348,9 +352,9 @@ export type MicroShock =
   | { t: number; kind: 'people'; n: number; region?: number }
   /** 건물 하나를 없앤다 (종류·지역의 첫 건물). 일꾼은 다음 날 실업자가 된다 */
   | { t: number; kind: 'remove'; type: string; region?: number }
-  /** 소작지 재해: t 일부터 years 년 동안 소작지 칸의 loss 를 못 쓴다 (economy.ts SCRIPTED_QUAKES, restoreMicroScale 이 지운다) */
+  /** 소작지 재해: t 일부터 years 년 동안 소작지 칸의 loss 를 못 쓴다 (land.ts SCRIPTED_QUAKES, restoreMicroScale 이 지운다) */
   | { t: number; kind: 'quake'; loss: number; years: number; region?: number }
-  /** 흉작: t 일부터 days 일 동안 그 지역 소작지·농지(arable) 산출 × (1 − cut) (economy.ts SCRIPTED_HARVESTS 가뭄, restoreMicroScale 이 지운다) */
+  /** 흉작: t 일부터 days 일 동안 그 지역 소작지·농지(arable) 산출 × (1 − cut) (land.ts SCRIPTED_HARVESTS 가뭄, restoreMicroScale 이 지운다) */
   | { t: number; kind: 'harvest'; cut: number; days: number; region?: number }
   /** 민간 상회 현금을 0 으로: 그 돈을 상회 건물의 레벨 주인(저택·금융가) 금고로 가진 레벨 수대로 옮긴다 (돈은 옮길 뿐). 유보 자산 표시는 다음 정산에서 현금에 맞춰 준다 */
   | { t: number; kind: 'drain' };

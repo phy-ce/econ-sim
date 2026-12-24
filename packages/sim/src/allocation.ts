@@ -1,7 +1,7 @@
 import { DEFAULT_ALLOCATION, DEFAULT_PRICE_BAND, POP_CLASSES } from './types';
 import type { AllocationLaw, Kingdom, PopClass } from './types';
 
-export const PRICE_BAND_MAX = 50;
+const PRICE_BAND_MAX = 50;
 export const validAllocation = (law: AllocationLaw): boolean => !!law && Number.isInteger(law.share) && law.share >= 0 && law.share <= 100;
 export const validBand = (band: number): boolean => Number.isInteger(band) && band >= 0 && band <= PRICE_BAND_MAX;
 

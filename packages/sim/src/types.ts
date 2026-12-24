@@ -45,7 +45,7 @@ export type LandType = 'arable' | 'forest' | 'ore' | 'plot';
 export const LAND_TYPES: LandType[] = ['arable', 'forest', 'ore', 'plot'];
 
 /** 기상 조건 종류 (빅토리아3 harvest conditions 중 셋) */
-export type HarvestKind = 'drought' | 'flood' | 'wildfire';
+type HarvestKind = 'drought' | 'flood' | 'wildfire';
 export interface HarvestDef {
   id: HarvestKind;
   name: string;
@@ -53,7 +53,7 @@ export interface HarvestDef {
   /** 산출이 깎이는 땅 (그 땅의 건물과 소작지) */
   lands: LandType[];
 }
-/** 한 지역에 지금 걸린 기상 조건 (economy.ts harvestCondition). 저장하지 않고 시드·지역·날짜로 다시 계산한다 */
+/** 한 지역에 지금 걸린 기상 조건 (land.ts harvestCondition). 저장하지 않고 시드·지역·날짜로 다시 계산한다 */
 export interface HarvestCondition {
   kind: HarvestKind;
   lands: LandType[];
@@ -69,7 +69,7 @@ export interface HarvestCondition {
 
 /** 소작지 재해 종류 (이름만 다르고 효과는 같다) */
 export type QuakeKind = 'quake' | 'flood';
-/** 한 지역에 걸린 소작지 재해 (economy.ts quakeAt). 저장하지 않고 시드·지역·해로 다시 계산한다 */
+/** 한 지역에 걸린 소작지 재해 (land.ts quakeAt). 저장하지 않고 시드·지역·해로 다시 계산한다 */
 export interface Quake {
   kind: QuakeKind;
   regionId: number;
@@ -85,7 +85,7 @@ export type DepositId = 'iron' | 'coal';
 export const DEPOSITS: DepositId[] = ['iron', 'coal'];
 
 export type GoodBag = Partial<Record<GoodId, number>>;
-export type SkillBag = Partial<Record<Skill, number>>;
+type SkillBag = Partial<Record<Skill, number>>;
 
 export interface GoodDef {
   id: GoodId;
@@ -253,7 +253,7 @@ export interface Pop {
 }
 
 /** 금융가 지분 묶음: id[i] 건물의 지분 u[i]. id 는 오름차순 (객체 키 대신 배열: 사전형 객체보다 몇 배 빠르다) */
-export interface FundUnits { id: number[]; u: number[] }
+interface FundUnits { id: number[]; u: number[] }
 
 /** 부 단계 1..99 */
 export const wealthOf = (p: Pop) => p.wealth;
@@ -277,7 +277,7 @@ export interface Building {
   stateOwned?: boolean;
   /**
    * 민간 건물의 레벨 주인: 소유 건물(저택·금융가) id → 그 건물이 가진 레벨 수 (합 = level). 주인은 공사비를 낸 곳이다.
-   * 국영 건물과 자동 건물(소작지·저택·금융가)에는 없다 (economy.ts levelOwnersOf)
+   * 국영 건물과 자동 건물(소작지·저택·금융가)에는 없다 (ownership.ts levelOwnersOf)
    */
   owners?: Record<number, number>;
   /**
@@ -287,7 +287,7 @@ export interface Building {
   cash?: number;
   /** 왕실 건물의 민영화: 켜 두면 저택·금융가가 매주 1레벨씩 사 갈 수 있다 (ai.ts buyLevels) */
   privatize?: boolean;
-  /** 금융가·저택 지분 1개 값 = (금고 + 가진 레벨의 공사비 [저택은 + 주간 지대 × TUNE.manorNavRentWeeks]) ÷ 지분 수 (매주, finance.ts updateFunds·updateManorShares) */
+  /** 금융가·저택 지분 1개 값 = (금고 + 가진 레벨의 공사비 [저택은 + 주간 지대 × TUNE.manorNavRentWeeks]) ÷ 지분 수 (매주, owners.ts updateFunds·updateManorShares) */
   nav?: number;
   /** 소작지: 일하는 소작농 (노동 인구) */
   tenants?: number;
@@ -315,10 +315,10 @@ export interface Building {
   profitEma: number;
   /** 원료 충족률 이동평균 (원료가 있는 방식으로 돌 때 하루 0.95/0.05). 원료가 없는 방식이면 AI 가 천천히 1로 되돌린다. AI 판단용 (행정청 방식). 없으면 1 */
   fillEma?: number;
-  /** 유보 자산 (빅토리아3): 이익의 일부를 레벨 × 레벨당 주간 산출 가치(기본가) × TUNE.reserveWeeks 까지 쌓고, 적자는 여기서 먼저 뺀다. 돈은 회사 현금 안에 있다 (finance.ts settleReserve). 없으면 0 */
+  /** 유보 자산 (빅토리아3): 이익의 일부를 레벨 × 레벨당 주간 산출 가치(기본가) × TUNE.reserveWeeks 까지 쌓고, 적자는 여기서 먼저 뺀다. 돈은 회사 현금 안에 있다 (owners.ts settleReserve). 없으면 0 */
   reserve?: number;
   /**
-   * 화면 표시용 (sim은 읽지 않는다): 지난 주간 정산 (finance.ts payDividends, 매주 덮어쓴다).
+   * 화면 표시용 (sim은 읽지 않는다): 지난 주간 정산 (owners.ts payDividends, 매주 덮어쓴다).
    * reserve = 그 주 유보 자산 증감 (적자를 메우면 음수), paid = 배당을 받은 소유 건물(저택·금융가) id → 금액.
    * 주인 없는 레벨의 몫은 그 지역 금융가 id 로 (금융가가 없으면 0). 국영 건물은 paid 가 비어 있고 crown 에 국고 몫(유보 자산을 뺀 이익, 국고에 남는다)을 적는다. 자동 건물에는 없다
    */
@@ -364,7 +364,7 @@ export interface SalvageLot {
   ownerId: number | null;
 }
 
-export interface BuildingStats {
+interface BuildingStats {
   revenue: number;
   inputCost: number;
   wageCost: number;
@@ -434,12 +434,12 @@ export interface Company {
   weekStartCash: number;
   wageOffset: Record<Skill, number> | null;
   /**
-   * AI 회사의 지역별 웃돈 (민간 상회 ai.ts adjustPremium, 왕실 생산 건물 ai.ts crownPioneerPremium): 지역 id → 직종별 웃돈 비율(off, 그 지역 임금 = 시장 임금 × (1 + off))과
+   * AI 회사의 지역별 웃돈 (민간 상회 aiPolicy.ts adjustPremium, 왕실 생산 건물 aiPolicy.ts crownPioneerPremium): 지역 id → 직종별 웃돈 비율(off, 그 지역 임금 = 시장 임금 × (1 + off))과
    * 지난 점검의 그 지역 고용·빈자리 (사람이 빠지는지 본다). 끄면 생기지 않는다
    */
   aiPremium?: Record<number, { off: Record<Skill, number>; emp: Record<Skill, number>; vac: Record<Skill, number> }>;
   /**
-   * AI 왕실의 국영 건물 지역 웃돈 (TUNE.aiStatePremium, ai.ts adjustStatePremium): 지역 id → 직종별 웃돈 비율 (그 지역 국영 임금 = 시장 임금 × 단계 배율 × (1 + off),
+   * AI 왕실의 국영 건물 지역 웃돈 (TUNE.aiStatePremium, aiPolicy.ts adjustStatePremium): 지역 id → 직종별 웃돈 비율 (그 지역 국영 임금 = 시장 임금 × 단계 배율 × (1 + off),
    * finance.ts applyStateWages). 끄면 생기지 않는다
    */
   statePremium?: Record<number, Record<Skill, number>>;
@@ -466,7 +466,7 @@ export interface Company {
  * 단, 왕실 공사가 자기 건축사무소에 낸 수수료는 buildPaid 에 적고 손익에서도 빼서, buildFees(사무소 매출) 쪽의 같은 돈과 상쇄한다
  */
 export const LEDGER_KEYS = ['sales', 'tax', 'mint', 'buildFees', 'wages', 'inputs', 'interest', 'welfare', 'dividends', 'investment', 'buildPaid'] as const;
-export type LedgerKey = (typeof LEDGER_KEYS)[number];
+type LedgerKey = (typeof LEDGER_KEYS)[number];
 export type Ledger = Record<LedgerKey, number>;
 export const emptyLedger = (): Ledger => Object.fromEntries(LEDGER_KEYS.map((k) => [k, 0])) as Ledger;
 
@@ -488,7 +488,7 @@ export interface Household {
   consumed: GoodBag;
 }
 
-export interface FlowSample {
+interface FlowSample {
   demand: number; supply: number;
   demandBy?: Record<string, number>; supplyBy?: Record<string, number>;
 }
@@ -548,7 +548,7 @@ export interface Region {
   /** 소작지 여유 (시제품 TUNE.tenantSlack > 0): 그 지역 소작지 채움(일하는 소작농 노동 인구 ÷ 칸 × 1칸 인원)의 기준값. 켜진 뒤 첫 수확 날의 채움 (0이면 다음 날 다시). 끔이면 생기지 않는다 */
   tenantFill0?: number;
   /**
-   * 이 지역에서 내보내는 교역 (매일, 0.95/0.05 이동평균, market.ts addTraderOrders). AI 무역소 판단용.
+   * 이 지역에서 내보내는 교역 (매일, 0.95/0.05 이동평균, trade.ts addTraderOrders). AI 무역소 판단용.
    * buy = 무역소 금고로 산 하루 매입 주문액, cut = 금고가 모자라 잘린 주문액 (무역소가 없으면 내려던 주문 전부), margin = 주문의 기대 이익률 (값 차이 − 운임 − 관세, 매입액 대비).
    * 없으면 0 (16판에서 생겼다)
    */
@@ -730,7 +730,7 @@ export interface GameEvent {
 }
 export type EventTopic = 'lawChanged' | 'lawFailed' | 'researchDone';
 
-export interface WorldConfig {
+interface WorldConfig {
   /** 새 가계 규칙 (household.ts, 입찰 시장에서만). 없으면 옛 부 단계 규칙 */
   households?: boolean;
   atlasTiers?: boolean;
@@ -747,7 +747,7 @@ export interface WorldConfig {
 }
 
 /** 돈이 생기는 길(주조, 국채 발행)과 없어지는 길(국채 상환, 국채 이자, 보유고 상한)의 누적 */
-export interface MintLedger {
+interface MintLedger {
   minted: number;
   issued: number;
   retired: number;

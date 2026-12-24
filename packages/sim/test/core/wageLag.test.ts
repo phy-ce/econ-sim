@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { SCRIPTED_HARVESTS, SKILLS, createWorld, harvestFactor, moneyIdentity, step, totalMoney } from '../../src/index';
 import type { World } from '../../src/index';
-import { PREMIUM_MAX } from '../../src/ai';
+import { PREMIUM_MAX } from '../../src/aiPolicy';
 import { firstDiff } from '../helpers';
 
-// 임금 지연 고치기 (wt-wagelag): A1 상회 웃돈(ai.ts adjustPremium)과 A2 국영 임금 지키기(ai.ts adjustBudget)는 2026-11-02 기본이 되어 스위치를 지웠다
+// 임금 지연 고치기 (wt-wagelag): A1 상회 웃돈(aiPolicy.ts adjustPremium)과 A2 국영 임금 지키기(aiPolicy.ts adjustBudget)는 2026-11-02 기본이 되어 스위치를 지웠다
 // (aiWagePremium 은 wt-simplify 1-C, aiAdminWage 는 1-E). 기본 세계에서 화폐 보존·결정성(저장/불러오기)이 지켜지고 웃돈이 범위 안에 있다.
 // 정해 둔 흉작(SCRIPTED_HARVESTS)은 그 지역·기간에만 산출을 깎는다. (W1 오를 때 속도 wageMarketRateUp 은 옛 고정 속도 규칙과 함께 1-E 에서 지웠다)
 afterAll(() => { SCRIPTED_HARVESTS.length = 0; });

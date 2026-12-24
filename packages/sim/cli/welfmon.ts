@@ -10,7 +10,8 @@
 //   ai 다른 왕국마다 [복지법, 복지 단계, 국고(백만), 빚 ÷ 한도]
 import './lowprio';
 import { overrideTune } from '../src/data';
-import { companyById, creditLimit, kingdomGdp } from '../src/economy';
+import { companyById } from '../src/economy';
+import { creditLimit, kingdomGdp } from '../src/money';
 import { DAILY_INTEREST } from '../src/finance';
 import { applyCommandMsg, createWorld, step } from '../src/index';
 import { applyFixedResearch, forceLaw } from '../src/lab/run';

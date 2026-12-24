@@ -3,7 +3,7 @@ import { GATED_GOODS, NEEDS, goodTechs, lockedGoodsFor, needsAt } from '../../sr
 import { syncLockedGoods } from '../../src/economy';
 import { migrateWorld } from '../../src/compat';
 import { createWorld, step } from '../../src/index';
-import { lockedDemand, needSplit } from '../../src/market';
+import { lockedDemand, needSplit } from '../../src/needs';
 import { START_TECHS } from '../../src/world';
 import type { GoodId, World } from '../../src/types';
 

@@ -7,12 +7,12 @@
 // - 승인: 지금 법 입장의 합(±5까지) + 제안 중이거나 최근에 바뀐 법(5년 동안 줄어듦, ±20까지) + 1년 생활수준 변화(±15까지), 합 ±20까지.
 // - 법이 바뀔 확률 (단계 2 규칙의 읽기용 값, lawChance): 찬성 ÷ (찬성 + 반대).
 // 투표법은 아직 법이 아니다 (단계 0): 모든 왕국이 DEFAULT_VOTING_LAW 이고, 진단은 opts.votingLaw 로 바꿔 본다.
-import { basketCostAt } from './market';
+import { basketCostAt } from './needs';
 import { basicShare } from './pops';
 import { INVEST_LAWS, POP_CLASSES, TAX_LAWS, WELFARE_LAWS } from './types';
 import type { InvestLaw, Pop, PopClass, Region, TaxLaw, WelfareLaw, World } from './types';
 
-export type IgId = 'landowners' | 'industrialists' | 'petite' | 'rural' | 'unions' | 'intelligentsia';
+type IgId = 'landowners' | 'industrialists' | 'petite' | 'rural' | 'unions' | 'intelligentsia';
 export const IG_IDS: IgId[] = ['landowners', 'industrialists', 'petite', 'rural', 'unions', 'intelligentsia'];
 export const IG_NAMES: Record<IgId, { ko: string; en: string }> = {
   landowners: { ko: '지주', en: 'Landowners' },
@@ -27,7 +27,7 @@ export const IG_NAMES: Record<IgId, { ko: string; en: string }> = {
  * 직종별 끌림 가중치 (빅토리아3 Interest_groups 의 직종 가중치를 우리 직종에 옮김, 근거는 docs/VIC3_REFERENCE.md "이익집단 값").
  * pop 은 (이 가중치 + 지식인 끌림 + 자본가 지분 끌림) 의 비율대로 지지를 나눈다
  */
-export const IG_ATTRACT: Record<PopClass, Partial<Record<IgId, number>>> = {
+const IG_ATTRACT: Record<PopClass, Partial<Record<IgId, number>>> = {
   peasant: { rural: 100 },
   farmer: { rural: 100, landowners: 25 },
   unskilled: { unions: 100 },
@@ -49,7 +49,7 @@ export const IG_FUND_WEIGHT = 50;
 export const IG_FUND_MAX = 250;
 
 /** 투표법 (단계 0 에서는 읽기용 값, 플레이어 명령 없음). 빅토리아3 권력 분배법의 순서 */
-export type VotingLaw = 'autocracy' | 'oligarchy' | 'landed' | 'wealth' | 'census' | 'universal';
+type VotingLaw = 'autocracy' | 'oligarchy' | 'landed' | 'wealth' | 'census' | 'universal';
 export const VOTING_LAWS: VotingLaw[] = ['autocracy', 'oligarchy', 'landed', 'wealth', 'census', 'universal'];
 export const VOTING_NAMES: Record<VotingLaw, { ko: string; en: string }> = {
   autocracy: { ko: '전제', en: 'Autocracy' },
@@ -78,10 +78,10 @@ export const VOTE_SCHOOLED: Partial<Record<VotingLaw, PopClass[]>> = {
   census: ['unskilled', 'farmer', 'skilled', 'expert', 'gentry', 'capitalist', 'aristocrat'],
 };
 
-export type IgLawKind = 'tax' | 'invest' | 'welfare' | 'voting';
-export interface IgStanceTable { tax: Record<TaxLaw, number>; invest: Record<InvestLaw, number>; welfare: Record<WelfareLaw, number>; voting: Record<VotingLaw, number> }
+type IgLawKind = 'tax' | 'invest' | 'welfare' | 'voting';
+interface IgStanceTable { tax: Record<TaxLaw, number>; invest: Record<InvestLaw, number>; welfare: Record<WelfareLaw, number>; voting: Record<VotingLaw, number> }
 /** 법 입장: +2 강하게 찬성, +1 찬성, 0 중립, −1 반대, −2 강하게 반대 (근거는 docs/VIC3_REFERENCE.md "이익집단 값") */
-export const IG_STANCES: Record<IgId, IgStanceTable> = {
+const IG_STANCES: Record<IgId, IgStanceTable> = {
   landowners: {
     tax: { land: 1, poll: 0, income: -1 },
     invest: { nobles: 1, upper: 0, middle: -1, lower: -1 },
@@ -120,7 +120,7 @@ export const IG_STANCES: Record<IgId, IgStanceTable> = {
   },
 };
 /** 법 순서 (바꾸기 충격의 칸 수) */
-export const IG_LAW_ORDER: Record<IgLawKind, readonly string[]> = { tax: TAX_LAWS, invest: INVEST_LAWS, welfare: WELFARE_LAWS, voting: VOTING_LAWS };
+const IG_LAW_ORDER: Record<IgLawKind, readonly string[]> = { tax: TAX_LAWS, invest: INVEST_LAWS, welfare: WELFARE_LAWS, voting: VOTING_LAWS };
 
 /** 승인 한도 (빅토리아3 Interest_groups: 법 입장 합 ±5, 법 바꾸기 ±20, 충성·급진 ±15, 합 ±20) */
 export const IG_STANCE_CAP = 5;
@@ -144,19 +144,19 @@ export const IG_MOOD_AT = { angry: -10, unhappy: -5, happy: 5, loyal: 10 } as co
 export const LAW_OPPOSE_MULT: Record<IgMood, number> = { angry: 1.5, unhappy: 1, neutral: 0.5, happy: 0.5, loyal: 0.5 };
 export const LAW_CROWN_PER_STEP = 0.05;
 
-export type IgMood = 'angry' | 'unhappy' | 'neutral' | 'happy' | 'loyal';
-export type IgStatusLevel = 'powerful' | 'influential' | 'marginal';
+type IgMood = 'angry' | 'unhappy' | 'neutral' | 'happy' | 'loyal';
+type IgStatusLevel = 'powerful' | 'influential' | 'marginal';
 
 /** 지난 법 바꾸기 (단계 0 에서는 세계가 기록하지 않는다: 진단 CLI 가 날마다 법을 보고 넘겨 준다. 단계 1 에서 Kingdom 에 기록) */
 export interface IgLawChange { kind: IgLawKind; from: string; to: string; tick: number }
-export interface IgOptions {
+interface IgOptions {
   /** 투표법 (없으면 DEFAULT_VOTING_LAW) */
   votingLaw?: VotingLaw;
   /** 이 왕국의 지난 법 바꾸기 (없으면 충격 0) */
   lawHist?: IgLawChange[];
 }
 
-export interface IgRow {
+interface IgRow {
   id: IgId;
   name: string;
   nameEn: string;
@@ -176,12 +176,12 @@ export interface IgRow {
   /** 지금 법 입장 */
   stance: Record<IgLawKind, number>;
 }
-export interface IgStatus { kingdomId: number; votingLaw: VotingLaw; groups: IgRow[] }
+interface IgStatus { kingdomId: number; votingLaw: VotingLaw; groups: IgRow[] }
 
 const clamp = (x: number, cap: number) => Math.max(-cap, Math.min(cap, x));
 
 /** pop 이 가진 금융가 지분 가치 = Σ 지분 수 × 그 금융가 지분 값 (저택 지분 등 금융가가 아닌 건물은 세지 않는다) */
-export function igFundValue(p: Pop, nav: Map<number, number>): number {
+function igFundValue(p: Pop, nav: Map<number, number>): number {
   const f = p.fund;
   if (!f) return 0;
   let v = 0;
@@ -190,14 +190,14 @@ export function igFundValue(p: Pop, nav: Map<number, number>): number {
 }
 
 /** 금융가 건물 id → 지분 값 */
-export function igNavs(w: World): Map<number, number> {
+function igNavs(w: World): Map<number, number> {
   const m = new Map<number, number>();
   for (const b of w.buildings) if (b.typeId === 'finance') m.set(b.id, b.nav ?? 1);
   return m;
 }
 
 /** pop 의 1년 생활비 = 그 지역 값으로 부 단계 묶음을 1년 사는 비용 (pop 전체) */
-export function igYearCost(r: Region, p: Pop): number {
+function igYearCost(r: Region, p: Pop): number {
   return basketCostAt(r, p.size, p.wealth) * 360;
 }
 
@@ -229,7 +229,7 @@ export function igVoteMod(law: VotingLaw, p: Pop): number {
 }
 
 /** 정치 힘에 쓰는 부 = 인구 × 부 단계 */
-export function igWealth(p: Pop): number {
+function igWealth(p: Pop): number {
   return p.size * p.wealth;
 }
 
@@ -243,23 +243,23 @@ export function igMood(approval: number): IgMood {
 }
 
 /** 영향력 단계 */
-export function igStatus(clout: number): IgStatusLevel {
+function igStatus(clout: number): IgStatusLevel {
   return clout >= IG_POWERFUL ? 'powerful' : clout < IG_MARGINAL ? 'marginal' : 'influential';
 }
 
 /** 집단의 법 입장 */
-export function igStance(g: IgId, kind: IgLawKind, law: string): number {
+function igStance(g: IgId, kind: IgLawKind, law: string): number {
   return (IG_STANCES[g][kind] as Record<string, number>)[law] ?? 0;
 }
 
 /** 법 바꾸기의 칸 수 */
-export function igLawSteps(kind: IgLawKind, from: string, to: string): number {
+function igLawSteps(kind: IgLawKind, from: string, to: string): number {
   const order = IG_LAW_ORDER[kind];
   return Math.abs(order.indexOf(to) - order.indexOf(from));
 }
 
 /** 법 바꾸기 하나의 충격 크기 (칸 수로, 방향 부호 없음) */
-export function igChangeSize(kind: IgLawKind, from: string, to: string): number {
+function igChangeSize(kind: IgLawKind, from: string, to: string): number {
   const steps = igLawSteps(kind, from, to);
   return steps <= 0 ? 0 : IG_CHANGE_STEPS[Math.min(steps, IG_CHANGE_STEPS.length) - 1];
 }
@@ -347,8 +347,8 @@ export function interestGroups(w: World, kingdomId: number, opts: IgOptions = {}
   return { kingdomId, votingLaw, groups };
 }
 
-export interface LawChanceRow { id: IgId; side: 'for' | 'against' | 'none'; clout: number; mood: IgMood; weight: number }
-export interface LawChance {
+interface LawChanceRow { id: IgId; side: 'for' | 'against' | 'none'; clout: number; mood: IgMood; weight: number }
+interface LawChance {
   /** 바뀔 확률 0..1 = support ÷ (support + oppose) (반대가 0 이면 1) */
   chance: number;
   /** 찬성 = 새 법을 더 좋아하는 소외되지 않은 집단의 영향력 합 + 왕실 (칸당 LAW_CROWN_PER_STEP) */

@@ -13,7 +13,7 @@ import golden from '../../golden.json';
  */
 
 export interface GoldenEntry { hash: string; date: string; commit: string }
-export const GOLDEN_HISTORY: readonly GoldenEntry[] = golden as GoldenEntry[];
+const GOLDEN_HISTORY: readonly GoldenEntry[] = golden as GoldenEntry[];
 export const RULES_REV = GOLDEN_HISTORY.length;
 
 /** 키를 정렬한 JSON (undefined 칸은 빠진다) */
@@ -26,7 +26,7 @@ function sortedJson(v: unknown): string {
 }
 
 /** 문자열 → 16자리 16진수 (32비트 해시 둘: FNV-1a 와 다른 곱수의 변형) */
-export function hash64(s: string): string {
+function hash64(s: string): string {
   let a = 0x811c9dc5, b = 0x9747b28c;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);

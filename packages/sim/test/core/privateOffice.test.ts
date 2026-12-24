@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { companyById, constructionEstimate, createWorld, getMethod, moneyIdentity, step, totalMoney } from '../../src/index';
 import type { GoodId } from '../../src/index';
-import { builderOf, officePrice, officesOf } from '../../src/economy';
+import { builderOf, officePrice, officesOf } from '../../src/construction';
 import { produce } from '../../src/production';
 
 describe('민간 건축사무소', () => {

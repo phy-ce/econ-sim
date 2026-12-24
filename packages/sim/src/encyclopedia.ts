@@ -15,28 +15,29 @@ OWNER_SEATS_PER_LEVEL, REGIONS, ATLAS_REGIONS, EXPANDED_REGIONS, STEP_PROFIT_MUL
   GATED_GOODS, NEED_LUXURY_FROM, NEED_STANDARD_FROM, PLOT_JITTER, TIER_JITTER, TUNE, WORKFORCE_RATIO, getMethod, goodTechs, needsAt, rawMax, regionPerk, scaleBonus,
   buildPointsOf, TRADING_POST, TRADE_STEP_MULT, TRADE_ESCROW_SHARE, tradeReserveOf,
 } from './data';
-import {
-  BASE_CREDIT, CARTAGE_RATE, RAIL_RATE, STATE_CREDIT_GDP, collectionRatio, companyById, constructionEstimate, creditLimit, efficiencyParts,
-  harvestCondition, harvestFactor, holdingsOf, quakeLabel, quakeLostCells, kingdomGdp, levelOwnersOf, knownVeins, landFree, landUsed, moneyIdentity, netMinted, popSol,
-  FLOW_ZERO, isOwnerBuilding, officeMargin, priceFormula, regionById, sellThrough, shareWage, shippingRate, staffing, totalMoney, wagesAt,
-} from './economy';
+import { CARTAGE_RATE, RAIL_RATE, collectionRatio, companyById, efficiencyParts, popSol, FLOW_ZERO, priceFormula, regionById, sellThrough, shippingRate, staffing, wagesAt } from './economy';
+import { BASE_CREDIT, STATE_CREDIT_GDP, creditLimit, kingdomGdp, moneyIdentity, netMinted, totalMoney } from './money';
+import { holdingsOf, levelOwnersOf, isOwnerBuilding, shareWage } from './ownership';
+import { constructionEstimate, officeMargin } from './construction';
+import { harvestCondition, harvestFactor, quakeLabel, quakeLostCells, knownVeins, landFree, landUsed } from './land';
 import { GROWTH_BASE, GROWTH_HUNGER, GROWTH_LIVING, yearlyGrowth } from './household';
 import { borderCost, kingdomById, DEFAULT_TARIFF } from './kingdoms';
-import {
-  CARGO_DECAY, CARGO_MIN, FLOW_EMA, INVEST_RATE, PRICE_MAX, PRICE_MIN, PRICE_SPEED, SAVINGS_DRAW, SHIP_RATE, STALE_SIGNAL, SUBSTITUTION_EXP,
-  basketCostAt, harvestShares, manorNeed, needSharesAt, splitHarvest, tenantIncomePerWorker, tenantSlackMult,
-} from './market';
+import { FLOW_EMA, PRICE_MAX, PRICE_MIN, PRICE_SPEED, SAVINGS_DRAW, STALE_SIGNAL } from './market';
+import { SUBSTITUTION_EXP, basketCostAt, needSharesAt } from './needs';
+import { harvestShares, splitHarvest, tenantIncomePerWorker, tenantSlackMult } from './harvest';
+import { INVEST_RATE, manorNeed } from './invest';
+import { CARGO_DECAY, CARGO_MIN, SHIP_RATE } from './trade';
 import {
   BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE,
   workforce,
 } from './pops';
 import { HIRE_RATE, MARKET_WAGE_RANGE, MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, UNPAID_QUIT, WAGE_AVG_DAYS, subsistenceWage, switchShare } from './labor';
 import { CREW_RATE, EXP_GAIN, MIN_UTILIZATION, RAISE_FILL, officeLoad } from './production';
-import {
-  DAILY_INTEREST, KEEP_SHARE, TREASURY_RELEASE, MINT_BASE, MINT_RATE, RESERVE_SHARE, kingdomSchooled, researchPoints, adminCapacityOf, reserveCap, taxCapacity, taxRates,
-  weeklyOutputValue, RENT_ASSET_WEEKS,
-} from './finance';
-import { AI_JITTER, CHUNKS, INPUT_SUPPLY_MIN, MIXED_LEVELS, RESERVE_STREAK, STARVE_FILL, TRIAL_PRICE, LAW_COOLDOWN, LAW_SWITCH, WELFARE_COOLDOWN, WELFARE_SWITCH, OFFICE_BLOCK, OFFICE_GROWTH, STAFFING_HORIZON, SWITCH_COOLDOWN, SWITCH_GAIN, SWITCH_FLOOR, ADMIN_SWITCH_GAIN, ADMIN_STAFFED, PREMIUM_MAX, PREMIUM_STEP, RAMP_WEEKS, RESTART_MARGIN, RESTART_UTILIZATION, STATE_HIRE_PULL } from './ai';
+import { DAILY_INTEREST, KEEP_SHARE, MINT_BASE, MINT_RATE, kingdomSchooled, researchPoints, adminCapacityOf, taxCapacity, taxRates } from './finance';
+import { TREASURY_RELEASE, RESERVE_SHARE, reserveCap, weeklyOutputValue, RENT_ASSET_WEEKS } from './owners';
+import { CHUNKS, INPUT_SUPPLY_MIN, MIXED_LEVELS, STARVE_FILL, OFFICE_BLOCK, OFFICE_GROWTH, STAFFING_HORIZON, SWITCH_COOLDOWN, SWITCH_GAIN, SWITCH_FLOOR, ADMIN_SWITCH_GAIN, RAMP_WEEKS, RESTART_MARGIN, RESTART_UTILIZATION } from './ai';
+import { AI_JITTER, RESERVE_STREAK, TRIAL_PRICE } from './aiBuild';
+import { LAW_COOLDOWN, LAW_SWITCH, WELFARE_COOLDOWN, WELFARE_SWITCH, ADMIN_STAFFED, PREMIUM_MAX, PREMIUM_STEP, STATE_HIRE_PULL } from './aiPolicy';
 import { budgetPreview } from './budget';
 import { ownershipAssets } from './policy';
 import { welfareCapDaily, welfareIncome, welfareTarget, welfareWeekly } from './welfare';
@@ -55,16 +56,16 @@ import type { Building, Company, GoodId, Kingdom, PopClass, Region, Skill, World
 
 // ---------------------------------------------------------------- 타입
 
-export interface L10n { ko: string; en: string }
+interface L10n { ko: string; en: string }
 /** 화면이 숫자를 쓰는 법: florin 플로린, pct 비율(×100 %), x 배율, day 일, week 주, people 명, pt 포인트, level 레벨, good 개 */
 export type EncUnit = 'florin' | 'pct' | 'x' | 'day' | 'week' | 'people' | 'pt' | 'level' | 'good' | '';
 export interface EncRow { label: L10n; value: number | string; unit?: EncUnit }
-export interface EncParam { label: L10n; value: () => number | string; unit?: EncUnit }
+interface EncParam { label: L10n; value: () => number | string; unit?: EncUnit }
 export interface EncExample { inputs: EncRow[]; steps: EncRow[]; result: EncRow[] }
 export interface EncBar { label: L10n; value: number; max?: number; unit?: EncUnit }
 export interface EncLiveView { rows?: EncRow[]; bars?: EncBar[] }
 /** live 가 독자에게 고르게 하는 것 */
-export type EncPick = 'region' | 'good' | 'kingdom' | 'building';
+type EncPick = 'region' | 'good' | 'kingdom' | 'building';
 export interface EncCtx { regionId: number; good: GoodId; kingdomId: number; building: string }
 export interface EncLive { pick: EncPick[]; run: (w: World, ctx: EncCtx) => EncLiveView }
 
@@ -88,7 +89,7 @@ export interface EncEntry {
   design: string[];
 }
 
-export interface EncCategory { id: string; title: L10n }
+interface EncCategory { id: string; title: L10n }
 
 // ---------------------------------------------------------------- 도우미
 
@@ -295,7 +296,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
           row('보존량', 'Conserved quantity', r2(moneyIdentity(w)), 'florin'), row('주인 없는 돈', 'Ownerless fund', r2(w.fund), 'florin')],
       }),
     },
-    related: ['mint', 'banking', 'rounding'], seenIn: ['finance'], source: ['economy.ts moneyIdentity', 'round.ts'], design: ['9.4', '2'],
+    related: ['mint', 'banking', 'rounding'], seenIn: ['finance'], source: ['money.ts moneyIdentity', 'round.ts'], design: ['9.4', '2'],
   },
 
   // ================================================================ 시장
@@ -384,7 +385,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     live: {
       pick: ['good'], run: (w, ctx) => ({ bars: w.regions.map((r) => bar(regionLabel(r), r.market[ctx.good].price, 'florin', GOODS[ctx.good].basePrice * PRICE_MAX)), rows: w.regions.map((r) => row(r.name, regionNameEn(r.id), `+${r2(r.market[ctx.good].shippedIn)} / −${r2(r.market[ctx.good].shippedOut)}`)) }),
     },
-    related: ['trading-post', 'freight', 'tariff', 'clearing'], seenIn: ['market', 'resource'], source: ['market.ts addTraderOrders'], design: ['6'],
+    related: ['trading-post', 'freight', 'tariff', 'clearing'], seenIn: ['market', 'resource'], source: ['trade.ts addTraderOrders'], design: ['6'],
   },
   {
     id: 'trading-post', category: 'market', title: t('무역회사 금고', 'Trading post vault'),
@@ -396,7 +397,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       result: [row('금고 상한', 'Vault cap', r2(2 * tradeReserveOf('trade_ledger')), 'florin')],
     }),
     live: { pick: [], run: (w) => ({ rows: w.buildings.filter((b) => b.typeId === TRADING_POST).map((b) => row(`${regionById(w, b.regionId).name} ${BUILDING_BY_ID[b.typeId].name}`, `${regionNameEn(b.regionId)} ${BUILDING_BY_ID[b.typeId].nameEn}`, `${r2(b.cash ?? 0)} / ${r2(b.level * tradeReserveOf(b.methodId))}`)) }) },
-    related: ['trade', 'dividends', 'ai-construction'], seenIn: ['market', 'company'], source: ['data.ts tradeReserveOf', 'market.ts settlePosts', 'commands.ts startConstruction', 'production.ts progressDemolition'], design: ['6', '8'],
+    related: ['trade', 'dividends', 'ai-construction'], seenIn: ['market', 'company'], source: ['data.ts tradeReserveOf', 'trade.ts settlePosts', 'commands.ts startConstruction', 'production.ts progressDemolition'], design: ['6', '8'],
   },
   {
     id: 'freight', category: 'market', title: t('운송비', 'Freight cost'),
@@ -598,7 +599,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         bars: w.regions.map((r) => bar(regionLabel(r), r2(harvestFactor(w, r.id, 'arable')), 'x', 1)),
       }),
     },
-    related: ['production', 'tenant-income', 'ai-construction'], seenIn: ['map', 'region', 'alerts'], source: ['economy.ts harvestCondition', 'data.ts HARVEST_*'], design: ['7.4'],
+    related: ['production', 'tenant-income', 'ai-construction'], seenIn: ['map', 'region', 'alerts'], source: ['land.ts harvestCondition', 'data.ts HARVEST_*'], design: ['7.4'],
   },
   {
     id: 'forests-veins', category: 'production', title: t('산림·광맥과 탐광', 'Forests, veins and prospecting'),
@@ -618,7 +619,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: [bar(t('철 찾음', 'Iron found'), r.deposits.iron, 'level', Math.max(1, def.veins.iron)), bar(t('석탄 찾음', 'Coal found'), r.deposits.coal, 'level', Math.max(1, def.veins.coal)), bar(t('산림', 'Forest'), r.land.forest, 'level')] };
       },
     },
-    related: ['land', 'buildings'], seenIn: ['region', 'alerts'], source: ['economy.ts prospect', 'data.ts REGIONS'], design: ['7.5'],
+    related: ['land', 'buildings'], seenIn: ['region', 'alerts'], source: ['land.ts prospect', 'data.ts REGIONS'], design: ['7.5'],
   },
 
   // ================================================================ 건설
@@ -635,7 +636,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { rows: [row('하루 능력', 'Capacity per day', r2(est.pointsPerDay), 'pt'), row('오늘 가동 비율', "Today's load", r2(officeLoad(w, gov)), 'pct'), row('다 가동할 때 하루 비용', 'Cost per day at full load', r2(est.costPerDay), 'florin'), row('대기 공사', 'Queued projects', w.constructions.filter((c) => kingdomById(w, regionById(w, c.regionId).kingdomId) === k).length)] };
       },
     },
-    related: ['build-cost', 'ai-office', 'input-fill'], seenIn: ['company', 'finance'], source: ['production.ts allocateConstruction', 'production.ts officeLoad', 'economy.ts builderOf'], design: ['8'],
+    related: ['build-cost', 'ai-office', 'input-fill'], seenIn: ['company', 'finance'], source: ['production.ts allocateConstruction', 'production.ts officeLoad', 'construction.ts builderOf'], design: ['8'],
   },
   {
     id: 'build-cost', category: 'construction', title: t('공사비', 'Construction cost'),
@@ -652,7 +653,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         result: [row('1레벨 수수료 (민간, 시드 1 첫날)', 'Fee for one level (private, seed 1, day 0)', Math.round(priv.cost), 'florin'), row('1레벨 사무소 운영비 (왕실 실제 비용)', 'Office upkeep for one level (crown\'s real cost)', Math.round(est.cost), 'florin')],
       };
     },
-    related: ['build-points', 'privatize', 'reserves', 'treasury'], seenIn: ['company', 'finance', 'region'], source: ['economy.ts constructionEstimate', 'economy.ts officePrice', 'economy.ts officeFeeMult', 'production.ts allocateConstruction'], design: ['8'],
+    related: ['build-points', 'privatize', 'reserves', 'treasury'], seenIn: ['company', 'finance', 'region'], source: ['construction.ts constructionEstimate', 'construction.ts officePrice', 'construction.ts officeFeeMult', 'production.ts allocateConstruction'], design: ['8'],
   },
   {
     id: 'land', category: 'construction', title: t('땅', 'Land'),
@@ -664,7 +665,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: (['arable', 'forest', 'ore', 'plot'] as const).map((l) => bar(t(l, l), landUsed(w, r.id, l), 'level', Math.max(1, landUsed(w, r.id, l) + landFree(w, r.id, l)))) };
       },
     },
-    related: ['forests-veins', 'tenant-farms', 'ai-swap'], seenIn: ['region'], source: ['economy.ts landFree', 'commands.ts startProjects'], design: ['8'],
+    related: ['forests-veins', 'tenant-farms', 'ai-swap'], seenIn: ['region'], source: ['land.ts landFree', 'commands.ts startProjects'], design: ['8'],
   },
   {
     id: 'privatize', category: 'construction', title: t('레벨 주인과 민영화', 'Level owners and privatisation'),
@@ -684,7 +685,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { rows };
       },
     },
-    related: ['owner-buildings', 'owner-treasury', 'dividends'], seenIn: ['company'], source: ['economy.ts levelOwnersOf', 'ai.ts buyLevels', 'production.ts privatizeLevel'], design: ['8', '9.3'],
+    related: ['owner-buildings', 'owner-treasury', 'dividends'], seenIn: ['company'], source: ['ownership.ts levelOwnersOf', 'ai.ts buyLevels', 'production.ts privatizeLevel'], design: ['8', '9.3'],
   },
   {
     id: 'tier-buildings', category: 'construction', title: t('티어와 승급', 'Tiers and upgrades'),
@@ -769,7 +770,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: Object.entries(c.aiPremium).map(([rid, x]) => bar(regionLabel(w.regions.find((r) => r.id === Number(rid))!), r2(x.off.unskilled), 'pct', PREMIUM_MAX)) };
       },
     },
-    related: ['market-wage', 'tenant-income', 'best-seat'], seenIn: [], source: ['ai.ts adjustPremium', 'economy.ts wagesAt'], design: ['7.3', '10'],
+    related: ['market-wage', 'tenant-income', 'best-seat'], seenIn: [], source: ['aiPolicy.ts adjustPremium', 'economy.ts wagesAt'], design: ['7.3', '10'],
   },
   {
     id: 'ai-state-premium', category: 'ai', title: t('국영 웃돈', 'State wage premium'),
@@ -783,7 +784,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: Object.entries(c.statePremium).map(([rid, x]) => bar(regionLabel(w.regions.find((r) => r.id === Number(rid))!), r2(Math.max(...SKILLS.map((s) => x[s]))), 'pct', Math.max(1, TUNE.aiStatePremium))) };
       },
     },
-    related: ['state-wages', 'ai-budget', 'ai-wage-premium', 'shares'], seenIn: [], source: ['ai.ts adjustStatePremium', 'finance.ts applyStateWages'], design: ['7.3', '10'],
+    related: ['state-wages', 'ai-budget', 'ai-wage-premium', 'shares'], seenIn: [], source: ['aiPolicy.ts adjustStatePremium', 'finance.ts applyStateWages'], design: ['7.3', '10'],
   },
   {
     id: 'state-wages', category: 'labour', title: t('국영 임금과 임금 지수', 'State wages and the wage index'),
@@ -823,7 +824,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     id: 'classes', category: 'people', title: t('직종 8개', 'Eight professions'),
     rule: t('소작농·노동자·농부·기술자·전문가·하급 귀족·자본가·상급 귀족. 민간 건물의 귀족 자리는 임금이 없다. 상급·하급 귀족은 저택 지분 배당을 받는다 (저택 지분을 끄면 저택 자리 몫).', 'Tenant farmers, labourers, farmers, skilled workers, experts, gentry, capitalists and high nobility. Noble seats in private buildings pay no wage; high nobles and gentry earn dividends on manor units (seat shares when manor shares are off).'),
     params: SKILLS.map((s) => p(`${SKILL_DEFS[s].name} 기본 임금`, `${SKILL_DEFS[s].nameEn} base wage`, () => SKILL_DEFS[s].baseWage, 'florin')),
-    related: ['pops', 'qualifications', 'owner-buildings', 'manor-shares'], seenIn: ['pops', 'workforce'], source: ['data.ts SKILL_DEFS', 'economy.ts paysDividend'], design: ['3.2'],
+    related: ['pops', 'qualifications', 'owner-buildings', 'manor-shares'], seenIn: ['pops', 'workforce'], source: ['data.ts SKILL_DEFS', 'ownership.ts paysDividend'], design: ['3.2'],
   },
   {
     id: 'qualifications', category: 'people', title: t('자격', 'Qualifications'),
@@ -896,7 +897,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         result: [row('곡물 몫', 'Grain share', r4(s[0]), 'pct'), row('식료품 몫', 'Groceries share', r4(s[1]), 'pct'), row('rawMax(0.5, 7.5)', 'rawMax(0.5, 7.5)', rawMax(0.5, 7.5), 'pct')],
       };
     },
-    related: ['needs', 'ai-outlook'], seenIn: ['pops', 'resource'], source: ['market.ts needSplit', 'data.ts rawMax'], design: ['5'],
+    related: ['needs', 'ai-outlook'], seenIn: ['pops', 'resource'], source: ['needs.ts needSplit', 'data.ts rawMax'], design: ['5'],
   },
   {
     id: 'orders', category: 'people', title: t('장보기', 'Household buying'),
@@ -939,7 +940,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: w.pops.filter((x) => x.regionId === r.id && x.size > 1000).sort((a, b) => b.size - a.size).slice(0, 12).map((x) => bar(t(`${CLASS_DEFS[x.prof].name}${x.work ? '' : ' (실업)'}`, `${CLASS_DEFS[x.prof].nameEn}${x.work ? '' : ' (unemployed)'}`), r2(popSol(x)), '', 20)) };
       },
     },
-    related: ['needs', 'growth', 'orders'], seenIn: ['pops'], source: ['market.ts updateWealth', 'economy.ts popSol'], design: ['5', '3.4'],
+    related: ['needs', 'growth', 'orders'], seenIn: ['pops'], source: ['needs.ts updateWealth', 'economy.ts popSol'], design: ['5', '3.4'],
   },
   {
     id: 'growth', category: 'people', title: t('인구 증감', 'Population growth'),
@@ -980,7 +981,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     id: 'cash-surplus', category: 'people', title: t('남는 현금', 'Surplus cash'),
     rule: t('투자법이 허용한 계층은 (생활비 + 세금) × {0}일을 넘는 현금의 {1}로 매일 그 지역 금융가 지분을 산다. 소작농은 (생활비 + 세금) × {2}주를 넘는 저축이 그 지역 저택 금고로 간다 (지분도 대가도 없다). 상급·하급 귀족은 {3} = 1(기본)이면 투자법과 상관없이 같은 몫으로 저택 지분을 사고 (투자법이 허용하면 금융가와 나눠), 현금이 {0}일치 아래면 저택 지분을 판다 (저택 지분 항목). 그 밖의 계층은 저축을 들고 있는다.', 'Classes allowed by the investment law spend {1} of cash above {0} days of (living costs + taxes) each day on units of the regional financial district. Peasant savings above {2} weeks of (living costs + taxes) go to the regional manor treasury (no units, nothing in return). With {3} = 1 (default) high nobles and gentry buy manor units with the same share whatever the investment law (split with the district when the law allows) and sell manor units when cash falls below {0} days (see Manor shares). Other classes keep their savings.'),
     params: [tune('cashBufferDays', '쥐는 일수', 'Buffer days', 'day'), p('하루 투자 비율', 'Daily investment rate', () => INVEST_RATE, 'pct'), tune('peasantKeepWeeks', '소작농 저축 상한', 'Peasant savings cap', 'week'), tune('manorShares', '저택 지분', 'Manor shares')],
-    related: ['owner-treasury', 'orders', 'manor-take', 'manor-shares'], seenIn: ['finance'], source: ['market.ts investSurplus', 'market.ts nobleInvest'], design: ['5', '9.3'],
+    related: ['owner-treasury', 'orders', 'manor-take', 'manor-shares'], seenIn: ['finance'], source: ['invest.ts investSurplus', 'invest.ts nobleInvest'], design: ['5', '9.3'],
   },
 
   // ================================================================ 소작
@@ -1010,7 +1011,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       };
     },
     live: { pick: [], run: (w) => ({ rows: w.regions.map((r) => ({ label: regionLabel(r), value: quakeLabel(w, r.id) ?? '-' })) }) },
-    related: ['tenant-farms', 'harvest-conditions', 'best-seat', 'migration'], seenIn: ['region', 'alerts'], source: ['economy.ts quakeAt', 'production.ts updateSubsistence'], design: ['4'],
+    related: ['tenant-farms', 'harvest-conditions', 'best-seat', 'migration'], seenIn: ['region', 'alerts'], source: ['land.ts quakeAt', 'production.ts updateSubsistence'], design: ['4'],
   },
   {
     id: 'tenant-slack', category: 'tenants', title: t('소작지 여유 (시제품)', 'Tenant land slack (prototype)'),
@@ -1026,7 +1027,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       };
     },
     live: { pick: [], run: (w) => ({ rows: w.regions.map((r) => ({ label: regionLabel(r), value: r2(tenantSlackMult(w, r)) })) }) },
-    related: ['tenant-output', 'tenant-income', 'tenant-farms'], seenIn: ['region'], source: ['market.ts tenantSlackMult', 'market.ts harvest'], design: ['4'],
+    related: ['tenant-output', 'tenant-income', 'tenant-farms'], seenIn: ['region'], source: ['harvest.ts tenantSlackMult', 'harvest.ts harvest'], design: ['4'],
   },
   {
     id: 'manor-take', category: 'tenants', title: t('저택 거둠', 'Manor skim'),
@@ -1038,7 +1039,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         rows: w.buildings.filter((b) => b.typeId === 'manor').map((b) => row(w.regions.find((r) => r.id === b.regionId)?.name ?? '-', regionNameEn(b.regionId), TUNE.manorTargetMult > 0 ? r2(manorNeed(w, b)) : '-', 'florin')),
       }),
     },
-    related: ['cash-surplus', 'owner-buildings', 'owner-treasury'], seenIn: ['finance'], source: ['market.ts investSurplus', 'market.ts manorNeed', 'economy.ts manorGentrySeats'], design: ['4', '5', '9.3'],
+    related: ['cash-surplus', 'owner-buildings', 'owner-treasury'], seenIn: ['finance'], source: ['invest.ts investSurplus', 'invest.ts manorNeed', 'economy.ts manorGentrySeats'], design: ['4', '5', '9.3'],
   },
   {
     id: 'tenant-output', category: 'tenants', title: t('소작 산출', 'Tenant output'),
@@ -1052,7 +1053,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         result: [row('농장 ÷ 소작', 'Farm ÷ tenant', r2(perWorker / (tenantYield('grain') || 1)), 'x')],
       };
     },
-    related: ['keep-what-they-use', 'tenant-farms', 'harvest-conditions'], seenIn: ['region', 'resource'], source: ['data.ts SUBSISTENCE', 'market.ts harvest'], design: ['4'],
+    related: ['keep-what-they-use', 'tenant-farms', 'harvest-conditions'], seenIn: ['region', 'resource'], source: ['data.ts SUBSISTENCE', 'harvest.ts harvest'], design: ['4'],
   },
   {
     id: 'keep-what-they-use', category: 'tenants', title: t('쓸 만큼 남기고 판다', 'Keep what they use'),
@@ -1069,7 +1070,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         result: [row('파는 곡물', 'Grain sold', r2(sell[gi]), 'good')],
       };
     },
-    related: ['tenant-output', 'rent-landtax', 'tenant-income'], seenIn: ['resource', 'region'], source: ['market.ts splitHarvest'], design: ['4'],
+    related: ['tenant-output', 'rent-landtax', 'tenant-income'], seenIn: ['resource', 'region'], source: ['harvest.ts splitHarvest'], design: ['4'],
   },
   {
     id: 'rent-landtax', category: 'tenants', title: t('지대와 토지세', 'Rent and land tax'),
@@ -1082,7 +1083,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { bars: [bar(t('지대', 'Rent'), r4(sh.rent), 'pct', 1), bar(t('소작농 몫', 'Tenant share'), r4(Math.max(0, 1 - sh.rent)), 'pct', 1)], rows: [row('토지세 (노동 인구 1명 하루)', 'Land tax (per worker, per day)', r2(sh.tax), 'florin')] };
       },
     },
-    related: ['keep-what-they-use', 'tax-laws', 'owner-buildings'], seenIn: ['region', 'finance'], source: ['market.ts harvestShares'], design: ['4'],
+    related: ['keep-what-they-use', 'tax-laws', 'owner-buildings'], seenIn: ['region', 'finance'], source: ['harvest.ts harvestShares'], design: ['4'],
   },
   {
     id: 'tenant-income', category: 'tenants', title: t('소작 수확 가치', 'Tenant income value'),
@@ -1097,7 +1098,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
       };
     },
     live: { pick: [], run: (w) => ({ bars: w.regions.map((r) => bar(regionLabel(r), r2(subsistenceWage(w, r)), 'florin')) }) },
-    related: ['best-seat', 'market-wage', 'migration', 'start-wealth'], seenIn: ['workforce', 'region'], source: ['market.ts tenantIncomePerWorker', 'labor.ts subsistenceWage'], design: ['4'],
+    related: ['best-seat', 'market-wage', 'migration', 'start-wealth'], seenIn: ['workforce', 'region'], source: ['harvest.ts tenantIncomePerWorker', 'labor.ts subsistenceWage'], design: ['4'],
   },
   {
     id: 'start-wealth', category: 'tenants', title: t('소작농 시작 부', 'Tenants\' starting wealth'),
@@ -1111,7 +1112,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         }),
       }),
     },
-    related: ['tenant-income', 'wealth'], seenIn: ['pops'], source: ['market.ts affordableTenantWealth'], design: ['4'],
+    related: ['tenant-income', 'wealth'], seenIn: ['pops'], source: ['harvest.ts affordableTenantWealth'], design: ['4'],
   },
 
   // ================================================================ 소유·금융
@@ -1130,14 +1131,14 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         return { rows: out };
       },
     },
-    related: ['shares', 'dividends', 'privatize', 'owner-treasury', 'rent-landtax'], seenIn: ['region', 'company'], source: ['economy.ts holdingsOf', 'production.ts updateOwnership'], design: ['3.2', '9.3'],
+    related: ['shares', 'dividends', 'privatize', 'owner-treasury', 'rent-landtax'], seenIn: ['region', 'company'], source: ['ownership.ts holdingsOf', 'production.ts updateOwnership'], design: ['3.2', '9.3'],
   },
   {
     id: 'shares', category: 'ownership', title: t('몫 나누기', 'Shares'),
     rule: t('저택 지분을 끄면({1} = 0) 소유 건물이 받은 돈은 앉은 사람에게 몫대로 나눈다: 귀족 1명 1몫, 하급 귀족 1명 {0}몫. 노동시장은 한 사람 몫을 임금처럼 비교한다. 켜면(기본) 저택은 지분 수대로 나눈다 (저택 지분 항목).', 'With manor shares off ({1} = 0), money an owner building receives is split by seat shares: one per noble, {0} per gentry, and the labour market compares one person\'s share like a wage. With them on (default) a manor splits by units (see Manor shares).'),
     formula: 'share wage = profitEma × weight ÷ Σ seated weights',
     params: [tune('gentryShare', '하급 귀족 몫', 'Gentry share'), tune('manorShares', '저택 지분', 'Manor shares')],
-    related: ['owner-buildings', 'best-seat', 'manor-shares'], seenIn: ['region'], source: ['economy.ts shareWage', 'finance.ts payOwners'], design: ['3.2'],
+    related: ['owner-buildings', 'best-seat', 'manor-shares'], seenIn: ['region'], source: ['ownership.ts shareWage', 'owners.ts payOwners'], design: ['3.2'],
   },
   {
     id: 'manor-shares', category: 'ownership', title: t('저택 지분', 'Manor shares'),
@@ -1154,7 +1155,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         }),
       }),
     },
-    related: ['shares', 'owner-buildings', 'owner-treasury', 'cash-surplus', 'dividends'], seenIn: ['finance', 'region'], source: ['finance.ts payHolders', 'finance.ts updateManorShares', 'finance.ts sellManorUnits', 'finance.ts unitYield', 'finance.ts ownerViews', 'finance.ts choiceYield', 'market.ts nobleInvest', 'market.ts manorRanks', 'finance.ts payDividends'], design: ['9.3'],
+    related: ['shares', 'owner-buildings', 'owner-treasury', 'cash-surplus', 'dividends'], seenIn: ['finance', 'region'], source: ['owners.ts payHolders', 'owners.ts updateManorShares', 'owners.ts sellManorUnits', 'owners.ts unitYield', 'owners.ts ownerViews', 'owners.ts choiceYield', 'invest.ts nobleInvest', 'invest.ts manorRanks', 'owners.ts payDividends'], design: ['9.3'],
   },
   {
     id: 'reserves', category: 'ownership', title: t('유보 자산', 'Building reserves'),
@@ -1169,20 +1170,20 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         result: [row('reserveCap', 'reserveCap', reserveCap({ level: 3, typeId: 'farm', methodId: 'farm_basic' } as Building), 'florin')],
       };
     },
-    related: ['dividends', 'profit', 'ai-utilization'], seenIn: ['company'], source: ['finance.ts settleReserve', 'finance.ts reserveCap'], design: ['9.3'],
+    related: ['dividends', 'profit', 'ai-utilization'], seenIn: ['company'], source: ['owners.ts settleReserve', 'owners.ts reserveCap'], design: ['9.3'],
   },
   {
     id: 'dividends', category: 'ownership', title: t('배당', 'Dividends'),
     rule: t('민간 건물은 유보 자산을 채우고 남은 이익을 매주 레벨 주인(저택·금융가)에게 레벨 수대로 보낸다. 왕실 건물(건축사무소 포함)의 이익은 국고 몫으로 국고에 남는다. 받은 몫의 자본가 {0}, 귀족 {1}는 그 금고에 남긴다. 민간 상회는 먼저 임금·원료 {2}주치를 운영 자금으로 남기고, 현금 − 유보 자산이 그보다 적으면 그 주는 배당하지 않고 모자란 만큼 레벨 주인이 가진 레벨 수대로 금고(약정 뺀 돈)에서 채운다. 원료를 다 채워 돌리면 흑자인 건물(지금 값·임금)의 운영비는 실제로 쓴 돈과, 지금 일손으로 원료를 다 채워 돌릴 때의 임금 + 원료 중 큰 쪽으로 센다 (현금이 0 이라 원료를 못 사 멈춘 상회도 주인이 채운다).', 'Private buildings send profit beyond their reserve to their level owners (manors and districts) by level count weekly; crown building profit (construction offices included) stays in the treasury as its share. Capitalists keep {0} and nobles {1} of what they receive in their treasury. The private house first keeps {2} weeks of wages and inputs as working cash; when cash minus reserves falls short it pays no dividend that week and its level owners top up the gap from their treasuries (minus pledges) by level count. A building that would profit with full inputs (current prices and wages) counts the larger of what it actually spent and its wages plus full inputs at current staffing (so a house stalled at zero cash, unable to buy inputs, is still topped up).'),
     params: [p('금융가 금고 몫', 'District keeps', () => KEEP_SHARE.finance, 'pct'), p('저택 금고 몫', 'Manor keeps', () => KEEP_SHARE.manor, 'pct'), tune('firmBufferWeeks', '상회 운영 자금 (주)', 'House working cash (weeks)', 'week')],
-    related: ['reserves', 'owner-treasury', 'owner-buildings'], seenIn: ['company', 'finance'], source: ['finance.ts payDividends', 'finance.ts opsDay', 'finance.ts callCapital', 'finance.ts payOwners'], design: ['9.3'],
+    related: ['reserves', 'owner-treasury', 'owner-buildings'], seenIn: ['company', 'finance'], source: ['owners.ts payDividends', 'owners.ts opsDay', 'owners.ts callCapital', 'owners.ts payOwners'], design: ['9.3'],
   },
   {
     id: 'owner-treasury', category: 'ownership', title: t('저택·금융가 금고', 'Manor and district treasuries'),
     rule: t('저택·금융가 금고에는 배당·지대 중 남기는 몫과 철거 대금이 들어온다. 금융가 금고에는 지분 산 돈과 주인 없는 돈이, 저택 금고에는 소작농의 넘는 저축과 (저택 지분을 켜면) 귀족이 지분 산 돈이 들어오고, 지분 팔기·되사기 돈이 나간다. 민간 공사비는 금고가 낸다: 같은 지역(마음 × (1 + {0}))과 좋아하는 종류(저택은 땅 건물, 금융가는 그 밖, 아니면 × {1})부터 레벨 단위로 맡고, 모자라면 함께 낸다. 완공 레벨은 낸 돈 비율로 나누고 나머지 레벨은 많이 낸 쪽이 가진 뒤 차액을 돌려준다 ({5} = 1이면 금고에 있는 돈까지만). 금고가 아직 낼 공사 약정액 + 주간 배당 수입 × {3}주({6} = 1이면 적어도 좋아하는 종류 1레벨 공사비)를 넘으면 매주 넘는 돈의 {4}를 지분 주인에게(저택 지분을 끄면 저택은 앉은 귀족에게) 배당처럼 나눠 준다. 목표를 넘은 금고는 새 지분을 팔지 않는다.', 'Manor and district treasuries receive the kept part of dividends and rent and salvage proceeds. Districts also receive money paid for units and ownerless money; manors receive peasant savings above the cap and (with manor shares) money paid for units, and pay for units sold back. Treasuries pay for private construction: same region first (weight × (1 + {0})) and favoured kinds (manors: land buildings, districts: the rest, otherwise × {1}), whole levels each, pooling if short. Finished levels are split by money paid; leftover levels go to the larger payer, who refunds the difference (with {5} = 1, only up to what its treasury holds). When a treasury holds more than its unpaid construction pledges plus {3} weeks of dividend income (with {6} = 1 at least one level of a favoured kind), {4} of the excess goes out each week to unit holders (to seated nobles in manors when manor shares are off), split like dividends. A treasury above its target sells no new units.'),
     params: [tune('localBias', '같은 지역 가산', 'Same-region bonus', 'pct'), tune('ownerTilt', '좋아하지 않는 종류', 'Unfavoured kind', 'pct'), p('민간 상회 시작 운영 자금', 'Private house start cash', () => START_FIRM_CASH, 'florin'), tune('treasuryKeepWeeks', '금고 목표 (주)', 'Treasury target (weeks)', 'week'), p('넘는 돈 내보내기 (주마다)', 'Excess paid out weekly', () => TREASURY_RELEASE, 'pct'), tune('settleCap', '정산은 금고 안에서', 'Settle within the treasury'), tune('nobleChoice', '기대 수익률로 고르기', 'Pick by expected return')],
     live: { pick: [], run: (w) => ({ bars: w.kingdoms.map((k) => bar(t(k.name, k.nameEn), r2(k.investmentPool), 'florin')), rows: w.buildings.filter((b) => b.cash !== undefined && isOwnerBuilding(b.typeId)).map((b) => row(`${regionById(w, b.regionId).name} ${BUILDING_BY_ID[b.typeId].name}`, `${regionNameEn(b.regionId)} ${BUILDING_BY_ID[b.typeId].nameEn}`, r2(b.cash ?? 0), 'florin')) }) },
-    related: ['cash-surplus', 'dividends', 'privatize', 'ai-construction'], seenIn: ['finance'], source: ['finance.ts chooseFunders', 'production.ts giveLevels', 'kingdoms.ts toFinance'], design: ['9.3'],
+    related: ['cash-surplus', 'dividends', 'privatize', 'ai-construction'], seenIn: ['finance'], source: ['owners.ts chooseFunders', 'production.ts giveLevels', 'kingdoms.ts toFinance'], design: ['9.3'],
   },
   {
     id: 'banking', category: 'ownership', title: t('국채와 이자', 'Crown bonds and interest'),
@@ -1193,7 +1194,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
         rows: w.companies.filter((c) => c.state).map((c) => ({ label: t(c.name, c.name), value: `${Math.round(c.cash).toLocaleString()} / −${Math.round(c.debt).toLocaleString()} / ${Math.round(creditLimit(w, c)).toLocaleString()}` })),
       }),
     },
-    related: ['mint', 'money-conservation'], seenIn: ['finance', 'company'], source: ['economy.ts creditLimit', 'finance.ts chargeInterest'], design: ['9.4'],
+    related: ['mint', 'money-conservation'], seenIn: ['finance', 'company'], source: ['money.ts creditLimit', 'finance.ts chargeInterest'], design: ['9.4'],
   },
   {
     id: 'mint', category: 'ownership', title: t('주조', 'Minting'),
@@ -1227,7 +1228,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     rule: t('금융가는 투자 펀드다. 투자법이 허용한 계층의 pop은 남는 현금으로 그 지역 금융가 지분을 지분 값(금고 + 가진 레벨 공사비, ÷ 지분 수)에 사고, 배당을 지분 수대로 받는다. 되팔지 않는다. 처음은 귀족만. 전문가 / 기술자 / 노동자·농부까지 넓히는 법은 {6} / {7} / {8} 기술로 열리고, 금융가 자산 비율이 {0} / {1} / {2} 이상일 때 바꾸기를 시작한다. 세법과 같은 날 수 뒤 조건이 아직 맞아야 바뀐다. 금융가에서는 전문가가 가진 레벨 1당 {3}명 일하고 보장 임금 {4}와 받은 배당의 {5}를 성과급으로 받는다.', 'The financial district is a fund. Pops of the classes the investment law allows buy units of their regional district with spare cash at the unit value (treasury + build cost of owned levels, ÷ units) and receive dividends by units; units are never sold. At first only nobles may buy. Widening to experts / skilled / labourers and farmers is unlocked by {6} / {7} / {8} and can start at a financial share of {0} / {1} / {2}; after the same time as a tax law change it takes effect only if the condition still holds. Districts employ {3} experts per owned level at a base wage of {4} plus {5} of dividends received as a bonus.'),
     params: [tune('investUpper', '전문가까지', 'Up to experts', 'pct'), tune('investMiddle', '기술자까지', 'Up to skilled', 'pct'), tune('investLower', '노동자·농부까지', 'Up to labourers', 'pct'), tune('financeStaff', '레벨당 전문가', 'Experts per level'), tune('financeWage', '보장 임금', 'Base wage', 'florin'), tune('financeBonus', '성과급', 'Bonus', 'pct'), p('전문가 기술', 'Experts tech', () => lawTech('upper')), p('기술자 기술', 'Skilled tech', () => lawTech('middle')), p('노동자·농부 기술', 'Labourers tech', () => lawTech('lower'))],
     live: { pick: [], run: (w) => ({ bars: ownershipAssets(w).kingdoms.map((x) => bar(t(String(x.kingdomId), String(x.kingdomId)), x.ratio, 'pct', 1)), rows: w.kingdoms.map((k) => row(k.name, k.nameEn, `${k.taxLaw} / ${k.investLaw}`)) }) },
-    related: ['tax-laws', 'owner-treasury', 'dividends'], seenIn: ['finance'], source: ['policy.ts ownershipAssets', 'market.ts investSurplus', 'finance.ts payFinance', 'finance.ts updateFunds'], design: ['9.1', '9.3'],
+    related: ['tax-laws', 'owner-treasury', 'dividends'], seenIn: ['finance'], source: ['policy.ts ownershipAssets', 'invest.ts investSurplus', 'owners.ts payFinance', 'owners.ts updateFunds'], design: ['9.1', '9.3'],
   },
   {
     id: 'tax-levels', category: 'state', title: t('세금 수준', 'Tax level'),
@@ -1397,20 +1398,20 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     id: 'ai-tax-law', category: 'ai', title: t('세법 고르기', 'Choosing a tax law'),
     rule: t('4주마다, 기술로 열리고 조건이 맞는 세법 중 예상 세입이 지금의 {0}배를 넘는 것으로 바꾸기 시작한다. 바꾼 뒤 {1}일은 안 바꾼다. 인두세(1인당 하루)가 소작농을 뺀 1인당 하루 소득의 {2}를 넘는 세법은 고르지 않고, 지금 그 세법이면 세입을 0으로 본다. 투자법은 열리고 조건이 맞으면 한 칸씩 넓힌다. {3} = 1이면 금융가 자산 비율이 투자법 다음 단계 기준에 못 미치는 동안 민간 공사비는 금융가가 먼저 낸다 (모자라면 저택이 함께 낸다). 바꾸기가 끝날 때 실패하면 그 법은 {1}일 동안 다시 시작하지 않는다.', 'Every 4 weeks, start switching to an unlocked law whose condition holds and whose expected revenue exceeds {0}× the current one. No switch again for {1} days. A law whose poll tax per person exceeds {2} of the daily income per non-peasant person is never picked, and counts as zero revenue if it is the current one. The investment law widens one step when unlocked and its condition holds. With {3} = 1, while the district asset share is below the next investment law\'s threshold, districts pay for private construction first (manors fill the rest). After a failed change the AI waits {1} days before trying that law again.'),
     params: [p('바꾸는 배율', 'Switch ratio', () => LAW_SWITCH, 'x'), p('쿨다운', 'Cooldown', () => LAW_COOLDOWN, 'day'), tune('pollTaxIncomeCap', '인두세 상한 (소득 대비)', 'Poll tax cap (share of income)', 'pct'), tune('lawSteer', '투자법 기준까지 금융가 먼저', 'Districts fund first below the next investment law')],
-    related: ['tax-laws', 'invest-law', 'owner-treasury'], seenIn: ['finance'], source: ['ai.ts chooseTaxLaw', 'finance.ts lawRevenue', 'policy.ts lawSteer', 'finance.ts chooseFunders'], design: ['10'],
+    related: ['tax-laws', 'invest-law', 'owner-treasury'], seenIn: ['finance'], source: ['aiPolicy.ts chooseTaxLaw', 'finance.ts lawRevenue', 'policy.ts lawSteer', 'owners.ts chooseFunders'], design: ['10'],
   },
   {
     id: 'ai-budget', category: 'ai', title: t('정책 사다리', 'Policy ladder'),
     rule: t('4주마다 한 칸 움직인다. 빚이 있거나 국고가 지출 {0}주치 미만이고 줄었으면 긴축 쪽으로, {1}주치를 넘고 줄지 않았으면 세금을 내린다. 사다리: 국영 임금 4 → 세금 1~5 → 국영 임금 2·1. 기술을 다 열면 풀 때 임금 지수 1 이하에서 국영 임금을 {2}단계까지 올리고, 지수가 1을 넘으면 되돌린다. 행정청과 건축사무소 충원율 중 낮은 쪽이 {3} 아래인 동안은 국영 임금을 내리지 않고, 다른 손잡이보다 먼저 국영 임금을 한 칸 올린다.', 'Every 4 weeks one step: toward austerity if in debt or below {0} weeks of spending and falling; tax cuts above {1} weeks and not falling. Ladder: state wages 4 → tax 1–5 → state wages 2·1. With every tech researched, loosening raises state wages up to step {2} while the wage index is at most 1, and steps back when it exceeds 1. While the lower of administration and construction office staffing is below {3}, state wages are never cut and go up one step before any other dial.'),
     params: [tune('treasuryLowWeeks', '조이는 선', 'Tighten below', 'week'), tune('treasuryHighWeeks', '푸는 선', 'Loosen above', 'week'), tune('doneWageMax', '기술 완료 후 임금 상한', 'Wage cap after research'),
       p('행정청 충원 기준', 'Administration staffed at', () => ADMIN_STAFFED, 'pct')],
-    related: ['budget-steps', 'treasury', 'ai-schools', 'ai-welfare'], seenIn: ['finance'], source: ['ai.ts adjustBudget'], design: ['10'],
+    related: ['budget-steps', 'treasury', 'ai-schools', 'ai-welfare'], seenIn: ['finance'], source: ['aiPolicy.ts adjustBudget'], design: ['10'],
   },
   {
     id: 'ai-welfare', category: 'ai', title: t('복지 고르기', 'Choosing welfare'),
     rule: t('조일 때는 복지를 가장 먼저 줄인다 (단계를 1까지, 빚이 있으면 그다음 복지법을 끈다). 감당 = 국고 ≥ (복지를 뺀 주간 지출 + 그 복지의 주간 예상액, 복지 상한을 넘지 않는다) × {0}주. 다른 손잡이를 움직이지 않은 점검에서, 법마다 감당할 수 있는 가장 높은 단계에서 목표 소득에 모자란 사람이 가장 많은 법을 켜고(단계 1부터) 한 칸씩 올린다. 다른 법이 {1}배 넘게 많이 도우면 바꾼다 (바꾼 뒤 {2}일은 안 바꾼다). 조이지 않아도 국고가 줄며 {0}주의 절반 아래면 한 칸 내린다.', 'When tight, welfare is cut first (step down to 1, then, if in debt, the law is switched off). Affordable = treasury ≥ (weekly spending without welfare + that welfare\'s weekly estimate, never above the welfare cap) × {0} weeks. On a check where no other knob moved, the crown enables the law that helps the most people short of the target income at the highest step it can afford (starting at step 1) and raises one step at a time. It switches law when another helps more than {1}× as many (not again for {2} days). When not tight but falling below half of {0} weeks, it steps down.'),
     params: [tune('welfareWeeks', '복지 감당 주 수', 'Welfare cover weeks', 'week'), p('법 바꾸기 배수', 'Switch factor', () => WELFARE_SWITCH, 'x'), p('바꾼 뒤 쉬는 날', 'Cooldown', () => WELFARE_COOLDOWN, 'day')],
-    related: ['welfare', 'ai-budget'], seenIn: ['finance'], source: ['ai.ts adjustBudget', 'ai.ts raiseWelfare', 'ai.ts cutWelfare'], design: ['10', '9.5'],
+    related: ['welfare', 'ai-budget'], seenIn: ['finance'], source: ['aiPolicy.ts adjustBudget', 'aiPolicy.ts raiseWelfare', 'aiPolicy.ts cutWelfare'], design: ['10', '9.5'],
   },
   {
     id: 'ai-methods', category: 'ai', title: t('방식 바꾸기', 'Switching methods'),
@@ -1430,13 +1431,13 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     id: 'ai-research', category: 'ai', title: t('연구 고르기', 'Choosing research'),
     rule: t('고른 기술이 없으면 늘 (가치 + 1) ÷ 비용 × 무작위 (1 ± {0})가 가장 큰 기술을 고른다. 가치 = 여는 방식의 손익 개선(학교 기술은 모자란 자리 가치, 주민 수요를 여는 기술은 그 수요를 채울 레벨의 기본가 이윤). 후속 기술 가치의 절반을 물려받는다.', 'Whenever no tech is chosen, pick the tech with the highest (value + 1) ÷ cost × random (1 ± {0}). Value = profit gain from unlocked methods (school techs: missing seat value; techs that open resident demand: base-price profit of the levels that would fill it), plus half of successors\' value.'),
     params: [p('무작위 폭', 'Random spread', () => AI_JITTER, 'pct')],
-    related: ['tech', 'research'], seenIn: ['finance'], source: ['ai.ts planResearch', 'outlook.ts techValue'], design: ['10'],
+    related: ['tech', 'research'], seenIn: ['finance'], source: ['aiPolicy.ts planResearch', 'outlook.ts techValue'], design: ['10'],
   },
   {
     id: 'ai-office', category: 'ai', title: t('사무소 늘리고 줄이기', 'Growing and shrinking offices'),
     rule: t('쓰인 포인트가 능력의 {0} 이상이고 대기가 {1}일을 넘으면, 빚 없고 국고가 넉넉할 때 늘린다 (남는 능력에도 임금은 낸다) (최소 max({2}, 지금의 {3})). 빈 레벨이나 남는 포인트가 {4}주 이어지면 헌다.', 'Grow when used points reach {0} of capacity and the queue exceeds {1} days, with no debt and a full treasury (spare capacity still costs wages) (at least max({2}, {3} of current)). Shrink after {4} weeks of empty levels or spare points.'),
     params: [tune('officeUseFull', '사용률', 'Use threshold', 'pct'), tune('officeTargetDays', '대기 목표', 'Queue target', 'day'), p('최소 추가 건설', 'Min block', () => OFFICE_BLOCK, 'level'), p('추가 건설 비율', 'Growth share', () => OFFICE_GROWTH, 'pct'), tune('officeShrinkWeeks', '철거 주 수', 'Shrink weeks', 'week')],
-    related: ['build-points', 'ai-demolition'], seenIn: ['company'], source: ['ai.ts planConstruction', 'ai.ts reviewLevels'], design: ['10'],
+    related: ['build-points', 'ai-demolition'], seenIn: ['company'], source: ['aiBuild.ts planConstruction', 'aiPolicy.ts reviewLevels'], design: ['10'],
   },
   {
     id: 'ai-construction', category: 'ai', title: t('착공', 'Starting construction'),
@@ -1444,7 +1445,7 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     params: [tune('startsPerWeek', '주간 착공', 'Starts per week'), tune('minRoi', '최소 수익률', 'Minimum return', 'pct'), tune('minStaffing', '일손 기준', 'Staffing threshold', 'pct'), p('일손 기간', 'Staffing horizon', () => STAFFING_HORIZON, 'day'), p('덩어리', 'Chunks', () => CHUNKS.join(' / ')), tune('localBias', '지역 가산', 'Local bias', 'pct'),
       tune('schoolTaxMax', '학교 짓는 세금 상한', 'Max tax step for schools'),
       tune('aiMixedMethods', '옆에 새 방식 짓기', 'Build a better method alongside'), p('새 방식 레벨 상한', 'Alongside level cap', () => MIXED_LEVELS, 'level')],
-    related: ['ai-outlook', 'owner-treasury', 'land'], seenIn: ['company'], source: ['ai.ts planConstruction', 'ai.ts pickProject'], design: ['10'],
+    related: ['ai-outlook', 'owner-treasury', 'land'], seenIn: ['company'], source: ['aiBuild.ts planConstruction', 'aiBuild.ts pickProject'], design: ['10'],
   },
   {
     id: 'ai-outlook', category: 'ai', title: t('장기 손익 전망', 'Long-run valuation'),
@@ -1456,32 +1457,32 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     id: 'ai-demolition', category: 'ai', title: t('철거 판단', 'Demolition review'),
     rule: t('유보 자산으로 메우는 건물은 세지 않는다. 마지막 1레벨의 장기 손익이 {0}주 연속 마이너스면 레벨의 1/4(최소 1)을 철거 대기에 올린다. 무역회사는 {2}주를 본다. 다시 이익이면 취소한다. {1} ≥ 1이면 왕실 행정청은 마지막 1레벨 대신 평균 손익(행정청 전체가 걷는 세금 ÷ 징세 한도 × 1레벨 한도 − 1레벨 비용)으로 보고, 왕국의 마지막 행정청 레벨은 남긴다. {1} = 2면 걷을 세금을 보통 세금 수준(3단계)으로 환산한다. 720일이 지나도 50% 미만인 공사는 취소한다.', 'Buildings covering losses from reserves are skipped. If the last level\'s long-run profit is negative for {0} weeks, a quarter of the levels (min 1) are queued for demolition; cancelled if profitable again. Trading posts wait {2} weeks. With {1} >= 1, crown administration is valued by its average instead of its last level (tax the whole administration collects / tax capacity x one level of capacity - one level of cost) and the last administration level of the kingdom is kept. With {1} = 2 the tax owed is scaled to the normal tax step (3). Projects under 50% after 720 days are cancelled.'),
     params: [tune('shrinkWeeks', '연속 주 수', 'Weeks', 'week'), tune('aiAdminValue', '행정청 평균 손익', 'Administration valued by average'), tune('tradeShrinkWeeks', '무역회사 연속 주 수', 'Trading post weeks', 'week')],
-    related: ['demolition', 'ai-swap', 'reserves'], seenIn: ['company'], source: ['ai.ts reviewLevels', 'ai.ts adminAverage'], design: ['10'],
+    related: ['demolition', 'ai-swap', 'reserves'], seenIn: ['company'], source: ['aiPolicy.ts reviewLevels', 'aiPolicy.ts adminAverage'], design: ['10'],
   },
   {
     id: 'ai-reserve', category: 'ai', title: t('유보 자산으로 늘리고 줄이기', 'Growing and shrinking by reserves'),
     rule: t('생산 건물은 전망을 보지 않는다. 매주 유보 자산이 상한의 {3}을 넘은 만큼 추가 건설 확률이 오르고, 가득 차면 주에 {2}이다 (땅과 돈이 있을 때 1레벨, 확률은 AI 난수). {2} = 0이면 늘리지 않는다. {6} > 0이면 추가 건설 확률이 뽑혀도 그 지역 그 방식 산출의 예상 공급 ÷ 수요(공급 이동평균 + 모든 회사의 공사 중 레벨 산출, ÷ 수요 이동평균, 산출이 둘이면 기본가 값으로 가중 평균)가 {6}를 넘는 주에는 늘리지 않는다 ({6} = 0이면 보지 않는다). 유보 자산이 0이고 주간 손익이 마이너스인 주가 {1}주 이어지면 1레벨 헌다 (마지막 레벨이면 건물이 없어진다). 이 철거는 왕국에서 다른 건물이 원료로 쓰는 상품의 마지막 생산 건물(자동 건물 제외)의 마지막 레벨을 적자여도 헐지 않는다. 늘릴 1레벨은 왕국 안에서 그 산출의 예상 공급 ÷ 수요가 가장 낮고 땅·부지·일손(자격자)이 되는 지역에 짓는다 (같으면 그 건물 지역). 민간 회사는 저택·금융가 금고가 모자라 늘리지 못할 때 그 건물 유보 자산으로 모자란 돈을 낸다 (회사 현금에서 금고로 옮긴다). {7} > 0이면 AI 가 한 지역에서 한 생산 건물 종류의 철거를 명령한 뒤 {7}주 동안 AI 는 그 지역에 그 종류를 짓지도 늘리지도 않는다 (신규 투자·추가 건설·입지 선정·정부 원료 확보 모두, 왕실·민간 모두). 새 투자: 지역 값이 기본가의 {4}배 이상인 주가 {0}주 이어진 상품을 그 지역에서 아무도 만들지 않거나, 투입 충족이 {5} 미만인 주가 {0}주 이어진 건물의 가장 모자란 투입재를 왕국에서 아무도 만들지 않으면 그 상품을 내는 건물을 1레벨 짓는다. 행정청·학교·사무소·무역회사는 착공·철거 판단(장기 손익 전망)을 쓴다. 잠재 수요 (방식 {8}, 0 = 끔): 기술로 열린 방식이 원료가 없어서만 막혔고 더 나으면, 값이 기본가여도 왕국에 생산 건물이 없으면 그 원료를 짓는다. 가장 윗단 원료부터, 막힌 건물 중 가장 작은 건물이 바꿀 만큼 짓는다. 이런 상품이나 열린 방식이 쓰는데 왕국에 쓰는 건물이 없는 상품, 그 윗단을 혼자 내는 건물은 마지막 레벨을 남기며, 막 바꾼 생산 건물은 적응 기간에 굶었다고 바로 되돌리지 않는다. 방식 2·3 이면 왕실은 국고가 조이지 않는 한 남길 돈 선을 넘어 짓고, 일손이 모자란 곳에 임금 웃돈을 얹는다. {9} = 0이면 굶은 주를 세지 않아 원료 쪽 새 투자를 하지 않는다.', 'Producers ignore forecasts. Each week the chance to grow one level rises with the reserve above {3} of its cap, reaching {2} when full (if land and funds allow; drawn from the AI random numbers). With {2} = 0 nothing grows. With {6} > 0 a drawn expansion is skipped in any week when the projected supply ÷ demand of its method\'s output in that region (supply average plus the output of all levels under construction there, over the demand average; two outputs are averaged by base-price value) is above {6} ({6} = 0 never checks). After {1} weeks with an empty reserve and a weekly loss it loses one level (the last level removes the building). This demolition never removes the last level of the kingdom\'s last producer (excluding automatic buildings) of a good that another building there uses as an input, even at a loss. The new level goes to the kingdom region with the lowest projected supply ÷ demand of that output that has land, plots and qualified workers (ties keep the building’s region). A private house whose owner treasuries cannot fund the level pays the shortfall from that building’s reserve (moved from house cash to the treasury). With {7} > 0, once any AI orders a demolition of a producer type in a region, no AI builds or expands that type there for {7} weeks (new investment, growth, growth location and government input securing alike, crown and private). New investment: a good whose regional price stayed at {4}× base or more for {0} weeks with no producer in that region, or the scarcest input of a building whose input fill stayed under {5} for {0} weeks with no producer in the kingdom, gets a one-level producer. Latent demand (mode {8}, 0 = off): when a method unlocked by technology is blocked only by a missing input and would do better, the kingdom builds that input if it has no producer, even at the base price, the furthest upstream input first, sized for the smallest blocked building. The sole producer of such a good, of a good an unlocked method uses but nobody in the kingdom consumes yet, or of its upstream input keeps its last level, and a producer that just switched does not switch straight back for being starved during the ramp-up weeks. In modes 2 and 3 the crown pays for this past its keep line while the treasury is not tight and adds a wage premium where the building lacks staff. Administrations, schools, offices and trading posts use the construction and demolition reviews (long-run valuation). With {9} = 0 starved weeks are not counted and input-side trials stop.'),
     params: [p('연속 주 수', 'Weeks in a row', () => RESERVE_STREAK, 'week'), tune('shrinkWeeks', '철거까지 적자 주', 'Loss weeks before shrinking'), tune('reserveGrowMax', '추가 건설 확률 (가득 참)', 'Grow chance when full'), tune('reserveGrowFrom', '추가 건설 시작 유보 비율', 'Grow from reserve share'),
       p('새 투자 값 배수', 'Trial price multiple', () => TRIAL_PRICE, 'x'), p('굶는 투입 충족', 'Starving fill', () => STARVE_FILL, 'pct'), tune('aiGlutSD', '추가 건설 막는 예상 공급 ÷ 수요', 'Projected supply ÷ demand blocking growth', 'x'), tune('aiRebuildWait', '다시 짓기 기다림', 'Rebuild wait', 'week'), tune('aiLatentInput', '잠재 수요 방식', 'Latent demand mode'), tune('starveWeeks', '굶은 주 세기', 'Count starved weeks', 'week')],
-    related: ['reserves', 'ai-construction', 'ai-demolition'], seenIn: ['company'], source: ['ai.ts reserveLevels', 'ai.ts planTrials', 'economy.ts methodSD', 'economy.ts projectedSD', 'ai.ts keepLast', 'ai.ts latentWants', 'ai.ts crownPioneerPremium', 'ai.ts growRegion', 'ai.ts fundFromReserve', 'ai.ts rebuildBlocked'], design: ['10'],
+    related: ['reserves', 'ai-construction', 'ai-demolition'], seenIn: ['company'], source: ['aiBuild.ts reserveLevels', 'aiBuild.ts planTrials', 'economy.ts methodSD', 'economy.ts projectedSD', 'aiBuild.ts keepLast', 'aiBuild.ts latentWants', 'aiPolicy.ts crownPioneerPremium', 'aiBuild.ts growRegion', 'aiBuild.ts fundFromReserve', 'aiBuild.ts rebuildBlocked'], design: ['10'],
   },
   {
     id: 'ai-swap', category: 'ai', title: t('땅 바꾸기', 'Swapping land'),
     rule: t('땅이 없어 못 짓는 최고 후보의 수익률이 같은 땅 건물 중 최저 수익률의 {0}를 넘으면 그 건물을 후보 덩어리만큼 헌다. 정부 건물은 헐지 않는다.', 'If the best blocked candidate\'s return exceeds {0}× the worst return on that land type, that building is demolished by the candidate\'s chunk. Government buildings are never swapped.'),
     params: [tune('swapMult', '배수', 'Multiple', 'x')],
-    related: ['land', 'ai-demolition'], seenIn: ['company'], source: ['ai.ts swapLand'], design: ['10'],
+    related: ['land', 'ai-demolition'], seenIn: ['company'], source: ['aiBuild.ts swapLand'], design: ['10'],
   },
   {
     id: 'ai-schools', category: 'ai', title: t('학교 판단', 'School decisions'),
     rule: t('AI 왕실은 기술자·전문가 일자리(공사 중 포함) 1개마다 졸업자 {0}명을 두려 한다. 5년 안에 모자랄 만큼만 자리를 센다. 자리 가치 = {1} × (1 + 숙련 일자리 부족). 공익 − 인건비로 짓고, 세금이 {2}단계를 넘으면 새로 짓지 않는다.', 'AI crowns want {0} graduates per skilled or expert job, counting jobs under construction, and count only the seats needed to close the gap within 5 years. Seat value = {1} × (1 + skilled-job gap). Built on public value − wages; none when tax is above step {2}.'),
     params: [tune('schoolTarget', '일자리당 졸업자', 'Graduates per job'), tune('schoolValue', '자리 가치', 'Seat value', 'florin'), tune('schoolTaxMax', '세금 상한', 'Tax step cap')],
-    related: ['schools', 'education', 'ai-budget'], seenIn: ['finance'], source: ['ai.ts schoolValuation', 'ai.ts schoolWanted'], design: ['10'],
+    related: ['schools', 'education', 'ai-budget'], seenIn: ['finance'], source: ['aiPolicy.ts schoolValuation', 'aiPolicy.ts schoolWanted'], design: ['10'],
   },
   {
     id: 'ai-gov-inputs', category: 'ai', title: t('정부 원료 확보', 'Securing government inputs'),
     rule: t('왕실은 행정청이 쓸 원료(전문 관료제의 종이)를 왕국 안에서 댈 만큼 생산 건물을 직접 짓고 공사 맨 앞에 둔다. 국고가 조이지 않으면 남길 돈 선을 넘어서도 짓는다.', 'Crowns build enough producers inside the kingdom for administration inputs (paper for professional bureaucrats) and put them first in the queue, even beyond the cash reserve line unless the treasury is tight.'),
     params: [],
-    related: ['admin-capacity', 'ai-construction'], seenIn: ['company'], source: ['ai.ts secureGovInputs'], design: ['10'],
+    related: ['admin-capacity', 'ai-construction'], seenIn: ['company'], source: ['aiBuild.ts secureGovInputs'], design: ['10'],
   },
   {
     id: 'tuning', category: 'basics', title: t('조정값 목록', 'Tuning values'),

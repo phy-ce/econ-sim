@@ -6,7 +6,8 @@
 // 정산 흐름은 kingdoms.ts FLOW (settle.*, settleShort.*, settleN, settleCap.*) 에서 읽는다
 import './lowprio';
 import { BUILDING_BY_ID, overrideTune } from '../src/data';
-import { isOwnerBuilding, kingdomGdp, moneyIdentity } from '../src/economy';
+import { kingdomGdp, moneyIdentity } from '../src/money';
+import { isOwnerBuilding } from '../src/ownership';
 import { FLOW } from '../src/kingdoms';
 import { createWorld, step } from '../src/index';
 

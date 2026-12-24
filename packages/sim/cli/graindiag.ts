@@ -17,11 +17,12 @@ import { BUILDING_BY_ID, GOODS, TICKS_PER_WEEK, TICKS_PER_YEAR, TUNE, checkTuneK
 import { projectedSD, mainOutput, isGovernment } from '../src/economy';
 import { createWorld, step } from '../src/index';
 import { subsistenceWage } from '../src/labor';
-import { harvestShares } from '../src/market';
-import { reserveCap } from '../src/finance';
+import { harvestShares } from '../src/harvest';
+import { reserveCap } from '../src/owners';
 import { findPop } from '../src/pops';
 import { wealthOf } from '../src/types';
-import { aiTrace, reserveRuled } from '../src/ai';
+import { aiTrace } from '../src/ai';
+import { reserveRuled } from '../src/aiBuild';
 import { createMicroWorld, restoreMicroScale } from '../src/lab/micro';
 import type { MicroBuilding } from '../src/lab/micro';
 import type { GoodId, World } from '../src/types';

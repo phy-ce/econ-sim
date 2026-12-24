@@ -1,8 +1,10 @@
 import { ABS_LIMITS, BUILDING_BY_ID, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, TUNE, getMethod, regionPerk, tenantYield } from './data';
 import { STAFFING_HORIZON, extraNeed, poolKey, poolOf } from './staffing';
 import { workforce } from './pops';
-import { FLOW_ZERO, availableMethods, collectionRatio, mainOutput, priceFormula, harvestFactorEma, isGovernment, regionById, shippingRate, wageCostOf, wagesAt } from './economy';
-import { BY_EMA, PRICE_MIN, lockedDemand } from './market';
+import { FLOW_ZERO, availableMethods, collectionRatio, mainOutput, priceFormula, isGovernment, regionById, shippingRate, wageCostOf, wagesAt } from './economy';
+import { harvestFactorEma } from './land';
+import { BY_EMA, PRICE_MIN } from './market';
+import { lockedDemand } from './needs';
 import { clamp } from './rng';
 import { SKILLS } from './types';
 import type { Building, Company, GoodId, Kingdom, MethodDef, Region, Skill, World } from './types';
@@ -257,7 +259,7 @@ export function baseValue(m: MethodDef, c: Company): number {
   return v - wageCostOf(m, c.wages, c.state);
 }
 
-export interface Valuation { revenue: number; inputCost: number; wageCost: number; profit: number; utilization: number }
+interface Valuation { revenue: number; inputCost: number; wageCost: number; profit: number; utilization: number }
 
 /**
  * 새로 지을지 판단할 때 쓰는 장기 임금: 생산 건물은 민간·왕실 모두 그 지역 회사 임금과 지역 시장 임금 52주 이동평균 중 큰 값 (아래). 지역 임금이 아직 없으면 지금 임금과 기본 임금 × TUNE.investWage 중 큰 값.

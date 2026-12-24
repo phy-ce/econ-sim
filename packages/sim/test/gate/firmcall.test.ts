@@ -3,7 +3,7 @@ import { moneyIdentity, step, totalMoney } from '../../src/index';
 import { FLOW } from '../../src/kingdoms';
 import { applyMicroShock, createMicroWorld, restoreMicroScale } from '../../src/lab/micro';
 
-// 주인 운전자금 (finance.ts opsDay·callCapital, DECISIONS 7-40): 민간 상회 현금을 14일 동안 매일 0 으로 비운 뒤
+// 주인 운전자금 (owners.ts opsDay·callCapital, DECISIONS 7-40): 민간 상회 현금을 14일 동안 매일 0 으로 비운 뒤
 // (drain 충격: 그 돈을 레벨 주인 금고로 옮긴다) 매일 화폐 항등식을 지키고, 주인 금고에서 상회로 운전자금이 옮겨진다.
 // (실제로 쓴 돈만 세던 옛 갈래 firmCallPlan 0 은 2026-11-02 wt-simplify 1-C 에서 지웠다)
 // 판정은 코드 동작(돈이 옮겨지는지, 화폐 보존)만 본다. 상회가 다시 살아나는지는 cli/microcheck.ts --runs drain --sections k 의 표로 본다.

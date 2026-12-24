@@ -1,10 +1,14 @@
 import { BUILDING_BY_ID, GOOD_IDS, GOODS, PLOT_JITTER, ATLAS_REGIONS, EXPANDED_REGIONS, EXPANDED_TIER_COUNTS, REGIONS, SKILL_DEFS, SUBSISTENCE, TICKS_PER_WEEK, TIER_COUNTS, TIER_JITTER, TIERS, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, lockedGoodsFor, tradeReserveOf } from './data';
-import { collectionRatio, emptyJobs, knownVeins, isGovernment, newBuilding, paysDividend, slots, wageCostOf } from './economy';
+import { collectionRatio, emptyJobs, isGovernment, newBuilding, slots, wageCostOf } from './economy';
+import { paysDividend } from './ownership';
+import { knownVeins } from './land';
 import { addFund, aggregateHouseholds, findPop, getPop, movePeople, workforce } from './pops';
 import { updateOwnership, updateSubsistence } from './production';
 import { initMarketWages, syncEmployment } from './labor';
-import { affordableTenantWealth, affordableWealth } from './market';
-import { applyStateWages, initManorShares, taxCapacity, updateWageIndex } from './finance';
+import { affordableWealth } from './needs';
+import { affordableTenantWealth } from './harvest';
+import { applyStateWages, taxCapacity, updateWageIndex } from './finance';
+import { initManorShares } from './owners';
 import { writePool } from './round';
 import { round2 } from './rng';
 import type { Company, GoodId, Kingdom, MarketGood, PopClass, Region, Skill, World } from './types';
@@ -128,7 +132,7 @@ interface RegionStart { tier: number; population: Record<PopClass, number>; arab
  * 경작지 = 소작농 노동 인구 ÷ 소작지 1칸 인원 × arableSlack + 시작 농장 칸
  * TUNE.startPopScale (비교용, 기본 1): 계층 인원은 인구 × 배율로 센다. 시작 농장은 원래 인구로 센다. 경작지는 startPopLand 0 이면 줄어든 인구, 1 이면 원래 인구로 센다
  */
-export function regionStarts(seed: number, owner: Record<number, number>): Map<number, RegionStart> {
+function regionStarts(seed: number, owner: Record<number, number>): Map<number, RegionStart> {
   const rnd = seeded(seed * 104729 + 3);
   const expanded = Object.keys(owner).length === EXPANDED_REGIONS.length;
   const atlas = Object.keys(owner).length === ATLAS_REGIONS.length;

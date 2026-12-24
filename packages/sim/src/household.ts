@@ -9,7 +9,7 @@ import type { GoodId, HouseholdFill } from './types';
 
 export type Tier = 'basic' | 'living' | 'luxury';
 export type Category = 'food' | 'clothing' | 'housing' | 'fuel' | 'leisure';
-export interface Cell { tier: Tier; category: Category; /** 소비 단위 1의 하루 금액 (기본가). 사치는 몫 */ amount: number; /** 이 중 싼 쪽을 산다 */ goods: GoodId[]; /** 못 구한 만큼 채우는 대체 */ backup?: GoodId }
+interface Cell { tier: Tier; category: Category; /** 소비 단위 1의 하루 금액 (기본가). 사치는 몫 */ amount: number; /** 이 중 싼 쪽을 산다 */ goods: GoodId[]; /** 못 구한 만큼 채우는 대체 */ backup?: GoodId }
 const cell = (tier: Tier, category: Category, amount: number, ...goods: GoodId[]): Cell => ({ tier, category, amount, goods });
 export const CELLS: Cell[] = [
   cell('basic', 'food', 1.5, 'grain', 'food'),
@@ -31,7 +31,7 @@ export const BASIC_VALUE = total('basic');
 export const LIVING_VALUE = total('living');
 /** 하루에 현금의 1/28 을 쓴다 */
 export const SPEND_DAYS = 28;
-export const INVEST_SHARE = 0.5;
+const INVEST_SHARE = 0.5;
 /** 연간 인구 증가율 = GROWTH_BASE + 생활 충족률 × GROWTH_LIVING − 식량 부족률 × GROWTH_HUNGER (2026-12-23 사용자: 최고 3%, 식량 0%면 −10%). 새 가계 규칙이 꺼진 세계도 쓴다 (2026-12-25 사용자, DECISIONS 7-82) */
 export const GROWTH_BASE = 0.01, GROWTH_LIVING = 0.02, GROWTH_HUNGER = 0.11;
 export const yearlyGrowth = (food: number, living: number) => GROWTH_BASE + GROWTH_LIVING * living - GROWTH_HUNGER * (1 - food);

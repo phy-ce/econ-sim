@@ -12,7 +12,7 @@ import type { World } from '../types';
 
 declare const aiKeyBrand: unique symbol;
 /** 키 도우미(keyCompany·keyRegion·keyStr·keyWeek·keyIdx)로만 만드는 정수 */
-export type AiKey = number & { readonly [aiKeyBrand]: true };
+type AiKey = number & { readonly [aiKeyBrand]: true };
 
 /** 쓰는 곳마다 태그 하나 (3.2 키 규칙 표) */
 export type AiTag = 'research' | 'pick' | 'grow';
@@ -27,7 +27,7 @@ export function strKey(s: string): number {
   return h | 0;
 }
 
-/** 마무리 섞기 (economy.ts hash01 의 마무리 단계와 같은 상수) */
+/** 마무리 섞기 (land.ts hash01 의 마무리 단계와 같은 상수) */
 function mix(h: number): number {
   h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
   return h;

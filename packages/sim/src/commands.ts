@@ -1,6 +1,9 @@
 import { BUILDING_BY_ID, buildPointsOf, DEPOSIT_NAMES, DEPOSIT_NAMES_EN, LAND_NAMES, SKILL_DEFS, TECH_BY_ID, TRADING_POST, TUNE, tradeEscrowPerLevel } from './data';
-import { availableMethods, freeLevels, ownBuildingAt, companyById, constructionEstimate, depositFree, emptyJobs, hasBuilder, isGovernment, knowsTech, landFree, logEvent, regionById, sellsShares } from './economy';
-import { applyStateWages, chooseFunders } from './finance';
+import { availableMethods, freeLevels, ownBuildingAt, companyById, emptyJobs, isGovernment, knowsTech, logEvent, regionById, sellsShares } from './economy';
+import { constructionEstimate, hasBuilder } from './construction';
+import { depositFree, landFree } from './land';
+import { applyStateWages } from './finance';
+import { chooseFunders } from './owners';
 import { kingdomById, toTreasury } from './kingdoms';
 import { buildingNameEn, landNameEn, regionNameEn, techNameEn } from './i18n';
 import { round2 } from './rng';
@@ -102,7 +105,7 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     if (!hasBuilder(w, company) && typeId !== 'builder') {
       return fail('건축사무소가 없습니다. 먼저 건축사무소를 지어야 다른 건물을 지을 수 있습니다.', 'You have no construction office. Build one first before building anything else.');
     }
-    // 민간 공사는 저택·금융가 금고가 공사비를 낸다 (finance.ts chooseFunders: 낼 곳과 약정액). 왕실 공사는 국고가 다 내고 레벨도 다 갖는다.
+    // 민간 공사는 저택·금융가 금고가 공사비를 낸다 (owners.ts chooseFunders: 낼 곳과 약정액). 왕실 공사는 국고가 다 내고 레벨도 다 갖는다.
     // 무역소는 공사비와 따로 레벨당 tradeEscrowPerLevel 을 착공할 때 내서 공사에 묶는다 (완공되면 금고 시작 돈). 민간이면 그 돈도 약정한 금고들이 약정 비율로 낸다
     const escrowPer = typeId === TRADING_POST ? tradeEscrowPerLevel() : 0;
     const escrow = escrowPer * levels;
