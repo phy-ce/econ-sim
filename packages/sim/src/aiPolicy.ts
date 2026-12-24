@@ -18,32 +18,26 @@ import { aiRand, keyCompany, keyStr, keyWeek } from './rng/aiRand';
 import { BUDGET_STEPS, INVEST_LAWS, SKILLS, isLowerJob } from './types';
 import type { BudgetItem, Building, Company, Kingdom, MethodDef, Region, Skill, TaxLaw, WelfareLaw, World } from './types';
 import { welfareShortOf, welfareWeekly } from './welfare';
-import { MIN_STAFFING, aiTrace, ownRegions, tradeValuation } from './ai';
-import { AI_JITTER, noteDemolish, reserveRuled, latentPioneer, clearPeak } from './aiBuild';
+import { MIN_STAFFING, ownRegions, tradeValuation } from './ai';
+import { AI_JITTER, demolish, reserveRuled, latentPioneer, clearPeak } from './aiBuild';
 
 /** 왕실 행정청·건축사무소의 레벨 가중 충원율이 이 값 아래면 일손이 모자란 것으로 본다 (adjustBudget·adjustStatePremium, 근거 없음) */
 export const ADMIN_STAFFED = 0.9;
 
-/** 왕실 건축사무소(켜진 건물, 해산한 사무소 제외)의 가동 레벨 가중 충원율. 사무소가 없으면 1 (adjustBudget) */
-function officeStaffing(w: World, c: Company): number {
+/** 켜진 왕실 건물의 가중 충원율 (weight 가 0 인 건물은 세지 않는다). 하나도 없으면 1 */
+function crewShare(w: World, c: Company, weight: (b: Building, m: MethodDef) => number): number {
   let st = 0, lv = 0;
   for (const b of w.buildings) {
-    if (b.companyId !== c.id || !b.active || disbanded(b) || !getMethod(b.typeId, b.methodId).construction) continue;
-    const n = b.level * b.utilization;
-    st += b.last.staffing * n; lv += n;
+    if (b.companyId !== c.id || !b.active) continue;
+    const n = weight(b, getMethod(b.typeId, b.methodId));
+    if (n) { st += b.last.staffing * n; lv += n; }
   }
   return lv > 0 ? st / lv : 1;
 }
-
-/** 왕실 행정청(징세 한도가 있는 방식, 켜진 건물)의 레벨 가중 충원율. 행정청이 없으면 1 */
-function adminStaffing(w: World, c: Company): number {
-  let st = 0, lv = 0;
-  for (const b of w.buildings) {
-    if (b.companyId !== c.id || !b.active || !getMethod(b.typeId, b.methodId).taxCapacity) continue;
-    st += b.last.staffing * b.level; lv += b.level;
-  }
-  return lv > 0 ? st / lv : 1;
-}
+/** 왕실 건축사무소(해산한 사무소 제외)의 가동 레벨 가중 충원율 */
+const officeStaffing = (w: World, c: Company) => crewShare(w, c, (b, m) => (m.construction && !disbanded(b) ? b.level * b.utilization : 0));
+/** 왕실 행정청(징세 한도가 있는 방식)의 레벨 가중 충원율 */
+const adminStaffing = (w: World, c: Company) => crewShare(w, c, (b, m) => (m.taxCapacity ? b.level : 0));
 
 /** 상회 웃돈(adjustPremium)과 왕실 선구 웃돈(crownPioneerPremium)을 한 주에 움직이는 최대 폭 (시장 임금 대비 비율). 근거: DESIGN 11 aiWagePremium 행 */
 export const PREMIUM_STEP = 0.1;
@@ -52,7 +46,7 @@ export const PREMIUM_MAX = 1;
 
 /**
  * 왕실이 체인을 연다 (AI 판단, TUNE.aiLatentInput 2·3, 매주): 왕실 선구 건물(latentPioneer)이 일손 기준(TUNE.minStaffing)에 못 미치는 지역은 왕실 생산 건물 임금에 웃돈을 PREMIUM_STEP 씩 얹고 (PREMIUM_MAX 까지),
- * 일손이 찼거나 선구 건물이 없는 지역은 PREMIUM_STEP 씩 내린다. 시장 임금이 같으면 새 건물은 사람을 못 뽑는다: 시드 1 7년차 r7 기술자 곳간 1명, 빈자리 약 3,800. 시장 임금 규칙은 바뀌지 않는다
+ * 일손이 찼거나 선구 건물이 없는 지역은 PREMIUM_STEP 씩 내린다. 시장 임금만 주면 새 건물은 사람을 못 뽑는다
  */
 export function crownPioneerPremium(w: World, c: Company) {
   const short = new Set<number>(), all = new Set<number>(Object.keys(c.aiPremium ?? {}).map(Number));
@@ -70,13 +64,13 @@ export function crownPioneerPremium(w: World, c: Company) {
 }
 
 /**
- * 민간 AI 상회의 지역 웃돈 (AI 판단, 2026-11-02 wt-wagelag A1, 매주). 지역마다 그 상회 생산 건물(정부·소유·소작 건물 제외)을 보고, 직종마다:
+ * 민간 AI 상회의 지역 웃돈 (AI 판단, 매주). 지역마다 그 상회 생산 건물(정부·소유·소작 건물 제외)을 보고, 직종마다:
  * - 목표 = 바깥 소득 × switchPremium ÷ 시장 임금 − 1 (0~PREMIUM_MAX). 바깥 소득: 노동자·농부는 그 지역 소작 1인 소득, 위 직종은 한 칸 아래 직종(WAGE_LADDER)이
  *   이 상회 그 지역에서 받는 임금 (사람이 옮겨 오려면 지금 소득의 switchPremium 배를 넘어야 한다: labor.ts switchShare)
  * - 그 지역 이익(profitEma 합)이 0 이하면 PREMIUM_STEP 만큼 내린다 (0까지)
  * - 웃돈이 목표보다 크면 (시장 임금이 따라왔거나 소작 소득이 내렸다) 목표까지 PREMIUM_STEP 씩 내린다
  * - 빈자리가 있고 지난 점검보다 고용이 줄었거나 빈자리가 늘었으면 (사람이 빠진다) 목표까지 PREMIUM_STEP 씩 올린다. 그 밖에는 그대로
- * 그 지역 이 상회 임금 = 시장 임금 × (1 + 웃돈) (economy.ts wagesAt). 시장 임금 규칙(labor.ts updateMarketWages)은 바뀌지 않는다
+ * 그 지역 이 상회 임금 = 시장 임금 × (1 + 웃돈) (economy.ts wagesAt)
  */
 export function adjustPremium(w: World, c: Company) {
   const byRegion = new Map<number, Building[]>();
@@ -127,8 +121,7 @@ export const STATE_HIRE_PULL = 1.25;
 
 /**
  * AI 왕실의 국영 건물 지역 웃돈 (TUNE.aiStatePremium, 매주). 지역마다 그 왕실의 정부 건물(행정청·건축사무소·학교: 켜져 있고 해산하지 않은 것)을 보고, 직종마다:
- * - 바깥 소득 = 그 지역 시장 임금과 다음 중 큰 쪽: 노동자·농부는 소작 1인 소득, 하급 귀족은 그 지역 저택의 하급 귀족 1인 몫 (ownership.ts shareWage). TUNE.manorShares 이면 저택 자리 소득이 0 이라 시장 임금이다.
- *   (TUNE.manorShares 0 일 때: 세습 관료제 행정청의 하급 귀족은 저택 몫과 비교해 떠난다: 저택 이익이 오르면 1년차에 국영 임금의 1.5~3배가 된다 (10년 × 시드 1·2, main b1bd1fa, HANDOFF 0-1102e))
+ * - 바깥 소득 = 그 지역 시장 임금과 다음 중 큰 쪽: 노동자·농부는 소작 1인 소득, 하급 귀족은 그 지역 저택의 하급 귀족 1인 몫 (ownership.ts shareWage). TUNE.manorShares 이면 저택 자리 소득이 0 이라 시장 임금이다
  * - 그 직종 충원율(고용 ÷ 자리)이 ADMIN_STAFFED 아래면 웃돈을 데려올 목표(바깥 소득 × STATE_HIRE_PULL ÷ 웃돈 전 국영 임금 − 1)까지 바로 올린다
  * - 차 있으면 지킬 목표(바깥 소득 ÷ 웃돈 전 국영 임금 − 1: 사람은 바깥 소득이 지금 소득의 switchPremium 배를 넘어야 떠난다)까지 PREMIUM_STEP 씩 내린다
  * - 두 목표 모두 0 ~ TUNE.aiStatePremium (이 값이 웃돈 상한이다). 웃돈 전 국영 임금 = 시장 임금 × 단계 배율
@@ -216,9 +209,8 @@ export function treasuryTight(w: World, c: Company, k: Kingdom): boolean {
  * - 풂 (TUNE.treasuryHighWeeks 주치 초과, 줄지 않았다): 세금을 내린다.
  * - 기술을 다 연 왕국: 풂 조건에서 임금 지수가 1 이하면 국영 임금을 TUNE.doneWageMax 단계까지 올리고,
  *   임금 지수가 1을 넘으면 보통(3)으로 되돌린다. 그 밖에는 국영 임금을 보통 위로 올리지 않는다
- * - 행정청 일손 (wt-wagelag A2, 오버홀 07 A4): 행정청과 건축사무소 충원율 중 낮은 쪽이 ADMIN_STAFFED 아래인 동안 국영 임금을 내리지 않고,
+ * - 행정청 일손: 행정청과 건축사무소 충원율 중 낮은 쪽이 ADMIN_STAFFED 아래인 동안 국영 임금을 내리지 않고,
  *   그 점검에서는 다른 손잡이보다 먼저 국영 임금을 한 칸 올린다 (5까지). 행정청 일꾼은 국영 임금을 받으므로, 국고가 조일 때 임금을 깎으면 징수율이 더 떨어진다.
- *   (징수율 하한 aiAdminFloor 를 보던 갈래 aiAdminWage 1 과 끄는 갈래 0 은 2026-11-02 wt-simplify 1-E, 하한 자체는 1-G 에서 지웠다)
  * - 복지 (cutWelfare·raiseWelfare): 조임에서는 복지를 가장 먼저 줄인다 (단계를 1까지, 빚이 있으면 그다음 복지법을 끈다). 조이지 않는데 국고가 줄며
  *   TUNE.welfareWeeks 의 절반 주치 아래면 복지 단계를 내린다. 다른 손잡이를 움직이지 않은 점검에서는 복지를 켜거나 올린다 (raiseWelfare)
  */
@@ -233,8 +225,7 @@ export function adjustBudget(w: World, c: Company) {
   // 기술을 다 연 왕국: 국영 임금을 보통 위로 TUNE.doneWageMax 단계까지 올릴 수 있다 (임금 지수 1 이하, 국고 넉넉할 때)
   const done = !c.research.current && researchableTechs(c).length === 0;
   // 행정청·건축사무소 충원율 중 낮은 쪽이 ADMIN_STAFFED 아래면 국영 임금을 내리지 않고(cut = false) 먼저 한 칸 올린다
-  const guard = Math.min(adminStaffing(w, c), officeStaffing(w, c)) < ADMIN_STAFFED;
-  const cut = !guard;
+  const guard = Math.min(adminStaffing(w, c), officeStaffing(w, c)) < ADMIN_STAFFED, cut = !guard;
   if (guard && b.wages < BUDGET_STEPS) {
     step = ['wages', b.wages + 1];
   } else if (treasuryTight(w, c, k)) {
@@ -319,7 +310,7 @@ function shrinkSchools(w: World, c: Company) {
   const big = list.reduce<Building | null>((x, b) => (!x || left(b) > left(x) ? b : x), null);
   const n = Math.min(Math.max(1, Math.round(total * 0.25)), big ? left(big) : 0);
   // 손익이 나아 보여도 취소하지 않는다 (reviewLevels 는 swap 표시가 붙은 철거를 되돌리지 않는다)
-  if (big && n > 0 && !applyCommand(w, c.id, { type: 'demolish', buildingId: big.id, levels: n })) { big.swap = true; noteDemolish(w, big); aiTrace.on?.(w, c, 'schoolShrink', big.typeId, big.methodId, -n, undefined, big.regionId); }
+  if (big && n > 0 && demolish(w, c, big, n, 'schoolShrink')) big.swap = true;
 }
 
 /** 세법을 바꾸는 기준: 다른 세법의 예상 세입이 지금의 이 배수를 넘을 때, 마지막으로 바꾼 지 LAW_COOLDOWN 틱이 지났을 때 */
@@ -514,7 +505,7 @@ export function levelValue(w: World, c: Company, o: Outlook, b: Building, points
 }
 
 /**
- * TUNE.aiAdminValue ≥ 1 (이슈 #4, wt-admin4): 왕실 행정청 1레벨의 평균 하루 손익 = 행정청 전체가 걷는 세금 ÷ 왕국 징세 한도 × 이 방식 1레벨 한도 − 1레벨 비용.
+ * TUNE.aiAdminValue ≥ 1 (이슈 #4): 왕실 행정청 1레벨의 평균 하루 손익 = 행정청 전체가 걷는 세금 ÷ 왕국 징세 한도 × 이 방식 1레벨 한도 − 1레벨 비용.
  * 걷는 세금 = 걷을 세금(taxOwed, 징수율 전) × 징수율. 한도가 0 이면 곡선의 첫 기울기(1 ÷ 인구)로 본다. 비용 = 짓기 판단과 같은 인건비 + 원료비 (valueMethod, 1레벨).
  * 마지막 한 칸(징수율 곡선의 끝 기울기)으로 보면 세금 수준을 내리거나 세금 기반이 줄 때 한 칸씩 계속 마이너스가 되어 행정청이 0 까지 줄었다.
  * 2 = 걷을 세금을 보통 세금 수준(3단계, 배율 1)으로 환산한다 (taxOwed ÷ 지금 세금 수준 배율)
@@ -569,7 +560,7 @@ export function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: num
         let n = Math.max(1, Math.round(b.level * 0.25));
         // TUNE.aiAdminValue: 왕국의 마지막 행정청 레벨은 남긴다 (세법이 바뀌어 세금 기반이 돌아올 때 0 에서 다시 짓지 않게)
         if (TUNE.aiAdminValue && c.state && m.taxCapacity) n = Math.min(n, adminLevels(w, c) - 1);
-        if (n >= 1 && !applyCommand(w, c.id, { type: 'demolish', buildingId: b.id, levels: n })) { noteDemolish(w, b); aiTrace.on?.(w, c, 'shrink', b.typeId, b.methodId, -n, undefined, b.regionId); }
+        if (n >= 1) demolish(w, c, b, n, 'shrink');
         b.negWeeks = 0;
       }
       continue;
@@ -581,7 +572,7 @@ export function reviewLevels(w: World, c: Company, o: Outlook, pointsPerDay: num
       const spare = Math.min(quarter, Math.floor(officeSpare(w, c, pointsPerDay) / (m.construction * b.utilization * efficiency(b))));
       const empty = b.staffPeak == null ? 0 : Math.floor(b.level * (1 - b.staffPeak) + 1e-9);
       const n = Math.min(Math.max(empty, spare), officeLevels(w, c) - 1);
-      if (n >= 1 && !applyCommand(w, c.id, { type: 'demolish', buildingId: b.id, levels: n })) { noteDemolish(w, b); aiTrace.on?.(w, c, 'officeShrink', b.typeId, b.methodId, -n, undefined, b.regionId); }
+      if (n >= 1) demolish(w, c, b, n, 'officeShrink');
       b.negWeeks = 0;
       clearPeak(b);
     }
