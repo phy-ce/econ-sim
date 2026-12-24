@@ -7,11 +7,34 @@ var countries := false
 var mode := 0
 var heading := 0.0
 var show_hint := true
+var windows: Array[Control] = []
 var kingdoms := {}
 var tints := []
 
 func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func watch_window(panel: Control):
+	windows.append(panel)
+	panel.item_rect_changed.connect(queue_redraw)
+	panel.visibility_changed.connect(queue_redraw)
+
+func legend_x(width: float) -> float:
+	var left := 0.0
+	var right := size.x
+	for panel in windows:
+		if not panel.visible: continue
+		var bounds := panel.get_global_rect()
+		var start := to_local_point(bounds.position)
+		var end := to_local_point(bounds.end)
+		if end.y < size.y-118 or start.y > size.y-86: continue
+		if start.x < size.x-end.x: left = maxf(left,end.x+8)
+		else: right = minf(right,start.x-8)
+	if right-left < width: return -1
+	return clampf(roundf((size.x-width)*0.5),left,right-width)
+
+func to_local_point(point: Vector2) -> Vector2:
+	return get_global_transform().affine_inverse()*point
 
 func set_world(cities: Array, colors: Array):
 	tints = colors
@@ -55,7 +78,7 @@ func _draw():
 			draw_line(tip,base,PALE,1,true)
 	text_at(Vector2(-5,-38),"N",13)
 
-	if not show_hint: return
+	if not show_hint and mode not in [0,2]: return
 	var text := "드래그 이동     ·     휠 확대/축소     ·     지역 선택"
 	if mode == 0:
 		text = "Drag to pan   ·   Right drag to orbit   ·   Wheel to zoom" if TranslationServer.get_locale()=="en" else "드래그 이동   ·   우클릭 드래그 회전   ·   휠 확대"
@@ -65,10 +88,12 @@ func _draw():
 		text = "Capital nodes  ·  Cross-border cargo  ·  Anchors for ocean markets" if TranslationServer.get_locale()=="en" else "왕관  수도   ·   국가 간 운송량 합계   ·   닻  해양 시장"
 	if mode==3:
 		text = "Select a region to build a producer" if TranslationServer.get_locale()=="en" else "지역을 선택해 생산 시설 건설   ·   색이 진할수록 수급 차이가 큽니다"
-	text = tr(text)
+	text = tr(text) if show_hint or mode != 0 else ""
 	var width := UI.FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x + 32
 	if mode == 0: width += kingdoms.size()*96
-	draw_set_transform(Vector2(roundf((size.x-width)*0.5),size.y-118))
+	var origin := legend_x(width)
+	if origin < 0: return
+	draw_set_transform(Vector2(origin,size.y-118))
 	var rect := Rect2(0,0,width,32)
 	draw_rect(rect,Color("102128ee"))
 	draw_rect(rect,UI.GOLD,false,1)

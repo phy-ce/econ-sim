@@ -84,6 +84,8 @@ func _ready():
 		hud.add_child(management)
 		hud.move_child(management,hud.slots.notice.get_index())
 		hud.add_child(manifest)
+		for panel in [details,management,manifest]:
+			hud.legend.watch_window(panel)
 		manifest.visibility_changed.connect(sync_route_focus)
 		manifest.direction_changed.connect(sync_route_focus)
 		hud.move_child(manifest,hud.slots.notice.get_index())

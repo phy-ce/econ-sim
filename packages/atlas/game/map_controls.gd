@@ -14,6 +14,7 @@ var modes := {}
 var rail := Rect2()
 var slide := 0.0
 var expanded := false
+var keep_rail_compact := false
 var locked: Array[Button] = []
 var density := 1.0
 const DESKTOP_UI_SCALE := 0.875
@@ -141,6 +142,8 @@ func set_locked(value: bool):
 		b.disabled = value
 
 func install_shortcuts(office: Control):
+	office.visibility_changed.connect(func(): keep_rail_compact = office.visible)
+	keep_rail_compact = office.visible
 	for key in office.PAGES:
 		var link := button("quick_"+key,"",["shortcut",key])
 		shortcuts[key] = link
@@ -184,7 +187,7 @@ func _process(delta:float):
 	if not rail.has_area(): return
 	var pointer := get_viewport().get_mouse_position()/density
 	var hot := rail.grow_individual(112 if expanded else 0,2,6,2)
-	expanded = hot.has_point(pointer)
+	expanded = not keep_rail_compact and hot.has_point(pointer)
 	var next := move_toward(slide,1.0 if expanded else 0.0,delta*8)
 	if slide == next: return
 	slide = next

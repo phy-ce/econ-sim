@@ -97,6 +97,21 @@ func run():
 	var workspace := preload("res://management.gd").new()
 	root.add_child(workspace)
 	hud.install_shortcuts(workspace)
+	workspace.show()
+	check(hud.keep_rail_compact,"shortcut labels stay clear of open management panels")
+	workspace.hide()
+	check(not hud.keep_rail_compact,"restore shortcut expansion on close")
+	var key_strip := preload("res://map_legend.gd").new()
+	root.add_child(key_strip)
+	key_strip.size = Vector2(1920,1080)
+	for rect in [Rect2(9,240,280,760),Rect2(999,240,847,760)]:
+		var window := Control.new()
+		key_strip.add_child(window)
+		window.position = rect.position
+		window.size = rect.size
+		key_strip.watch_window(window)
+	check(key_strip.legend_x(320) >= 289 and key_strip.legend_x(320)+320 < 999 and key_strip.legend_x(720)<0,"legend fits between both panels or yields")
+	key_strip.queue_free()
 	var desktop_layout: Dictionary = hud.layout(Vector2(1366,800),1366,clock)
 	check(is_equal_approx(hud.density,0.875) and desktop_layout.quick_news[2]==36.75,"compact desktop shortcuts")
 	check(desktop_layout.mode0[3]==35 and desktop_layout.controls[2]==241.5,"compact tabs and time controls")
