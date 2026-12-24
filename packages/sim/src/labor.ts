@@ -128,116 +128,118 @@ function shareOver(share: number, days: number): number {
 
 /** 후보 한 줄: pop 순번, 실업 여부, 지금 소득, 같은 직종이면 0, 남은 하루 몫 (처음 뽑힐 때 정한다, -1 = 아직), 몫의 바탕(노동 인구 또는 자격자) */
 interface Cand { i: number; emp: boolean; cur: number; own: number; left: number; base: number }
+/** 한 직종의 후보 줄. head 앞은 다 옮긴 후보다 */
+interface Queue { list: Cand[]; head: number }
 
-/**
- * 하루 노동시장: 해고 → 채용 → 건물 고용 합계 갱신.
- * 채용 (지역마다): 자리를 1인당 소득이 높은 순으로 한 번 정렬하고, 직종마다 후보(그 직종 pop, 자격자, 노동자·소작농 자리는 귀족·자본가 말고 모두)를
- * 실업자 먼저, 그다음 지금 소득이 낮은 순으로 한 번 정렬해 둔다. 좋은 자리부터 그 직종 후보 목록 앞에서 빈자리만큼 데려간다.
- * 일하는 사람은 지금 소득 × switchPremium 보다 나은 자리만 가고, 하루에 switchShare 만큼만 옮긴다. 다 옮긴 후보는 목록 머리가 넘어가므로
- * 지역마다 O(자리 log 자리 + pop × 직종 × log pop) 이다.
- */
+/** 노동시장 (지역마다): 해고는 날마다, 채용은 atlasTiers 면 주 1회. 끝에 건물 고용 합계를 다시 센다 */
 export function laborMarket(w: World) {
   const byId = buildingMap(w);
   const comp = companyMap(w);
   const localOf = groupBuildings(w, (b) => b.regionId);
-  const premium = TUNE.switchPremium;
+  const weekly = w.config.atlasTiers && w.tick > 0;
   for (const r of w.regions) {
     const seats = seatsIn(w, r, localOf.get(r.id) ?? NO_BUILDINGS, comp);
     const seatOf = new Map<number, Seat>();
     for (const s of seats) seatOf.set(seatKey(s.b.id, s.prof), s);
     const all = popsIn(w, r.id);
-
-    // 1) 해고: 건물이 사라졌거나, 자리가 줄었거나, 임금을 못 받았으면 실업자가 된다 (이 단계에서 새로 생긴 실업 pop 은 돌지 않는다)
-    const n0 = all.length;
-    const employed = new Map<number, number>();
-    for (let i = 0; i < n0; i++) {
-      const p = all[i];
-      if (p.work === 0) continue;
-      const k = seatKey(p.work, p.prof);
-      employed.set(k, (employed.get(k) ?? 0) + workforce(p));
-    }
-    for (let i = 0; i < n0; i++) {
-      const p = all[i];
-      if (p.work === 0 || p.size <= 0) continue;
-      const b = byId.get(p.work);
-      const k = seatKey(p.work, p.prof);
-      const seat = seatOf.get(k);
-      const have = employed.get(k) ?? 0;
-      let fire = 0;
-      if (!b || !seat) fire = 1;
-      else if (have > seat.slots + 1e-6) fire = 1 - seat.slots / have;
-      if (b?.unpaid && p.prof !== 'peasant') fire = Math.max(fire, UNPAID_QUIT);
-      if (fire > 0) movePeople(w, p, getPop(w, r.id, p.prof, 0), workforce(p) * fire);
-    }
-
-    // 폐업·정원 감소는 즉시 처리하고 구인과 이직은 지역별 주 1회 진행한다.
-    if (w.config.atlasTiers && w.tick > 0 && (w.tick + r.id) % TICKS_PER_WEEK !== 0) continue;
-    /** 이번 채용이 대신하는 날 수 */
-    const days = w.config.atlasTiers && w.tick > 0 ? TICKS_PER_WEEK : 1;
-    // 2) 채용. 후보는 지금 있는 pop 만 (채용으로 새로 생기는 pop 은 그 자리보다 나은 자리가 남아 있지 않으므로 오늘 다시 옮기지 않는다)
+    layOff(w, r, all, seatOf, byId);
+    if (weekly && (w.tick + r.id) % TICKS_PER_WEEK !== 0) continue;
     popsIn(w, r.id); // 위에서 새로 생긴 실업 pop 을 목록(all)에 더한다
-    const n = all.length;
-    seats.sort((a, b) => b.wage - a.wage || a.b.id - b.b.id);
-    const lists = new Map<PopClass, Cand[]>();
-    const heads = new Map<PopClass, number>();
-    let curOf: Float64Array | null = null;
-    /** 직종 t 의 후보 목록 (처음 필요할 때 만든다) */
-    const listOf = (t: PopClass): Cand[] => {
-      let list = lists.get(t);
-      if (list) return list;
-      if (!curOf) {
-        curOf = new Float64Array(n);
-        for (let i = 0; i < n; i++) { const p = all[i]; curOf[i] = p.work === 0 ? 0 : seatOf.get(seatKey(p.work, p.prof))?.wage ?? 0; }
-      }
-      list = [];
-      const open = OPEN.includes(t);
-      for (let i = 0; i < n; i++) {
-        const p = all[i];
-        if (p.size <= 0) continue;
-        let base: number;
-        if (p.prof === t) base = workforce(p);
-        else if (open) { if (isOwnerClass(p.prof)) continue; base = workforce(p); }
-        else base = p.quals[t] ?? 0;
-        if (base <= 1e-6) continue;
-        list.push({ i, emp: p.work !== 0, cur: curOf[i], own: p.prof === t ? 0 : 1, left: -1, base });
-      }
-      list.sort((a, b) => (+a.emp - +b.emp) || a.cur - b.cur || a.own - b.own || a.i - b.i);
-      lists.set(t, list);
-      heads.set(t, 0);
-      return list;
-    };
-    for (const seat of seats) {
-      const { b, prof } = seat;
-      const cap = prof === 'peasant' ? seat.slots : fillableWith(b, seat.m, prof as Skill, seat.slots);
-      const cur = findPop(w, r.id, prof, b.id);
-      let room = Math.min(cap - (cur ? workforce(cur) : 0), Math.max(ABS_LIMITS.hireMin, seat.slots * HIRE_RATE) * days);
-      if (room <= ABS_LIMITS.hireRoom) continue;
-      const list = listOf(prof);
-      let h = heads.get(prof)!;
-      if (h >= list.length) continue;
-      const wage = seat.wage;
-      // dest 는 이 자리의 pop 이다 (findPop(w, r.id, prof, b.id) 도 늘 dest)
-      const dest = getPop(w, r.id, prof, b.id);
-      const qualified = OPEN.includes(prof) ? undefined : prof;
-      for (let j = h; j < list.length && room > ABS_LIMITS.hireRoom; j++) {
-        const c = list[j];
-        // 일하는 후보는 지금 소득이 낮은 순이므로, 이 자리가 충분히 낫지 않은 첫 후보에서 멈춘다
-        if (c.emp && !(wage > c.cur * premium)) break;
-        const p = all[c.i];
-        if (p === dest) continue;
-        // 하루 몫은 처음 뽑힐 때 (가장 좋은 자리에서) 정한다: 실업자는 전부, 일하는 사람은 switchShare
-        if (c.left < 0) c.left = c.emp ? c.base * shareOver(switchShare(c.cur, wage), days) : c.base;
-        const want = Math.min(c.left, room);
-        if (want <= 1e-9) continue;
-        const moved = movePeople(w, p, dest, want, c.own ? qualified : undefined);
-        room -= moved;
-        c.left = moved < want - 1e-9 ? 0 : c.left - moved;
-      }
-      while (h < list.length && list[h].left >= 0 && list[h].left <= 1e-9) h++;
-      heads.set(prof, h);
-    }
+    hire(w, r, all, seats, seatOf, weekly ? TICKS_PER_WEEK : 1);
   }
   syncEmployment(w);
+}
+
+/** 해고: 건물이 사라졌거나, 자리가 줄었거나, 임금을 못 받았으면 실업자가 된다 (이 단계에서 새로 생긴 실업 pop 은 돌지 않는다) */
+function layOff(w: World, r: Region, all: readonly Pop[], seatOf: Map<number, Seat>, byId: Map<number, Building>) {
+  const n = all.length;
+  const employed = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    const p = all[i];
+    if (p.work === 0) continue;
+    const k = seatKey(p.work, p.prof);
+    employed.set(k, (employed.get(k) ?? 0) + workforce(p));
+  }
+  for (let i = 0; i < n; i++) {
+    const p = all[i];
+    if (p.work === 0 || p.size <= 0) continue;
+    const b = byId.get(p.work);
+    const k = seatKey(p.work, p.prof);
+    const seat = seatOf.get(k);
+    const have = employed.get(k) ?? 0;
+    let fire = 0;
+    if (!b || !seat) fire = 1;
+    else if (have > seat.slots + 1e-6) fire = 1 - seat.slots / have;
+    if (b?.unpaid && p.prof !== 'peasant') fire = Math.max(fire, UNPAID_QUIT);
+    if (fire > 0) movePeople(w, p, getPop(w, r.id, p.prof, 0), workforce(p) * fire);
+  }
+}
+
+/**
+ * 채용 (days = 이번 채용이 대신하는 날 수): 1인당 소득이 높은 자리부터 그 직종 후보 줄 앞에서 빈자리만큼 데려간다.
+ * 후보는 실업자 먼저, 그다음 지금 소득이 낮은 순이다. 일하는 사람은 지금 소득 × switchPremium 보다 나은 자리만 가고, 하루에 switchShare 만큼만 옮긴다.
+ * 후보는 지금 있는 pop 만이다 (채용으로 새로 생기는 pop 은 그 자리보다 나은 자리가 남아 있지 않으므로 오늘 다시 옮기지 않는다).
+ * 줄을 직종마다 한 번만 정렬하므로 지역마다 O(자리 log 자리 + pop × 직종 × log pop) 이다
+ */
+function hire(w: World, r: Region, all: readonly Pop[], seats: Seat[], seatOf: Map<number, Seat>, days: number) {
+  const n = all.length, premium = TUNE.switchPremium;
+  seats.sort((a, b) => b.wage - a.wage || a.b.id - b.b.id);
+  const queues = new Map<PopClass, Queue>();
+  /** pop 순번 → 지금 소득 (첫 후보 줄을 만들 때, 아직 아무도 옮기기 전에 센다) */
+  let curOf: Float64Array | undefined;
+  for (const seat of seats) {
+    const { b, prof, wage } = seat;
+    const cap = prof === 'peasant' ? seat.slots : fillableWith(b, seat.m, prof as Skill, seat.slots);
+    const cur = findPop(w, r.id, prof, b.id);
+    let room = Math.min(cap - (cur ? workforce(cur) : 0), Math.max(ABS_LIMITS.hireMin, seat.slots * HIRE_RATE) * days);
+    if (room <= ABS_LIMITS.hireRoom) continue;
+    let q = queues.get(prof);
+    if (!q) queues.set(prof, (q = { list: candidates(all, n, (curOf ??= incomesNow(all, n, seatOf)), prof), head: 0 }));
+    const { list } = q;
+    if (q.head >= list.length) continue;
+    // dest 는 이 자리의 pop 이다 (findPop(w, r.id, prof, b.id) 도 늘 dest)
+    const dest = getPop(w, r.id, prof, b.id);
+    const qualified = OPEN.includes(prof) ? undefined : prof;
+    for (let j = q.head; j < list.length && room > ABS_LIMITS.hireRoom; j++) {
+      const c = list[j];
+      // 일하는 후보는 지금 소득이 낮은 순이므로, 이 자리가 충분히 낫지 않은 첫 후보에서 멈춘다
+      if (c.emp && !(wage > c.cur * premium)) break;
+      const p = all[c.i];
+      if (p === dest) continue;
+      // 하루 몫은 처음 뽑힐 때 (가장 좋은 자리에서) 정한다: 실업자는 전부, 일하는 사람은 switchShare
+      if (c.left < 0) c.left = c.emp ? c.base * shareOver(switchShare(c.cur, wage), days) : c.base;
+      const want = Math.min(c.left, room);
+      if (want <= 1e-9) continue;
+      const moved = movePeople(w, p, dest, want, c.own ? qualified : undefined);
+      room -= moved;
+      c.left = moved < want - 1e-9 ? 0 : c.left - moved;
+    }
+    while (q.head < list.length && list[q.head].left >= 0 && list[q.head].left <= 1e-9) q.head++;
+  }
+}
+
+/** 앞 n 개 pop 의 지금 소득 (실업·없는 자리는 0) */
+function incomesNow(all: readonly Pop[], n: number, seatOf: Map<number, Seat>): Float64Array {
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const p = all[i]; out[i] = p.work === 0 ? 0 : seatOf.get(seatKey(p.work, p.prof))?.wage ?? 0; }
+  return out;
+}
+
+/** 직종 t 자리의 후보: 그 직종 pop, 자격자, 노동자·농부·소작농 자리면 소유 계층 말고 모두 */
+function candidates(all: readonly Pop[], n: number, curOf: Float64Array, t: PopClass): Cand[] {
+  const list: Cand[] = [];
+  const open = OPEN.includes(t);
+  for (let i = 0; i < n; i++) {
+    const p = all[i];
+    if (p.size <= 0) continue;
+    let base: number;
+    if (p.prof === t) base = workforce(p);
+    else if (open) { if (isOwnerClass(p.prof)) continue; base = workforce(p); }
+    else base = p.quals[t] ?? 0;
+    if (base <= 1e-6) continue;
+    list.push({ i, emp: p.work !== 0, cur: curOf[i], own: p.prof === t ? 0 : 1, left: -1, base });
+  }
+  return list.sort((a, b) => (+a.emp - +b.emp) || a.cur - b.cur || a.own - b.own || a.i - b.i);
 }
 
 /** 건물이 실제로 채울 수 있는 그 직종 자리: 노동자·농부는 직종 비율 상한(ratioGate)까지만 뽑는다 (채용과 이주 매력도가 같이 쓴다). n = slots(b, s) */
@@ -464,7 +466,6 @@ export function clearingWage(cv: WillingCurve, jobs: number, lo: number, hi: num
 /**
  * 지역 시장 임금 (날마다 노동시장 앞에서, DECISIONS 7-43): 지역·직종마다
  * 임금 += wageTargetSpeed × (맞는 임금 − 임금) (clearingWage, 아래 끝 startWage, 위 끝 outsideWage × TUNE.wageTargetSpan).
- * (옛 하루 고정 속도 규칙 wageTarget 0 (wageMarketRate·wageMarketRateUp)과 비교용 쏠림 규칙 1 은 2026-11-02 wt-simplify 1-E 에서 지웠다)
  * 자리가 없으면 시작 임금 규칙(한 칸 아래 × switchPremium), 자격자가 아무도 없으면 움직이지 않는다. 안전 범위는 기본 임금의 MARKET_WAGE_RANGE 배.
  * 그다음 회사 임금표(Company.wages)를 대표값으로 맞춘다 (syncCompanyWages)
  */
@@ -490,32 +491,27 @@ export interface WageTarget { target: number; lo: number; hi: number; jobs: numb
  * 아래 직종의 새 값이 위 직종의 아래 끝(startWage)에 들어간다. targets 를 주면 직종별 목표(맞는 임금)를 적는다 (그 밖에는 바꾸지 않는다)
  */
 function moveRegionWages(w: World, r: Region, wages: Record<Skill, number>, local: Building[], pops: readonly Pop[], comp: Map<number, Company>, tenant: number, targets?: Record<Skill, WageTarget>) {
-  const speed = TUNE.wageTargetSpeed;
   const curves = emptyCurves();
   const tab = labourTable(w, r, local, pops, comp, tenant, (s) => wages[s], curves);
-  /** 목표 셈의 아래 끝·위 끝 (위 끝 = 바깥 소득 × wageTargetSpan, 기본 임금 × MARKET_WAGE_RANGE 위 끝 이하) */
-  const ends = (s: Skill): [number, number] => {
-    const lo = startWage(wages, s, tenant);
-    return [lo, Math.min(SKILL_DEFS[s].baseWage * MARKET_WAGE_RANGE[1], Math.max(lo, outsideWage(wages, s, tenant, local)) * TUNE.wageTargetSpan)];
-  };
   for (const s of SKILLS) {
-    const cell = tab[s];
-    let v = wages[s];
-    if (!(cell.jobs > 1e-9)) {
-      v = startWage(wages, s, tenant);
-      if (targets) { const [lo, hi] = ends(s); targets[s] = { target: v, lo, hi, jobs: cell.jobs, willing: cell.willing }; }
-    } else if (cell.qualified > 1e-9) {
-      const [lo, hi] = ends(s);
-      const target = clearingWage(curves[s], cell.jobs, lo, hi);
-      if (targets) targets[s] = { target, lo, hi, jobs: cell.jobs, willing: cell.willing };
-      v += speed * (target - v);
-    } else if (targets) {
-      const [lo, hi] = ends(s);
-      targets[s] = { target: v, lo, hi, jobs: cell.jobs, willing: cell.willing };
+    const { jobs, willing, qualified } = tab[s];
+    let v = wages[s], target = v;
+    const lo = startWage(wages, s, tenant);
+    if (!(jobs > 1e-9)) {
+      v = target = lo;
+      if (targets) targets[s] = { target, lo, hi: topWage(wages, s, tenant, local), jobs, willing };
+    } else if (targets || qualified > 1e-9) {
+      const hi = topWage(wages, s, tenant, local);
+      if (qualified > 1e-9) { target = clearingWage(curves[s], jobs, lo, hi); v += TUNE.wageTargetSpeed * (target - v); }
+      if (targets) targets[s] = { target, lo, hi, jobs, willing };
     }
     wages[s] = clampWage(s, v);
   }
 }
+
+/** 맞는 임금의 위 끝 = 바깥 소득 × wageTargetSpan (기본 임금 × MARKET_WAGE_RANGE 위 끝 이하) */
+const topWage = (wages: Record<Skill, number>, s: Skill, tenant: number, local: Building[]) =>
+  Math.min(SKILL_DEFS[s].baseWage * MARKET_WAGE_RANGE[1], outsideWage(wages, s, tenant, local) * TUNE.wageTargetSpan);
 
 /**
  * 지역 시장 임금이 가는 쪽 (읽기 전용, 화면용): 직종마다 updateMarketWages 가 지금 세계에서 다음에 움직일 목표.
