@@ -1,6 +1,18 @@
 // All coordinates here use the same land mask as region picking.
 export function tradeRoutes(atlas,land,coast) {
-  const {cities,size:[width,height],origin:[ox,oy]}=atlas
+  const grid=routeGrid(atlas,land,coast)
+  const {sea,cells}=openSea(grid)
+  const ports=choosePorts(atlas,land,grid,cells)
+  const path=pathFinder(grid,sea)
+  const routes=landRoutes(atlas.cities,grid,path)
+  if(atlas.islands===2)return [...routes,...marketRoutes(atlas,grid,cells,ports,path)]
+  // Zero denotes the shared ocean exchange. No port-to-port edge exists.
+  for(const city of atlas.cities)if(city.port)routes.push({a:city.id,b:0,kind:'sea',points:[city.port]})
+  return routes
+}
+
+// Eight-unit cells over the mask, with owner and shoreline depth.
+function routeGrid({size:[width,height],origin:[ox,oy]},land,coast){
   const step=8, cols=Math.floor(width/step), rows=Math.floor(height/step)
   const count=cols*rows, dx=ox%step, dy=oy%step
   const point=i=>[i%cols*step+dx-ox,Math.floor(i/cols)*step+dy-oy]
@@ -8,30 +20,37 @@ export function tradeRoutes(atlas,land,coast) {
   const pixel=i=>i%cols*step+dx+(Math.floor(i/cols)*step+dy)*width
   const area=Uint8Array.from({length:count},(_,i)=>land[pixel(i)])
   const depth=Float32Array.from({length:count},(_,i)=>coast[pixel(i)])
+  return {cols,count,point,cell,area,depth}
+}
+
+// Keep enclosed lakes and shallow bottlenecks out of the ocean network.
+function openSea({cols,count,area,depth}){
   const sea=new Uint8Array(count)
-  const moves=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
-  // Keep enclosed lakes and shallow bottlenecks out of the ocean network.
-  const queue=[]
+  const cells=[]
   function visit(i){
     if(i<0||i>=count||sea[i]||area[i]||depth[i]<12)return
     sea[i]=1
-    queue.push(i)
+    cells.push(i)
   }
   for(let i=0;i<count;i++)if(i<cols||i>=count-cols||i%cols===0||i%cols===cols-1)visit(i)
-  for(let n=0;n<queue.length;n++){
-    const i=queue[n]
+  for(let n=0;n<cells.length;n++){
+    const i=cells[n]
     if(i%cols)visit(i-1)
     if(i%cols<cols-1)visit(i+1)
     visit(i-cols)
     visit(i+cols)
   }
-  // Select a sheltered access point close to town, on its own shoreline.
+  return {sea,cells}
+}
+
+// Select a sheltered access point close to town, on its own shoreline.
+function choosePorts({cities,size:[width],origin:[ox,oy]},land,{point,depth},cells){
   const ports=new Map()
   for(const c of cities){
     c.neighbors=[]
     if(c.terrain.inland)continue
     let best=Infinity
-    for(const i of queue){
+    for(const i of cells){
       if(depth[i]<20||depth[i]>29)continue
       const [x,y]=point(i), distance=Math.hypot(c.x-x,c.y-y)
       if(distance>300||distance>=best)continue
@@ -49,8 +68,13 @@ export function tradeRoutes(atlas,land,coast) {
     c.port=ports.has(c.id)?point(ports.get(c.id)):null
     c.terrain.portSuitable=!!c.port
   }
+  return ports
+}
+
+function pathFinder({cols,count,point,area,depth},sea){
+  const moves=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
   const distance=new Float64Array(count), parent=new Int32Array(count)
-  function path(start,end,a,b){
+  return function path(start,end,a,b){
     distance.fill(Infinity)
     distance[start]=0
     const open=[[0,start]]
@@ -93,6 +117,9 @@ export function tradeRoutes(atlas,land,coast) {
     }
     return null
   }
+}
+
+function landRoutes(cities,{cell},path){
   const routes=[]
   for(const left of cities)for(const right of cities){
     const a=left.id,b=right.id
@@ -106,27 +133,28 @@ export function tradeRoutes(atlas,land,coast) {
     right.neighbors.push(a)
     routes.push({a,b,kind:'land',points})
   }
-  if(atlas.islands===2){
-    const nodes=[[287,106],[1336,924]].map(([x,y],side)=>{
-      let best=Infinity,index
-      for(const i of queue){
-        const [u,v]=point(i)
-        if(depth[i]<58||v<72||v>980||u<60||u>1540)continue
-        const d=Math.hypot(u-x,v-y)
-        if(d<best){best=d;index=i}
-      }
-      const [u,v]=point(index)
-      return {id:-side,x:u,y:v,name:side?'동해양 시장':'서해양 시장',index}
-    })
-    atlas.markets=nodes.map(({index,...m})=>m)
-    for(const c of cities)if(c.port){
-      const m=nodes[c.island-1]
-      routes.push({a:c.id,b:m.id,kind:'sea',points:path(ports.get(c.id),m.index,0,0)})
+  return routes
+}
+
+// Each island trades through its own ocean market.
+function marketRoutes(atlas,{point,depth},cells,ports,path){
+  const routes=[]
+  const nodes=[[287,106],[1336,924]].map(([x,y],side)=>{
+    let best=Infinity,index
+    for(const i of cells){
+      const [u,v]=point(i)
+      if(depth[i]<58||v<72||v>980||u<60||u>1540)continue
+      const d=Math.hypot(u-x,v-y)
+      if(d<best){best=d;index=i}
     }
-    routes.push({a:0,b:-1,kind:'ocean',points:path(nodes[0].index,nodes[1].index,0,0)})
-    return routes
+    const [u,v]=point(index)
+    return {id:-side,x:u,y:v,name:side?'동해양 시장':'서해양 시장',index}
+  })
+  atlas.markets=nodes.map(({index,...m})=>m)
+  for(const c of atlas.cities)if(c.port){
+    const m=nodes[c.island-1]
+    routes.push({a:c.id,b:m.id,kind:'sea',points:path(ports.get(c.id),m.index,0,0)})
   }
-  // Zero denotes the shared ocean exchange. No port-to-port edge exists.
-  for(const city of cities)if(city.port)routes.push({a:city.id,b:0,kind:'sea',points:[city.port]})
+  routes.push({a:0,b:-1,kind:'ocean',points:path(nodes[0].index,nodes[1].index,0,0)})
   return routes
 }
