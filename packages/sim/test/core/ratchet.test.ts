@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SRC = fileURLToPath(new URL('../../src', import.meta.url));
-/** 돈 계정 칸: mapMoney(economy.ts) 의 계정(traders·company cash, pop savings, building cash, construction escrow)과 w.fund, 국채(Company.debt).
+/** 돈 계정 칸: totalMoney(economy.ts) 의 계정(traders·company cash, pop savings, building cash, construction escrow)과 w.fund, 국채(Company.debt).
  *  이름으로만 잡으므로 Pop.fund(금융가 지분 목록, compat.ts 10판 변환)처럼 돈이 아닌 같은 이름도 센다 */
 const FIELDS = 'savings|cash|escrow|fund|debt';
 /** (a) `.칸 +=` / `.칸 -=` */
@@ -20,7 +20,7 @@ const EXPECTED: Record<string, [number, number]> = {
   'ai.ts': [1, 0],
   'commands.ts': [3, 2],
   'compat.ts': [1, 2],
-  'economy.ts': [4, 5],
+  'economy.ts': [4, 0],
   // 저택 지분 (TUNE.manorShares, wt-manor): 팔기(sellManorUnits)·되사기(updateManorShares)가 저택 금고 → pop 저축 (±= 2, 대입 2)
   // 쉬는 금융가 배당(financeIdle)의 금고 대입 1줄은 2026-11-02 wt-simplify 1-A 에서 스위치와 함께 지웠다
   'finance.ts': [12, 5],

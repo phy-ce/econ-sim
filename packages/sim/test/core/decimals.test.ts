@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GOODS, applyCommandMsg, createWorld, migrateWorld, playerCompany, recordHistory, step } from '../../src/index';
 import type { World } from '../../src/index';
 import { PRICE_MAX, PRICE_MIN, updatePrices } from '../../src/market';
-import { TUNE } from '../../src/data';
 
 // 반올림은 플레이어에게 보이는 값에만 한다 (CLAUDE.md). sim 이 계산하고 저장하는 값은 반올림하지 않는다 (round.ts).
 // 여기서는 화면에 그대로 나가는 값이 소수 둘째 자리인지, 반올림하지 않은 저장값이 저장/불러오기에서 그대로 돌아오는지, 옛 판 저장 변환을 본다.

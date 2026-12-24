@@ -1,7 +1,7 @@
 // AI 난수 분리 (오버홀 0a, T5·T6).
 // AI 난수는 공유 난수열이 아니라 (시드, 소금, 태그, 키) 의 해시다. 플레이어 명령이 건물·공사를 하나 더해도 다른 후보가 받는 난수가 밀리지 않는다.
 import { afterEach, describe, expect, it } from 'vitest';
-import { BUILDING_TYPES, GOODS, TECHS, TUNE, RULES_REV, applyCommandMsg, createWorld, migrateWorld, moneyIdentity, rulesHash, step, totalMoney } from '../../src/index';
+import { BUILDING_TYPES, GOODS, TECHS, TUNE, RULES_REV, applyCommandMsg, createWorld, migrateWorld, moneyIdentity, rulesHash, totalMoney } from '../../src/index';
 import type { Building, World } from '../../src/index';
 import { reserveRuled, runAi } from '../../src/ai';
 import { ownerBuildings } from '../../src/finance';

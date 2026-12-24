@@ -13,7 +13,6 @@ import { BUDGET_STEPS } from './types';
 // - 그날 소득 = 그날 들어온 현금(임금·판매·배당, 세금을 뺀 것) + 먹고 쓴 현물의 시장가
 // - 왕실 현금이 모자라면 가진 현금만큼 같은 비율로 나눠 준다 (복지로 빚을 지지 않는다). 돈은 국고에서 pop 저축으로 옮겨 간다 (화폐 보존)
 // - 하루 지급 합은 지난주 세입 ÷ 7 × TUNE.welfareCap × 단계 ÷ 5 를 넘지 않는다 (같은 비율로 줄인다, 이슈 #9, DECISIONS 7-47. welfareCap 0 이면 끔)
-// - TUNE.welfareFill 1 (비교용, 기본 0 = 끔, DECISIONS 7-47) 이면 돈이 필요보다 적은 날 같은 비율 대신 생활수준이 낮은 pop 부터 다 채운다 (rationWelfare)
 // - 덮는 무리: 'poor' 소작농과 일자리 없는 사람, 'wage' 임금 일자리에서 일하는 사람, 'universal' 둘 다. 상급·하급 귀족과 자본가는 받지 않는다
 
 /** 복지를 받을 수 있는 무리: 'poor' 소작농·실업자, 'wage' 임금 일자리. 귀족·자본가는 null */
@@ -50,18 +49,6 @@ const STEPS = BUDGET_STEPS;
 
 /** 오늘 받을 pop: amt 모자란 돈 */
 interface Due { p: Pop; amt: number }
-
-/**
- * 돈(money)이 필요 합보다 적은 날 amt 를 실제 지급액으로 바꾼다 (TUNE.welfareFill): 생활수준이 낮은 pop 부터 필요를 다 채운다.
- * 생활수준이 같으면 필요가 적은 pop, 그다음 id 순서다. 차례는 날마다 다시 정하므로 맨 아래 pop 이 다음 pop 을 넘으면 돈이 그쪽으로 옮겨 간다
- */
-export function rationWelfare(due: Due[], money: number) {
-  let left = money;
-  for (const d of [...due].sort((a, b) => a.p.sol - b.p.sol || a.amt - b.amt || a.p.id - b.p.id)) {
-    d.amt = Math.min(d.amt, left);
-    left -= d.amt;
-  }
-}
 
 /**
  * 매일: 복지를 주고, 무리·단계별 필요액(Kingdom.welfareNeed)을 갱신한다. 하루 소득 이동평균을 갱신하기 전에 부른다 (tick.ts)
@@ -131,9 +118,7 @@ export function payWelfare(w: World) {
     // TUNE.welfareCap: 그날 상한(welfareCapDaily)을 넘으면 같은 비율로 줄인다. 값이 0 이면 상한이 무한이다
     const f = Math.min(1, Math.max(0, gov.cash) / total[ki], welfareCapDaily(k) / total[ki]);
     if (f <= 0) return;
-    // TUNE.welfareFill: 모자란 날만 나누는 길이 달라진다. 하루 합은 같은 비율일 때와 같다 (f × 필요 합)
-    if (TUNE.welfareFill > 0 && f < 1) rationWelfare(due[ki], f * total[ki]);
-    else for (const d of due[ki]) d.amt *= f;
+    for (const d of due[ki]) d.amt *= f;
     let paid = 0;
     for (const { p, amt: x } of due[ki]) {
       if (x <= 0) continue;

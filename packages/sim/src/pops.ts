@@ -203,7 +203,7 @@ export function prunePops(w: World) {
 const bySize = (p: Pop) => p.size;
 
 /** 조건에 맞는 pop 들에게 노동 인구 비례로 돈을 준다. 받을 pop 이 없으면 false */
-export function payPops(w: World, pops: Pop[], amount: number, weight: (p: Pop) => number = bySize, source:PopIncomeSource = 'other'): boolean {
+export function payPops(pops: Pop[], amount: number, weight: (p: Pop) => number = bySize, source:PopIncomeSource = 'other'): boolean {
   if (amount <= 0) return true;
   let total = 0;
   for (const p of pops) total += weight(p);
@@ -296,13 +296,13 @@ export function updateQualifications(w: World, days = 1) {
 }
 
 /**
- * 저택 상급 귀족 자리 규칙(TUNE.nobleSeats)이 있으면 상급 귀족 수는 저택 자리에 맞춰 간다 (부와 상관없이):
+ * 상급 귀족 수는 저택 자리에 맞춰 간다 (부와 상관없이):
  * 자리가 없는(실업) 상급 귀족은 하루 TUNE.nobleAdjust 씩 하급 귀족이 되고, 빈 자리는 하루 빈 자리 × nobleAdjust 만큼
  * 그 지역의 저택에 앉은 하급 귀족, 그다음 실업 하급 귀족이 채운다
  */
 export function matchNobles(w: World) {
   const rate = TUNE.nobleAdjust;
-  if (TUNE.nobleSeats === 'fit' || !(rate > 0)) return;
+  if (!(rate > 0)) return;
   const n = w.pops.length;
   for (let i = 0; i < n; i++) {
     const p = w.pops[i];

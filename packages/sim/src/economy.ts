@@ -1,5 +1,5 @@
 import {
-  ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOOD_IDS, GOODS, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, LAND_NAMES, LAND_NAMES_EN,
+  ABS_LIMITS, BUILDING_BY_ID, BUILDING_TYPES, GOODS, HARVEST_KINDS, HARVEST_MAX_SEASONS, HARVEST_SEASON_DAYS, HARVEST_SPREAD, HARVEST_STEP, LAW_TECH, LAND_NAMES, LAND_NAMES_EN,
 MAX_POINTS_PER_LEVEL_DAY, ATLAS_REGIONS, SKILL_DEFS, SUBSISTENCE, TECH_BY_ID, VEIN_NAMES, VEIN_NAMES_EN, getMethod, methodGoods, regionPerk, scaleBonus, TUNE,
   buildPointsOf, TRADING_POST, TICKS_PER_YEAR, lockedGoodsFor,
 } from './data';
@@ -635,7 +635,6 @@ export function projectedSD(w: World, regionId: number, g: GoodId, addOutput = 0
 
 /**
  * 지금 공급 ÷ 수요 (읽기 전용): 지역 공급 이동평균 ÷ 수요 이동평균 (공사 중 레벨은 넣지 않는다). 수요 이동평균이 FLOW_ZERO 이하이면 null.
- * (이것을 쓰던 0b′ AI 감축·철거 sdExit·sellDemo 는 2026-11-02 wt-simplify 1-G 에서 지웠다. 읽기 함수로 남긴다)
  */
 export function currentSD(w: World, regionId: number, g: GoodId): number | null {
   const mk = regionById(w, regionId).market[g];
@@ -841,19 +840,7 @@ export function colonySol(w: World, prof: PopClass): number {
 
 // ---------------------------------------------------------------- 돈
 
-/**
- * 주인 없는 돈(fund)을 뺀 돈 계정 전부를 정해진 순서로 f 에 넘기고 돌려받은 값으로 바꾼다.
- * 지금 sim 안에서 부르는 곳은 없다 (A0 에서 totalMoney 가 직접 더하게 바뀜). 계정 목록의 기준으로 남겨 둔다: 돈을 가진 계정을 새로 두면 여기와 totalMoney 에 같이 넣는다
- */
-export function mapMoney(w: World, f: (x: number) => number): void {
-  w.traders.cash = f(w.traders.cash);
-  for (const c of w.companies) c.cash = f(c.cash);
-  for (const p of w.pops) p.savings = f(p.savings);
-  for (const b of w.buildings) if (b.cash !== undefined) b.cash = f(b.cash);
-  for (const k of w.constructions) if (k.escrow !== undefined) k.escrow = f(k.escrow);
-}
-
-/** 화폐 총량. 세계에 쓰지 않는 읽기 함수라 mapMoney 와 같은 계정을 같은 순서로 더한다 (순서가 같아야 합이 비트까지 같다) */
+/** 화폐 총량: 주인 없는 돈(fund)과 돈을 가진 모든 계정의 합. 돈을 가진 계정을 새로 두면 여기에 넣는다 (더하는 순서를 바꾸면 합의 비트가 달라진다) */
 export function totalMoney(w: World): number {
   let t = w.fund;
   t += w.traders.cash;

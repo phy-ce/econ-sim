@@ -164,20 +164,20 @@ describe('저택 지분 고침', () => {
   });
 });
 
-// 지분 값에 지대·짓는 공사 넣기 (TUNE.manorNavRentWeeks·manorNavBuilds, DESIGN 9.3): 값만 바뀌고 돈은 그대로, 파는 돈은 금고까지, AI 와 값이 겹치지 않는다
+// 지분 값에 지대 넣기 (TUNE.manorNavRentWeeks, DESIGN 9.3): 값만 바뀌고 돈은 그대로, 파는 돈은 금고까지, AI 와 값이 겹치지 않는다
 describe('저택 지분 값의 지대', () => {
-  const keys = ['manorNavRentWeeks', 'manorNavBuilds', 'nobleChoice'] as const;
+  const keys = ['manorNavRentWeeks', 'nobleChoice'] as const;
   const old: Record<string, unknown> = {};
-  beforeAll(() => { for (const k of keys) old[k] = TUNE[k]; Object.assign(TUNE, { manorNavRentWeeks: 52, manorNavBuilds: 1, nobleChoice: 1 }); });
+  beforeAll(() => { for (const k of keys) old[k] = TUNE[k]; Object.assign(TUNE, { manorNavRentWeeks: 52, nobleChoice: 1 }); });
   afterAll(() => { Object.assign(TUNE, old); });
 
-  const navAt = (w: World, weeks: number, builds = 0) => {
+  const navAt = (w: World, weeks: number) => {
     // updateFunds 는 넘는 금고를 돌려주므로 사본에서 잰다
     const c = JSON.parse(JSON.stringify(w)) as World;
-    Object.assign(TUNE, { manorNavRentWeeks: weeks, manorNavBuilds: builds });
+    TUNE.manorNavRentWeeks = weeks;
     updateFunds(c);
     const m = new Map(manors(c).map((o) => [o.id, o.nav ?? 1]));
-    Object.assign(TUNE, { manorNavRentWeeks: 52, manorNavBuilds: 1 });
+    TUNE.manorNavRentWeeks = 52;
     return m;
   };
 
@@ -191,16 +191,6 @@ describe('저택 지분 값의 지대', () => {
     const o = manors(w).find((x) => unitsOf(w, x.id) > 0)!;
     expect(b.get(o.id)!).toBeGreaterThan(a.get(o.id)!);
     expect(c.get(o.id)! - b.get(o.id)!).toBeCloseTo(b.get(o.id)! - a.get(o.id)!, 6);
-  });
-
-  it('짓고 있는 공사에 낸 돈은 저택 자산으로 센다', () => {
-    const w = createWorld(7);
-    for (let d = 0; d < 60; d++) step(w);
-    const o = manors(w).find((x) => unitsOf(w, x.id) > 0)!;
-    const k = w.constructions[0] ?? { typeId: 'farm' } as never;
-    w.constructions = [{ ...k, funders: { [o.id]: 1000 }, spent: 1000 }];
-    const a = navAt(w, 0, 0).get(o.id)!, b = navAt(w, 0, 1).get(o.id)!;
-    expect(Math.abs((b - a) * unitsOf(w, o.id) - 1000)).toBeLessThan(5); // 금고 돌려주기가 조금 다르다
   });
 
   it('지대가 든 지분 값으로 팔아도 금고의 약정 뺀 돈까지만 낸다', () => {

@@ -1,7 +1,7 @@
 // 0b 측정 지표 수집기 (오버홀 0b).
 // 세계를 읽기만 한다: step 사이에 불러 상태를 읽고 lab 쪽 누적기에만 쓴다 (test/gate/lab.test.ts 가 lab 실행과 그냥 step 의 세계 해시가 같은지 본다).
 // 해마다 연말(w.tick % 360 === 0)에 왕국별 한 줄과 왕국 합계 한 줄(k: 'all')을 낸다. 키 목록과 정의는 LAB_KEYS (아래)와 cli/labsum.py 가 같이 쓴다.
-// 날마다 세는 값(체류일·바닥에 붙은 주·한계 켜진 날)은 after() 가 step 뒤에 센다. 지표 정의가 문서에 없는 것은 넣지 않는다 (DEFINED_NOT 목록).
+// 날마다 세는 값(체류일·바닥에 붙은 주·한계 켜진 날)은 after() 가 step 뒤에 센다. 지표 정의가 문서에 없는 것은 넣지 않는다.
 // 장기 시험(test/long/longRun.ts)도 이 수집기로 해마다 데이터를 남긴다 (2026-11-01): 그 시험에서 단언을 뺀 지표(노동자 식량 foodUnsk*, 계층 이동 mob,
 // 대륙 줄 era4Y)를 여기서 낸다.
 import { BUILDING_BY_ID, BUILDING_TYPES, CONSUMPTION_PER_CAPITA, GOOD_IDS, GOODS, NEEDS, SKILL_DEFS, TECH_BY_ID, TECH_COST, TICKS_PER_WEEK, TICKS_PER_YEAR, TRADING_POST, TUNE, WORKFORCE_RATIO, getMethod, needsAt } from '../data';
@@ -207,12 +207,6 @@ class Acc {
   soldV = 0; supV = 0;
   demoLv = 0; quickDemo = 0; startLv = 0; builtLv = 0; pledgeNew = 0;
   growStarts = 0; glutBlock = 0;
-  // 0b′ 5-2 감축('sdCut')·철거('sdDemo')는 2026-11-02 wt-simplify 1-G 에서 지운 길이라 이제 늘 0 (옛 결과 파일과 열을 맞추려고 남김). 가동률 올리기('utilUp')·적자 감축('lossCut')은 2026-11-07 wt-autoutil 에서 지운 길이라 늘 0 (옛 결과 파일용)
-  sdCut = 0; sdDemo = 0; utilUp = 0; lossCut = 0;
-  // 0b′ A2·A3 철거·증설 판단('sellDemo'·'marginDemo'·'marginBlock'·'marginOk'): 1-G 에서 지운 길, 늘 0 (옛 결과 파일용)
-  sellDemo = 0; marginDemo = 0; marginBlock = 0; marginOk = 0;
-  // 넘침 퇴출 (이슈 #11 F3, TUNE.aiTrimSD): 헌 레벨('trimDemo'), 진입 문턱 아래로 내려갈까 봐 쉰 번('trimHold', 지역·상품·주), 헐어도 S/D 가 줄지 않아 길게 쉰 번('trimStop')
-  trimDemo = 0; trimHold = 0; trimStop = 0;
   // 노동시장 개편: 주마다 노동자·농부 임금 (고용 가중) 표본. 연말에 주간 변화율 표준편차를 낸다
   wkWage: number[] = [];
   constructor() { for (let c = 0; c < NC; c++) this.burdenRing.push(new Float64Array(0)); }
@@ -320,26 +314,13 @@ export class Collector {
 
   /**
    * ai.ts aiTrace 로 받는 AI 판단 기록 (run.ts 가 이어 준다): 유보 증설 착공('reserve', 레벨), 과잉 검사로 막힌 증설('glutBlock', 건물·주),
-   * (5-2 'sdCut'·'sdDemo', 'utilUp'·'lossCut', A2 'sellDemo', A3 'marginDemo'·'marginBlock'·'marginOk' 는 1-G 에서 지운 길이라 늘 0, 옛 결과 파일과 열을 맞추려고 받는다)
-   * 넘침 퇴출 철거('trimDemo', 1레벨)·쉼('trimHold', 지역·상품·주)
    */
   trace(path: string, regionId: number | undefined, levels: number) {
-    if (!['reserve', 'glutBlock', 'sdCut', 'sdDemo', 'utilUp', 'lossCut', 'sellDemo', 'marginDemo', 'marginBlock', 'marginOk', 'trimDemo', 'trimHold', 'trimStop'].includes(path)) return;
+    if (path !== 'reserve' && path !== 'glutBlock') return;
     const s = regionId == null ? -1 : this.scopeOf(regionId);
     for (const a of s >= 0 ? [this.acc[s], this.acc[this.nk]] : [this.acc[this.nk]]) {
       if (path === 'reserve') a.growStarts += levels;
-      else if (path === 'glutBlock') a.glutBlock++;
-      else if (path === 'sdCut') a.sdCut++;
-      else if (path === 'sdDemo') a.sdDemo -= levels;
-      else if (path === 'utilUp') a.utilUp++;
-      else if (path === 'sellDemo') a.sellDemo -= levels;
-      else if (path === 'trimDemo') a.trimDemo -= levels;
-      else if (path === 'trimHold') a.trimHold++;
-      else if (path === 'trimStop') a.trimStop++;
-      else if (path === 'marginDemo') a.marginDemo -= levels;
-      else if (path === 'marginBlock') a.marginBlock++;
-      else if (path === 'marginOk') a.marginOk++;
-      else a.lossCut++;
+      else a.glutBlock++;
     }
   }
 
@@ -1003,8 +984,8 @@ export class Collector {
       sellV: sig(div(a.soldV, a.supV) ?? NaN), savNoble: sig((sav[CI.gentry] + sav[CI.aristocrat]) / M),
       vault: sig(vault / M), vaultG: sig(this.vault0[i] > 0 ? (vault - this.vault0[i]) / this.vault0[i] : NaN), pledge: sig(pledge / M), pledgeNew: sig(a.pledgeNew / M),
       startLv: a.startLv, builtLv: a.builtLv, demoLv: a.demoLv, quickDemo: a.quickDemo, quickIdx: sig(div(a.quickDemo, a.startLv) ?? NaN),
-      growStarts: a.growStarts, glutBlock: a.glutBlock, sdCut: a.sdCut, sdDemo: a.sdDemo, utilUp: a.utilUp, lossCut: a.lossCut,
-      sellDemo: a.sellDemo, trimDemo: a.trimDemo, trimHold: a.trimHold, trimStop: a.trimStop, marginDemo: a.marginDemo, marginBlock: a.marginBlock, marginOk: a.marginOk, lvProd: lvTot, adminStaff: sig(adminStaff / K), adminLv,
+      growStarts: a.growStarts, glutBlock: a.glutBlock,
+      lvProd: lvTot, adminStaff: sig(adminStaff / K), adminLv,
       // 0b′ A4: 행정청 레벨 가중 충원율 (연말), 징수율 해 안 최저·평균 (날마다)
       adminSt: sig(div(adminSt, adminLv) ?? NaN), taxRatioMin: sig(a.trMin), taxRatioAvg: sig(a.trSum / d),
       // 저택 지분 (wt-manor): 하급 귀족 실업 비율·생활수준, 상급 귀족 생활수준, 1인 하루 소득 (한 해 소득 ÷ 연말 인원 ÷ 360), 저택 금고 합 (백만)·지분 값 평균
@@ -1109,19 +1090,3 @@ export class Collector {
     return { sd, sdMax, sdAvg, lo, hi, price, sup, dem, subSup, bldSup, tIn, tOut, hh, cap, capLv, capLvD, utilG, reg, sdSwing, sdSwingR, sdSwingRMax, sellG, margR, margR1: sig(r1 > 0 ? p1 / r1 / 0.2 : NaN), skim: sig(skim / M), mob, mflow, lvM, luxUp: sig(upN > 0 ? (luxQ / upN) * 1000 : NaN) };
   }
 }
-
-/**
- * 문서에 요구는 있으나 정의가 없거나 이 도구가 재지 않는 지표 (cli/labsum.py 가 표에 같이 적는다).
- * 이유가 바뀌면 이 목록을 고친다
- */
-export const DEFINED_NOT: { item: string; why: string }[] = [
-  { item: '실질 임금 연결 지수 (03 E1b 의 (나), 매년 실제 구매량 연결)', why: '정의는 있으나 지역·계층별 구매량 연결 계산이 이 도구에 없다. 고정 묶음(가) 판 realW.* 만 낸다' },
-  { item: '허브 상품 충족률의 왕국 한 값', why: '06 6.6 은 상품마다 공급 ÷ 수요만 정의한다. hub.<상품> 여섯 개로 낸다' },
-  { item: '대기 일수 E7 기준 단위', why: '08 3.3.1 기준 단위 근거 없음, 비율 지표도 아니라 E7 판정을 하지 않는다 (값은 backlog)' },
-  { item: '올리지 못한 레벨의 원인 4가지 비율, 일자리 장부 (06 8.1 2·5)', why: 'AI 판단 안의 값이라 세계 상태만 읽어서는 못 센다 (methoddiag 가 필요). 짓고 허는 반복은 레벨 기록으로 센다 (quickDemo·quickIdx, 같은 (회사, 지역, 종류)의 같은 해 착공·철거 "되풀이" 수는 아직 없다)' },
-  { item: '저택 거둠의 왕국별 값', why: 'kingdoms.ts FLOW 가 대륙 합 누계라 대륙 줄의 skim 만 낸다' },
-  { item: '표지 채널 부담·궤적 이탈 (08 8.2 #8, 4.2)', why: '궤적 이탈의 W·k 후보가 정해지지 않았다 (잡음 폭이 나온 뒤)' },
-  { item: '미지급 이탈 잔존율 (05 8.3 고갈 처방)', why: '건물별 일꾼 추적이 필요하다. 왕실 생산 건물이 없는 판에서는 0 이다' },
-  { item: '세입 중 복지로 되돌아간 몫, 복지 문턱 전환 비율 (05 8.1)', why: 'pop 하루 단위의 같은 주 짝 계산이 필요하다 (이번 묶음에서 뺌)' },
-  { item: '체인 끝 분포', why: '분해 체인(1a)이 없다 (10 3.8)' },
-];

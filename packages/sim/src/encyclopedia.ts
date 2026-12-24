@@ -27,7 +27,7 @@ import {
   basketCostAt, harvestShares, manorNeed, needSharesAt, splitHarvest, tenantIncomePerWorker, tenantSlackMult,
 } from './market';
 import {
-  BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, basicOf, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE,
+  BASIC_SEAT_SHARE, BASIC_YEARS, GENERATION_LOSS, HIGHER_YEARS, schooling, QUAL_DECAY, QUAL_FACTOR, QUAL_FROM, QUAL_RATE,
   workforce,
 } from './pops';
 import { HIRE_RATE, MARKET_WAGE_RANGE, MIGRATE_FULL, MIGRATE_MAX, MIGRATE_START, UNPAID_QUIT, WAGE_AVG_DAYS, subsistenceWage, switchShare } from './labor';
@@ -36,7 +36,7 @@ import {
   DAILY_INTEREST, KEEP_SHARE, TREASURY_RELEASE, MINT_BASE, MINT_RATE, RESERVE_SHARE, kingdomSchooled, researchPoints, adminCapacityOf, reserveCap, taxCapacity, taxRates,
   weeklyOutputValue, RENT_ASSET_WEEKS,
 } from './finance';
-import { AI_JITTER, CHUNKS, INPUT_SUPPLY_MIN, MIXED_LEVELS, RESERVE_STREAK, STARVE_FILL, TRIAL_PRICE, LAW_COOLDOWN, LAW_SWITCH, WELFARE_COOLDOWN, WELFARE_SWITCH, OFFICE_BLOCK, OFFICE_GROWTH, STAFFING_HORIZON, SWITCH_COOLDOWN, SWITCH_GAIN, SWITCH_FLOOR, ADMIN_SWITCH_GAIN, ADMIN_STAFFED, PREMIUM_MAX, PREMIUM_STEP, RAMP_WEEKS, RESTART_MARGIN, RESTART_UTILIZATION, STATE_HIRE_PULL, TRIM_WAIT_WEEKS } from './ai';
+import { AI_JITTER, CHUNKS, INPUT_SUPPLY_MIN, MIXED_LEVELS, RESERVE_STREAK, STARVE_FILL, TRIAL_PRICE, LAW_COOLDOWN, LAW_SWITCH, WELFARE_COOLDOWN, WELFARE_SWITCH, OFFICE_BLOCK, OFFICE_GROWTH, STAFFING_HORIZON, SWITCH_COOLDOWN, SWITCH_GAIN, SWITCH_FLOOR, ADMIN_SWITCH_GAIN, ADMIN_STAFFED, PREMIUM_MAX, PREMIUM_STEP, RAMP_WEEKS, RESTART_MARGIN, RESTART_UTILIZATION, STATE_HIRE_PULL } from './ai';
 import { budgetPreview } from './budget';
 import { ownershipAssets } from './policy';
 import { welfareCapDaily, welfareIncome, welfareTarget, welfareWeekly } from './welfare';
@@ -106,14 +106,8 @@ type TuneKey = keyof typeof TUNE;
 export const TUNE_DOCUMENTED = new Set<TuneKey>();
 /** 비교 실행용 손잡이: 기본값이 기능을 끄고 있어 규칙이 아니다 */
 export const TUNE_EXPERIMENTAL: TuneKey[] = ['needMul',
-  // 저택 지분 값에 짓는 공사 넣기의 비교 스위치 (2026-11-05, 기본 0, DESIGN 11)
-  'manorNavBuilds',
-  // 저택 상급 귀족 자리 규칙의 다른 후보 (DECISIONS 7-17, 기본 'econ' = 지금 규칙, 그 값들은 owner-buildings 항목에 있다)
-  'nobleSeats', 'nobleSeatsPerLevel', 'nobleSeatsPerCell', 'nobleIncome', 'nobleSeatsLand', 'noblePerMille',
   // AI 수정 비교 (2026-10-22, 기본 0 = 지금 동작)
-  'crownGdpReserve',
-  // 곡물 S/D 세계 규칙 후보 (이슈 #11, DECISIONS 7-51, 기본 0 = 끔)
-  'wageFloorWeeks', 'tenantSellRef', 'grainEatElast', 'tenantKindSigma'];
+  'crownGdpReserve'];
 
 function showTune(v: unknown): number | string {
   if (typeof v === 'number') return Number.isFinite(v) ? v : '∞';
@@ -1328,9 +1322,9 @@ export const ENCYCLOPEDIA: EncEntry[] = [
   },
   {
     id: 'welfare', category: 'state', title: t('복지 (최저 생활수준 보장)', 'Welfare (minimum living standard)'),
-    rule: t('매일 왕실은 복지법이 덮는 pop 중 생활수준이 목표보다 낮은 pop 에게, 그날 소득이 목표 소득에 모자란 만큼을 준다. 목표 = 복지 단계의 생활수준. 목표 소득 = (목표 + 1) 부 단계 묶음의 하루 비용 (부는 소득이 다음 단계 묶음 비용을 넘어야 오른다). 복지법: 없음 / 구빈법(소작농·실업자) / 임금 보조(임금 일자리) / 보편 보장(귀족·자본가를 뺀 모두). 하나만, 바꾸는 데 {1}일. 국고 현금이 모자라면 가진 만큼 같은 비율로 준다 (복지로 빚을 지지 않는다). 복지는 하루에 지난주 세입의 단계 × {5} ÷ 7 까지만 쓴다. 넘으면 같은 비율로 줄인다.', 'Each day the crown pays every covered pop whose living standard is below the target the amount its day\'s income falls short of the target income. Target = the welfare step\'s living standard. Target income = daily cost of the (target + 1) wealth basket (wealth only rises when income beats the next step\'s basket). Laws: none / poor laws (tenants and jobless) / wage subsidies (wage jobs) / universal (everyone but nobles and capitalists). One at a time, {1} days to change. If cash is short it pays what it has pro rata (no borrowing for welfare). A day\'s welfare never exceeds step × {5} of last week\'s revenue ÷ 7; above that it is cut pro rata.'),
-    formula: '지급 = max(0, 인구 × 목표 소득(1인) − (그날 현금 소득 + 현물 시장가))   (생활수준 < 목표인 대상 pop)\n하루 합 ≤ min(국고 현금, 지난주 세입 ÷ 7 × {2} × 단계 ÷ {4})\n모자라면 같은 비율로 줄인다. welfareFill 1 이면 생활수준이 낮은 pop 부터 다 채운다 (같으면 필요가 적은 pop 먼저)',
-    params: [tune('welfareLevels', '목표 생활수준 (단계 1~5)', 'Target SoL (steps 1–5)'), tune('lawDays', '바꾸는 날 수', 'Change days', 'day'), tune('welfareCap', '복지 상한 (세입 비율 × 단계 ÷ 단계 수, 0 = 끔)', 'Welfare cap (revenue share × step ÷ steps, 0 = off)', 'x'), tune('welfareFill', '차례 채우기 (1 = 돈이 모자라면 생활수준이 낮은 pop 부터, 0 = 같은 비율)', 'Lowest first (1 = when money is short, fill the lowest SoL first, 0 = same fraction)'), p('복지 단계 수', 'Welfare steps', () => BUDGET_STEPS), p('단계마다 세입 비율', 'Revenue share per step', () => `${Math.round(TUNE.welfareCap / BUDGET_STEPS * 100)}%`)],
+    rule: t('매일 왕실은 복지법이 덮는 pop 중 생활수준이 목표보다 낮은 pop 에게, 그날 소득이 목표 소득에 모자란 만큼을 준다. 목표 = 복지 단계의 생활수준. 목표 소득 = (목표 + 1) 부 단계 묶음의 하루 비용 (부는 소득이 다음 단계 묶음 비용을 넘어야 오른다). 복지법: 없음 / 구빈법(소작농·실업자) / 임금 보조(임금 일자리) / 보편 보장(귀족·자본가를 뺀 모두). 하나만, 바꾸는 데 {1}일. 국고 현금이 모자라면 가진 만큼 같은 비율로 준다 (복지로 빚을 지지 않는다). 복지는 하루에 지난주 세입의 단계 × {4} ÷ 7 까지만 쓴다. 넘으면 같은 비율로 줄인다.', 'Each day the crown pays every covered pop whose living standard is below the target the amount its day\'s income falls short of the target income. Target = the welfare step\'s living standard. Target income = daily cost of the (target + 1) wealth basket (wealth only rises when income beats the next step\'s basket). Laws: none / poor laws (tenants and jobless) / wage subsidies (wage jobs) / universal (everyone but nobles and capitalists). One at a time, {1} days to change. If cash is short it pays what it has pro rata (no borrowing for welfare). A day\'s welfare never exceeds step × {4} of last week\'s revenue ÷ 7; above that it is cut pro rata.'),
+    formula: '지급 = max(0, 인구 × 목표 소득(1인) − (그날 현금 소득 + 현물 시장가))   (생활수준 < 목표인 대상 pop)\n하루 합 ≤ min(국고 현금, 지난주 세입 ÷ 7 × {2} × 단계 ÷ {3})\n모자라면 같은 비율로 줄인다.',
+    params: [tune('welfareLevels', '목표 생활수준 (단계 1~5)', 'Target SoL (steps 1–5)'), tune('lawDays', '바꾸는 날 수', 'Change days', 'day'), tune('welfareCap', '복지 상한 (세입 비율 × 단계 ÷ 단계 수, 0 = 끔)', 'Welfare cap (revenue share × step ÷ steps, 0 = off)', 'x'), p('복지 단계 수', 'Welfare steps', () => BUDGET_STEPS), p('단계마다 세입 비율', 'Revenue share per step', () => `${Math.round(TUNE.welfareCap / BUDGET_STEPS * 100)}%`)],
     live: {
       pick: ['kingdom', 'region'], run: (w, ctx) => {
         const k = kingdomOfCtx(w, ctx), reg = w.regions.find((x) => x.id === ctx.regionId) ?? w.regions.find((x) => x.kingdomId === k.id)!;
@@ -1470,12 +1464,6 @@ export const ENCYCLOPEDIA: EncEntry[] = [
     params: [p('연속 주 수', 'Weeks in a row', () => RESERVE_STREAK, 'week'), tune('shrinkWeeks', '철거까지 적자 주', 'Loss weeks before shrinking'), tune('reserveGrowMax', '추가 건설 확률 (가득 참)', 'Grow chance when full'), tune('reserveGrowFrom', '추가 건설 시작 유보 비율', 'Grow from reserve share'),
       p('새 투자 값 배수', 'Trial price multiple', () => TRIAL_PRICE, 'x'), p('굶는 투입 충족', 'Starving fill', () => STARVE_FILL, 'pct'), tune('aiGlutSD', '추가 건설 막는 예상 공급 ÷ 수요', 'Projected supply ÷ demand blocking growth', 'x'), tune('aiRebuildWait', '다시 짓기 기다림', 'Rebuild wait', 'week'), tune('aiLatentInput', '잠재 수요 방식', 'Latent demand mode'), tune('starveWeeks', '굶은 주 세기', 'Count starved weeks', 'week')],
     related: ['reserves', 'ai-construction', 'ai-demolition'], seenIn: ['company'], source: ['ai.ts reserveLevels', 'ai.ts planTrials', 'economy.ts methodSD', 'economy.ts projectedSD', 'ai.ts keepLast', 'ai.ts latentWants', 'ai.ts crownPioneerPremium', 'ai.ts growRegion', 'ai.ts fundFromReserve', 'ai.ts rebuildBlocked'], design: ['10'],
-  },
-  {
-    id: 'ai-trim', category: 'ai', title: t('넘친 상품 설비 줄이기', 'Trimming oversupplied capacity'),
-    rule: t('{0} > 0이면 0일부터 {1}주가 지난 뒤 매주 지역·상품마다 본다: 예상 공급 ÷ 수요(공급 이동평균 + 공사 중 레벨 산출, ÷ 수요 이동평균)가 {0} 이상이면 그 상품을 내는 AI 생산 건물 중 레벨당 손익이 가장 나쁜 것(새 건물·추가 건설 공사 중·마지막 공급자 제외)을 1레벨 헌다. 다만 그 레벨 산출을 공급에서, 그 레벨 일꾼 식구가 사던 양을 수요에서 뺀 예상 공급 ÷ 수요가 추가 건설 문턱 {2} 아래가 되면 헐지 않는다. 헌 뒤 {3}주는 그 지역 그 상품을 다시 헐지 않고, {4} > 0이면 그때 예상 공급 ÷ 수요가 헐 때보다 내려가지 않았으면 {4}주 더 쉰다. AI 판단이며 플레이어 건물은 헐지 않는다 ({0} = 0이면 끔).', 'With {0} > 0, from week {1} on, each region and good is checked weekly: if projected supply ÷ demand (supply average plus output of levels under construction, over the demand average) is {0} or more, the AI producer of that good with the worst profit per level (not new, not expanding, not the last supplier) loses one level, unless removing that level’s output from supply and its workers’ families’ purchases from demand would put projected supply ÷ demand below the growth threshold {2}. After a removal that region and good are left alone for {3} weeks; with {4} > 0, if projected supply ÷ demand has not fallen below its level at the removal by then, they are left alone for {4} more weeks. AI decision only; player buildings are never removed ({0} = 0 turns it off).'),
-    params: [tune('aiTrimSD', '줄이기 시작 공급 ÷ 수요', 'Supply ÷ demand starting trims', 'x'), tune('aiTrimFrom', '시작 주', 'Starting week', 'week'), tune('aiGlutSD', '추가 건설 막는 예상 공급 ÷ 수요', 'Projected supply ÷ demand blocking growth', 'x'), p('쉬는 주', 'Wait weeks', () => TRIM_WAIT_WEEKS, 'week'), tune('aiTrimPause', '듣지 않을 때 쉬는 주', 'Pause when trims do not help', 'week')],
-    related: ['ai-reserve', 'ai-demolition'], seenIn: ['company'], source: ['ai.ts trimExit', 'ai.ts workerDemandPerLevel', 'economy.ts projectedSD'], design: ['10'],
   },
   {
     id: 'ai-swap', category: 'ai', title: t('땅 바꾸기', 'Swapping land'),

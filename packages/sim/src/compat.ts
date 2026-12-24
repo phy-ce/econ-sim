@@ -2,21 +2,9 @@ import { splitOldLaw } from './allocation';
 import { GOOD_IDS, TECH_BY_ID, TECH_COST, WORKFORCE_RATIO, lockedGoodsFor } from './data';
 import { newMarketGood } from './world';
 import { writePool } from './round';
-import type { Building, Company, World } from './types';
+import type { World } from './types';
 
-// 화면 호환용 껍데기와 저장 불러오기. 껍데기는 sim 에서 없앤 제도들이다. 화면은 이제 쓰지 않는다.
-
-/** 부실 제도는 없앴다: 늘 false */
-export function isDistressed(_w: World, _c: Company): boolean {
-  return false;
-}
-export const SEIZURE_WEEKS = 1;
-export const DISTRESS_DEBT_RATIO = 1;
-
-/** 소작지 지주 자리는 없다 (지대는 저택 귀족이 현금으로 받는다): 늘 0 */
-export function landlordJobs(_b: Building): number {
-  return 0;
-}
+// 저장 불러오기
 
 /** 13판까지의 단계별 연구비 (TECH_COST 와 같은 순서) */
 const OLD_TECH_COST = [0, 12_000_000, 24_000_000, 40_000_000, 70_000_000];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUDGET_GROUPS, TICKS_PER_WEEK, TUNE, applyCommandMsg, budgetDrill, budgetLineRaw, budgetPreview, createWorld, playerCompany, step } from '../../src/index';
+import { BUDGET_GROUPS, TICKS_PER_WEEK, applyCommandMsg, budgetDrill, budgetLineRaw, budgetPreview, createWorld, playerCompany, step } from '../../src/index';
 import type { BudgetPreview, World } from '../../src/index';
 
 const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };

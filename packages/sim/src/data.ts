@@ -473,7 +473,7 @@ export function scaleBonus(level: number): number {
 /**
  * 조정값 (테스트로 여러 값을 비교하는 손잡이). 시작 전에 바꾸면 그 판 전체에 적용된다.
  * - rentShare: 지대 = 소작지 수확 중 먼저 떼어 바로 파는 비율. 대금은 그 지역 저택으로 (3단계, DECISIONS 7-18)
- * - nobleEconPer: 저택 상급 귀족 자리 1 (노동 인구)당 저택이 가진 주간 경제 규모 (기본가: 가진 레벨 산출 가치 + 소작지 수확, nobleSeats 'econ')
+ * - nobleEconPer: 저택 상급 귀족 자리 1 (노동 인구)당 저택이 가진 주간 경제 규모 (기본가: 가진 레벨 산출 가치 + 소작지 수확, production.ts nobleSeatsOf)
  * - patronWealth, patronShare: 소작농 부가 patronWealth 아래면 귀족이 지대의 patronShare 를 돌려준다
  * - wageOutside: 기본 임금 규칙의 배율 (ruleBaseWage: 기본가일 때 소작 1인 소득 × 이 값). 옛 AI 임금 판단(adjustWages, 2026-11-02 wt-simplify 1-E 에서 지움)의 바닥 배율이었다.
  *   lab 지표의 "임금 ÷ 바닥"도 이 값으로 잰다
@@ -504,7 +504,6 @@ export function scaleBonus(level: number): number {
  * - nobleChoice: 1 = 귀족이 지분을 고를 때 새 돈의 기대 수익률로 본다 (finance.ts ownerViews: 새 레벨 수익률, 금고·짓는 공사, 저택 지대 × 52 를 자산에, 1레벨 미리 넣기)
  *   그리고 소유 건물 금고 목표는 적어도 좋아하는 종류 1레벨 공사비 (finance.ts treasuryTarget). 0 = 지난 배당 ÷ 지분 값 (AI 판단)
  * - manorNavRentWeeks: > 0 이면 저택 지분 값의 자산에 주간 지대 × 이 값을 더한다 (finance.ts ownerAssets, AI 판단 ownerViews 도 같은 주 수). 0 = 끔
- * - manorNavBuilds: 1 = 저택 지분 값의 자산에 짓고 있는 공사에 이미 낸 돈을 더한다. 0 = 끔
  * - manorSellCap: > 0 이면 저택 하나가 하루에 파는 새 지분 = 받은 배당·지대 이동평균(하루) × 이 값까지 (market.ts manorRanks, AI 판단). 0 = 끔
  * - lawSteer: 1 = AI 왕국의 금융가 자산 비율이 투자법 다음 단계 기준에 못 미치면 민간 공사 돈줄을 금융가 먼저로 (policy.ts lawSteer, AI 판단). 0 = 끔
  * - landTax, pollTax, incomeTax: 세금 수준 3단계(보통)의 토지세(소작농 1인당 하루), 인두세(소작농을 뺀 1인당 하루), 소득세율(소작농을 뺀 소득).
@@ -617,9 +616,8 @@ export const TUNE = {
   manorInvestSplit: 1,
   // 부재 지주 몫 (2026-11-02 사용자 결정 "다른 지역 배당 디버프", DECISIONS 7-44): 저택·금융가가 자기 지역 밖 건물에서 받는 배당의 이 비율은 그 건물 지역의 저택으로 간다 (finance.ts payDividends). 0 = 끔
   // 저택 지분 값에 지대를 넣는다 (2026-11-05 사용자 결정, DECISIONS 7-44): 자산 += 주간 지대 × manorNavRentWeeks. 0 = 끔.
-  // 26·52·104 와 짓는 공사 넣기를 비교해 52 (근거 DESIGN 11, 보고서 2026-11-05-manornav). manorNavBuilds 1 = 짓고 있는 공사에 낸 돈도 자산이다 (finance.ts ownerAssets, 기본 끔: 시드 2개 비교에서 뚜렷이 나아지지 않아 규칙을 늘리지 않는다)
+  // 26·52·104 와 짓는 공사 넣기를 비교해 52 (근거 DESIGN 11, 보고서 2026-11-05-manornav). 짓는 공사 넣기는 뚜렷이 나아지지 않아 넣지 않았다
   manorNavRentWeeks: 52,
-  manorNavBuilds: 0,
   absenteeShare: 0, // 끔: manorShares 켬(97c1bc5) 뒤 10%·20% 다시 비교 안 함, DECISIONS 7-44 결정 대기 4
   // 저택 지분 고침 (AI 판단, wt-manor 2026-11-02, 진단 .tmp/manor-diag/RESULT.md: 지분을 켜면 금융가가 차가운 시작에 갇혀 투자법이 넓어지지 않는다). 0 = 끔 (4509ec3 전 동작, samecheck 같음).
   // manorSellCap 0 / 0.5 / 1 비교에서 0.5 (20년 8회 모두 왕국 2 투자법이 5년차 기술자·10년차 노동자, 20년차 대륙 세전 총생산 최솟값이 가장 높음. 근거 DESIGN 11)
@@ -639,14 +637,8 @@ export const TUNE = {
   instrumentShare: 0.5, // 정밀 기기 필요 = 이 값 × 사치품 곡선. 합계 안에서 나눈다 (DESIGN 11)
   intoxLinear: 0.1, // 기호품(술) 필요 = 이 값 × min(부, 10). 식량에서 떼지 않고 따로 더한다 (DESIGN 11 "기호품", 재검증 필요 (조건 바뀜: 소작 산출 ×0.9, aiBuildNow 1, 2026-10-23), 재검증 필요 (조건 바뀜: 2026-11-05 이동·정밀 기기가 묶음 몫을 나눠 갖는다, 5장))
   qualRate: 0.25,
-  // 저택 상급 귀족 자리 규칙 (DECISIONS 7-17. production.ts nobleSeatsOf, pops.ts matchNobles). 'econ' 이 지금 규칙(nobleEconPer, nobleAdjust), 나머지 값과 키는 비교용. aristStart 는 시작 귀족 배율
-  nobleSeats: 'econ' as 'fit' | 'owned' | 'income' | 'land' | 'pop' | 'econ',
+  // 저택 상급 귀족 자리 규칙 (DECISIONS 7-17. production.ts nobleSeatsOf, pops.ts matchNobles). aristStart 는 시작 귀족 배율
   nobleEconPer: 16000,
-  nobleSeatsPerLevel: 10,
-  nobleSeatsPerCell: 2,
-  nobleIncome: 100,
-  nobleSeatsLand: 2,
-  noblePerMille: 2,
   nobleAdjust: 0.01,
   aristStart: 0.2,
   schoolValue: 3,
@@ -674,8 +666,6 @@ export const TUNE = {
   // 복지 예산 상한 (이슈 #9, DECISIONS 7-47, 2026-11-05 사용자 결정 2). 하루 복지 지급 ≤ 지난주 세입 ÷ 7 × welfareCap × 복지 단계 ÷ 5
   // (welfareCap 2 이면 단계마다 세입의 40%, 단계 5 = 세입의 200%). 모자라면 같은 비율로 줄인다 (welfare.ts welfareCapDaily). 0 = 끔. 후보 비교는 DESIGN 11 `welfareCap` 행
   welfareCap: 2,
-  // 복지 차례 채우기 (DECISIONS 7-47, 비교용 스위치 · 기본 0 = 끔 = 같은 비율). 1 이면 돈(상한·국고)이 필요보다 적은 날 생활수준이 낮은 pop 부터 다 채운다 (welfare.ts rationWelfare)
-  welfareFill: 0,
   treasuryLowWeeks: 26,
   treasuryHighWeeks: 52, // 1년치
   // 기술을 다 연 AI 왕국의 국영 임금 상한 단계. 3(끔)·4·5 비교 (20년 × 시드 1·2): 4가 20년차 총생산 2190→2761, 지역 격차 1.87→1.34, 기술자 생활수준 5.45→5.88. 5는 격차가 다시 커진다.
@@ -700,18 +690,7 @@ export const TUNE = {
   // 기준 채움 = 켜진 뒤 첫 수확 날 그 지역 채움 (Region.tenantFill0). 시작 상태에서 1배라 중립이고, 모두 떠나면 1 + tenantSlack 배 (market.ts tenantSlackMult).
   // 0 = 끔. 후보 0.5 (마이크로 시제품의 α). 2026-11-02 사용자 "소작지 수확 체감은 일단 메모만" 으로 끈 채 둔다 (DECISIONS 7-38, DESIGN 11)
   tenantSlack: 0,
-  // 곡물 S/D 1.3 세계 규칙 후보 (이슈 #11, 2026-11-02 wt-grainrule, DECISIONS 7-51 결정 2026-11-02). ①~④ 는 0 = 끔 (실험 스위치로 남김, ⑦ 만 기본 켬).
-  // ① wageFloorWeeks > 0: 노동자·농부 임금 아래 끝(시장 임금의 바닥, startWage·outsideWage)에 쓰는 소작 1인 소득을 그 주 수의 지수 이동평균으로 잰다 (Region.tenantAvg).
-  //    사람이 옮기는 판단(누가 오려는가)은 지금 소작 소득 그대로다 (labor.ts moveRegionWages). 후보 52 / 104
-  wageFloorWeeks: 0,
-  // ② tenantSellRef > 0: 소작농이 식구가 쓰고 남은 수확을 min(1, (값 ÷ 기본가) ÷ tenantSellRef) 만큼만 판다. 나머지는 팔지 않고 사라진다(먹거나 묵혀 썩힌다, 소득 아님). 지대 몫은 다 판다 (market.ts harvest). 후보 1 / 0.8
-  tenantSellRef: 0,
-  // ③ grainEatElast > 0: 곡물값이 기본가 아래면 곡물 1개가 채우는 식량이 (값 ÷ 기본가)^grainEatElast 배로 준다 (싸면 더 먹는다. 값의 탄력성 −e 의 수요). 기본가 이상이면 그대로.
-  //    가계 구매·현물 쓰기·소작 판매·생활비 모두 같은 배율 (market.ts grainEatMult). 후보 0.5 / 1
-  grainEatElast: 0,
-  // ④ tenantKindSigma 1: 소작 1인 소득(임금 바닥의 기준)에서 직접 먹은 현물도 팔린 비율(sellThrough)로 할인해 잰다 (market.ts tenantIncomePerWorker). 0 = 지금 (현물은 제값)
-  tenantKindSigma: 0,
-  // ⑦ 싼 곡물 더 사 먹기 (2026-11-02 사용자 "싸면 더 사먹고 인구도 그만큼 더 늘게 하면안됨?", DECISIONS 7-51, 세계 규칙, 기본 켬): 곡물이 기본가보다 싸면 가계가 묶음을 다 사고
+  // 싼 곡물 더 사 먹기 (2026-11-02 사용자 "싸면 더 사먹고 인구도 그만큼 더 늘게 하면안됨?", DECISIONS 7-51, 세계 규칙, 기본 켬): 곡물이 기본가보다 싸면 가계가 묶음을 다 사고
   //    남는 돈으로 곡물을 식량 필요(곡물로 채울 양) × min(grainSurplusCap, 기본가 ÷ 값 − 1) 만큼 더 사 먹는다 (필요량은 그대로, 필요 주문이 다 찬 뒤 남는 곡물만, market.ts collectOrders·clearMarkets).
   //    0 = 끔. 더 먹은 만큼 인구를 더하던 효과(surplusGrowth)는 2026-12-25 사용자 결정으로 지웠다 (DECISIONS 7-82). 구매 규칙만 남는다.
   //    고른 값: cap 0.25 / 0.5 / 1 × surplusGrowth 0.05, surplusGrowth 0.025 / 0.05 × cap 0.5 를 20년 × 시드 1·2 × salt 0..3 (main 3222e73) 로 비교. 근거: DESIGN 11
@@ -744,16 +723,6 @@ export const TUNE = {
   // 다시 짓기 기다림 (이슈 #7, AI 판단, ai.ts rebuildBlocked): > 0 이면 AI 는 어느 AI 회사가 한 지역에서 한 생산 건물 종류(정부 건물·무역소 제외)의 철거를 명령한 뒤
   // 이 주 수 동안 그 지역에 그 종류를 짓지도 늘리지도 않는다 (Region.demoAt). 0 = 끔. 2026-11-02 기본 52 (wt-churn7, 후보 26·52·104, 근거: DESIGN 11)
   aiRebuildWait: 52,
-  // 넘침 퇴출 (2026-11-02 이슈 #11 F3, AI 판단, ai.ts trimExit): > 0 이면 매주 지역·상품마다 예상 공급 ÷ 수요(projectedSD, 산출이 하나인 방식은 증설 검사와 같은 값)가 이 값 이상이고,
-  // 그 상품을 내는 AI 생산 건물 중 레벨당 손익이 가장 나쁜 것을 1레벨 헐어도 (그 레벨 산출을 공급에서, 그 일꾼 식구가 사던 양을 수요에서 뺀) 예상 공급 ÷ 수요가
-  // 증설 문턱 aiGlutSD 이상이면 1레벨 헌다. 헌 뒤 TRIM_WAIT_WEEKS 주는 그 지역 그 상품을 다시 헐지 않는다. 0 = 끔 (그 전과 같음).
-  // 끈 채로 둔다: 20년 × 시드 1·2 × salt 0..3 에서 aiGlutSD 1.2 와 함께 켜면 곡물 S/D 는 0.02~0.17 내려갔지만 0.9~1.25 안에 다 남지 않았고 20년차 세전 총생산이 절반이었다 (근거: DESIGN 11)
-  aiTrimSD: 0,
-  // 넘침 퇴출을 시작하는 주 (0일부터): 시작 세계의 소작 판매가 1년차 S/D 를 부풀린다 (진단 .tmp/wt/grain11/.tmp/grain11/RESULT.md 1장). 근거: DESIGN 11
-  aiTrimFrom: 52,
-  // 넘침 퇴출이 듣지 않는 곳 쉬기 (주): > 0 이면 철거 뒤 기다림이 끝난 주에 예상 공급 ÷ 수요가 헐 때보다 내려가지 않았으면 그 지역 그 상품을 이 주 수만큼 더 쉰다. 0 = 끔.
-  // 후보 0 / 52: 52 는 마이크로 시드 1 에서 농장이 0 까지 헐리는 것을 막았지만 본 게임 20년에서 곡물 S/D 가 더 높아 0 (근거: DESIGN 11)
-  aiTrimPause: 0,
   // 왕실 국영 건물의 지역 웃돈 (2026-11-02 wt-admin, AI 판단): > 0 이면 AI 왕실이 매주 지역마다 그 지역 정부 건물(행정청·건축사무소·학교)의 직종 충원율이
   // ADMIN_STAFFED 아래면 웃돈을 바로 바깥 소득 × STATE_HIRE_PULL 에 맞추고, 차 있으면 바깥 소득과 같은 국영 임금까지 PREMIUM_STEP 씩 내린다 (웃돈 0 ~ 이 값, 이 값 = 웃돈 상한).
   // 바깥 소득 = 그 지역 시장 임금과 다음 중 큰 쪽: 노동자·농부는 소작 1인 소득, 하급 귀족은 그 지역 저택의 하급 귀족 1인 몫 (manorShares 1 이면 0) (ai.ts adjustStatePremium, Company.statePremium,

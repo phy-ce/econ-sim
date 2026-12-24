@@ -25,7 +25,7 @@ import { updateOwnership, updateSubsistence } from '../production';
 import { writePool } from '../round';
 import { START_CASH, START_FIRM_CASH, START_SAVINGS, startTreasury } from '../world';
 import { newMarketGood } from '../world';
-import type { Building, GoodId, MethodDef, NeedId, PopClass, Region, Skill, World } from '../types';
+import type { Building, GoodId, MethodDef, NeedId, Region, Skill, World } from '../types';
 import { SKILLS, isLowerJob } from '../types';
 
 /** 시작 건물 하나 (지역은 opts.people 순번, 주인은 민간 상회 또는 왕실) */

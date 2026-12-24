@@ -16,7 +16,7 @@ import type { BudgetLineKey, EncCtx, World } from '../../src/index';
 const runTo = (w: World, tick: number) => { while (w.tick < tick) step(w); };
 
 /** 이름 → 세계를 읽기만 해야 하는 호출 묶음. 화면(packages/client)이 부르는 것과 사전 live 가 기준이다.
- *  쓰기 함수(step, applyCommand*, recordHistory·recordMetrics, weeklyAlerts, prospect, mapMoney, borrow·repay, migrateWorld)는 넣지 않는다 */
+ *  쓰기 함수(step, applyCommand*, recordHistory·recordMetrics, weeklyAlerts, prospect, borrow·repay, migrateWorld)는 넣지 않는다 */
 const READERS: Record<string, (w: World) => void> = {
   budget: (w) => {
     const steps = { tax: 5, wages: 1, welfare: 5 };
@@ -115,7 +115,7 @@ const READERS: Record<string, (w: World) => void> = {
   }])),
 };
 
-/** 얼린 세계에서는 빼는 것 (값은 그대로지만 칸에 다시 쓰는 읽기 함수). 지금은 없다: totalMoney 는 A0 에서 mapMoney 를 쓰지 않게 고쳤다 */
+/** 얼린 세계에서는 빼는 것 (값은 그대로지만 칸에 다시 쓰는 읽기 함수). 지금은 없다 */
 const WRITES_SAME_VALUE = new Set<string>();
 
 /** 재귀 Object.freeze (ESM 은 엄격 모드라 얼린 객체에 쓰면 TypeError) */

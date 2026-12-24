@@ -1,6 +1,6 @@
 // 일자리 진단: npx tsx cli/jobdiag.ts '<TUNE JSON>' [seed] [years]
 // 지역별: 직종별 실업 노동 인구, 빈 일자리, 남은 땅(경작지·산림·부지), 공사 대기, 그 왕국 민간 현금
-import { BUILDING_BY_ID, TUNE, overrideTune } from '../src/data';
+import { BUILDING_BY_ID, overrideTune } from '../src/data';
 import { createWorld, step } from '../src/index';
 import { landFree, slots, companyById } from '../src/economy';
 import { workforce } from '../src/pops';

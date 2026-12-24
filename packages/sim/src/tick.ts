@@ -1,4 +1,4 @@
-import { GOOD_IDS, TICKS_PER_WEEK, getMethod } from './data';
+import { GOOD_IDS, TICKS_PER_WEEK } from './data';
 import { roundAll, writePool } from './round';
 import { colonyPopulation, colonySol, prospect, syncLockedGoods, totalMoney, unemploymentRate } from './economy';
 import { runAi } from './ai';

@@ -1,6 +1,6 @@
 import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, BUILDING_BY_ID, GOODS, SKILL_DEFS, TECH_BY_ID, TICKS_PER_WEEK, TUNE, WORKFORCE_RATIO, getMethod } from './data';
-import { collectionRatio, companyById, estimateMethod, marketWages, levelOwnersOf, slots, regionById, constructionEstimate, withEstimateCache, efficiency, isBudgetFunded, isOwnerBuilding, isSubsistence, kingdomGdp, logEvent, officeFeeMult, paysDividend, repay, wagesAt, sellThrough, shareWeight } from './economy';
+import { collectionRatio, companyById, estimateMethod, levelOwnersOf, slots, regionById, constructionEstimate, withEstimateCache, efficiency, isBudgetFunded, isOwnerBuilding, isSubsistence, kingdomGdp, logEvent, officeFeeMult, paysDividend, repay, wagesAt, shareWeight } from './economy';
 import { techNameEn } from './i18n';
 import { flow, kingdomById, kingdomOf, toFinance, toTreasury } from './kingdoms';
 import { addFund, basicOf, fundOf, higherOf, payByWeights, payPops, workforce } from './pops';
@@ -8,7 +8,7 @@ import { round2 } from './rng';
 import { LOWER_JOBS, SKILLS, crewOf } from './types';
 import { ensureWages, kingdomWageMean, subsistenceWage } from './labor';
 import type { LevelOwner } from './economy';
-import type { BudgetItem, Building, Company, Construction, GoodBag, GoodId, Kingdom, Pop, PopClass, Region, SalvageLot, TaxLaw, World } from './types';
+import type { BudgetItem, Building, Company, Construction, GoodId, Kingdom, Pop, PopClass, SalvageLot, TaxLaw, World } from './types';
 
 // ---------------------------------------------------------------- 국채 이자
 
@@ -423,14 +423,14 @@ function payOwners(w: World, o: Building, amount: number, source:'dividends'|'re
   toTreasury(o, keep, 'keep');
   const rest = amount - keep;
   flow(`toPops.${o.typeId}`, rest);
-  for (const p of pops) payPops(w, [p], (rest * p.size * shareWeight(p.prof)) / total, undefined, source);
+  for (const p of pops) payPops([p], (rest * p.size * shareWeight(p.prof)) / total, undefined, source);
 }
 
 /** 금융가 배당: 성과급 → 일하는 전문가, 금고 몫 → 금고, 나머지 → 지분 주인 (지분 수대로) */
 function payFinance(w: World, o: Building, amount: number) {
   const staff = w.pops.filter((p) => p.work === o.id && p.size > 0);
   const bonus = staff.length ? amount * TUNE.financeBonus : 0;
-  if (bonus > 0) payPops(w, staff, bonus, undefined, 'wages');
+  if (bonus > 0) payPops(staff, bonus, undefined, 'wages');
   const rest = amount - bonus;
   const { pops: holders, held, units } = holdersOf(w, o);
   if (units <= 0) { toTreasury(o, rest, 'noSeat'); return; }
@@ -491,16 +491,13 @@ function spentOnBuilds(w: World): Map<number, number> {
 
 /**
  * 소유 건물 o 의 자산 = 금고 + 가진 레벨 × 그 건물 1레벨 공사비 추정 (지분 값의 분자). levelsOf = 소유 건물 id → 가진 레벨.
- * 저택은 주간 지대 × TUNE.manorNavRentWeeks 를 더하고, TUNE.manorNavBuilds 1 이면 짓고 있는 공사에 낸 돈(spent)도 더한다 (둘 다 돈이 아니라 값이다)
+ * 저택은 주간 지대 × TUNE.manorNavRentWeeks 를 더하고 를 더한다 (돈이 아니라 값이다)
  */
-function ownerAssets(w: World, o: Building, levelsOf: LevelsOf, spent?: Map<number, number>): number {
+function ownerAssets(w: World, o: Building, levelsOf: LevelsOf): number {
   const firm = companyById(w, kingdomById(w, kingdomOf(w, o.regionId)).privateIds[0]);
   let assets = Math.max(0, o.cash ?? 0);
   if (firm) for (const x of levelsOf.get(o.id) ?? []) { const c = constructionEstimate(w, firm, x.typeId).cost; if (Number.isFinite(c)) assets += c * x.n; }
-  if (o.typeId === 'manor') {
-    if (TUNE.manorNavRentWeeks > 0) assets += manorRentWeek(w, o) * TUNE.manorNavRentWeeks;
-    if (TUNE.manorNavBuilds) assets += spent?.get(o.id) ?? 0;
-  }
+  if (o.typeId === 'manor' && TUNE.manorNavRentWeeks > 0) assets += manorRentWeek(w, o) * TUNE.manorNavRentWeeks;
   return assets;
 }
 
@@ -695,7 +692,6 @@ export function sellManorUnits(w: World, p: Pop, need: number, finance = false) 
  * 지분이 하나도 없으면 그 지역 귀족에게 새로 발행하고, 지분 값을 다시 잰다
  */
 function updateManorShares(w: World, levelsOf: LevelsOf) {
-  const spent = TUNE.manorNavBuilds ? spentOnBuilds(w) : undefined;
   for (const o of w.buildings) {
     if (o.typeId !== 'manor') continue;
     const nav0 = Math.max(0.01, o.nav ?? 1);
@@ -714,7 +710,7 @@ function updateManorShares(w: World, levelsOf: LevelsOf) {
       }
       u += fundOf(p, o.id);
     }
-    const assets = ownerAssets(w, o, levelsOf, spent);
+    const assets = ownerAssets(w, o, levelsOf);
     if (!(u > 1e-9)) { issueManorUnits(w, o, assets); continue; }
     o.nav = Math.max(0.01, assets / u);
   }
@@ -736,7 +732,7 @@ export function updateFunds(w: World) {
     let wf = 0;
     for (const p of staff) wf += p.size;
     const pay = Math.min(Math.max(0, o.cash ?? 0), TUNE.financeWage * WORKFORCE_RATIO * wf * TICKS_PER_WEEK);
-    if (pay > 0 && staff.length) { o.cash = (o.cash ?? 0) - pay; flow('staff.finance', pay); payPops(w, staff, pay, undefined, 'wages'); }
+    if (pay > 0 && staff.length) { o.cash = (o.cash ?? 0) - pay; flow('staff.finance', pay); payPops(staff, pay, undefined, 'wages'); }
     const firm = companyById(w, kingdomById(w, kingdomOf(w, o.regionId)).privateIds[0]);
     let assets = Math.max(0, o.cash ?? 0);
     if (firm) for (const x of levelsOf.get(o.id) ?? []) { const c = constructionEstimate(w, firm, x.typeId).cost; if (Number.isFinite(c)) assets += c * x.n; }
@@ -790,7 +786,7 @@ function releaseTreasuries(w: World) {
     if (!pops.some((p) => weight(p) > 0)) continue;
     o.cash = (o.cash ?? 0) - out;
     flow(`release.${o.typeId}`, out);
-    payPops(w, pops, out, weight, 'other');
+    payPops(pops, out, weight, 'other');
   }
 }
 

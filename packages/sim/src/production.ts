@@ -1,5 +1,5 @@
-import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, WORKFORCE_RATIO, getMethod, tradeReserveOf } from './data';
-import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, isGovernment, landFree, logEvent, newBuilding, officePrice, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
+import { BUILDING_BY_ID, buildPointsOf, GOODS, GOOD_IDS, TICKS_PER_WEEK, TRADING_POST, MAX_POINTS_PER_LEVEL_DAY, OWNER_SEATS_PER_LEVEL, OWNERSHIP_SEATS, TUNE, getMethod, tradeReserveOf } from './data';
+import { addOwnerLevels, ownBuildingAt, builderOf, officesOf, companyById, efficiency, harvestFactor, isBudgetFunded, landFree, logEvent, newBuilding, officePrice, quakeAt, quakeLabel, quakeLostCells, regionById } from './economy';
 import { SKILLS } from './types';
 import { workforce } from './pops';
 import { flow, kingdomById, toTreasury } from './kingdoms';
@@ -44,46 +44,25 @@ export function updateSubsistence(w: World) {
 }
 
 /**
- * 저택의 상급 귀족 자리 (노동 인구, TUNE.nobleSeats 규칙). 기본은 'econ' (저택 주간 경제 규모 ÷ nobleEconPer, 하루 nobleAdjust 씩 다가간다, 6e4b001 부터).
- * 'fit' 은 정해진 자리 없이 지역 귀족이 다 앉는다 → undefined. 나머지는 비교용:
- * - owned: 저택이 가진 건물 레벨 × nobleSeatsPerLevel + 소작지 칸 × nobleSeatsPerCell
- * - income: 저택 수입(profitEma) ÷ 귀족 1명 목표 수입 nobleIncome (하루 1% 씩 다가간다. 처음에는 지금 귀족 수에서 시작한다)
- * - land: (소작지 칸 + 저택이 가진 건물 레벨) × nobleSeatsLand
- * - pop: 지역 인구 × noblePerMille / 1000 × 노동 인구 비율
- * 규칙이 있으면 상급 귀족 수는 이 자리에 맞춰 간다 (pops.ts matchNobles)
+ * 저택의 상급 귀족 자리 (노동 인구): 저택이 가진 주간 경제 규모(기본가: 가진 레벨의 산출 가치 + 그 지역 소작지 수확) ÷ nobleEconPer 에 하루 nobleAdjust 씩 다가간다.
+ * 상급 귀족 수는 이 자리에 맞춰 간다 (pops.ts matchNobles)
  */
-function nobleSeatsOf(w: World, regionId: number, b: Building, own: number): number | undefined {
-  const rule = TUNE.nobleSeats;
-  if (rule === 'fit') return undefined;
-  const cells = () => w.buildings.find((x) => x.regionId === regionId && x.typeId === 'subsistence')?.level ?? 0;
-  if (rule === 'owned') return Math.round(own * TUNE.nobleSeatsPerLevel + cells() * TUNE.nobleSeatsPerCell);
-  if (rule === 'land') return Math.round((own + cells()) * TUNE.nobleSeatsLand);
-  if (rule === 'econ') {
-    // 저택이 가진 경제 규모 (주간, 기본가): 가진 레벨의 산출 가치 + 그 지역 소작지 수확. 자리 목표 = 규모 ÷ nobleEconPer, 하루 1%씩 다가간다
-    let value = 0;
-    for (const x of w.buildings) {
-      const n = x.owners?.[b.id];
-      if (n) value += n * weeklyOutputValue(x.typeId, x.methodId);
-      else if (x.regionId === regionId && x.typeId === 'subsistence') for (const [g, q] of Object.entries(x.last.output)) value += (q ?? 0) * GOODS[g as GoodId].basePrice * TICKS_PER_WEEK;
-    }
-    let prev = b.nobleSeats;
-    if (prev === undefined) { prev = 0; for (const p of w.pops) if (p.regionId === regionId && p.prof === 'aristocrat') prev += workforce(p); }
-    return prev + (value / TUNE.nobleEconPer - prev) * TUNE.nobleAdjust;
-  }
-  if (rule === 'pop') {
-    let n = 0;
-    for (const p of w.pops) if (p.regionId === regionId) n += p.size;
-    return Math.round((n * TUNE.noblePerMille) / 1000 * WORKFORCE_RATIO);
+function nobleSeatsOf(w: World, regionId: number, b: Building): number {
+  let value = 0;
+  for (const x of w.buildings) {
+    const n = x.owners?.[b.id];
+    if (n) value += n * weeklyOutputValue(x.typeId, x.methodId);
+    else if (x.regionId === regionId && x.typeId === 'subsistence') for (const [g, q] of Object.entries(x.last.output)) value += (q ?? 0) * GOODS[g as GoodId].basePrice * TICKS_PER_WEEK;
   }
   let prev = b.nobleSeats;
   if (prev === undefined) { prev = 0; for (const p of w.pops) if (p.regionId === regionId && p.prof === 'aristocrat') prev += workforce(p); }
-  return prev + (Math.max(0, b.profitEma) / TUNE.nobleIncome - prev) * 0.01;
+  return prev + (value / TUNE.nobleEconPer - prev) * TUNE.nobleAdjust;
 }
 
 /**
  * 소유 건물(저택·금융가): 지역마다 하나씩, 그 지역 민간 소유.
  * 크기는 가진 건물 레벨(어느 지역 것이든) × OWNER_SEATS_PER_LEVEL 과, 자리가 있는 직종마다 다른 건물에서 일하지 않는 그 지역 노동 인구(실업자 + 여기 앉은 사람)가
- * 다 앉을 만큼 중 가장 큰 쪽이다 (저택: 귀족과, 다른 일자리가 없는 하급 귀족). 저택 상급 귀족 자리 규칙(nobleSeatsOf)이 있으면 귀족 자리는 그 값이고,
+ * 다 앉을 만큼 중 가장 큰 쪽이다 (저택: 귀족과, 다른 일자리가 없는 하급 귀족). 저택의 귀족 자리는 nobleSeatsOf 이고,
  * 저택 레벨은 그 자리와 하급 귀족이 다 앉을 만큼 중 큰 쪽이다.
  * 하루 받은 배당·지대(last.revenue)는 이동평균(profitEma)으로 남긴다 (자리 값).
  */
@@ -103,7 +82,7 @@ export function updateOwnership(w: World) {
       const workers = getMethod(typeId, typeId).workers;
       const own = owned.get(b.id) ?? 0;
       let levels = (own * OWNER_SEATS_PER_LEVEL) / OWNERSHIP_SEATS;
-      const seats = typeId === 'manor' ? nobleSeatsOf(w, r.id, b, own) : undefined;
+      const seats = typeId === 'manor' ? nobleSeatsOf(w, r.id, b) : undefined;
       if (seats !== undefined) { b.nobleSeats = seats; levels = seats / OWNERSHIP_SEATS; }
       // 금융가: 가진 레벨 1당 전문가 TUNE.financeStaff 자리 (실업자 수로 늘리지 않는다)
       if (typeId === 'finance') levels = (own * TUNE.financeStaff) / OWNERSHIP_SEATS;

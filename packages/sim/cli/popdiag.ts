@@ -1,6 +1,6 @@
 // 인구·건설 진단: npx tsx cli/popdiag.ts '<TUNE JSON>' [seed] [years]
 // 매년 직종별 인구·생활수준·식량·연 증감률, 건물 종류별 착공(왕실/민간)과 손익을 대륙 합계로 출력한다
-import { TUNE, overrideTune } from '../src/data';
+import { overrideTune } from '../src/data';
 import { createWorld, step } from '../src/index';
 import { POP_CLASSES } from '../src/types';
 
