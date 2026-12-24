@@ -10,6 +10,14 @@ import {budgetDetail} from './budget.mjs'
 import {trends} from './trends.mjs'
 import {captureConstruction,constructionActivity} from '../../client/src/constructionActivity.ts'
 
+test('rail projects distinguish relay stations from steam railway upgrades',()=>{
+  const w=createWorld(42)
+  w.constructions=['rail_wagon','rail_steam'].map((methodId,i)=>({
+    typeId:'railway',methodId,companyId:playerCompany(w).id,regionId:1,id:i+1,upgrade:i===1,points:0,required:1
+  }))
+  assert.deepEqual(management(w,'projects').jobs.map(j=>[j.name,j.tier]),[['역참',1],['증기 철도',2]])
+})
+
 test('law previews use the current law, without applying a proposal',()=>{
   const w=createWorld(42)
   const k=w.kingdoms.find(k=>k.id===playerCompany(w).kingdomId)

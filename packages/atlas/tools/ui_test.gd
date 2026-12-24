@@ -74,6 +74,14 @@ func run():
 	check(clock.set_calendar(360,0) == "2년 1월 1일 00시","year start")
 	check(clock.set_treasury("왕실",-123456.5) == "왕실  ·  ƒ-123.5k" and clock.treasury.get_meta("hint")[0].contains("-123,456"),"currency")
 	check(Clock.number(999)=="999" and Clock.number(1000)=="1.0k" and Clock.number(68643)=="68.6k","thousands")
+	check(Clock.number(-0.35)=="-0.35" and Clock.number(-0.002)==">-0.01" and Clock.number(0.003)=="<0.01","preserve small gains and losses")
+	var long_row := Button.new()
+	long_row.theme = Clock.panel_theme(13)
+	long_row.text = "아주 긴 지역 이름과 넓은 산업 단지의 공공 시설"
+	root.add_child(long_row)
+	Art.row_value(long_row,"ƒ"+Clock.quantity(-1200000000,2))
+	check(long_row.get_node("Metric").text=="ƒ-1.2B" and long_row.get_theme_stylebox("hover").content_margin_right >= 76 and long_row.autowrap_mode != TextServer.AUTOWRAP_OFF,"long labels reserve room for signed values")
+	long_row.free()
 	check(Clock.number(999950)=="1.0M" and Clock.number(11104629)=="11.1M" and Clock.number(-1200000000)=="-1.2B" and Clock.number(1e12)=="1.0T","large units")
 	check(Clock.FONT.has_char("왕".unicode_at(0)) and ThemeDB.fallback_font.has_char(402),"font coverage")
 	clock.requested.connect(func(rate): sent.append(rate))
@@ -97,6 +105,22 @@ func run():
 	var workspace := preload("res://management.gd").new()
 	root.add_child(workspace)
 	hud.install_shortcuts(workspace)
+	check(workspace.tabs.research.get_theme_stylebox("focus").border_width_left == 2,"clear keyboard focus on panel tabs")
+	workspace.show()
+	check(hud.keep_rail_compact,"shortcut labels stay clear of open management panels")
+	workspace.hide()
+	check(not hud.keep_rail_compact,"restore shortcut expansion on close")
+	var key_strip := preload("res://map_legend.gd").new()
+	root.add_child(key_strip)
+	key_strip.size = Vector2(1920,1080)
+	for rect in [Rect2(9,240,280,760),Rect2(999,240,847,760)]:
+		var window := Control.new()
+		key_strip.add_child(window)
+		window.position = rect.position
+		window.size = rect.size
+		key_strip.watch_window(window)
+	check(key_strip.legend_x(320) >= 289 and key_strip.legend_x(320)+320 < 999 and key_strip.legend_x(720)<0,"legend fits between both panels or yields")
+	key_strip.queue_free()
 	var desktop_layout: Dictionary = hud.layout(Vector2(1366,800),1366,clock)
 	check(is_equal_approx(hud.density,0.875) and desktop_layout.quick_news[2]==36.75,"compact desktop shortcuts")
 	check(desktop_layout.mode0[3]==35 and desktop_layout.controls[2]==241.5,"compact tabs and time controls")
@@ -150,6 +174,22 @@ func run():
 	check(not route_panel.visible and route_panel.index == -1,"dismiss route")
 	route_panel.queue_free()
 	check(hud.tr("저장") == "Save" and hud.slots.language.text == "한","English HUD")
+	var english_flow := preload("res://operating_flow.gd").new()
+	root.add_child(english_flow)
+	english_flow.update(70,12,5)
+	check(english_flow.sales.text == "Daily sales ƒ70" and english_flow.chart.get_meta("hint")[1].contains("Net ƒ53"),"format flow hints after translation")
+	check(hud.tr("공사 중 철거 불가") == "Construction in progress" and hud.tr("%s행  %s") % ["West","25"] == "To West  25","English construction and cargo labels")
+	english_flow.free()
+	for key in ["검색 결과 0건","저택·금융가 0곳","건물 0개","소식 0건","공사 0건","30일 간격  ·  기록 0건"]:
+		check(hud.tr(key) != key,"English empty label "+key)
+	var placeholder := Label.new()
+	Art.empty_state(placeholder)
+	check(placeholder.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,"empty row centered")
+	Art.empty_state(placeholder,false)
+	check(placeholder.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and not placeholder.has_theme_stylebox_override("normal"),"normal row restored after data arrives")
+	placeholder.free()
+	for key in ["좌는 지분을 세는 단위입니다. 보유 좌수를 전체 %.2f좌로 나누면 지분율이 됩니다.", "\n1좌당 주간 예상 배당 ƒ%.2f", "보유 %.2f좌\n", "\n국채 ƒ%s  ·  일 이율 %.2f%%", "\n주간 총생산 ƒ%s  ·  비율 %.2f%%", "보유 %.2f좌", "\n좌당 ƒ%.2f  ·  평가액 ƒ%s"]:
+		check(hud.tr(key) != key and hud.tr(key).contains("%.2f"),"English two-decimal translation: "+key)
 	hud.open_saves({"monthly":false,"slots":[{"tick":30,"seed":42},null,null]})
 	check(hud.saves.get_item_text(0).contains("Manual save   ·   Y1 M2 D1"),"English save calendar")
 	hud.saves.hide()
@@ -298,16 +338,18 @@ func run():
 		{"id":"tools","name":"공구","price":5,"base":2.5,"ratio":2,"scale":150}]})
 	chart.select_metric(5)
 	var top = chart.quotes.rows.get_child(0)
-	check(top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
+	check(top.button_pressed and top.get_theme_stylebox("pressed").border_color == Art.MINT and chart.quotes.buttons.scale.text.ends_with("↓"),"selected row and sort direction are distinct")
+	check(top.get_node("Metric").text.begins_with("ƒ") and top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
 	check(top.text.ends_with("*") and top.get_meta("hint")[1].contains("동부 주민") and top.get_meta("hint")[1].contains("농업"),"partial demand gate")
 	chart.quotes.sort_quotes("ratio")
 	check(not top.text.ends_with("*") and not top.get_meta("hint")[1].contains("농업"),"clear demand gate on row reuse")
-	check(top.get_child(0).visible and top.get_child(0).get_meta("fraction")==1 and top.get_meta("hint")[1].contains("기준가 ƒ2.50"),"relative price and base")
+	check(top.get_node("Metric").text.ends_with("%") and top.get_child(0).visible and top.get_child(0).get_meta("fraction")==1 and top.get_meta("hint")[1].contains("기준가 ƒ2.50"),"relative price and base")
 	chart.quotes.sort_quotes("price")
 	check(not top.get_child(0).visible,"clear price difference bar")
 	check(top.get_meta("good") == "tools","descending price")
 	chart.quotes.sort_quotes("price")
 	var sorted_quotes = panel.navigation_state()
+	check(chart.quotes.buttons.price.text.ends_with("↑") and not chart.quotes.buttons.scale.button_pressed,"ascending sort moves the active header")
 	top.pressed.emit()
 	check(chart.metric == 1 and not panel.compare.visible,"opening a local quote keeps regional comparison hidden")
 	check(sent.pop_back() == ["remember_detail"],"opening a quote creates a history entry")
@@ -324,6 +366,11 @@ func run():
 	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
 	for i in 4: await process_frame
 	check(panel.scroll.scroll_vertical == 240 and panel.pending_scroll.is_empty(),"restore scroll on late market response")
+	panel.select_region(0,cities,1,true)
+	panel.select_region(2,cities,1,true)
+	panel.update_market_view({"region":2,"scope":"local","good":"grain","points":[],"quotes":long_list})
+	for i in 4: await process_frame
+	check(panel.tab == 1 and chart.metric == 5 and chart.quotes.sort_by == "price" and not chart.quotes.descending and panel.scroll.scroll_vertical == 240,"reopening the same region restores its table and offset")
 	panel.scroll.scroll_vertical = 0
 	chart.select_metric(3)
 	var supply := {"total":4,"averaged":true,"rows":[{"label":"생산","value":3},{"label":"수입","value":1}]}
@@ -359,6 +406,8 @@ func run():
 	check(consumer.text.contains("동부") and not chart.facilities.get_child(1).visible,"ownership search")
 	var selected_good: String = chart.good
 	preload("res://language.gd").select("en")
+	check(panel.tr(panel.balance.get_meta("hint")[1]).contains("relative shares"),"English supply and demand bar uses the actual hint")
+	check(panel.tr(chart.quotes.buttons.ratio.get_meta("hint")[1]).contains("reverse the order"),"English price comparison includes repeat sorting")
 	chart.refresh_facilities()
 	check(chart.query.text == "국가" and consumer.text.contains("Lv.3") and not chart.facilities.get_child(1).visible,"retain Korean filter in English")
 	chart.query.text = "Manor"
@@ -382,7 +431,7 @@ func run():
 	var people = panel.households
 	people.update_view({"id":2,"households":[family],"tenant":2,"wages":[
 		{"id":"farmer","name":"농부","wage":3,"target":4,"direction":"up","idle":0.2}]})
-	check(people.rows.get_child(0).text.contains("100명"),"households")
+	check(people.rows.get_child(0).get_node("Metric").text == "100명" and people.rows.get_child(0).get_node("Share").text == "100.0%","household count and share columns")
 	var ring = people.ring
 	var origin: Vector2 = ring.size/2
 	check(ring.visible and ring.total == 100 and ring.sector(origin) == -1,"population ring center")
@@ -418,7 +467,7 @@ func run():
 	check(info.sources.visible and info.sources.entries.is_empty(),"empty income keeps ring")
 	info.update_view(family,100)
 	info.tabs.get_child(1).pressed.emit()
-	check(info.consumed.visible and info.items.get_child(0).text.contains("곡물  0.2500"),"daily consumption per person")
+	check(info.consumed.visible and info.items.get_child(0).text == "곡물  0.25","daily consumption per person")
 	var household_view = panel.navigation_state()
 	var household_data = people.data
 	info.items.get_child(0).pressed.emit()
@@ -498,6 +547,10 @@ func run():
 	owner_link.pressed.emit()
 	check(sent.pop_back() == ["building",2,71] and owner_link.text.contains("지대"),"holding link refresh")
 	check(not ownership.visible and not panel.industry.share_detail.visible,"clear previous ownership")
+	for tier in [1,2]:
+		facility.holdings = [{"type":"railway","tier":tier,"name":"역참" if tier==1 else "증기 철도","regionId":2,"id":72,"kind":"share","share":1}]
+		panel.industry.update_view(facility,cities)
+		check(owner_link.icon == Art.icon("b-railway" if tier==1 else "b-steam-rail") and owner_link.text.contains(facility.holdings[0].name),"rail holding tier "+str(tier))
 	facility.holdings = null
 	panel.industry.upgrades.get_child(0).pressed.emit()
 	check(links.pop_back() == "printing","method technology link")
@@ -635,6 +688,16 @@ func run():
 	var reward = office.fields.effect.get_child(0).get_child(0).get_child(1)
 	check(reward.get_child(0).text.contains("항구") and reward.get_child(1).text=="상업항","graph names unlocked tier and method")
 	check(graph.nodes.b.get_child(1).text=="항구 T2","graph node previews result")
+	var cards := GridContainer.new()
+	var long_text := "증기 기관을 이용한 농업 기계화와 농산물 가공 시설"
+	office.show_unlocks(cards,{"id":"test","unlocks":[long_text,long_text,long_text]})
+	cards.size.x = 920
+	office.fit_unlocks(cards)
+	check(cards.columns == 3,"three columns on a wide research panel")
+	cards.size.x = 340
+	office.fit_unlocks(cards)
+	check(cards.columns == 1 and cards.get_child(0).get_meta("hint")[1] == long_text,"narrow unlocks retain the full text")
+	cards.free()
 	check(graph.path.size() == 2 and office.selected_tech == "b" and office.data.current == "a","inspect graph without issuing a command")
 	check(graph.nodes.a.get_node("Status").text=="연구 중" and graph.nodes.b.get_node("Status").text=="잠김","Active and locked labels")
 	office.update("research",{"known":["a"],"current":"b","available":["b","c"],"progress":{"b":10},"points":5,"higher":0.3})
@@ -819,6 +882,27 @@ func run():
 	office.fields.details0.pressed.emit()
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500"),"expanded project detail")
 	check(office.fields.head0.get_meta("hint")[1].contains("한도 3.5점"),"construction daily cap")
+	office.action.connect(func(args): sent.append(args))
+	var before_cancel := sent.size()
+	var cancel_button: Button = office.fields.cancel0
+	var untouched := job.duplicate()
+	untouched.merge({"spent":0,"points":0,"progress":0},true)
+	var current_jobs := {"jobs":[untouched],"privateJobs":[],"royalPoints":0,"privatePoints":0,"limit":40}
+	office.update("projects",current_jobs)
+	cancel_button.pressed.emit()
+	check(office.cancel_id == -1 and sent.size() == before_cancel+1,"untouched job cancels immediately")
+	if sent.size() > before_cancel:
+		var immediate = JSON.parse_string(sent.pop_back()[1])
+		check(immediate.type=="cancelConstruction" and immediate.constructionId==3 and immediate.onlyIfUntouched,"guard immediate cancellation")
+	for change in [{"spent":1},{"points":0.01}]:
+		current_jobs.jobs = [untouched]
+		office.update("projects",current_jobs)
+		cancel_button = office.fields.cancel0
+		current_jobs.jobs = [untouched.merged(change,true)]
+		office.update("projects",current_jobs)
+		cancel_button.pressed.emit()
+		check(office.cancel_id == 3 and sent.size() == before_cancel,"latest spending or points require confirmation")
+		office.confirm_project(-1)
 	var second := job.duplicate()
 	second.merge({"target":5,"id":7,"today":0,"progress":0.7},true)
 	var works := {"jobs":[job,second],"privateJobs":[],"royalPoints":2,"privatePoints":0,"limit":40}
@@ -836,7 +920,6 @@ func run():
 	office.confirm_project(7)
 	check(office.fields[0].visible and office.fields[0].text.contains("ƒ500") and office.fields[0].text.contains("ƒ75"),"cancel keeps loss and escrow visible")
 	office.switch_projects(false)
-	office.action.connect(func(args): sent.append(args))
 	office.open("news")
 	var feed := {"tick":50,"filter":"all","query":"","unread":2,"total":0,"events":[],"pauseOnDanger":false}
 	office.update("news",feed)

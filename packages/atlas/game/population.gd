@@ -116,6 +116,7 @@ func render():
 			var tint: Color = ring.palette.get(h.id,Art.SOFT)
 			Art.bottom_bar(b,tint if page == 0 else Art.GOLD)
 			if page == 0:
+				Art.table_row(b)
 				var swatch := ColorRect.new()
 				swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				swatch.color = tint
@@ -154,10 +155,13 @@ func render():
 		var entry: Button = rows.get_child(i*2)
 		var details := rows.get_child(i*2+1)
 		var share: float = 100*h.size/maxf(total,1)
-		entry.text = tr("%s   %s명   %s") % [tr(h.name),UI.number(h.size),UI.percent(share)]
+		entry.text = tr(h.name)
 		Art.hint(entry,tr(h.name),ring.description(i))
 		entry.get_child(0).value = 100*h.size/maxf(total,1)
 		entry.set_pressed_no_signal(h.id == expanded)
+		var count := UI.number(h.size) + ("" if TranslationServer.get_locale() == "en" else "명")
+		Art.row_value(entry,count,86)
+		Art.row_value(entry,UI.percent(share),24,"Share")
 		details.visible = h.id == expanded
 		if not details.visible: continue
 		if restore_section >= 0:

@@ -49,6 +49,7 @@ const ACCOUNT_HELP := {
 }
 var page := "research"
 var loaded_page := ""
+var last_closed := {}
 const ACCOUNT_ICONS := {"tax":"coin","wages":"wages","stateFirms":"state-firms","build":"ev-build","welfare":"welfare","tariffs":"m-ship","goods":"materials","interest":"interest","mint":"mint"}
 var tabs := {}
 var scroll := ScrollContainer.new()
@@ -83,13 +84,7 @@ var news_limit := 40
 func _ready():
 	hide()
 	theme = UI.panel_theme(14)
-	var box := StyleBoxFlat.new()
-	box.bg_color = UI.INK
-	box.border_color = UI.GOLD
-	box.set_corner_radius_all(7)
-	box.set_border_width_all(1)
-	box.set_content_margin_all(14)
-	add_theme_stylebox_override("panel",box)
+	add_theme_stylebox_override("panel",Art.window_frame())
 	var column := VBoxContainer.new()
 	add_child(column)
 	var header := HBoxContainer.new()
@@ -106,11 +101,12 @@ func _ready():
 		tab.toggle_mode = true
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs[key] = tab
-	button(header,"×",close).custom_minimum_size.x = 26
+	Art.window_button(button(header,"×",close))
 	column.add_child(HSeparator.new())
 	column.add_child(research_notice)
 	research_notice.hide()
-	research_notice.text = "연구 선택 필요  ·  시간 정지\n기술을 고르고 ‘연구 시작’을 누르세요."
+	research_notice.text = "연구 선택 필요  ·  시간 정지"
+	Art.hint(research_notice,"연구","연구 선택 필요  ·  시간 정지\n기술을 고르고 ‘연구 시작’을 누르세요.")
 	research_notice.add_theme_stylebox_override("normal",Art.box(Color("57341d"),9,6))
 	research_notice.add_theme_color_override("font_color",Color("ffe29a"))
 	research_notice.add_theme_font_size_override("font_size",16)
@@ -123,7 +119,8 @@ func _ready():
 	scroll.follow_focus = true
 	scroll.mouse_force_pass_scroll_events = false
 	scroll.add_child(body)
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",7)
+	body.minimum_size_changed.connect(fit_body,CONNECT_DEFERRED)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grip.attach(self,"management")
 
@@ -158,16 +155,30 @@ func cell(group: Container, text: String) -> Label:
 	group.add_child(label)
 	return label
 
+func fit_body():
+	if visible and loaded_page == page and get_viewport_rect().size.x / scale.x >= 810:
+		place(scale.x)
+
 func place(density: float):
 	scale = Vector2.ONE * density
 	var area := get_viewport_rect().size / density
+	if fields.has("graph_count"): fields.graph_count.visible = area.x >= 740
 	var bottom := area.y - (116 if area.x <= 660 else 90)
-	size = Vector2(minf(968 if page=="research" and graph_open else 404,area.x-20),clampf(bottom-124,115,610 if page=="research" and graph_open else 550))
-	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-size.y) * density)
+	var graph := page == "research" and graph_open
+	var span := clampf(bottom-124,115,610 if graph else 550)
+	var height := span
+	if area.x >= 810:
+		span = clampf(bottom-124,115,Art.DESKTOP_WINDOW_HEIGHT)
+		height = span
+		if loaded_page == page:
+			height = minf(span,get_combined_minimum_size().y+body.get_combined_minimum_size().y+6)
+	size = Vector2(minf(968 if graph else 404,area.x-20),height)
+	grip.place(Vector2(area.x-size.x-10 if area.x < 540 else area.x-size.x-84,bottom-span) * density)
 
 func reset(catalog: Array, locations: Array):
 	needs_research = false
 	close()
+	last_closed = {}
 	cities = locations
 	selected_tech = ""
 	private_projects = false
@@ -187,6 +198,8 @@ func reset(catalog: Array, locations: Array):
 		for id in tech.requires: successors[id].append(tech.id)
 
 func close():
+	if visible and loaded_page == page:
+		last_closed = {"page":page,"signature":signature,"scroll":scroll.scroll_vertical}
 	hide()
 	page_requested.emit("")
 
@@ -199,6 +212,7 @@ func require_research():
 
 func open(key: String):
 	if locked: return
+	if visible or last_closed.get("page") != key: last_closed = {}
 	research_notice.visible = key == "research" and needs_research
 	loaded_page = ""
 	if key != page: expanded_law = ""
@@ -226,7 +240,7 @@ func clear(keep: Control = null):
 	for child in research_top.get_children():
 		research_top.remove_child(child)
 		child.queue_free()
-	body.add_theme_constant_override("separation",10)
+	body.add_theme_constant_override("separation",7)
 	fields.clear()
 	for child in body.get_children():
 		if child == keep: continue
@@ -279,6 +293,16 @@ func update(key: String, values: Dictionary):
 				fields.chart.visit.connect(visit_building)
 				body.add_child(fields.chart)
 			fields.chart.set_history(data)
+	if not last_closed.is_empty():
+		var prior := last_closed
+		last_closed = {}
+		if prior.scroll > 0 and signature == prior.signature: restore_offset(prior)
+
+func restore_offset(prior: Dictionary):
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if visible and page == prior.page and signature == prior.signature and scroll.scroll_vertical == 0:
+		scroll.scroll_vertical = prior.scroll
 
 func tech_status(id: String) -> String:
 	if id in data.known: return "완료"
@@ -330,7 +354,15 @@ func update_path():
 	if data.points > 0:
 		fields.path_summary.text += tr("\n지난주 속도로 약 %d주") % ceili(remaining/data.points)
 
+func fit_unlocks(target: GridContainer):
+	var count := target.get_child_count()
+	var columns := clampi(floori(target.size.x / 284),1,3)
+	# Keep four unlocks in two balanced rows instead of leaving one orphan.
+	target.columns = mini(columns,2 if count == 4 else maxi(count,1))
+
 func show_unlocks(target: GridContainer, tech: Dictionary):
+	if not target.resized.is_connected(fit_unlocks.bind(target)):
+		target.resized.connect(fit_unlocks.bind(target))
 	var en := TranslationServer.get_locale() == "en"
 	var key := str(tech.id) + TranslationServer.get_locale()
 	if target.get_meta("selection","") == key: return
@@ -338,7 +370,7 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 	for child in target.get_children():
 		target.remove_child(child)
 		child.queue_free()
-	var items: Array = tech.get("rewards",[])
+	var items: Array = tech.get("rewards",[]).duplicate()
 	if items.is_empty():
 		for text in tech.unlocks:
 			items.append({"kind":"other","title":tr(text),"icon":"ev-research"})
@@ -348,8 +380,6 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 	if items.is_empty():
 		cell(target,tr("추가 해금 없음"))
 		return
-	var wide := graph_open and size.x >= 720
-	target.columns = mini(3,items.size()) if wide else 1
 	for item in items:
 		var kind: String = item.kind
 		var tint: Color = {"build":Art.MINT,"tier":Art.GOLD,"policy":Color("a7caff")}.get(kind,Art.SOFT)
@@ -376,13 +406,14 @@ func show_unlocks(target: GridContainer, tech: Dictionary):
 		var caption := cell(lines,tag + ("   ·   "+title if detail else ""))
 		caption.add_theme_color_override("font_color",tint)
 		caption.add_theme_font_size_override("font_size",13)
-		if wide: caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		else: caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var value := cell(lines,detail if detail else title)
 		value.add_theme_font_size_override("font_size",16)
-		if wide: value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		else: value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for label in [caption,value]:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.max_lines_visible = 2
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		Art.hint(card,tag+"  ·  "+title,detail if detail else title)
+	fit_unlocks(target)
 
 func graph_detail(id: String):
 	selected_tech = id
@@ -417,6 +448,8 @@ func research_graph():
 		host.add_child(header)
 		fields.graph_name = cell(header,"")
 		fields.graph_name.add_theme_font_size_override("font_size",17)
+		fields.graph_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fields.graph_name.max_lines_visible = 2
 		fields.graph_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if pinned:
 			var count := Label.new()
@@ -424,6 +457,7 @@ func research_graph():
 			count.add_theme_color_override("font_color",Art.MINT)
 			count.add_theme_stylebox_override("normal",Art.box(Color("104c3d"),6,5))
 			header.add_child(count)
+			fields.graph_count = count
 		fields.begin = button(header,"",func(): change_research(selected_tech))
 		Art.primary(fields.begin)
 		fields.effect = GridContainer.new()
@@ -550,6 +584,15 @@ func choose_tech(id: String):
 	open("research")
 
 func confirm_project(id: int):
+	if locked or private_projects or loaded_page != "projects": return
+	if id != -1:
+		# Rows survive progress updates. Read the current job by ID on click.
+		var index: int = data.jobs.find_custom(func(entry): return entry.id == id)
+		if index < 0: return
+		var job: Dictionary = data.jobs[index]
+		if job.spent == 0 and job.points == 0:
+			order({"type":"cancelConstruction","constructionId":id,"onlyIfUntouched":true})
+			return
 	cancel_id = id
 	projects()
 
@@ -623,14 +666,15 @@ func projects():
 		fields.received = line("",13)
 		Art.hint(fields.received,tr("오늘 배정한 건설점"),tr("선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다."))
 		if ids.is_empty():
-			if project_filter: line(tr("조건에 맞는 공사가 없습니다."))
-			else: line(tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요."))
+			var empty := line(tr("공사 0건"))
+			Art.empty_state(empty)
+			Art.hint(empty,"공사",tr("조건에 맞는 공사가 없습니다.") if project_filter else (tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요.")))
 		for i in ids.size():
 			var j: Dictionary = jobs[i]
 			body.add_child(HSeparator.new())
 			var head := row()
 			fields["head%d" % i] = head
-			head.add_child(Art.picture("b-"+j.type,42))
+			head.add_child(Art.picture(Art.tier_key("b-"+j.type,int(j.get("tier",1))),42))
 			var name_label := cell(head,tr("%s  %d레벨\n%s · %s") % [tr(j.name),j.levels,tr(cities[int(j.region)-1].name),tr("철거") if j.get("demolition") else tr("승급") if j.get("upgrade") else tr("건설")])
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			fields["pct%d" % i] = Label.new()
@@ -662,7 +706,7 @@ func projects():
 			button(group,"재개" if j.paused else "중지",order.bind({"type":"pauseConstruction","constructionId":j.id,"paused":not j.paused}))
 			if j.target: button(group,tr("건물"),visit_building.bind(int(j.region),int(j.target)))
 			else: button(group,"지역",jump.bind(int(j.region)))
-			button(group,"취소",confirm_project.bind(int(j.id)))
+			fields["cancel"+str(i)] = button(group,"취소",confirm_project.bind(int(j.id)))
 			for control in group.get_children(): control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fields.lanes[0].text = tr("왕실 %d / %d") % [data.jobs.size(),data.limit]
 	fields.lanes[1].text = tr("민간 %d건") % data.privateJobs.size()
@@ -959,8 +1003,7 @@ func import_form():
 	var apply := button(actions,"Apply" if en else "적용",send_import.bind(false))
 	Art.primary(apply)
 	fields.restore = button(actions,"Reset" if en else "기본값 복원",send_import.bind(true))
-	var guide := cell(box,"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
-	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Art.hint(apply,tr("수출입 관세 · 거래 제한"),"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
 	select_trade_side(exporting and data.has("exports"))
 
 func select_trade_side(outgoing: bool):
@@ -1188,7 +1231,7 @@ func news():
 	var count := cell(types,tr("%d건") % data.total)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if data.query: Art.hint(count,tr("검색 결과"),tr("‘%s’에 해당하는 소식입니다.") % data.query)
-	if data.events.is_empty(): line(tr("해당하는 소식이 없습니다."))
+	if data.events.is_empty(): Art.empty_state(line(tr("소식 0건")))
 	for event in data.events:
 		body.add_child(HSeparator.new())
 		var tick := int(event.tick)

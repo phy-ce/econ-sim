@@ -92,8 +92,8 @@ func show_portfolio(assets: Array):
 		Art.badge(b,"b-"+item.type,26)
 		var title: String = tr(item.name) + (tr(" 저택") if item.type == "manor" else tr(" 금융가"))
 		b.text = title+"  "+UI.percent(item.share*100)
-		var details := tr("보유 %.3f좌") % item.units
-		if item.get("nav") != null: details += tr("\n좌당 ƒ%.3f  ·  평가액 ƒ%s") % [item.nav,UI.full_number(item.units*item.nav)]
+		var details := tr("보유 %.2f좌") % item.units
+		if item.get("nav") != null: details += tr("\n좌당 ƒ%.2f  ·  평가액 ƒ%s") % [item.nav,UI.full_number(item.units*item.nav)]
 		Art.hint(b,title,details+tr("\n누르면 이 시설의 전체 지분 구성을 봅니다."))
 
 func show_source():
@@ -117,8 +117,8 @@ func update_view(h: Dictionary, share: float):
 	period.text = tr("1인당  ·  최근 %d일 일평균  ·  저축은 현재액") % int(daily.get("days",1))
 	income.text = "ƒ%.2f" % net
 	costs.text = "ƒ%.2f" % spent
-	Art.hint(income,tr("세후 소득  ·  ƒ")+"%.4f" % net,period.text)
-	Art.hint(costs,tr("직종 지출  ·  ƒ")+"%.4f" % spent,period.text)
+	Art.hint(income,tr("세후 소득  ·  ƒ")+"%.2f" % net,period.text)
+	Art.hint(costs,tr("직종 지출  ·  ƒ")+"%.2f" % spent,period.text)
 	ledger.text = tr("수지 ƒ%s  ·  저축 ƒ%s") % ["%.2f" % (net-spent),"%.2f" % (float(h.savings)/h.size)]
 	var description := ledger.text
 	var components := []
@@ -132,10 +132,10 @@ func update_view(h: Dictionary, share: float):
 			if amount <= 0: continue
 			gross += amount
 			components.append({"id":source,"name":tr(SOURCES[source]),"size":amount,
-				"value":"ƒ%.4f" % amount,"explanation":tr(EXPLANATIONS[source])})
-			description += "\n%s  ƒ%s" % [tr(SOURCES[source]),"%.4f" % amount]
+				"value":"ƒ%.2f" % amount,"explanation":tr(EXPLANATIONS[source])})
+			description += "\n%s  ƒ%s" % [tr(SOURCES[source]),"%.2f" % amount]
 		if tax > 0: ledger.text += "\n"+tr("납세 ƒ")+"%.2f" % tax
-		description += tr("\n납세 ƒ")+"%.4f" % tax+tr("  ·  세후 소득에 이미 반영했습니다.")
+		description += tr("\n납세 ƒ")+"%.2f" % tax+tr("  ·  세후 소득에 이미 반영했습니다.")
 	Art.hint(ledger,period.text,description)
 	sources.total_text = "ƒ%.2f" % gross if daily.sources != null else "—"
 	sources.summary = description
@@ -158,4 +158,4 @@ func update_view(h: Dictionary, share: float):
 			var good: Dictionary = goods[i]
 			button.set_meta("id",good.id)
 			Art.badge(button,good.id,28)
-			button.text = "%s  %s" % [tr(good.name),UI.quantity(float(good.qty)/h.size,4)]
+			button.text = "%s  %s" % [tr(good.name),UI.quantity(float(good.qty)/h.size,2)]

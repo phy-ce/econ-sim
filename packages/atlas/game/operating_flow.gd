@@ -28,12 +28,12 @@ func _ready():
 func update(revenue: float, inputs: float, pay: float):
 	amounts = Vector3(revenue,inputs,pay)
 	var sales_value := "<1" if revenue > 0 and revenue < 0.5 else UI.number(revenue)
-	sales.text = "일 매출 ƒ" + sales_value
-	materials.text = "원료 ƒ" + UI.number(inputs)
-	wages.text = "임금 ƒ" + UI.number(pay)
-	Art.hint(chart,"하루 매출과 비용","위쪽은 매출, 아래쪽은 원료비와 임금의 합계입니다.\n매출 ƒ%s  ·  비용 ƒ%s\n차액 ƒ%s" % [UI.full_number(revenue),UI.full_number(inputs+pay),UI.full_number(revenue-inputs-pay)])
-	Art.hint(sales,"일 매출  ·  ƒ"+("<1" if sales_value=="<1" else UI.full_number(revenue)),"하루 동안 상품이나 서비스를 팔아 얻는 수입입니다.")
-	Art.hint(materials,"원료비  ·  ƒ"+UI.full_number(inputs),"생산에 들어가는 원료의 하루 비용입니다.")
+	sales.text = tr("일 매출 ƒ") + sales_value
+	materials.text = tr("원료 ƒ") + UI.number(inputs)
+	wages.text = tr("임금 ƒ") + UI.number(pay)
+	Art.hint(chart,"하루 매출과 비용",tr("위쪽은 매출, 아래쪽은 원료비와 임금의 합계입니다.\n매출 ƒ%s  ·  비용 ƒ%s\n차액 ƒ%s") % [UI.full_number(revenue),UI.full_number(inputs+pay),UI.full_number(revenue-inputs-pay)])
+	Art.hint(sales,tr("일 매출")+"  ·  ƒ"+("<1" if sales_value=="<1" else UI.full_number(revenue)),"하루 동안 상품이나 서비스를 팔아 얻는 수입입니다.")
+	Art.hint(materials,tr("원료비")+"  ·  ƒ"+UI.full_number(inputs),"생산에 들어가는 원료의 하루 비용입니다.")
 	Art.hint(wages,"임금  ·  ƒ"+UI.full_number(pay),"종사자에게 하루 동안 지급하는 임금의 합계입니다.")
 	chart.queue_redraw()
 

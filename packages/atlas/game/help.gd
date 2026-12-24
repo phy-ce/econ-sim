@@ -23,12 +23,7 @@ var held_touches := {}
 func _ready():
 	layer = 10
 	card.theme = UI.panel_theme(13)
-	var style := Art.box(Color("0b1b22fa"),12,8)
-	style.border_color = UI.GOLD
-	style.set_border_width_all(1)
-	style.shadow_color = Color("00000066")
-	style.shadow_size = 6
-	card.add_theme_stylebox_override("panel",style)
+	card.add_theme_stylebox_override("panel",Art.window_frame())
 	add_child(card)
 	var body := VBoxContainer.new()
 	card.add_child(body)

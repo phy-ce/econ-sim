@@ -5,6 +5,7 @@ const MINT := Color("83ddbb")
 const CORAL := Color("ff997d")
 const GOLD := Color("edca85")
 const SOFT := Color("a7c3c5")
+const DESKTOP_WINDOW_HEIGHT := 870
 static var slots: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://icons.json"))
 static var cache := {}
 
@@ -66,6 +67,72 @@ static func box(fill: Color, padding := 6, radius := 6) -> StyleBoxFlat:
 	style.set_corner_radius_all(radius)
 	style.set_content_margin_all(padding)
 	return style
+
+static func window_frame() -> StyleBoxFlat:
+	var frame := box(Color("102128"),12,7)
+	frame.content_margin_top = 15
+	frame.border_color = Color("c9ac71")
+	frame.set_border_width_all(1)
+	frame.shadow_color = Color("00000065")
+	frame.shadow_size = 5
+	frame.shadow_offset = Vector2(0,3)
+	return frame
+
+static func window_button(b: Button, closing := true):
+	b.text = "×" if closing else "←"
+	b.custom_minimum_size = Vector2(30,30)
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",17)
+	if closing:
+		b.add_theme_stylebox_override("hover",box(Color("713a32"),4,4))
+		b.add_theme_color_override("font_hover_color",Color.WHITE)
+
+static func empty_state(label: Label, empty := true):
+	if label.has_meta("empty_state") == empty: return
+	if empty:
+		label.set_meta("empty_state",true)
+		label.add_theme_stylebox_override("normal",box(Color("0b1c23"),8,4))
+		label.add_theme_color_override("font_color",SOFT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		label.remove_meta("empty_state")
+		label.remove_theme_stylebox_override("normal")
+		label.remove_theme_color_override("font_color")
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+static func table_row(b: Button):
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["pressed","hover_pressed"]:
+		var selected := box(Color("16483f") if state == "pressed" else Color("20594c"),4,4)
+		selected.border_color = MINT
+		selected.border_width_left = 3
+		b.add_theme_stylebox_override(state,selected)
+		b.add_theme_color_override("font_"+state+"_color",Color.WHITE)
+
+# A separate value column keeps prices aligned as names and selection change.
+static func row_value(b: Button, value: String, inset := 9, column := "Metric") -> Label:
+	var label := b.get_node_or_null(NodePath(column)) as Label
+	if not label:
+		if column == "Metric":
+			# Reserve the numeric column in every button state, including hover.
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+				var style := b.get_theme_stylebox(state).duplicate() as StyleBox
+				style.content_margin_right = inset + 68
+				b.add_theme_stylebox_override(state,style)
+		label = Label.new()
+		label.name = column
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.add_child(label)
+		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		label.offset_right = -inset
+		label.offset_bottom = -2
+	label.text = value
+	label.add_theme_color_override("font_color",MINT if b.button_pressed else Color("e2f3f2"))
+	return label
 
 static func primary(b: Button):
 	b.add_theme_stylebox_override("normal",box(GOLD,5))

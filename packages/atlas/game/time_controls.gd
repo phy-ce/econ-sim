@@ -30,18 +30,27 @@ static func panel_theme(px: int) -> Theme:
 		edit.set_border_width_all(1)
 		theme.set_stylebox(state,"LineEdit",edit)
 	theme.set_color("font_placeholder_color","LineEdit",Color("8fadb3"))
+	var focus := Art.box(Color.TRANSPARENT,0,4)
+	focus.border_color = Color("a8eaff")
+	focus.set_border_width_all(2)
+	focus.set_expand_margin_all(1)
+	for control in ["Button","OptionButton","CheckButton","CheckBox","LineEdit"]:
+		theme.set_stylebox("focus",control,focus)
 	for type in ["Button","OptionButton"]:
 		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 			var active: bool = state in ["pressed","hover_pressed"]
 			var box := StyleBoxFlat.new()
 			box.bg_color = GOLD if active else (Color("344541") if state == "hover" else Color("1b343d"))
-			box.border_color = GOLD if state == "hover" else Color("31515b")
+			if state == "disabled": box.bg_color = Color("14262e")
+			box.border_color = GOLD if active or state == "hover" else (Color("263a41") if state == "disabled" else Color("40626d"))
 			box.set_border_width_all(1)
 			box.set_corner_radius_all(4)
 			box.set_content_margin_all(4)
 			theme.set_stylebox(state,type,box)
 			var key: String = "font_color" if state == "normal" else "font_"+state+"_color"
-			theme.set_color(key,type,INK if active else (Color("a5b0af") if state == "disabled" else TEXT))
+			theme.set_color(key,type,INK if active else (Color("92a9ad") if state == "disabled" else TEXT))
+	theme.set_stylebox("separator","HSeparator",Art.box(Color("35515a"),0,0))
+	theme.set_constant("separation","HSeparator",2)
 	return theme
 
 func style(fill: Color, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
@@ -179,6 +188,7 @@ static func percent(value: float) -> String:
 	return "%.1f%%" % value
 
 static func number(value: float) -> String:
+	if value != 0 and absf(value) < 1: return quantity(value,2)
 	if absf(value) < 999.5: return full_number(value)
 	var scaled := absf(value)
 	var unit := -1
@@ -191,6 +201,8 @@ static func number(value: float) -> String:
 # Quantities keep their local precision below the shared compact-unit threshold.
 static func quantity(value: float, decimals := 1) -> String:
 	if absf(value) >= 999.5: return number(value)
+	if decimals == 2 and value != 0 and absf(value) < 0.01:
+		return "<0.01" if value > 0 else ">-0.01"
 	return "%.*f" % [decimals,value]
 
 static func full_number(value: float) -> String:

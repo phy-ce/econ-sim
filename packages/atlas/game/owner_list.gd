@@ -15,7 +15,8 @@ func _ready():
 	realm.item_selected.connect(func(_index): render())
 	add_child(rows)
 	add_child(empty)
-	empty.text = tr("이 왕국에 저택이나 금융가가 없습니다.")
+	empty.text = "저택·금융가 0곳"
+	Art.empty_state(empty)
 
 func update_view(history: Dictionary):
 	if realm.item_count == 0:

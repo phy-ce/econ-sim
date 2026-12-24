@@ -254,6 +254,9 @@ function runCommand(w: World, actor: number, cmd: Command, sponsor?: Record<numb
     case 'cancelConstruction': {
       const k = w.constructions.find((x) => x.id === cmd.constructionId && x.companyId === actor);
       if (!k) return fail('해당 공사가 없습니다.', 'No such project.');
+      if (cmd.onlyIfUntouched && (k.spent !== 0 || k.points !== 0)) {
+        return fail('공사에 투입이 발생했습니다. 취소를 다시 눌러 확인하세요.', 'Work has started. Press cancel again to confirm.');
+      }
       // 약정만 하고 아직 안 낸 돈은 금고에 그대로 있다 (낸 돈은 돌려받지 못한다). 무역소 공사에 묶인 돈은 낸 곳으로 돌아간다
       w.constructions = w.constructions.filter((x) => x.id !== k.id);
       if (k.escrow) {

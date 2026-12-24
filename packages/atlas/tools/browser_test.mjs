@@ -135,7 +135,40 @@ async function saveAndRead() {
     }
   })`)
 }
-try {
+async function checkCityLabels(){
+  await send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,mobile:false,deviceScaleFactor:1})
+  const labels = "Array.from(document.querySelectorAll('#labels button:not([hidden])'),b=>[b.textContent,...['left','top','right','bottom'].map(k=>b.getBoundingClientRect()[k])])"
+  for(const seed of [await evaluate('model.seed'),42,73]){
+    if(await evaluate('model.seed')!==seed){
+      await evaluate('generateMap('+seed+')')
+      await wait('map '+seed,()=>evaluate(ready+' && model.seed==='+seed),95000)
+    }
+    await evaluate("send('reset')")
+    await sleep(500)
+    async function inspect(stage){
+      const rows=await evaluate(labels)
+      assert.ok(rows.length>0 && rows.every(([,l,t,r,b])=>r>l&&b>t),'visible city buttons')
+      for(const [i,[name,l,t,r,b]] of rows.entries()){
+        for(const [other,x,y,u,v] of rows.slice(0,i)){
+          assert.ok(Math.min(r,u)-Math.max(l,x)<0.1 || Math.min(b,v)-Math.max(t,y)<0.1,
+            seed+' '+stage+' overlap: '+name+' / '+other)
+        }
+      }
+      console.log('labels',seed,stage,rows.length)
+      return JSON.stringify(rows)
+    }
+    const initial=await inspect('home')
+    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:600,y:430,button:'right',buttons:2,clickCount:1})
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:765,y:384,button:'right',buttons:2})
+    await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:765,y:384,button:'right',clickCount:1})
+    await wait('orbit',async()=>JSON.stringify(await evaluate(labels))!==initial)
+    await inspect('orbit')
+    await evaluate("send('zoom',1.3)")
+    await wait('zoom',()=>evaluate("$('output').textContent==='130%'"))
+    await inspect('zoom')
+  }
+}
+async function runChecks(){
   const page = await wait('DevTools', async () => {
     try {
       const port = parseInt(await readFile(join(profile, 'DevToolsActivePort'), 'utf8'), 10)
@@ -156,7 +189,8 @@ try {
   await send('Runtime.enable')
   await viewport(1366)
   await send('Page.navigate', { url:process.argv.includes('--pages') ? 'https://phy-ce.github.io/econ-sim/' : 'http://127.0.0.1:5207/' })
-  await wait('startup', () => evaluate(ready))
+  await wait('startup', () => evaluate(ready),60000)
+  if(process.argv.includes('--city-labels'))return checkCityLabels()
   if(process.argv.includes('--sea'))await capture('pc-sea')
   if(process.argv.includes('--layers')){
     await click('nav [data-mode="2"]')
@@ -1061,6 +1095,10 @@ try {
   }
   assert.deepEqual(errors,[])
   console.log('PASS navigation, tax, construction, day advance, new game, restore',width,saved)
+}
+try {
+  await runChecks()
+  assert.deepEqual(errors,[])
 } finally {
   if (socket?.readyState === WebSocket.OPEN) await send('Browser.close').catch(() => {})
   socket?.close()

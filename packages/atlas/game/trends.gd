@@ -199,8 +199,9 @@ func redraw():
 	first = maxi(0,last+1-PERIODS[period])
 	plot.visible = last > 0
 	legend.visible = last >= 0
+	Art.empty_state(date,last < 0)
 	if last < 0:
-		date.text = tr("통계는 30일마다 기록됩니다. 아직 이 항목의 기록이 없습니다.")
+		date.text = tr("30일 간격  ·  기록 0건")
 		return
 	var index := last if cursor < 0 else clampi(cursor,first,last)
 	var tick := int(history.ticks[index])

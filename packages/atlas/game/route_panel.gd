@@ -25,15 +25,13 @@ var endpoints := []
 var market_focus := 1
 var names := []
 var density_now := 1.0
+var grip := preload("res://window_grip.gd").new()
 
 func _ready():
 	hide()
 	theme = UI.panel_theme(14)
 	mouse_force_pass_scroll_events = false
-	var frame := Art.box(Color("102128f9"),14,9)
-	frame.set_border_width_all(1)
-	frame.border_color = UI.GOLD
-	add_theme_stylebox_override("panel",frame)
+	add_theme_stylebox_override("panel",Art.window_frame())
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation",9)
 	add_child(stack)
@@ -48,9 +46,8 @@ func _ready():
 	title.add_theme_font_size_override("normal_font_size",16)
 	head.add_child(title)
 	var close := Button.new()
-	close.text = "×"
-	close.custom_minimum_size = Vector2(30,30)
-	close.focus_mode = FOCUS_NONE
+	Art.window_button(close)
+	close.focus_mode = FOCUS_ALL
 	close.pressed.connect(dismiss)
 	head.add_child(close)
 	stack.add_child(total)
@@ -78,6 +75,7 @@ func _ready():
 	rows.size_flags_horizontal = SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation",7)
 	scroll.add_child(rows)
+	grip.attach(self,"route")
 
 func dismiss():
 	market_focus = 1
@@ -92,11 +90,11 @@ func place(density: float):
 	density_now = density
 	scale = Vector2.ONE*density
 	var view := get_viewport_rect().size/density
-	position = Vector2(16,96)*density
 	var extra := comparison.get_combined_minimum_size().y+9 if comparison.visible else 0.0
 	var height := minf(440,maxf(70,view.y-270-extra))
 	scroll.custom_minimum_size.y = minf(height,rows.get_combined_minimum_size().y+4)
 	size = Vector2(352,0)
+	grip.place(Vector2(16,96)*density)
 
 func select_good(id: String, direction: int):
 	selected_good = id
@@ -213,11 +211,12 @@ func render(data: Dictionary, state: Dictionary, density: float):
 		for id in ids:
 			var button := Button.new()
 			Art.badge(button,id)
-			button.text = "%s    %s    ›" % [Trade.name_for(id,state),Trade.amount(goods[id])]
+			button.text = Trade.name_for(id,state)
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			button.custom_minimum_size.y = 34
 			button.pressed.connect(select_good.bind(id,direction))
 			rows.add_child(button)
+			Art.row_value(button,Trade.amount(goods[id])+"    ›")
 	if endpoints[1]<=0:
 		rows.add_child(HSeparator.new())
 		if market_focus<=0:

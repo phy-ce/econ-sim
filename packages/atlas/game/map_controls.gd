@@ -14,6 +14,7 @@ var modes := {}
 var rail := Rect2()
 var slide := 0.0
 var expanded := false
+var keep_rail_compact := false
 var locked: Array[Button] = []
 var density := 1.0
 const DESKTOP_UI_SCALE := 0.875
@@ -93,16 +94,16 @@ func _ready():
 	locked.append(button("regions","지역",["regions"],13))
 	add_child(destinations)
 	add_child(saves)
-	saves.add_theme_font_override("font",UI.FONT)
-	saves.add_theme_stylebox_override("panel",box(INK,GOLD))
-	saves.add_theme_stylebox_override("hover",box(Color("284747")))
-	saves.add_theme_color_override("font_color",TEXT)
-	saves.add_theme_color_override("font_hover_color",Art.MINT)
-	saves.add_theme_color_override("font_disabled_color",Art.SOFT)
+	for menu in [saves,destinations]:
+		menu.add_theme_font_override("font",UI.FONT)
+		menu.add_theme_stylebox_override("panel",Art.window_frame())
+		menu.add_theme_stylebox_override("hover",Art.box(Color("284747"),0,4))
+		menu.add_theme_color_override("font_color",TEXT)
+		menu.add_theme_color_override("font_hover_color",Art.MINT)
+		menu.add_theme_color_override("font_disabled_color",Art.SOFT)
 	saves.id_pressed.connect(func(id):
 		if id == 3: action.emit(["monthly",not saves.is_item_checked(saves.get_item_index(id))])
 		elif id >= 0 and id < SAVE_KEYS.size(): action.emit(["load_slot",SAVE_KEYS[id]]))
-	destinations.add_theme_font_override("font",UI.FONT)
 	destinations.id_pressed.connect(func(id):
 		if id >= 100: action.emit(["navigate",id == 101])
 		else: action.emit(["pick",id,true]))
@@ -141,6 +142,8 @@ func set_locked(value: bool):
 		b.disabled = value
 
 func install_shortcuts(office: Control):
+	office.visibility_changed.connect(func(): keep_rail_compact = office.visible)
+	keep_rail_compact = office.visible
 	for key in office.PAGES:
 		var link := button("quick_"+key,"",["shortcut",key])
 		shortcuts[key] = link
@@ -184,7 +187,7 @@ func _process(delta:float):
 	if not rail.has_area(): return
 	var pointer := get_viewport().get_mouse_position()/density
 	var hot := rail.grow_individual(112 if expanded else 0,2,6,2)
-	expanded = hot.has_point(pointer)
+	expanded = not keep_rail_compact and hot.has_point(pointer)
 	var next := move_toward(slide,1.0 if expanded else 0.0,delta*8)
 	if slide == next: return
 	slide = next
@@ -239,7 +242,7 @@ func open_saves(data: Dictionary):
 	saves.set_item_checked(saves.get_item_index(3),data.monthly)
 	saves.add_item("닫기",4)
 	saves.add_theme_font_size_override("font_size",roundi(14*density))
-	saves.add_theme_constant_override("v_separation",roundi(22*density))
+	saves.add_theme_constant_override("v_separation",roundi(14*density))
 	saves.add_theme_constant_override("h_separation",roundi(12*density))
 	saves.popup_centered()
 

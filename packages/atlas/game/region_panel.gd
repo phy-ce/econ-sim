@@ -17,6 +17,7 @@ var invest_toggle := Button.new()
 const LAWS := {"nobles":"귀족만","upper":"전문가까지","middle":"기술자까지","lower":"노동자·농부까지"}
 var scroll := ScrollContainer.new()
 var pending_scroll := {}
+var last_closed := {}
 var frame := VBoxContainer.new()
 var header := VBoxContainer.new()
 var body := VBoxContainer.new()
@@ -74,13 +75,7 @@ var overview: Array[Control] = []
 func _ready():
 	hide()
 	theme = UI.panel_theme(13)
-	var box := StyleBoxFlat.new()
-	box.bg_color = UI.INK
-	box.border_color = UI.GOLD
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(14)
-	add_theme_stylebox_override("panel",box)
+	add_theme_stylebox_override("panel",Art.window_frame())
 	add_child(frame)
 	frame.add_theme_constant_override("separation",8)
 	header.add_theme_constant_override("separation",8)
@@ -92,10 +87,9 @@ func _ready():
 	scroll.follow_focus = true
 	scroll.add_child(body)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",8)
+	body.add_theme_constant_override("separation",6)
 	var close := Button.new()
-	close.text = "×"
-	close.custom_minimum_size = Vector2(32,30)
+	Art.window_button(close)
 	close.pressed.connect(func(): action.emit(["pick",0]))
 	var heading := HBoxContainer.new()
 	header.add_child(heading)
@@ -106,15 +100,12 @@ func _ready():
 	heading.add_child(location)
 	location.add_child(kingdom)
 	location.add_child(title)
-	back.text = "←"
-	back.custom_minimum_size = Vector2(28,30)
-	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	Art.window_button(back,false)
 	back.pressed.connect(func(): action.emit(["navigate",false]))
 	Art.hint(back,"이전 화면","이전에 살펴본 지역, 시장 또는 건물로 돌아갑니다. 시간과 명령은 되돌리지 않습니다.")
 	heading.add_child(back)
 	back.hide()
 	heading.add_child(close)
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title.add_theme_font_size_override("font_size",22)
 	title.clip_text = true
 	title.resized.connect(fit_location_name)
@@ -155,7 +146,7 @@ func _ready():
 		main.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(main)
 		var extra := Label.new()
-		extra.custom_minimum_size.x = 100
+		extra.custom_minimum_size.x = 91
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		extra.add_theme_color_override("font_color",Art.MINT)
 		line.add_child(extra)
@@ -214,9 +205,10 @@ func _ready():
 				break)
 	body.add_child(compare)
 	body.add_child(foreign)
-	foreign.text = "다른 왕국의 영토입니다."
+	foreign.text = "타국 영토"
+	Art.hint(foreign,"타국 영토","다른 왕국의 영토입니다.")
 	body.add_child(domestic)
-	domestic.add_theme_constant_override("separation",7)
+	domestic.add_theme_constant_override("separation",5)
 	domestic.add_child(HSeparator.new())
 	build.text = "건설"
 	Art.primary(build)
@@ -286,8 +278,8 @@ func _ready():
 	border_title.text = "접경 지역 · 직통 교역로 없음"
 	body.add_child(border_title)
 	body.add_child(borders)
-	body.minimum_size_changed.connect(func():
-		if get_viewport_rect().size.x / scale.x < 810: resize_panel())
+	body.minimum_size_changed.connect(resize_panel,CONNECT_DEFERRED)
+	header.minimum_size_changed.connect(resize_panel,CONNECT_DEFERRED)
 	Art.hint(market,"상품 선택","선택한 상품의 가격과 수급을 표시합니다. 시장 탭에서 다른 지역과 비교할 수 있습니다.")
 	Art.hint(price,"시장 가격","선택한 상품 한 단위의 현재 가격입니다. 자국·세계 가격은 거래량을 반영한 평균입니다.")
 	Art.hint(balance,"공급과 수요","민트색은 판매 제안량, 주황색은 구매 주문량의 상대 비중입니다. 실제 거래량은 시장의 거래 탭에서 확인하세요.")
@@ -418,7 +410,7 @@ func show_quote(value: Dictionary):
 	demand.text = tr("수요 ") + UI.number(value.demand)
 	if value.has("gate"): demand.text += " *"
 	Art.hint(volume,"공급  ·  "+UI.full_number(value.supply),"최근 7일간 일평균 판매 제안량입니다. 미판매분도 포함합니다.")
-	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),"최근 7일간 일평균 주문량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다."+preload("res://quotes.gd").demand_help(value))
+	Art.hint(demand,"수요  ·  "+UI.full_number(value.demand),tr("최근 7일간 일평균 주문량입니다. 공급이 부족하면 전부 구매하지 못할 수 있습니다.")+preload("res://quotes.gd").demand_help(value))
 	balance.value = 100.0*value.supply/maxf(0.00001,value.supply+value.demand)
 	balance.modulate.a = 1.0 if value.supply+value.demand > 0 else 0.2
 
@@ -435,9 +427,10 @@ func show_markets(good: String):
 		clear_rows(compare)
 		for r in state.regions:
 			var b := Button.new()
+			Art.table_row(b)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b.custom_minimum_size.y = 40
+			b.custom_minimum_size.y = 35
 			b.add_theme_font_size_override("font_size",12)
 			b.toggle_mode = true
 			var id := int(r.id)
@@ -451,12 +444,13 @@ func show_markets(good: String):
 		var value: Dictionary = r.market[good]
 		var b: Button = compare.get_child(i)
 		var region_key := Art.region_key(locations[int(r.id)-1])
-		if b.icon != Art.icon(region_key): Art.badge(b,region_key,36)
+		if b.icon != Art.icon(region_key): Art.badge(b,region_key,28)
 		b.visible = scope == "world" or r.realm == state.realm
 		if not b.visible: continue
-		b.text = "%s    ƒ%.2f" % [tr(locations[int(r.id)-1].name),value.price]
-		Art.hint(b,locations[int(r.id)-1].name,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
+		b.text = tr(locations[int(r.id)-1].name)
+		Art.hint(b,locations[int(r.id)-1].name+"  ·  ƒ%.2f" % value.price,tr("공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다.") % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
+		Art.row_value(b,"ƒ"+UI.quantity(value.price,2))
 
 func row(parent: Control, left: Control, right: Control):
 	var line := HBoxContainer.new()
@@ -481,11 +475,16 @@ func resize_panel():
 		parent.move_child(header,0)
 	var extra := header.get_combined_minimum_size().y + 8 if pinned else 0.0
 	var height := minf(available,body.get_combined_minimum_size().y + extra + 30)
-	# Keep the desktop frame steady while the selected tab populates.
-	if area.x >= 810: height = minf(available,660)
-	elif tab == 3: height = minf(available,560)
-	size = Vector2(minf(296,area.x - 76),height)
-	grip.place(Vector2(10,bottom-height) * scale)
+	# Anchor the tabs while the body grows down to the clock.
+	var span := height
+	if area.x >= 810:
+		span = minf(available,Art.DESKTOP_WINDOW_HEIGHT)
+		height = minf(span,height+5)
+	elif tab == 3:
+		height = minf(available,560)
+		span = height
+	size = Vector2(320 if area.x >= 1040 else minf(296,area.x - 76),height)
+	grip.place(Vector2(10,bottom-span) * scale)
 
 func set_locked(value: bool):
 	locked = value
@@ -509,6 +508,10 @@ func clear_rows(container: Control):
 
 func select_region(id: int, cities: Array, density: float, in_trade: bool):
 	var map_changed := not is_same(locations,cities)
+	if map_changed:
+		last_closed = {}
+	elif selected and not id:
+		last_closed = {"id":selected,"view":navigation_state()}
 	locations = cities
 	trade = in_trade
 	freight.visible = trade and tab < 2 and scope == "local"
@@ -531,6 +534,8 @@ func select_region(id: int, cities: Array, density: float, in_trade: bool):
 	refresh_location()
 	scroll.scroll_vertical = 0
 	render()
+	if last_closed.get("id") == id: restore_navigation(last_closed.view)
+	last_closed = {}
 	resize_panel()
 
 func fit_location_name():
@@ -629,7 +634,7 @@ func render():
 		var en := TranslationServer.get_locale()=="en"
 		var summary := "Farmland %d · Forest %d · Plots %d\nKnown iron %d · Coal %d" if en else "농지 %d · 산림 %d · 부지 %d\n발견한 철 %d · 석탄 %d"
 		Art.hint(title,tr(title.text),summary % [region.land.arable,region.land.forest,region.land.plot,region.deposits.iron,region.deposits.coal])
-	Art.hint(population,"인구  ·  "+UI.full_number(region.pop)+"명","부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
+	Art.hint(population,tr("인구  ·  %s명") % UI.full_number(region.pop),"부양가족을 포함한 주민 수입니다. 인구 탭에서 직종별 소득과 생활수준을 봅니다.")
 	levels.text = UI.number(region.levels)
 	populate(market,state.goods,"grain")
 	update_market(market.selected)
@@ -665,16 +670,16 @@ func update_market(index: int):
 		if qty <= 0: continue
 		if route.to == selected:
 			incoming += qty
-			arrivals.append("%s에서  %s" % [locations[int(route.from)-1].name if route.from else tr("에스테라양 시장"),Trade.amount(qty)])
+			arrivals.append(tr("%s에서  %s") % [tr(locations[int(route.from)-1].name) if route.from else tr("에스테라양 시장"),Trade.amount(qty)])
 		if route.from == selected:
 			outgoing += qty
-			departures.append("%s행  %s" % [locations[int(route.to)-1].name if route.to else tr("에스테라양 시장"),Trade.amount(qty)])
+			departures.append(tr("%s행  %s") % [tr(locations[int(route.to)-1].name) if route.to else tr("에스테라양 시장"),Trade.amount(qty)])
 	freight.text = tr("운송 중  ·  도착 예정 %s  /  발송 %s") % [Trade.amount(incoming),Trade.amount(outgoing)]
 	var lines := PackedStringArray()
-	if arrivals.size(): lines.append("도착 예정\n"+"\n".join(arrivals))
-	if departures.size(): lines.append("발송\n"+"\n".join(departures))
+	if arrivals.size(): lines.append(tr("도착 예정")+"\n"+"\n".join(arrivals))
+	if departures.size(): lines.append(tr("발송")+"\n"+"\n".join(departures))
 	if lines.is_empty(): lines.append("이 지역을 오가는 화물이 없습니다.")
-	Art.hint(freight,market.get_item_text(index)+"  ·  운송 중","\n\n".join(lines))
+	Art.hint(freight,market.get_item_text(index)+"  ·  "+tr("운송 중"),"\n\n".join(lines))
 
 func adjust_count(delta: int):
 	quantity += delta
@@ -797,7 +802,7 @@ func update_jobs():
 	for i in ids.size():
 		var line := jobs.get_child(i)
 		var job: Dictionary = region.jobs[i]
-		line.get_child(0).text = ("철거 " if job.get("demolition") else ("승급 " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
+		line.get_child(0).text = (tr("철거")+" " if job.get("demolition") else (tr("승급")+" " if job.get("upgrade") else ""))+"%s %d%%" % [tr(job.name),floori(job.progress*100)]
 		line.get_child(1).text = "재개" if job.paused else "중지"
 		line.get_child(1).disabled = locked
 
