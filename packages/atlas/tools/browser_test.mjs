@@ -389,9 +389,31 @@ async function runChecks(){
     await capture('pc-quotes',{x:0,y:200,width:420,height:590,scale:1})
     if(process.argv.includes('--quote-scroll')){
       const clip={x:10,y:242,width:295,height:450,scale:1}
-      await dragPanel(287,270,0,105)
+      // Compare only the scrollbar. Map animation and hovered rows can change.
+      const scrollPosition=async name=>{
+        const png=await capture(name,{x:275,y:242,width:1,height:425,scale:1})
+        // Locate the first solid thumb pixel, ignoring antialiasing at its edges.
+        return evaluate(`(async()=>{
+          const image=new Image()
+          image.src='data:image/png;base64,${png}'
+          await image.decode()
+          const canvas=document.createElement('canvas')
+          canvas.width=1
+          canvas.height=image.height
+          const ctx=canvas.getContext('2d')
+          ctx.drawImage(image,0,0)
+          const pixels=ctx.getImageData(0,0,1,image.height).data
+          for(let y=0;y<image.height;y++)if(pixels[4*y]>100)return y
+          throw Error('Missing quote scrollbar')
+        })()`)
+      }
+      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:444,y:360})
+      const top=await scrollPosition('pc-scroll-top')
+      await dragPanel(275,270,0,105)
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:444,y:360})
       await capture('pc-list-before',clip)
+      const scrolled=await scrollPosition('pc-scroll-down')
+      assert.ok(scrolled>top,'quote list actually scrolls')
       await press({x:137,y:480})
       await sleep(650)
       await navigate('back')
@@ -399,6 +421,7 @@ async function runChecks(){
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:444,y:360})
       await sleep(900)
       await capture('pc-list-after',clip)
+      assert.ok(await scrollPosition('pc-scroll-return')===scrolled,'quote scroll offset restored')
       await navigate('forward')
       await sleep(450)
     }
