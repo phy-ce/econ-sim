@@ -3,12 +3,10 @@ import type { World } from '../types';
 import golden from '../../golden.json';
 
 /**
- * 규칙 식별 (오버홀 0a).
- * - rulesHash: 규칙 표(TUNE 전 키 + 건물·상품·기술·산업·필요 표)를 키 정렬 JSON 으로 만든 해시. 플레이어에게 보이지 않고, 재생·공유의 '일치' 판정에만 쓴다.
- *   sweep·worldtune 이 표를 직접 고치므로 부를 때마다 계산한다 (data.ts 표가 모듈 평가 때 만들어지므로 모듈 평가 때는 계산하지 않는다).
- *   AI 판단·식 같은 코드 변경은 이 해시에 안 잡힌다: 그것은 골든 이력(cli/golden.ts)이 맡는다.
- * - RULES_REV: 골든 이력(packages/sim/golden.json, 덧붙이기만 하는 [{hash, date, commit}])의 길이. 플레이어에게 보이는 규칙 판 라벨.
- *   사람이 올리지 않는다: premerge 마지막 단계의 npm run golden:update 가 골든 해시가 바뀌었을 때만 항목을 덧붙인다.
+ * 규칙 식별. 플레이어에게 보이지 않는 rulesHash 는 재생·공유의 '일치' 판정에만 쓰고, RULES_REV 는 플레이어에게 보이는 규칙 판 라벨이다.
+ * - rulesHash: 규칙 표(TUNE·건물·상품·기술·산업·필요)를 키 정렬 JSON 으로 만든 해시. sweep·worldtune 이 표를 고치므로 부를 때마다 계산한다.
+ *   식·AI 판단 같은 코드 변경은 안 잡힌다 (골든 이력 cli/golden.ts 가 맡는다).
+ * - RULES_REV: 골든 이력(golden.json, 덧붙이기만 한다)의 길이. premerge 의 npm run golden:update 가 골든 해시가 바뀌었을 때만 늘린다.
  * 브라우저 워커에서도 돌므로 node:crypto 를 쓰지 않는다.
  */
 
