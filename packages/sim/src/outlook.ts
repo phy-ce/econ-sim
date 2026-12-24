@@ -17,9 +17,9 @@ import type { Building, Company, GoodId, Kingdom, MethodDef, Region, Skill, Worl
  * 같은 주에 착공하면 전망에 바로 반영해(add) 여럿이 같은 빈자리로 몰리지 않게 한다.
  */
 export interface Outlook {
-  demand: Record<GoodId, number>;
-  latent: Record<GoodId, number>;
-  supply: Record<GoodId, number>;
+  demand: GoodSums;
+  latent: GoodSums;
+  supply: GoodSums;
   /**
    * withLatent: 잠재 수요까지 센 가격 (파는 쪽). 사는 쪽(원료비)은 false.
    * regionId: 지역 밖으로 못 나가는 상품(perishable, 운송)은 그 지역의 수요·공급만 센다 (price·sellRate·sold 모두. 다른 상품은 대륙 그대로)
@@ -40,7 +40,7 @@ export interface Outlook {
    * 남는 투입재 (투입 충족 Outlook.fill 의 바탕): 대륙 공급(이동평균, 기상 조건 보정, 절반 넘게 지은 공사의 산출) − 대륙 수요(이동평균) − 공사 중 건물의 투입.
    * 같은 주에 착공을 정하면 add 가 그 투입을 뺀다 (주간 공유 풀: 여러 공사가 같은 남는 양을 다시 세지 않는다)
    */
-  spare: Record<GoodId, number>;
+  spare: GoodSums;
   /**
    * 이 방식 levels 레벨의 투입 충족 0..1 = 투입재마다 min(1, 남는 양 ÷ 필요) 중 가장 작은 값 (생산은 가장 모자란 투입을 따른다).
    * 아무도 만들지도 쓰지도 않는 투입재(대륙 공급·수요 < 1, 공사 중 포함)는 1로 본다 (첫 공사)
@@ -85,38 +85,28 @@ function peasantShare(w: World, regionId: number): number {
   return all > 0 ? mine / all : 0;
 }
 
-export function marketOutlook(w: World): Outlook {
-  const shareMemo = new Map<number, number>();
-  const shareOf = (regionId: number) => { let x = shareMemo.get(regionId); if (x === undefined) shareMemo.set(regionId, (x = peasantShare(w, regionId))); return x; };
-  const freed = (g: GoodId, regionId: number, m: MethodDef, levels: number) => {
-    const q = tenantYield(g);
-    if (!q) return 0;
-    return q * ((m.workers.unskilled ?? 0) + (m.workers.farmer ?? 0)) * levels * shareOf(regionId);
-  };
-  const demand = {} as Record<GoodId, number>;
-  const latent = {} as Record<GoodId, number>;
-  const supply = {} as Record<GoodId, number>;
-  for (const g of GOOD_IDS) {
-    let d = 0, s = 0;
-    for (const r of w.regions) { d += r.market[g].demandEma; s += r.market[g].supplyEma; }
-    demand[g] = d; latent[g] = 0; supply[g] = Math.max(0, s);
-  }
-  // 지역 밖으로 못 나가는 상품(운송): 지역마다 따로 센다 (대륙 합으로 보면 한 지역의 공급이 다른 지역의 수요를 채우는 것처럼 보인다)
-  const LOCAL = new Map<number, { demand: Partial<Record<GoodId, number>>; latent: Partial<Record<GoodId, number>>; supply: Partial<Record<GoodId, number>> }>();
+type GoodSums = Record<GoodId, number>;
+type LocalSums = Record<'demand' | 'latent' | 'supply', Partial<GoodSums>>;
+type AddLocal = (regionId: number, key: keyof LocalSums, g: GoodId, q: number) => void;
+
+/** 지역 밖으로 못 나가는 상품(운송)의 지역별 합 (대륙 합으로 보면 한 지역의 공급이 다른 지역의 수요를 채우는 것처럼 보인다) */
+function localSums(w: World): Map<number, LocalSums> {
+  const out = new Map<number, LocalSums>();
   for (const r of w.regions) {
-    const x = { demand: {}, latent: {}, supply: {} } as NonNullable<ReturnType<typeof LOCAL.get>>;
+    const x: LocalSums = { demand: {}, latent: {}, supply: {} };
     for (const g of PERISHABLE) { x.demand[g] = r.market[g].demandEma; x.latent[g] = 0; x.supply[g] = Math.max(0, r.market[g].supplyEma); }
-    LOCAL.set(r.id, x);
+    out.set(r.id, x);
   }
-  const addLocal = (regionId: number, key: 'demand' | 'latent' | 'supply', g: GoodId, q: number) => {
-    const x = LOCAL.get(regionId);
-    if (x && GOODS[g].perishable) x[key][g] = (x[key][g] ?? 0) + q;
-  };
-  const spare = {} as Record<GoodId, number>;
-  // 기상 조건으로 줄어든 공급은 일시적이다: 조건이 걸렸던 땅의 생산자(소작지·건물) 공급을 평년 양으로 되돌려 센다.
-  // 공급 EMA 에 남아 있는 배율로 나눈다 (조건이 막 시작했으면 덜, 막 끝났으면 아직 조금). 소작지는 그날 수확을 팔고(1일 전),
-  // 건물은 전날 만든 것을 판다(2일 전)
-  if (TUNE.harvestChance > 0) for (const r of w.regions) {
+  return out;
+}
+
+/**
+ * 기상 조건으로 줄어든 공급은 일시적이다: 조건이 걸렸던 땅의 생산자(소작지·건물) 공급을 평년 양으로 되돌려 센다.
+ * 공급 EMA 에 남아 있는 배율로 나눈다 (조건이 막 시작했으면 덜, 막 끝났으면 아직 조금). 소작지는 그날 수확을 팔고(1일 전), 건물은 전날 만든 것을 판다(2일 전)
+ */
+function restoreHarvest(w: World, supply: GoodSums) {
+  if (!(TUNE.harvestChance > 0)) return;
+  for (const r of w.regions) {
     const ema = new Map<string, number>();
     for (const g of GOOD_IDS) for (const [src, q] of Object.entries(r.market[g].supplyByEma ?? {})) {
       const typeId = src === 'subsistence' ? src : src.startsWith('bld:') ? src.slice(4) : null;
@@ -128,6 +118,91 @@ export function marketOutlook(w: World): Outlook {
       if (f < 1 && f > 0) supply[g] += q * (1 / f - 1);
     }
   }
+}
+
+/** 더 나은 방식으로 바꿀 만한 건물: 레벨당 투입이 cur → best 로 바뀌고, 사람이 need 만큼 더 필요하다 */
+interface Switcher { b: Building; r: Region; cur: MethodDef; best: MethodDef; need: [Skill, number][] }
+
+/** 기본가로 따져 지금 방식보다 5% 넘게 나은 방식이 있는 건물. 건축사무소는 하루 포인트가 더 많은 방식 (ai.ts 가 고르는 기준. 그 자재 수요를 보고 광산 같은 원료 건물이 들어온다) */
+function switchers(w: World): Switcher[] {
+  const out: Switcher[] = [];
+  for (const b of w.buildings) {
+    const c = w.companies.find((x) => x.id === b.companyId);
+    if (!c || !b.active || BUILDING_BY_ID[b.typeId].auto) continue;
+    const cur = getMethod(b.typeId, b.methodId);
+    if (cur.seats) continue;
+    let best: MethodDef | null = null, bestV = cur.construction ?? baseValue(cur, c);
+    for (const m of availableMethods(c, b.typeId)) {
+      if (m.id === cur.id) continue;
+      if (cur.construction) { if ((m.construction ?? 0) > bestV) { best = m; bestV = m.construction!; } continue; }
+      const v = baseValue(m, c);
+      if (v > bestV * 1.05) { best = m; bestV = v; }
+    }
+    if (best) out.push({ b, r: regionById(w, b.regionId), cur, best, need: Object.entries(extraNeed(best, b.level, c.state, b)) as [Skill, number][] });
+  }
+  return out;
+}
+
+/**
+ * 잠재 수요 latent 를 채운다: 더 나은 방식(switchers)이 더 쓰는 투입재 중 실제로 바꿀 수 있는 몫만.
+ * 일손 = 지역·직종마다 곳간 ÷ 그 지역 후보들이 더 필요한 사람 (후보 순서와 무관),
+ * 투입 = 세는 상품을 뺀 다른 새 투입재가 남는 양으로 얼마나 채워지는가 (세는 상품 자신으로 막으면 공구·금속이 시작되지 못한다)
+ */
+function countLatent(w: World, demand: GoodSums, supply: GoodSums, latent: GoodSums, addLocal: AddLocal) {
+  const cands = switchers(w);
+  const need = new Map<string, number>(), pools = new Map<string, number>();
+  for (const x of cands) for (const [s, n] of x.need) { const k = poolKey(x.r, s); need.set(k, (need.get(k) ?? 0) + n); }
+  const room = {} as GoodSums;
+  for (const g of GOOD_IDS) room[g] = supply[g] - demand[g];
+  for (const x of cands) {
+    let fL = 1;
+    for (const [s] of x.need) {
+      const n = need.get(poolKey(x.r, s)) ?? 0;
+      if (n > 0) fL = Math.min(fL, clamp(poolOf(w, x.r, s, pools) / n, 0, 1));
+    }
+    const extra: [GoodId, number][] = [];
+    for (const g of GOOD_IDS) {
+      const e = ((x.best.inputs[g] ?? 0) - (x.cur.inputs[g] ?? 0)) * x.b.level;
+      if (e > 0) extra.push([g, e]);
+    }
+    for (const [g, e] of extra) {
+      let fI = 1;
+      for (const [h, eh] of extra) if (h !== g) fI = Math.min(fI, clamp(room[h] / eh, 0, 1));
+      latent[g] += e * (fL * fI);
+      addLocal(x.r.id, 'latent', g, e * (fL * fI));
+    }
+  }
+}
+
+/** 대체 수요: 가공품이 비싸서 원자재로 버티는 가계 수요의 절반은 값이 내려가면 돌아온다 (공장의 원료 수요는 대체하지 않는다) */
+function addSubstitutes(w: World, demand: GoodSums) {
+  const household = (g: GoodId) => w.regions.reduce((a, r) => a + Object.entries(r.market[g].demandByEma ?? {}).reduce((x, [k, v]) => x + (k.startsWith('pop:') ? v : 0), 0), 0);
+  for (const n of NEEDS) for (const opt of n.options) {
+    if (!opt.appeal || opt.appeal <= 1) continue;
+    for (const other of n.options) if (other !== opt) demand[opt.good] += (household(other.good) / other.units) * opt.units * 0.5;
+  }
+}
+
+export function marketOutlook(w: World): Outlook {
+  const shareMemo = new Map<number, number>();
+  const shareOf = (regionId: number) => { let x = shareMemo.get(regionId); if (x === undefined) shareMemo.set(regionId, (x = peasantShare(w, regionId))); return x; };
+  const freed = (g: GoodId, regionId: number, m: MethodDef, levels: number) => {
+    const q = tenantYield(g);
+    if (!q) return 0;
+    return q * ((m.workers.unskilled ?? 0) + (m.workers.farmer ?? 0)) * levels * shareOf(regionId);
+  };
+  const demand = {} as GoodSums, latent = {} as GoodSums, supply = {} as GoodSums, spare = {} as GoodSums;
+  for (const g of GOOD_IDS) {
+    let d = 0, s = 0;
+    for (const r of w.regions) { d += r.market[g].demandEma; s += r.market[g].supplyEma; }
+    demand[g] = d; latent[g] = 0; supply[g] = Math.max(0, s);
+  }
+  const LOCAL = localSums(w);
+  const addLocal: AddLocal = (regionId, key, g, q) => {
+    const x = LOCAL.get(regionId);
+    if (x && GOODS[g].perishable) x[key][g] = (x[key][g] ?? 0) + q;
+  };
+  restoreHarvest(w, supply);
   for (const g of GOOD_IDS) spare[g] = supply[g] - demand[g];
   for (const k of w.constructions) {
     const m = getMethod(k.typeId, k.methodId);
@@ -140,65 +215,17 @@ export function marketOutlook(w: World): Outlook {
       demand[g] += inp;
       spare[g] -= inp;
       if (half) spare[g] += out;
+      addLocal(k.regionId, 'supply', g, out);
+      addLocal(k.regionId, 'demand', g, inp);
     }
-    for (const g of PERISHABLE) { addLocal(k.regionId, 'supply', g, (m.outputs[g] ?? 0) * perk * (k.levels ?? 1)); addLocal(k.regionId, 'demand', g, (m.inputs[g] ?? 0) * (k.levels ?? 1)); }
   }
   // 공사 중 건물이 데려갈 소작농의 수확도 수요로 센다 (freed, 남는 투입재 spare 에는 넣지 않는다)
   for (const k of w.constructions) {
     const m = getMethod(k.typeId, k.methodId);
     for (const g of GOOD_IDS) { const q = freed(g, k.regionId, m, k.levels ?? 1); demand[g] += q; addLocal(k.regionId, 'demand', g, q); }
   }
-  // 잠재 수요: 기본가로 따져 지금 방식보다 나은 방식이 있으면 그 방식이 더 쓰는 투입재 (건축사무소는 포인트가 더 많은 방식).
-  // 실제로 바꿀 수 있는 몫만 센다. 일손 = 지역·직종마다 곳간 ÷ 그 지역 후보들이 더 필요한 사람 (후보 순서와 무관),
-  // 투입 = 세는 상품을 뺀 다른 새 투입재가 남는 양으로 얼마나 채워지는가 (세는 상품 자신으로 막으면 공구·금속이 시작되지 못한다)
-  const cands: { b: Building; r: Region; cur: MethodDef; best: MethodDef; state: boolean }[] = [];
-  for (const b of w.buildings) {
-    const c = w.companies.find((x) => x.id === b.companyId);
-    if (!c || !b.active || BUILDING_BY_ID[b.typeId].auto) continue;
-    const cur = getMethod(b.typeId, b.methodId);
-    if (cur.seats) continue;
-    let best: MethodDef | null = null, bestV = cur.construction ?? baseValue(cur, c);
-    for (const m of availableMethods(c, b.typeId)) {
-      if (m.id === cur.id) continue;
-      // 건축사무소는 하루 포인트가 더 많은 방식 (ai.ts manageBuildings 가 고르는 기준). 그 자재 수요를 보고 원료 건물(광석 → 광산)이 들어온다
-      if (cur.construction) { if ((m.construction ?? 0) > bestV) { best = m; bestV = m.construction!; } continue; }
-      const v = baseValue(m, c);
-      if (v > bestV * 1.05) { best = m; bestV = v; }
-    }
-    if (best) cands.push({ b, r: regionById(w, b.regionId), cur, best, state: c.state });
-  }
-  const need = new Map<string, number>();
-  const pools = new Map<string, number>();
-  for (const x of cands) for (const [s, n] of Object.entries(extraNeed(x.best, x.b.level, x.state, x.b)) as [Skill, number][]) {
-    const k = poolKey(x.r, s);
-    need.set(k, (need.get(k) ?? 0) + n);
-  }
-  const room = {} as Record<GoodId, number>;
-  for (const g of GOOD_IDS) room[g] = supply[g] - demand[g];
-  for (const x of cands) {
-    let fL = 1;
-    for (const [s] of Object.entries(extraNeed(x.best, x.b.level, x.state, x.b)) as [Skill, number][]) {
-      const n = need.get(poolKey(x.r, s)) ?? 0;
-      if (n > 0) fL = Math.min(fL, clamp(poolOf(w, x.r, s, pools) / n, 0, 1));
-    }
-    const extra = {} as Partial<Record<GoodId, number>>;
-    for (const g of GOOD_IDS) {
-      const e = ((x.best.inputs[g] ?? 0) - (x.cur.inputs[g] ?? 0)) * x.b.level;
-      if (e > 0) extra[g] = e;
-    }
-    for (const [g, e] of Object.entries(extra) as [GoodId, number][]) {
-      let fI = 1;
-      for (const [h, eh] of Object.entries(extra) as [GoodId, number][]) if (h !== g) fI = Math.min(fI, clamp(room[h] / eh, 0, 1));
-      latent[g] += e * (fL * fI);
-      addLocal(x.r.id, 'latent', g, e * (fL * fI));
-    }
-  }
-  // 대체 수요: 가공품이 비싸서 원자재로 버티는 가계 수요의 절반은 값이 내려가면 돌아온다 (공장의 원료 수요는 대체하지 않는다)
-  const household = (g: GoodId) => w.regions.reduce((a, r) => a + Object.entries(r.market[g].demandByEma ?? {}).reduce((x, [k, v]) => x + (k.startsWith('pop:') ? v : 0), 0), 0);
-  for (const n of NEEDS) for (const opt of n.options) {
-    if (!opt.appeal || opt.appeal <= 1) continue;
-    for (const other of n.options) if (other !== opt) demand[opt.good] += (household(other.good) / other.units) * opt.units * 0.5;
-  }
+  countLatent(w, demand, supply, latent, addLocal);
+  addSubstitutes(w, demand);
   /** 이 상품을 볼 범위의 수요·잠재 수요·공급: 지역 밖으로 못 나가는 상품이고 지역이 주어지면 그 지역, 아니면 대륙 */
   const view = (g: GoodId, regionId?: number) => {
     const x = regionId != null && GOODS[g].perishable ? LOCAL.get(regionId) : undefined;
@@ -246,7 +273,7 @@ export function marketOutlook(w: World): Outlook {
         demand[g] += q;
         spare[g] -= inp;
         if (running) spare[g] += out;
-        if (regionId != null && GOODS[g].perishable) { addLocal(regionId, 'supply', g, out); addLocal(regionId, 'demand', g, inp + q); }
+        if (regionId != null) { addLocal(regionId, 'supply', g, out); addLocal(regionId, 'demand', g, inp + q); }
       }
     },
   };
@@ -262,9 +289,9 @@ export function baseValue(m: MethodDef, c: Company): number {
 interface Valuation { revenue: number; inputCost: number; wageCost: number; profit: number; utilization: number }
 
 /**
- * 새로 지을지 판단할 때 쓰는 장기 임금: 생산 건물은 민간·왕실 모두 그 지역 회사 임금과 지역 시장 임금 52주 이동평균 중 큰 값 (아래). 지역 임금이 아직 없으면 지금 임금과 기본 임금 × TUNE.investWage 중 큰 값.
- * 왕실의 정부 건물(행정청 등)은 정책(국영 임금 수준)이 정하므로 지금 국영 임금 그대로 본다.
- * 지역(w, r)을 주고 그 지역 시장 임금이 있으면: 그 지역 회사 임금(wagesAt)과 지역 시장 임금 52주 이동평균(Region.wageAvg) 중 큰 값 (정부 건물은 그 지역 국영 임금)
+ * 새로 지을지 판단할 때 쓰는 장기 임금: 그 지역 회사 임금(wagesAt)과 지역 시장 임금 52주 이동평균(Region.wageAvg) 중 큰 값.
+ * 지역을 안 주거나 지역 임금이 아직 없으면 지금 임금과 기본 임금 × TUNE.investWage 중 큰 값.
+ * 왕실의 정부 건물(행정청 등)은 정책(국영 임금 수준)이 정하므로 지금 국영 임금 그대로 본다
  */
 export function longRunWages(c: Company, typeId: string, w?: World, r?: Region): Record<Skill, number> {
   if (w && r?.wages) {
@@ -413,7 +440,7 @@ export function estimateAfterEntry(
   const owner = w.companies.find((c) => c.wages === wages) ?? w.companies.find((c) => c.state && c.kingdomId === r.kingdomId)!;
   const m = getMethod(typeId, methodId);
   const o = marketOutlook(w);
-  // Forecast only. AI investment still reserves spare inputs for competing projects.
+  // 화면 추정에만 쓴다. AI 투자는 남는 투입재(spare)를 겹쳐 세지 않는다
   function sharedInputs(scale: number) {
     let inputFill = 1, bottleneck: GoodId | undefined;
     for (const good of Object.keys(m.inputs) as GoodId[]) {
