@@ -47,7 +47,7 @@ func _ready():
 	head.add_child(title)
 	var close := Button.new()
 	Art.window_button(close)
-	close.focus_mode = FOCUS_NONE
+	close.focus_mode = FOCUS_ALL
 	close.pressed.connect(dismiss)
 	head.add_child(close)
 	stack.add_child(total)

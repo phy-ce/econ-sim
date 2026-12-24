@@ -105,6 +105,7 @@ func run():
 	var workspace := preload("res://management.gd").new()
 	root.add_child(workspace)
 	hud.install_shortcuts(workspace)
+	check(workspace.tabs.research.get_theme_stylebox("focus").border_width_left == 2,"clear keyboard focus on panel tabs")
 	workspace.show()
 	check(hud.keep_rail_compact,"shortcut labels stay clear of open management panels")
 	workspace.hide()

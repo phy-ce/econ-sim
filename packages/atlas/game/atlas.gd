@@ -91,6 +91,10 @@ func _ready():
 		hud.move_child(manifest,hud.slots.notice.get_index())
 		management.action.connect(command)
 		management.page_requested.connect(func(page):
+			if page != "":
+				hud.move_child(management,hud.slots.notice.get_index()-1)
+				var owner := get_viewport().gui_get_focus_owner()
+				if owner and details.is_ancestor_of(owner): owner.release_focus()
 			browser.atlasPage(page)
 			sync_panels())
 		browser = JavaScriptBridge.get_interface("window")
@@ -409,7 +413,7 @@ func command(args:Array):
 			if manifest.visible:
 				manifest.dismiss()
 				return
-			if management.visible:
+			if management.visible and not region_in_front():
 				management.close()
 				return
 			chosen = 0
@@ -573,6 +577,14 @@ func command(args:Array):
 func region(point:Vector2)->int:
 	return terrain.pick(point)
 
+func region_in_front() -> bool:
+	if not details.visible: return false
+	if not management.visible: return true
+	var owner := get_viewport().gui_get_focus_owner()
+	if owner and details.is_ancestor_of(owner): return true
+	if owner and management.is_ancestor_of(owner): return false
+	return details.get_index() > management.get_index()
+
 func _input(e):
 	if browser and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		# Keep both desktop panels above map labels and below notices.
@@ -585,6 +597,15 @@ func _input(e):
 	if e.ctrl_pressed or e.meta_pressed or e.alt_pressed or e.shift_pressed: return
 	if help.inspecting or help.pinned or clock_panel.locked: return
 	var owner := get_viewport().gui_get_focus_owner()
+	if not owner and e.keycode == KEY_TAB:
+		var first: Control
+		if region_in_front(): first = details.tabs[details.tab]
+		elif management.visible: first = management.tabs[management.page]
+		elif manifest.visible: first = manifest.grip
+		if first and first.is_visible_in_tree():
+			first.grab_focus()
+			get_viewport().set_input_as_handled()
+			return
 	if owner is LineEdit or owner is TextEdit:
 		if e.keycode == KEY_ESCAPE:
 			owner.release_focus()

@@ -30,6 +30,12 @@ static func panel_theme(px: int) -> Theme:
 		edit.set_border_width_all(1)
 		theme.set_stylebox(state,"LineEdit",edit)
 	theme.set_color("font_placeholder_color","LineEdit",Color("8fadb3"))
+	var focus := Art.box(Color.TRANSPARENT,0,4)
+	focus.border_color = Color("a8eaff")
+	focus.set_border_width_all(2)
+	focus.set_expand_margin_all(1)
+	for control in ["Button","OptionButton","CheckButton","CheckBox","LineEdit"]:
+		theme.set_stylebox("focus",control,focus)
 	for type in ["Button","OptionButton"]:
 		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
 			var active: bool = state in ["pressed","hover_pressed"]
