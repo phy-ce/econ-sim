@@ -26,7 +26,7 @@ const EXPECTED: Record<string, [number, number]> = {
   'owners.ts': [6, 4],
   'money.ts': [4, 0],
   'kingdoms.ts': [3, 1],
-  'labor.ts': [2, 0],
+  'labor.ts': [1, 0],
   // 0b 측정 도구의 고갈 처방 drain (국고 0·부채 한도, 소멸은 w.mint.retired 에 적는다). 게임 번들 밖, 개발용 충격
   'lab/run.ts': [0, 2],
   // 마이크로 세계 시작 상태 (createMicroWorld: 시작 돈·저축·국고를 world.ts createWorld 와 같은 자리에 넣는다). 게임 번들 밖, 개발용.
@@ -37,9 +37,9 @@ const EXPECTED: Record<string, [number, number]> = {
   // 자기 시장 매입과 옆 시장 매입이 trade.ts payLot 하나를 같이 쓴다 (±= 1, 대입 1)
   'market.ts': [4, 1],
   'trade.ts': [3, 3],
-  'invest.ts': [3, 0],
+  'invest.ts': [2, 0],
   'harvest.ts': [1, 0],
-  'pops.ts': [8, 0],
+  'pops.ts': [6, 0],
   // 승급 (moveTierLevels, 2026-12-24): 0레벨이 된 무역회사의 금고를 윗 티어 건물이 이어받는다. 같은 금액이고 옛 건물은 없어진다 (대입 1)
   'production.ts': [7, 9],
   // 무역회사 자동 성장: 민간 회사 현금 → 무역회사 금고, 같은 금액 (±= 1, 대입 1)

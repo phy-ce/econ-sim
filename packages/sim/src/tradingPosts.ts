@@ -37,7 +37,6 @@ function seaMargin(w: World, r: Region, capital: number, capacity: number) {
   return profit;
 }
 
-
 type Freight = 'harbor' | 'railway';
 
 export function managedFreight(w: World, b: Building) {
@@ -72,48 +71,53 @@ export function freightSurplus(w: World, r: Region, post: Building, type: Freigh
   return assess(w,r,post,type).gain(BUILDING_BY_ID[type].methods[0]);
 }
 
+interface FreightOption { type: Freight; method: string; gain: number; upgradeId?: number }
+
+/** 무역회사마다 이득이 가장 큰 항구·철도 공사 하나를 맡긴다 */
 export function investInFreight(w: World) {
   if (!w.config.atlasTiers) return;
   for (const r of w.regions) {
     if (!r.tradeLinks) continue;
     const post = w.buildings.find(b => b.regionId === r.id && b.typeId === TRADING_POST);
     if (!post || !post.active || post.shrinking) continue;
-    const options: {type: Freight; method: string; gain: number; upgradeId?: number}[] = [];
-    for (const type of ['harbor','railway'] as const) {
-      if (type === 'harbor' && !r.tradeLinks.port) continue;
-      // Reprice after the outstanding change completes, including manual orders.
-      if (w.constructions.some(k => k.regionId === r.id && k.typeId === type)) continue;
-      const a = assess(w,r,post,type);
-      if (a.firm.state || a.firm.isPlayer || a.sites.some(b => b.shrinking)) continue;
-      const owned = a.sites.filter(b => b.companyId === post.companyId && b.owners?.[post.id] === b.level);
-      const choices: typeof options = [];
-      for (const m of a.methods) {
-        if (knowsTech(a.firm,m.tech)) choices.push({type, method:m.id, gain:a.gain(m)});
-      }
-      let retire: Building | undefined;
-      for (const b of owned) {
-        const i = a.methods.findIndex(m => m.id === b.methodId);
-        const m = a.methods[i], next = a.methods[i+1];
-        const without = a.capacity - (b.active ? a.units(m) : 0);
-        const avoidable = a.running(m);
-        const benefit = a.current - a.value(without);
-        // Construction is sunk. Only sustained avoidable losses justify removal.
-        if (benefit < avoidable && b.profitEma < 0) b.negWeeks = (b.negWeeks ?? 0) + 1;
-        else b.negWeeks = 0;
-        if (b.negWeeks >= TUNE.shrinkWeeks) retire = b;
-        if (next && knowsTech(a.firm,next.tech)) {
-          const gain = a.value(without + a.units(next)) - a.current + avoidable - a.running(next) - a.capital / 2;
-          choices.push({type, method:next.id, gain, upgradeId:b.id});
-        }
-      }
-      if (retire && !(post.profitEma > 0 && choices.some(o => o.upgradeId === retire.id && o.gain > 0))) {
-        if (!applyCommand(w,post.companyId,{type:'demolish',buildingId:retire.id,levels:1})) retire.negWeeks = 0;
-      } else if (post.profitEma > 0) options.push(...choices.filter(o => o.gain > 0));
-    }
+    const options = [...freightOptions(w,r,post,'harbor'), ...freightOptions(w,r,post,'railway')];
     for (const o of options.sort((a,b) => b.gain - a.gain)) {
       if (orderFreightFacility(w,post.id,o.type,o.method,o.upgradeId)) break;
     }
   }
+}
+
+/** 이득이 나는 새 시설과 승급. 오래 손해 본 자기 시설은 여기서 1레벨 헌다 */
+function freightOptions(w: World, r: Region, post: Building, type: Freight): FreightOption[] {
+  if (type === 'harbor' && !r.tradeLinks?.port) return [];
+  // Reprice after the outstanding change completes, including manual orders.
+  if (w.constructions.some(k => k.regionId === r.id && k.typeId === type)) return [];
+  const a = assess(w,r,post,type);
+  if (a.firm.state || a.firm.isPlayer || a.sites.some(b => b.shrinking)) return [];
+  const choices: FreightOption[] = [];
+  for (const m of a.methods) if (knowsTech(a.firm,m.tech)) choices.push({type, method:m.id, gain:a.gain(m)});
+  let retire: Building | undefined;
+  for (const b of a.sites) {
+    if (b.companyId !== post.companyId || b.owners?.[post.id] !== b.level) continue;
+    const i = a.methods.findIndex(m => m.id === b.methodId);
+    const m = a.methods[i], next = a.methods[i+1];
+    const without = a.capacity - (b.active ? a.units(m) : 0);
+    const avoidable = a.running(m);
+    const benefit = a.current - a.value(without);
+    // Construction is sunk. Only sustained avoidable losses justify removal.
+    if (benefit < avoidable && b.profitEma < 0) b.negWeeks = (b.negWeeks ?? 0) + 1;
+    else b.negWeeks = 0;
+    if (b.negWeeks >= TUNE.shrinkWeeks) retire = b;
+    if (next && knowsTech(a.firm,next.tech)) {
+      const gain = a.value(without + a.units(next)) - a.current + avoidable - a.running(next) - a.capital / 2;
+      choices.push({type, method:next.id, gain, upgradeId:b.id});
+    }
+  }
+  if (retire && !(post.profitEma > 0 && choices.some(o => o.upgradeId === retire.id && o.gain > 0))) {
+    if (!applyCommand(w,post.companyId,{type:'demolish',buildingId:retire.id,levels:1})) retire.negWeeks = 0;
+    return [];
+  }
+  return post.profitEma > 0 ? choices.filter(o => o.gain > 0) : [];
 }
 
 // Grow in place using the private firm's cash. No construction slot, free

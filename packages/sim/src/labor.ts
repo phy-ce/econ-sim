@@ -1,11 +1,10 @@
-import {recordPopIncome} from './popIncome';
 import { ABS_LIMITS, BUILDING_BY_ID, SKILL_DEFS, TICKS_PER_WEEK, TUNE, getMethod } from './data';
 import { disbanded, emptyJobs, emptyStats, isGovernment, isSubsistence, manorGentrySeats, offsetWages, peasantSlots, wagesAt } from './economy';
 import { borrow } from './money';
 import { paysDividend, paysShare, shareWage } from './ownership';
 import { comfortOf } from './household';
 import { tenantIncomePerWorker } from './harvest';
-import { findPop, getPop, movePeople, popsIn, workforce } from './pops';
+import { earn, findPop, getPop, movePeople, popsIn, workforce } from './pops';
 import { clamp } from './rng';
 import { POP_CLASSES, SKILLS, WEALTH_MIN, isLowerJob, wealthOf } from './types';
 import type { Building, Company, MethodDef, Pop, PopClass, Region, Skill, World } from './types';
@@ -317,8 +316,7 @@ export function payWages(w: World) {
       const wages = wagesAt(c, b.typeId, w, b.regionId);
       if (list) for (const p of list) {
         const amt = workforce(p) * wages[p.prof as Skill] * ratio;
-        p.savings += amt;
-        p.lastIncome += amt; recordPopIncome(p, 'wages', amt);
+        earn(p, amt, 'wages');
         paid += amt;
       }
       c.cash -= paid;

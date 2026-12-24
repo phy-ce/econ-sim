@@ -41,13 +41,18 @@ export function investSurplus(w: World, p: Pop, cashCost: number) {
   buyFinanceUnits(w, p, over);
 }
 
-/** 그 지역 금융가 지분을 산다 (지분 가격 nav) */
+/** 소유 건물 o 의 지분을 amt 만큼 산다 (지분 가격 nav) */
+function buyUnits(p: Pop, o: Building, amt: number) {
+  p.savings -= amt;
+  toTreasury(o, amt, 'units');
+  addFund(p, o.id, amt / Math.max(0.01, o.nav ?? 1));
+}
+
+/** 그 지역 금융가 지분을 산다 */
 export function buyFinanceUnits(w: World, p: Pop, over: number) {
   const f = financeOf(w, p.regionId);
   if (!f || treasuryOver(w, f)) return;
-  p.savings -= over;
-  toTreasury(f, over, 'units');
-  addFund(p, f.id, over / Math.max(0.01, f.nav ?? 1));
+  buyUnits(p, f, over);
   flow(`fbuy.${isNoble(p.prof) ? 'noble' : 'other'}.${kingdomOf(w, f.regionId)}`, over);
 }
 
@@ -69,7 +74,7 @@ export function buyNobleUnits(w: World, p: Pop, over: number, financeOk: boolean
   // 살 수 있는 저택 (TUNE.manorBuyScope): 'world' 어느 저택이든, 'kingdom' 같은 왕국, 'region' 자기 지역만
   const scope = TUNE.manorBuyScope, kid = scope === 'kingdom' ? kingdomOf(w, p.regionId) : 0;
   let best: Building | undefined, by = -1, room = Infinity;
-  for (const x of rankedManors(w)) {
+  for (const x of manorRanks(w).list) {
     const home = x.o.regionId === p.regionId;
     if (!home && (scope === 'region' || (scope === 'kingdom' && kingdomOf(w, x.o.regionId) !== kid))) continue;
     const r = manorRoom(w, x.o);
@@ -86,9 +91,7 @@ export function buyNobleUnits(w: World, p: Pop, over: number, financeOk: boolean
   else if (fin) toFin = 1;
   const buy = (o: Building, amt: number) => {
     if (!(amt > 0)) return;
-    p.savings -= amt;
-    toTreasury(o, amt, 'units');
-    addFund(p, o.id, amt / Math.max(0.01, o.nav ?? 1));
+    buyUnits(p, o, amt);
     if (o.typeId === 'manor') flow(o.regionId === p.regionId ? 'mbuy.home' : kingdomOf(w, o.regionId) === kingdomOf(w, p.regionId) ? 'mbuy.away' : 'mbuy.foreign', amt);
     flow(`${o.typeId === 'manor' ? 'mbuy' : 'fbuy'}.noble.${kingdomOf(w, o.regionId)}`, amt);
   };
@@ -102,9 +105,6 @@ export function buyNobleUnits(w: World, p: Pop, over: number, financeOk: boolean
  */
 interface RankedManor { o: Building; y: number; target: number }
 const manorRankCache = new WeakMap<World, { tick: number; list: RankedManor[]; byId: Map<number, RankedManor> }>();
-function rankedManors(w: World): RankedManor[] {
-  return manorRanks(w).list;
-}
 function manorRanks(w: World) {
   let c = manorRankCache.get(w);
   if (!c || c.tick !== w.tick) {

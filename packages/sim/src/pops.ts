@@ -1,10 +1,10 @@
 import {recordPopIncome} from './popIncome';
-import { ABS_LIMITS, TUNE, WORKFORCE_RATIO, getMethod } from './data';
+import { ABS_LIMITS, TICKS_PER_YEAR, TUNE, WORKFORCE_RATIO, getMethod } from './data';
 import { popSol } from './economy';
 import { yearlyGrowth } from './household';
 import { ipow, ipowBin } from './rng/ipow';
 import { POP_CLASSES, wealthOf } from './types';
-import type { GoodBag, Household, PopIncomeSource, Pop, PopClass, Region, World } from './types';
+import type { GoodBag, Household, PopIncomeSource, Pop, PopClass, World } from './types';
 
 // pop: 같은 지역, 같은 직종, 같은 일터의 사람 묶음. 사람이 움직일 때는 저축·자격·부를 함께 들고 간다.
 
@@ -200,6 +200,13 @@ export function prunePops(w: World) {
   }
 }
 
+/** pop 이 돈을 번다: 저축과 오늘 소득(출처별 기록 포함)에 더한다 */
+export function earn(p: Pop, amt: number, source: PopIncomeSource) {
+  p.savings += amt;
+  p.lastIncome += amt;
+  recordPopIncome(p, source, amt);
+}
+
 const bySize = (p: Pop) => p.size;
 
 /** 조건에 맞는 pop 들에게 노동 인구 비례로 돈을 준다. 받을 pop 이 없으면 false */
@@ -208,12 +215,7 @@ export function payPops(pops: Pop[], amount: number, weight: (p: Pop) => number 
   let total = 0;
   for (const p of pops) total += weight(p);
   if (total <= 0) return false;
-  for (const p of pops) {
-    const amt = (amount * weight(p)) / total;
-    p.savings += amt;
-    p.lastIncome += amt;
-    recordPopIncome(p, source, amt);
-  }
+  for (const p of pops) earn(p, (amount * weight(p)) / total, source);
   return true;
 }
 
@@ -223,12 +225,7 @@ export function payByWeights(pops: Pop[], weights: number[], amount: number, sou
   let total = 0;
   for (const v of weights) total += v;
   if (total <= 0) return;
-  for (let i = 0; i < pops.length; i++) {
-    const p = pops[i], amt = (amount * weights[i]) / total;
-    p.savings += amt;
-    p.lastIncome += amt;
-    recordPopIncome(p, source, amt);
-  }
+  for (let i = 0; i < pops.length; i++) earn(pops[i], (amount * weights[i]) / total, source);
 }
 
 /** 지역의 그 직종에게 돈을 준다. 그 직종이 없으면 지역 전체, 그것도 없으면 주인 없는 돈 */
@@ -240,13 +237,7 @@ export function payProf(w: World, regionId: number, prof: PopClass, amount: numb
   for (const p of local) { if (p.prof === prof) mine += p.size; all += p.size; }
   const only = !(mine <= 0), total = only ? mine : all;
   if (total <= 0) { w.fund += amount; return; }
-  for (const p of local) {
-    if (only && p.prof !== prof) continue;
-    const amt = (amount * p.size) / total;
-    p.savings += amt;
-    p.lastIncome += amt;
-    recordPopIncome(p, source, amt);
-  }
+  for (const p of local) if (!only || p.prof === prof) earn(p, (amount * p.size) / total, source);
 }
 
 // ---------------------------------------------------------------- 자격 (빅토리아3 Qualifications)
@@ -332,7 +323,6 @@ export const BASIC_YEARS = 2;
 export const HIGHER_YEARS = 4;
 /** 세대교체로 해마다 사라지는 졸업자 비율 (기술자·전문가로 일하는 사람은 그대로다) */
 export const GENERATION_LOSS = 0.02;
-const YEAR = 360;
 
 /** 졸업자 (노동 인구). 고등 졸업자는 기초 졸업자에도 들어간다 */
 export function basicOf(p: Pop): number {
@@ -377,15 +367,15 @@ export function schooling(w: World): Map<number, Schooling> {
     if (seats && s) s.seats += b.level * b.utilization * b.last.staffing * b.last.inputFill * seats;
   }
   for (const s of out.values()) {
-    s.basicDay = Math.min(s.basicLeft, (s.seats * BASIC_SEAT_SHARE * WORKFORCE_RATIO) / (BASIC_YEARS * YEAR));
-    s.higherDay = Math.min(s.higherLeft, (s.seats * (1 - BASIC_SEAT_SHARE) * WORKFORCE_RATIO) / (HIGHER_YEARS * YEAR));
+    s.basicDay = Math.min(s.basicLeft, (s.seats * BASIC_SEAT_SHARE * WORKFORCE_RATIO) / (BASIC_YEARS * TICKS_PER_YEAR));
+    s.higherDay = Math.min(s.higherLeft, (s.seats * (1 - BASIC_SEAT_SHARE) * WORKFORCE_RATIO) / (HIGHER_YEARS * TICKS_PER_YEAR));
   }
   return out;
 }
 
 /** 매일: 졸업자가 세대교체로 줄고, 새 졸업자가 아직 다니지 않은 사람 수대로 pop 에 나뉜다 */
 export function updateSchooling(w: World) {
-  const all = schooling(w), keep = 1 - GENERATION_LOSS / YEAR;
+  const all = schooling(w), keep = 1 - GENERATION_LOSS / TICKS_PER_YEAR;
   for (const p of w.pops) {
     const s = all.get(p.regionId), q = p.quals, wf = workforce(p);
     if (!s || !(wf > 0)) continue;
@@ -399,11 +389,9 @@ export function updateSchooling(w: World) {
 
 // ---------------------------------------------------------------- 인구 증감
 
-const DAYS_PER_YEAR = 360;
-
 /** pop 의 하루 순증가율 = 연 증가율(household.ts yearlyGrowth) ÷ 360. 오늘 채운 식량과 생활 충족률을 쓴다 */
 export function growthAt(p: Pop): number {
-  return yearlyGrowth(p.life?.food ?? p.food, p.life?.living ?? p.living ?? 0) / DAYS_PER_YEAR;
+  return yearlyGrowth(p.life?.food ?? p.food, p.life?.living ?? p.living ?? 0) / TICKS_PER_YEAR;
 }
 
 /** 오늘 생활수준을 pop 에 적는다 (매일) */
@@ -415,7 +403,7 @@ export function updateLiving(w: World) {
 export function updateGrowth(w: World, days = 1) {
   for (const p of w.pops) {
     const g = growthAt(p);
-    p.growth = (ipowBin(1 + g, DAYS_PER_YEAR) - 1) * 100;
+    p.growth = (ipowBin(1 + g, TICKS_PER_YEAR) - 1) * 100;
     p.size = Math.max(0, p.size * ipow(1 + g, days));
   }
 }
@@ -428,8 +416,7 @@ const emptyHousehold = (s: PopClass): Household => ({
 
 /** pop 을 지역·직종별로 합쳐 region.households 를 채운다 (화면과 기존 함수용) */
 export function aggregateHouseholds(w: World) {
-  const sums = new Map<Region, Record<PopClass, Household>>();
-  /** 지역 id → 그 지역 합계 (id 가 겹치면 뒤의 지역) */
+  /** 지역 id → 그 지역 합계 */
   const byId = new Map<number, Record<PopClass, Household>>();
   for (const r of w.regions) {
     const hh = {} as Record<PopClass, Household>;
@@ -438,7 +425,6 @@ export function aggregateHouseholds(w: World) {
       hh[s] = emptyHousehold(s);
       hh[s].consumed = r.households?.[s]?.consumed ?? {};
     }
-    sums.set(r, hh);
     byId.set(r.id, hh);
   }
   for (const p of w.pops) {
@@ -464,7 +450,7 @@ export function aggregateHouseholds(w: World) {
     }
   }
   for (const r of w.regions) {
-    const hh = sums.get(r)!;
+    const hh = byId.get(r.id)!;
     for (const s of POP_CLASSES) { if (hh[s].population <= 0) { hh[s].wealth = 0; hh[s].sol = 0; } }
     r.households = hh;
   }

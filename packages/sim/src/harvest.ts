@@ -62,7 +62,7 @@ export function harvest(w: World, book: Book) {
       ? pop.consumptionPlan.wealth : wealthOf(pop);
     const mine = GOOD_IDS.map((g) => (out[g] ?? 0) * (1 - rent));
     const kept = w.config.households && kingdomById(w, r.kingdomId).allocationLaw ? ownUse(pop.size, mine) : undefined;
-    const { own, sell } = kept ? { own: kept, sell: mine.map((x, i) => Math.max(0, x - kept[i])) } : splitHarvest(pop.size, plannedWealth, GOOD_IDS.map((g) => (out[g] ?? 0) * (1 - rent)), r.lockedGoods);
+    const { own, sell } = kept ? { own: kept, sell: mine.map((x, i) => Math.max(0, x - kept[i])) } : splitHarvest(pop.size, plannedWealth, mine, r.lockedGoods);
     for (let i = 0; i < NG; i++) {
       const g = GOOD_IDS[i], q = out[g];
       if (!q) continue;
@@ -102,7 +102,6 @@ export function splitHarvest(size: number, wealth: number, out: number[], locked
   const left = useOwnKind(size, wealth, out.slice(), locked);
   return { own: out.map((x, i) => Math.max(0, x - left[i])), sell: left.map((x) => Math.max(0, x)) };
 }
-
 
 /**
  * 소작농 노동 인구 1인당 하루 소득: 지대(후원 포함)를 뗀 수확의 판매 대금(시장 판매율만큼) + 그날 쓴 현물의 시장가 − 1인당 토지세.
