@@ -155,7 +155,7 @@ func _ready():
 		main.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(main)
 		var extra := Label.new()
-		extra.custom_minimum_size.x = 100
+		extra.custom_minimum_size.x = 91
 		extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		extra.add_theme_color_override("font_color",Art.MINT)
 		line.add_child(extra)
@@ -489,7 +489,7 @@ func resize_panel():
 	elif tab == 3:
 		height = minf(available,560)
 		span = height
-	size = Vector2(minf(296,area.x - 76),height)
+	size = Vector2(320 if area.x >= 1040 else minf(296,area.x - 76),height)
 	grip.place(Vector2(10,bottom-span) * scale)
 
 func set_locked(value: bool):
