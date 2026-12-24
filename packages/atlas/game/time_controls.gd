@@ -35,13 +35,16 @@ static func panel_theme(px: int) -> Theme:
 			var active: bool = state in ["pressed","hover_pressed"]
 			var box := StyleBoxFlat.new()
 			box.bg_color = GOLD if active else (Color("344541") if state == "hover" else Color("1b343d"))
-			box.border_color = GOLD if state == "hover" else Color("31515b")
+			if state == "disabled": box.bg_color = Color("14262e")
+			box.border_color = GOLD if active or state == "hover" else (Color("263a41") if state == "disabled" else Color("40626d"))
 			box.set_border_width_all(1)
 			box.set_corner_radius_all(4)
 			box.set_content_margin_all(4)
 			theme.set_stylebox(state,type,box)
 			var key: String = "font_color" if state == "normal" else "font_"+state+"_color"
-			theme.set_color(key,type,INK if active else (Color("a5b0af") if state == "disabled" else TEXT))
+			theme.set_color(key,type,INK if active else (Color("92a9ad") if state == "disabled" else TEXT))
+	theme.set_stylebox("separator","HSeparator",Art.box(Color("35515a"),0,0))
+	theme.set_constant("separation","HSeparator",2)
 	return theme
 
 func style(fill: Color, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:

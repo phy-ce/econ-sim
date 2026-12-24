@@ -1,6 +1,11 @@
 extends RefCounted
 
 const EN := {
+	"30일 간격  ·  기록 0건":"30-day interval  ·  No records",
+	"타국 영토":"Foreign territory",
+	"공사 0건":"0 projects",
+	"연구 선택 필요  ·  시간 정지":"Research required  ·  Paused",
+	"수출입 관세 · 거래 제한":"Duties and restrictions",
 	"기술을 선택해 효과와 선행 연구를 확인합니다. 시작 버튼으로 연구를 지시합니다.":"Select a technology to see what it unlocks and what it requires. Choose Start to begin research.",
 	"왕실과 민간 공사의 진행률을 확인하고 왕실 사업 순서를 조정합니다.":"Track public and private construction and change the order of Crown projects.",
 	"주간 수입과 지출, 정책 단계별 예상 순수지와 신용 한도를 확인합니다.":"Check weekly income, spending and credit limits. Preview how policy changes affect your balance.",

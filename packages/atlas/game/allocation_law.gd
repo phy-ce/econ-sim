@@ -108,6 +108,6 @@ func refresh(_value = null):
 		preview.text = ("100 offered, households want 60\nHouseholds first %d  ·  Open to all %d" if en else "공급 100개, 가계 필요 60개\n가계 먼저 %d개  ·  모두 입찰 %d개") % [first,100-first]
 		var parts := PackedStringArray()
 		for group in policy.classes:
-			parts.append("%s %+.2f" % [tr(group.name),group.points*(value-policy.current)/50.0+0.0])
-		impact.text = ("Approval change on enactment\n" if en else "시행 시 계층별 만족도 변화\n")+"   ".join(parts)
+			parts.append("%s %+.2f" % [tr(group.name),group.points*(value-policy.current)/50.0+0.0])
+		impact.text = ("Approval change on enactment\n" if en else "시행 시 만족도\n")+"   ".join(parts)
 	submit.disabled = value==int(policy.current) or (policy.has("pending") and value==int(policy.pending.to))

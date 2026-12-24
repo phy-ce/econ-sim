@@ -74,13 +74,7 @@ var overview: Array[Control] = []
 func _ready():
 	hide()
 	theme = UI.panel_theme(13)
-	var box := StyleBoxFlat.new()
-	box.bg_color = UI.INK
-	box.border_color = UI.GOLD
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(14)
-	add_theme_stylebox_override("panel",box)
+	add_theme_stylebox_override("panel",Art.window_frame())
 	add_child(frame)
 	frame.add_theme_constant_override("separation",8)
 	header.add_theme_constant_override("separation",8)
@@ -92,10 +86,9 @@ func _ready():
 	scroll.follow_focus = true
 	scroll.add_child(body)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",8)
+	body.add_theme_constant_override("separation",6)
 	var close := Button.new()
-	close.text = "×"
-	close.custom_minimum_size = Vector2(32,30)
+	Art.window_button(close)
 	close.pressed.connect(func(): action.emit(["pick",0]))
 	var heading := HBoxContainer.new()
 	header.add_child(heading)
@@ -106,15 +99,12 @@ func _ready():
 	heading.add_child(location)
 	location.add_child(kingdom)
 	location.add_child(title)
-	back.text = "←"
-	back.custom_minimum_size = Vector2(28,30)
-	back.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	Art.window_button(back,false)
 	back.pressed.connect(func(): action.emit(["navigate",false]))
 	Art.hint(back,"이전 화면","이전에 살펴본 지역, 시장 또는 건물로 돌아갑니다. 시간과 명령은 되돌리지 않습니다.")
 	heading.add_child(back)
 	back.hide()
 	heading.add_child(close)
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title.add_theme_font_size_override("font_size",22)
 	title.clip_text = true
 	title.resized.connect(fit_location_name)
@@ -214,9 +204,10 @@ func _ready():
 				break)
 	body.add_child(compare)
 	body.add_child(foreign)
-	foreign.text = "다른 왕국의 영토입니다."
+	foreign.text = "타국 영토"
+	Art.hint(foreign,"타국 영토","다른 왕국의 영토입니다.")
 	body.add_child(domestic)
-	domestic.add_theme_constant_override("separation",7)
+	domestic.add_theme_constant_override("separation",5)
 	domestic.add_child(HSeparator.new())
 	build.text = "건설"
 	Art.primary(build)

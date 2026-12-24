@@ -68,6 +68,26 @@ static func box(fill: Color, padding := 6, radius := 6) -> StyleBoxFlat:
 	style.set_content_margin_all(padding)
 	return style
 
+static func window_frame() -> StyleBoxFlat:
+	var frame := box(Color("102128"),12,7)
+	frame.content_margin_top = 15
+	frame.border_color = Color("c9ac71")
+	frame.set_border_width_all(1)
+	frame.shadow_color = Color("00000065")
+	frame.shadow_size = 5
+	frame.shadow_offset = Vector2(0,3)
+	return frame
+
+static func window_button(b: Button, closing := true):
+	b.text = "×" if closing else "←"
+	b.custom_minimum_size = Vector2(30,30)
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",17)
+	if closing:
+		b.add_theme_stylebox_override("hover",box(Color("713a32"),4,4))
+		b.add_theme_color_override("font_hover_color",Color.WHITE)
+
 # A separate value column keeps prices aligned as names and selection change.
 static func row_value(b: Button, value: String, inset := 9, column := "Metric") -> Label:
 	var label := b.get_node_or_null(NodePath(column)) as Label

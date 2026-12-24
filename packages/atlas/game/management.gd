@@ -83,13 +83,7 @@ var news_limit := 40
 func _ready():
 	hide()
 	theme = UI.panel_theme(14)
-	var box := StyleBoxFlat.new()
-	box.bg_color = UI.INK
-	box.border_color = UI.GOLD
-	box.set_corner_radius_all(7)
-	box.set_border_width_all(1)
-	box.set_content_margin_all(14)
-	add_theme_stylebox_override("panel",box)
+	add_theme_stylebox_override("panel",Art.window_frame())
 	var column := VBoxContainer.new()
 	add_child(column)
 	var header := HBoxContainer.new()
@@ -106,11 +100,12 @@ func _ready():
 		tab.toggle_mode = true
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs[key] = tab
-	button(header,"×",close).custom_minimum_size.x = 26
+	Art.window_button(button(header,"×",close))
 	column.add_child(HSeparator.new())
 	column.add_child(research_notice)
 	research_notice.hide()
-	research_notice.text = "연구 선택 필요  ·  시간 정지\n기술을 고르고 ‘연구 시작’을 누르세요."
+	research_notice.text = "연구 선택 필요  ·  시간 정지"
+	Art.hint(research_notice,"연구","연구 선택 필요  ·  시간 정지\n기술을 고르고 ‘연구 시작’을 누르세요.")
 	research_notice.add_theme_stylebox_override("normal",Art.box(Color("57341d"),9,6))
 	research_notice.add_theme_color_override("font_color",Color("ffe29a"))
 	research_notice.add_theme_font_size_override("font_size",16)
@@ -647,8 +642,8 @@ func projects():
 		fields.received = line("",13)
 		Art.hint(fields.received,tr("오늘 배정한 건설점"),tr("선택한 왕실 또는 민간 전체의 합계입니다. 오늘 완료한 공사와 필터로 숨긴 공사도 포함합니다."))
 		if ids.is_empty():
-			if project_filter: line(tr("조건에 맞는 공사가 없습니다."))
-			else: line(tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요."))
+			var empty := line(tr("공사 0건"))
+			Art.hint(empty,"공사",tr("조건에 맞는 공사가 없습니다.") if project_filter else (tr("진행 중인 민간 공사가 없습니다.") if private_projects else tr("자국 지역을 선택해 공사를 시작하세요.")))
 		for i in ids.size():
 			var j: Dictionary = jobs[i]
 			body.add_child(HSeparator.new())
@@ -983,8 +978,7 @@ func import_form():
 	var apply := button(actions,"Apply" if en else "적용",send_import.bind(false))
 	Art.primary(apply)
 	fields.restore = button(actions,"Reset" if en else "기본값 복원",send_import.bind(true))
-	var guide := cell(box,"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
-	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Art.hint(apply,tr("수출입 관세 · 거래 제한"),"Country rules override defaults. Both duties apply to the cargo value. Either ban stops foreign purchases by land or sea. Domestic trade is exempt." if en else "상대국별 설정이 기본값보다 우선합니다. 국경을 넘는 새 거래에는 양국의 관세를 합산합니다. 한쪽이 금지하면 육로·해상 모두 거래할 수 없습니다. 국내 거래는 제외합니다.")
 	select_trade_side(exporting and data.has("exports"))
 
 func select_trade_side(outgoing: bool):
