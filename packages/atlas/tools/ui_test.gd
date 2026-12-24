@@ -150,6 +150,8 @@ func run():
 	check(not route_panel.visible and route_panel.index == -1,"dismiss route")
 	route_panel.queue_free()
 	check(hud.tr("저장") == "Save" and hud.slots.language.text == "한","English HUD")
+	for key in ["좌는 지분을 세는 단위입니다. 보유 좌수를 전체 %.2f좌로 나누면 지분율이 됩니다.", "\n1좌당 주간 예상 배당 ƒ%.2f", "보유 %.2f좌\n", "\n국채 ƒ%s  ·  일 이율 %.2f%%", "\n주간 총생산 ƒ%s  ·  비율 %.2f%%", "보유 %.2f좌", "\n좌당 ƒ%.2f  ·  평가액 ƒ%s"]:
+		check(hud.tr(key) != key and hud.tr(key).contains("%.2f"),"English two-decimal translation: "+key)
 	hud.open_saves({"monthly":false,"slots":[{"tick":30,"seed":42},null,null]})
 	check(hud.saves.get_item_text(0).contains("Manual save   ·   Y1 M2 D1"),"English save calendar")
 	hud.saves.hide()
@@ -298,11 +300,11 @@ func run():
 		{"id":"tools","name":"공구","price":5,"base":2.5,"ratio":2,"scale":150}]})
 	chart.select_metric(5)
 	var top = chart.quotes.rows.get_child(0)
-	check(top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
+	check(top.get_node("Metric").text.begins_with("ƒ") and top.get_meta("good") == "grain" and not panel.compare.visible,"market size sort")
 	check(top.text.ends_with("*") and top.get_meta("hint")[1].contains("동부 주민") and top.get_meta("hint")[1].contains("농업"),"partial demand gate")
 	chart.quotes.sort_quotes("ratio")
 	check(not top.text.ends_with("*") and not top.get_meta("hint")[1].contains("농업"),"clear demand gate on row reuse")
-	check(top.get_child(0).visible and top.get_child(0).get_meta("fraction")==1 and top.get_meta("hint")[1].contains("기준가 ƒ2.50"),"relative price and base")
+	check(top.get_node("Metric").text.ends_with("%") and top.get_child(0).visible and top.get_child(0).get_meta("fraction")==1 and top.get_meta("hint")[1].contains("기준가 ƒ2.50"),"relative price and base")
 	chart.quotes.sort_quotes("price")
 	check(not top.get_child(0).visible,"clear price difference bar")
 	check(top.get_meta("good") == "tools","descending price")
@@ -382,7 +384,7 @@ func run():
 	var people = panel.households
 	people.update_view({"id":2,"households":[family],"tenant":2,"wages":[
 		{"id":"farmer","name":"농부","wage":3,"target":4,"direction":"up","idle":0.2}]})
-	check(people.rows.get_child(0).text.contains("100명"),"households")
+	check(people.rows.get_child(0).get_node("Metric").text == "100명" and people.rows.get_child(0).get_node("Share").text == "100.0%","household count and share columns")
 	var ring = people.ring
 	var origin: Vector2 = ring.size/2
 	check(ring.visible and ring.total == 100 and ring.sector(origin) == -1,"population ring center")
@@ -418,7 +420,7 @@ func run():
 	check(info.sources.visible and info.sources.entries.is_empty(),"empty income keeps ring")
 	info.update_view(family,100)
 	info.tabs.get_child(1).pressed.emit()
-	check(info.consumed.visible and info.items.get_child(0).text.contains("곡물  0.2500"),"daily consumption per person")
+	check(info.consumed.visible and info.items.get_child(0).text == "곡물  0.25","daily consumption per person")
 	var household_view = panel.navigation_state()
 	var household_data = people.data
 	info.items.get_child(0).pressed.emit()

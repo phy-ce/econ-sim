@@ -35,11 +35,11 @@ func update_view(id: int, data: Dictionary):
 	for item in groups: total += item.weight
 	var rule := tr("이 저택에서 일하는 인구에 직종별 배당 가중치를 적용한 몫입니다.")
 	if units:
-		rule = tr("좌는 지분을 세는 단위입니다. 보유 좌수를 전체 %.3f좌로 나누면 지분율이 됩니다.") % total
+		rule = tr("좌는 지분을 세는 단위입니다. 보유 좌수를 전체 %.2f좌로 나누면 지분율이 됩니다.") % total
 		summary.text = tr("발행 좌수  ")+UI.number(total)
 		if data.stats.get("nav") != null:
 			summary.text += tr("  ·  좌당 ƒ%.2f") % data.stats.nav
-		rule += tr("\n1좌당 주간 예상 배당 ƒ%.4f") % data.stats.weekly
+		rule += tr("\n1좌당 주간 예상 배당 ƒ%.2f") % data.stats.weekly
 		if data.stats.get("yield") != null: rule += "  ·  %.2f%%" % (data.stats["yield"]*100)
 	else:
 		summary.text = tr("직종별 배당 비중")
@@ -69,7 +69,7 @@ func update_view(id: int, data: Dictionary):
 		b.text = title+"  "+ratio
 		b.set_meta("region",int(item.region))
 		b.set_meta("prof",item.prof)
-		var text := (tr("보유 %.3f좌\n") % item.weight if units else "")+rule
+		var text := (tr("보유 %.2f좌\n") % item.weight if units else "")+rule
 		Art.hint(b,title+"  "+ratio,text+tr("\n누르면 이 지역의 가계를 봅니다."))
 	for i in range(groups.size(),rows.get_child_count()): rows.get_child(i).hide()
 	ring.caption = "계층별"

@@ -68,6 +68,23 @@ static func box(fill: Color, padding := 6, radius := 6) -> StyleBoxFlat:
 	style.set_content_margin_all(padding)
 	return style
 
+# A separate value column keeps prices aligned as names and selection change.
+static func row_value(b: Button, value: String, inset := 9, column := "Metric") -> Label:
+	var label := b.get_node_or_null(NodePath(column)) as Label
+	if not label:
+		label = Label.new()
+		label.name = column
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		b.add_child(label)
+		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		label.offset_right = -inset
+		label.offset_bottom = -2
+	label.text = value
+	label.add_theme_color_override("font_color",Color("102128") if b.button_pressed else Color("e2f3f2"))
+	return label
+
 static func primary(b: Button):
 	b.add_theme_stylebox_override("normal",box(GOLD,5))
 	b.add_theme_stylebox_override("hover",box(Color("ffe2a3"),5))

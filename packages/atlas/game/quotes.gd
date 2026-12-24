@@ -72,7 +72,7 @@ func render():
 		var b := Button.new()
 		b.toggle_mode = true
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size.y = 42
+		b.custom_minimum_size.y = 36
 		b.pressed.connect(func(): chosen.emit(b.get_meta("good")))
 		rows.add_child(b)
 		var bar := Control.new()
@@ -93,12 +93,13 @@ func render():
 		if not b.visible: continue
 		var item: Dictionary = quotes[i]
 		b.set_meta("good",item.id)
-		Art.badge(b,item.id,34)
+		Art.badge(b,item.id,28)
 		b.set_pressed_no_signal(item.id == selected)
 		var metric := "ƒ%.2f" % item.price
 		if sort_by == "ratio": metric = "%.1f%%" % (item.ratio*100)
 		if sort_by == "scale": metric = "ƒ%s" % UI.number(item.scale)
-		b.text = "%s   %s" % [tr(item.name),metric]
+		b.text = tr(item.name)
+		Art.row_value(b,metric)
 		if item.has("gate"): b.text += "  *"
 		var bar := b.get_child(0)
 		bar.visible = sort_by == "ratio"

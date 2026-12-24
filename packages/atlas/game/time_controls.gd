@@ -191,6 +191,7 @@ static func number(value: float) -> String:
 # Quantities keep their local precision below the shared compact-unit threshold.
 static func quantity(value: float, decimals := 1) -> String:
 	if absf(value) >= 999.5: return number(value)
+	if decimals == 2 and value > 0 and value < 0.01: return "<0.01"
 	return "%.*f" % [decimals,value]
 
 static func full_number(value: float) -> String:

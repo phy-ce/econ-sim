@@ -437,7 +437,7 @@ func show_markets(good: String):
 			var b := Button.new()
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b.custom_minimum_size.y = 40
+			b.custom_minimum_size.y = 35
 			b.add_theme_font_size_override("font_size",12)
 			b.toggle_mode = true
 			var id := int(r.id)
@@ -451,12 +451,13 @@ func show_markets(good: String):
 		var value: Dictionary = r.market[good]
 		var b: Button = compare.get_child(i)
 		var region_key := Art.region_key(locations[int(r.id)-1])
-		if b.icon != Art.icon(region_key): Art.badge(b,region_key,36)
+		if b.icon != Art.icon(region_key): Art.badge(b,region_key,28)
 		b.visible = scope == "world" or r.realm == state.realm
 		if not b.visible: continue
-		b.text = "%s    ƒ%.2f" % [tr(locations[int(r.id)-1].name),value.price]
+		b.text = tr(locations[int(r.id)-1].name)
 		Art.hint(b,locations[int(r.id)-1].name,"공급 %s  ·  수요 %s\n누르면 이 지역의 시장을 엽니다." % [UI.number(value.supply),UI.number(value.demand)])
 		b.set_pressed_no_signal(int(r.id) == selected)
+		Art.row_value(b,"ƒ%.2f" % value.price)
 
 func row(parent: Control, left: Control, right: Control):
 	var line := HBoxContainer.new()

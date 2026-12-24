@@ -65,8 +65,8 @@ func update_view(data: Dictionary, title: String, law_effects: Dictionary):
 	if data.has("lastWeek"):
 		summary.text += tr("\n지난주 실적 ƒ") + UI.number(data.lastWeek)
 	match data.key:
-		"interest": summary.text += tr("\n국채 ƒ%s  ·  일 이율 %.4f%%") % [UI.number(data.debt),100*data.dailyRate]
-		"mint": summary.text += tr("\n주간 총생산 ƒ%s  ·  비율 %.3f%%") % [UI.number(data.gdpWeek),100*data.rate]
+		"interest": summary.text += tr("\n국채 ƒ%s  ·  일 이율 %.2f%%") % [UI.number(data.debt),100*data.dailyRate]
+		"mint": summary.text += tr("\n주간 총생산 ƒ%s  ·  비율 %.2f%%") % [UI.number(data.gdpWeek),100*data.rate]
 		"tax":
 			summary.text += tr("\n징수율 %.1f%%") % (100*data.collection)
 			if data.has("laws"):

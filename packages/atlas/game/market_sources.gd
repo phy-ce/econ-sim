@@ -45,7 +45,7 @@ func update_view(supply: Dictionary, demand: Dictionary):
 	select(selected)
 
 func amount(value: float) -> String:
-	return UI.full_number(value) if value >= 1 or value == 0 else "%.3f" % value
+	return UI.full_number(value) if value >= 1 or value == 0 else UI.quantity(value,2)
 
 func basis(side: Dictionary) -> String:
 	if side.has("days"): return tr("최근 %d일간의 하루 평균입니다.") % int(side.days)
@@ -77,7 +77,7 @@ func select(index: int):
 		if row[0].visible:
 			var item: Dictionary = side.rows[i]
 			row[1].text = source_name(item.label)
-			row[2].text = UI.number(item.value) if item.value >= 1 else "%.3f" % item.value
+			row[2].text = UI.number(item.value) if item.value >= 1 else UI.quantity(item.value,2)
 			row[3].text = "%.1f%%" % (100.0*item.value/side.total)
 			var detail := PackedStringArray([basis(side)])
 			var items: Array = item.get("items",[])
@@ -100,6 +100,6 @@ func draw_share(button: Button, index: int):
 			button.draw_arc(center,30,angle+gap,angle+sweep-gap,80,COLORS[i],8,true)
 			angle += sweep
 	button.draw_string(UI.FONT,Vector2(0,46),[tr("공급"),tr("수요")][index],HORIZONTAL_ALIGNMENT_CENTER,button.size.x,14,UI.TEXT)
-	var total := UI.number(side.total) if side.total == 0 or side.total >= 1 else "%.3f" % side.total
+	var total := UI.number(side.total) if side.total == 0 or side.total >= 1 else UI.quantity(side.total,2)
 	var caption := (tr("혼합 ") if side.get("mixed",false) else (tr("평균 ") if side.averaged else tr("오늘 "))) + total
 	button.draw_string(UI.FONT,Vector2(0,93),caption,HORIZONTAL_ALIGNMENT_CENTER,button.size.x,12,UI.INK if index == selected else UI.TEXT)
